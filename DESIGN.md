@@ -15,7 +15,7 @@ Status: design for the owner to approve. Nothing built yet.
 ### Core loop
 - The fleet is always flying forward: the space background scrolls past in layers.
 - Each asteroid drifts slowly in from the top, settles in front of the fleet and sways side to side. The fleet (bolts, drones and the Eon Laser alike) opens fire as soon as it is on screen, while it is still drifting in. The weak spot appears once it has settled.
-- Your ship fires automatically and always turns to aim at the asteroid. Tapping empty space fires an extra volley the way the ship fires (every barrel for Twin and Triple Shot). The Eon Laser is held instead: while you hold, the beam runs extra thick and adds 5 extra volleys of damage a second; let go and the beam pauses for 0.2 seconds before its idle beam resumes. Dragging steers the ship. Neither is ever required.
+- Your ship fires automatically and always turns to aim at the asteroid. Tapping empty space fires an extra volley the way the ship fires (every barrel for Twin and Triple Shot). The Eon Laser is held instead: while you hold, the beam runs extra thick and adds 5 extra volleys of damage a second; let go and the beam pauses for 0.2 seconds before its idle beam resumes. Holding plays a sustained sci-fi laser sound (a rising charge-up, a deep warbling hum with a bright whine and crackle, and a falling power-down on release). Dragging steers the ship. Neither is ever required.
 - Screen reader players get a hidden "Fire an extra shot" button instead of tapping the scene.
 - Shot colours say who fired: the ship's bolts are always orange (tapped ones a little longer and thicker), drones' bolts always blue, the Eon Laser always gold. Damage numbers: ship yellow-orange, drones white, and any weak-spot hit light red and a size bigger. A weak-spot hit never changes a shot's colour; it also shows a lock ring and plays a higher ping.
 - Each broken asteroid pays credits.
@@ -63,7 +63,7 @@ One colour scheme ranks everything in the game: **Common** grey-white, **Rare** 
 
 Everything you can buy or collect carries a rarity, shown as a coloured frame and label:
 - Ship skins: Rustbucket, Patchwork, Hauler, Redline Common; Prospector, Ironclad, Comet Rare; Aurora, Nebula Runner Epic; Solar Crown, Void Monarch Legendary.
-- Drone skins: Scrap Drone, Tin Can, Buzzer Common; Scout, Hornet Rare; Starling, Wraith Epic; Seraph Legendary.
+- Drone skins: Scrap Drone, Tin Can, Buzzer Common; Scout, Hornet Rare; Starling, Wraith Epic; Seraph, Eon Sentinel Legendary.
 - Pilots: Zib, Pip-9, Mora Common; Quill, Grizz Rare; Lumi, Vex Epic; The Navigator Legendary.
 - Weapons: Pulse Laser, Ion Beam Common; Plasma Cutter, Railgun Rare; Graviton Lance, Nova Cannon Epic; Quasar Driver, Singularity Projector Legendary.
 
@@ -77,7 +77,7 @@ Everything you can buy or collect carries a rarity, shown as a coloured frame an
 
 Fire-rate bonuses from skins stack on top of the Fire Rate upgrade cap.
 
-The guns on the ship's nose match the fire method: one cannon for Single Shot, two for Twin, three (middle one longest) for Triple, and a big gold-banded emitter with glowing coils and a gold lens for the Eon Laser. Bolts leave from the real barrels. Drones with Twin Shot (Seraph) carry two guns.
+The guns on the ship's nose match the fire method: one cannon for Single Shot, two for Twin, three (middle one longest) for Triple, and a big gold-banded emitter with glowing coils and a gold lens for the Eon Laser. Bolts leave from the real barrels. Drones carry guns to match their fire method too: two for Twin Shot, three for Triple Shot, and a small gold emitter for the Eon Laser. Holding your finger down boosts every Eon Laser in the fleet, drones included; drones' beams are blue.
 
 #### Ship skins
 | Skin | Price | Damage | Fire rate | Fire method |
@@ -101,10 +101,11 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 | Tin Can | 10,000 credits | +5% | |
 | Buzzer | 250,000 credits | +5% | +5% |
 | Scout | 30 | +15% | +5% |
-| Hornet | 100 | +25% | +10% |
-| Starling | 300 | +50% | +15% |
-| Wraith | 800 | +100% | +20% |
-| Seraph | 2,000 | +150% | +25%, and Twin Shot |
+| Hornet | 100 | +25% | +10%, and Twin Shot |
+| Starling | 300 | +50% | +15%, and Twin Shot |
+| Wraith | 800 | +100% | +20%, and Triple Shot |
+| Seraph | 2,000 | +150% | +25%, and Triple Shot |
+| Eon Sentinel | 5,000 | +200% | +30%, and the Eon Laser |
 
 #### Pilots
 The pilot sits in the cockpit, visible on screen, and reacts to the game (cheers when a giant asteroid breaks, looks worried when time runs low). Every pilot you own also moves into the colony as a resident with their own requests and stories.

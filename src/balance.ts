@@ -223,10 +223,11 @@ export const DRONE_SKINS: DroneSkinDef[] = [
   { id: 'tincan', name: 'Tin Can', rarity: 'common', price: { credits: 10000 }, damage: 5, rate: 0, method: 'single' },
   { id: 'buzzer', name: 'Buzzer', rarity: 'common', price: { credits: 250000 }, damage: 5, rate: 5, method: 'single' },
   { id: 'scout', name: 'Scout', rarity: 'rare', price: { crystals: 30 }, damage: 15, rate: 5, method: 'single' },
-  { id: 'hornet', name: 'Hornet', rarity: 'rare', price: { crystals: 100 }, damage: 25, rate: 10, method: 'single' },
-  { id: 'starling', name: 'Starling', rarity: 'epic', price: { crystals: 300 }, damage: 50, rate: 15, method: 'single' },
-  { id: 'wraith', name: 'Wraith', rarity: 'epic', price: { crystals: 800 }, damage: 100, rate: 20, method: 'single' },
-  { id: 'seraph', name: 'Seraph', rarity: 'legendary', price: { crystals: 2000 }, damage: 150, rate: 25, method: 'twin' },
+  { id: 'hornet', name: 'Hornet', rarity: 'rare', price: { crystals: 100 }, damage: 25, rate: 10, method: 'twin' },
+  { id: 'starling', name: 'Starling', rarity: 'epic', price: { crystals: 300 }, damage: 50, rate: 15, method: 'twin' },
+  { id: 'wraith', name: 'Wraith', rarity: 'epic', price: { crystals: 800 }, damage: 100, rate: 20, method: 'triple' },
+  { id: 'seraph', name: 'Seraph', rarity: 'legendary', price: { crystals: 2000 }, damage: 150, rate: 25, method: 'triple' },
+  { id: 'sentinel', name: 'Eon Sentinel', rarity: 'legendary', price: { crystals: 5000 }, damage: 200, rate: 30, method: 'laser' },
 ];
 
 export const PILOTS: PilotDef[] = [

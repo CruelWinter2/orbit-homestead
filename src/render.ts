@@ -926,7 +926,8 @@ export class Renderer {
       const tx = this.ax + off.x;
       const ty = this.ay + off.y;
       const wob = this.reduceMotion ? 0 : Math.sin(this.time * 40) * 1.5;
-      const col = RARITY.legendary.color;
+      // The ship's Eon Laser is gold; drones' beams keep the drones' blue.
+      const col = i === 0 ? RARITY.legendary.color : '#6fc8ff';
       c.save();
       c.lineCap = 'round';
       c.shadowColor = col;

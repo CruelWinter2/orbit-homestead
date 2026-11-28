@@ -288,14 +288,15 @@ export class Game {
     const weak = this.weakAligned || this.dev.alwaysWeak;
     const mult = weak ? WEAK_SPOT.damageMult : 1;
 
+    if (this.laserPause > 0) this.laserPause -= dt;
     for (const sh of this.shooters()) {
       if (!this.asteroid) break;
       if (sh.method === 'laser') {
         // A beam hits in small, fast ticks instead of separate shots.
-        const held = sh.index === 0 && this.laserHeld;
-        if (sh.index === 0 && this.laserPause > 0) {
-          this.laserPause -= dt;
-          this.beamIn[0] = 0;
+        // Holding boosts every Eon Laser in the fleet; letting go pauses them all briefly.
+        const held = this.laserHeld;
+        if (this.laserPause > 0) {
+          this.beamIn[sh.index] = 0;
           continue;
         }
         this.beamIn[sh.index] -= dt;
@@ -346,6 +347,10 @@ export class Game {
 
   shipFiresLaser(): boolean {
     return this.shipSkinDef().method === 'laser' && this.s.slots[0] !== null;
+  }
+
+  fleetHasLaser(): boolean {
+    return this.shooters().some((x) => x.method === 'laser');
   }
 
   setLaserHold(on: boolean) {

@@ -499,6 +499,7 @@ export const DRONE_ART: Record<string, DroneArt> = {
   starling: { body: '#e8f6ff', light: '#ffffff', dark: '#9fc6e0', accent: '#3aa0ff', eye: '#3aa0ff', style: 'wings' },
   wraith: { body: '#3a3463', light: '#5d5596', dark: '#1d1a38', accent: '#9b8cff', eye: '#8ef0ff', style: 'wraith' },
   seraph: { body: '#fff8e0', light: '#ffffff', dark: '#e0c27a', accent: '#ffc93c', eye: '#ffb43c', style: 'seraph' },
+  sentinel: { body: '#2b2850', light: '#5753a3', dark: '#15132e', accent: '#ffc93c', eye: '#ffe08a', style: 'sentinel' },
 };
 
 export interface DroneSprite { canvas: HTMLCanvasElement; w: number; h: number; noseY: number; barrels: number[] }
@@ -514,7 +515,7 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
   g.lineCap = 'round';
   const outline = (lw = 3) => { g.strokeStyle = INK; g.lineWidth = lw; g.stroke(); };
 
-  if (a.style === 'wraith' || a.style === 'seraph') {
+  if (a.style === 'wraith' || a.style === 'seraph' || a.style === 'sentinel') {
     g.save();
     g.shadowColor = a.accent;
     g.shadowBlur = 16;
@@ -559,7 +560,28 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
   // guns: one, or two for Twin Shot drones
   const dm = DRONE_SKINS.find((k) => k.id === skinId)?.method ?? 'single';
   const gunXs = dm === 'twin' ? [-6, 6] : dm === 'triple' ? [-8, 0, 8] : [0];
-  for (const gx of gunXs) {
+  if (dm === 'laser') {
+    // a small Eon Laser emitter: dark housing, gold band and a glowing gold lens
+    g.beginPath();
+    g.roundRect(-6, -36, 12, 22, 5);
+    g.fillStyle = '#4a4f66';
+    g.fill();
+    outline(2.5);
+    g.fillStyle = '#ffc93c';
+    g.fillRect(-6, -28, 12, 3);
+    g.save();
+    g.shadowColor = '#ffc93c';
+    g.shadowBlur = 8;
+    g.fillStyle = '#ffe08a';
+    g.beginPath();
+    g.ellipse(0, -37, 6, 3, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+    g.beginPath();
+    g.ellipse(0, -37, 6, 3, 0, 0, Math.PI * 2);
+    outline(2);
+  }
+  for (const gx of dm === 'laser' ? [] : gunXs) {
     g.beginPath();
     g.roundRect(gx - 3.5, -30, 7, 16, 3);
     g.fillStyle = '#6b7685';
@@ -626,6 +648,17 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
   g.arc(-1.5, -4, 1.1, 0, Math.PI * 2);
   g.fill();
 
+  if (a.style === 'sentinel') {
+    // a gold orbit ring around the body and starry specks
+    g.beginPath();
+    g.ellipse(0, 2, 22, 6, -0.25, 0, Math.PI * 2);
+    g.strokeStyle = INK;
+    g.lineWidth = 4;
+    g.stroke();
+    g.strokeStyle = '#ffc93c';
+    g.lineWidth = 2;
+    g.stroke();
+  }
   if (a.style === 'seraph') {
     g.beginPath();
     g.ellipse(0, -24, 9, 3, 0, 0, Math.PI * 2);
@@ -644,7 +677,7 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
     g.fillStyle = INK;
     g.fill();
   }
-  return { canvas: c, w, h, noseY: -30 * scale, barrels: gunXs.map((x) => x * scale) };
+  return { canvas: c, w, h, noseY: (dm === 'laser' ? -38 : -30) * scale, barrels: gunXs.map((x) => x * scale) };
 }
 
 // A preview of a ship skin, for the Skins menu.
