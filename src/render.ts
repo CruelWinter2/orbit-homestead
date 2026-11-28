@@ -26,7 +26,7 @@ interface Drifter { sprite: AsteroidSprite; x: number; y: number; vx: number; vy
 
 const BOSS_SCALE = 1.2;
 // Weak-spot damage numbers.
-const WEAK_TEXT = '#ff8f8f';
+const WEAK_TEXT = '#ff5c4d';
 // Bolt colours by shooter.
 const BOLT_COLORS = { ship: '#ff9f2e', drone: '#4bb8ff' };
 // Spacing (px) between multi-shot bolts at the ship and at the target.
