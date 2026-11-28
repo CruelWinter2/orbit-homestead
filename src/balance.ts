@@ -22,8 +22,10 @@ export const BALANCE = {
   rewardBase: 3,
   rewardGrowth: 1.18,
   respawnSeconds: 0.3,
-  // How long a new asteroid takes to drift into place. The fleet holds fire until it arrives.
+  // How long a new asteroid takes to drift into place.
   arriveSeconds: 1.5,
+  // The fleet opens fire this long after an asteroid appears, once it has drifted onto the screen.
+  openFireSeconds: 0.15,
 
   bossHpMult: 5,
   bossRewardMult: 5,

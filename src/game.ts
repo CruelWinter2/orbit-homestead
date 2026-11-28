@@ -242,7 +242,7 @@ export class Game {
     for (let i = 0; i < TIERS.length; i++) {
       const t = TIERS[i];
       const p = tierChance(i, this.s.sector) / 100;
-      time += p * ((hp * t.hpMult) / dps + BALANCE.respawnSeconds + BALANCE.arriveSeconds);
+      time += p * ((hp * t.hpMult) / dps + BALANCE.respawnSeconds + BALANCE.openFireSeconds);
       pay += p * reward * t.rewardMult;
     }
     return pay / time;
@@ -274,7 +274,8 @@ export class Game {
 
     if (this.arriveLeft > 0) {
       this.arriveLeft -= dt;
-      return;
+      // Every ship opens fire as soon as the asteroid is on screen, while it is still drifting in.
+      if (BALANCE.arriveSeconds - this.arriveLeft < BALANCE.openFireSeconds) return;
     }
 
     this.weakMoveIn -= dt;
