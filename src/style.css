@@ -323,7 +323,13 @@ dialog.sheet[open] { display: flex; }
 .tab[aria-selected="true"], .tab[aria-checked="true"] { background: #ffc93c; }
 .tabs.small .tab { font-size: 0.95rem; min-height: 38px; }
 
-.skin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.skin-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.skin-grid .skin { padding: 12px 4px 8px; min-width: 0; }
+.skin-grid .skin canvas { width: min(84px, 100%); height: auto; aspect-ratio: 1; }
+.skin-grid .skin b { font-size: 0.95rem; overflow-wrap: anywhere; }
+.skin-grid .skin .buff { font-size: 0.75rem; }
+.skin-grid .skin .method { font-size: 0.7rem; padding: 1px 6px; }
+.skin-grid .mini { padding: 4px 8px; font-size: 0.9rem; min-height: 36px; }
 .skin {
   position: relative; display: grid; justify-items: center; gap: 4px; padding: 14px 6px 10px; text-align: center;
   background: linear-gradient(color-mix(in srgb, var(--rar, #fff) 28%, #fff), #fff 55%);

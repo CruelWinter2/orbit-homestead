@@ -106,11 +106,13 @@ export function normalizeSave(data: Partial<SaveData>): SaveData {
     levels: { ...base.levels, ...data.levels },
     settings: { ...base.settings, ...data.settings },
     owned: {
-      ship: data.owned?.ship ?? base.owned.ship,
+      ship: (data.owned?.ship ?? base.owned.ship).filter((id) => SHIP_SKINS.some((k) => k.id === id)),
       drone: data.owned?.drone ?? base.owned.drone,
       pilot: data.owned?.pilot ?? base.owned.pilot,
     },
     weapons: { ...(data.weapons ?? {}) },
+    // A retired ship skin falls back to the free starter ship.
+    shipSkin: SHIP_SKINS.some((k) => k.id === data.shipSkin) ? data.shipSkin! : base.shipSkin,
     slots: (data.slots ?? base.slots).slice(0, 3) as SaveData['slots'],
     droneSkin: data.droneSkin ?? bestOf(_old) ?? base.droneSkin,
     droneNames: [data.droneNames?.[0] ?? '', data.droneNames?.[1] ?? ''],

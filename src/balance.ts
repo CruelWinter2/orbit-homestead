@@ -205,9 +205,9 @@ export interface DroneSkinDef { id: string; name: string; rarity: Rarity; price:
 export interface PilotDef { id: string; name: string; rarity: Rarity; about: string; price: Price; credits: number }
 
 export const SHIP_SKINS: ShipSkinDef[] = [
-  { id: 'rustbucket', name: 'Rustbucket', rarity: 'common', price: {}, damage: 0, rate: 0, method: 'single' },
+  // The free starter ship. Its id stays 'rustbucket' so older saves keep it.
+  { id: 'rustbucket', name: 'Hauler', rarity: 'common', price: {}, damage: 0, rate: 0, method: 'single' },
   { id: 'patchwork', name: 'Patchwork', rarity: 'common', price: { credits: 5000 }, damage: 5, rate: 0, method: 'single' },
-  { id: 'hauler', name: 'Hauler', rarity: 'common', price: { credits: 50000 }, damage: 0, rate: 5, method: 'single' },
   { id: 'redline', name: 'Redline', rarity: 'common', price: { credits: 500000 }, damage: 10, rate: 5, method: 'single' },
   { id: 'prospector', name: 'Prospector', rarity: 'rare', price: { crystals: 50 }, damage: 15, rate: 5, method: 'single' },
   { id: 'ironclad', name: 'Ironclad', rarity: 'rare', price: { crystals: 150 }, damage: 20, rate: 10, method: 'single' },

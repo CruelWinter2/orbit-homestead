@@ -17,7 +17,6 @@ interface ShipArt {
 export const SHIP_ART: Record<string, ShipArt> = {
   rustbucket: { hull: '#f2e3c6', hullLight: '#fff8ea', hullDark: '#c9b28c', stripe: '#ff8a3d', wing: '#4ecdc4', wingDark: '#2a9d8f', trim: '#7d8a99', glass: '#7fe3ff', patch: 1 },
   patchwork: { hull: '#d9c7a5', hullLight: '#f3e6cc', hullDark: '#a8916a', stripe: '#6fb3e0', wing: '#e0a458', wingDark: '#b07a33', trim: '#8a8f99', glass: '#9fe8ff', patch: 3 },
-  hauler: { hull: '#ffd166', hullLight: '#fff0b8', hullDark: '#d9a032', stripe: '#3a3150', wing: '#ffd166', wingDark: '#c98a12', trim: '#6b7685', glass: '#7fe3ff', cargo: true, hazard: true },
   redline: { hull: '#ff5a5a', hullLight: '#ff9a9a', hullDark: '#c23a3a', stripe: '#ffffff', wing: '#ff7a5a', wingDark: '#c24a2a', trim: '#3a3150', glass: '#c9f6ff', racing: '#ffffff', fins: true },
   prospector: { hull: '#8fa86b', hullLight: '#c3d79e', hullDark: '#5e7343', stripe: '#ffc93c', wing: '#a3865f', wingDark: '#6b5236', trim: '#c9a227', glass: '#bff5d0', drill: true },
   ironclad: { hull: '#7d8a99', hullLight: '#b5c0cc', hullDark: '#4e5865', stripe: '#c23a3a', wing: '#5f6b78', wingDark: '#3a434e', trim: '#3a3150', glass: '#ffb36b', armor: true },
@@ -141,7 +140,7 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
     g.restore();
   }
 
-  // side pods: engines, or cargo containers on the Hauler
+  // side pods: engines, or cargo containers on a cargo skin
   for (const side of [-1, 1]) {
     g.save();
     g.translate(side * 26, 18);

@@ -69,7 +69,7 @@ The first few of each cost credits; the rest cost Eon Crystals (plain numbers in
 One colour scheme ranks everything in the game: **Common** grey-white, **Rare** blue, **Epic** purple, **Legendary** gold. Asteroid tiers use it, and so do fire methods: Twin Shot is Rare, Triple Shot is Epic, the Eon Laser is Legendary.
 
 Everything you can buy or collect carries a rarity, shown as a coloured frame and label:
-- Ship skins: Rustbucket, Patchwork, Hauler, Redline Common; Prospector, Ironclad, Comet Rare; Aurora, Nebula Runner Epic; Solar Crown, Void Monarch Legendary.
+- Ship skins: Hauler, Patchwork, Redline Common; Prospector, Ironclad, Comet Rare; Aurora, Nebula Runner Epic; Solar Crown, Void Monarch Legendary.
 - Drone skins: Scrap Drone, Tin Can, Buzzer Common; Scout, Hornet Rare; Starling, Wraith Epic; Seraph, Eon Sentinel Legendary.
 - Pilots: Zib, Pip-9, Mora Common; Quill, Grizz Rare; Lumi, Vex Epic; The Navigator Legendary.
 - Weapons: Pulse Laser, Ion Beam Common; Plasma Cutter, Railgun Rare; Graviton Lance, Nova Cannon Epic; Quasar Driver, Singularity Projector Legendary.
@@ -89,9 +89,8 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 #### Ship skins
 | Skin | Price | Damage | Fire rate | Fire method |
 |---|---|---|---|---|
-| Rustbucket | free | | | Single Shot |
+| Hauler | free | | | Single Shot |
 | Patchwork | 5,000 credits | +5% | | Single Shot |
-| Hauler | 50,000 credits | | +5% | Single Shot |
 | Redline | 500,000 credits | +10% | +5% | Single Shot |
 | Prospector | 50 | +15% | +5% | Single Shot |
 | Ironclad | 150 | +20% | +10% | Single Shot |
