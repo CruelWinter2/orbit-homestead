@@ -224,6 +224,7 @@ function refreshHud() {
   bossTimer.hidden = !game.inBoss();
   if (game.inBoss()) setText(bossTimer, `${Math.ceil(game.bossLeft)}s`);
   challengeBtn.hidden = !game.canChallenge();
+  setText($('fire'), game.shipFiresLaser() ? 'Boost the Eon Laser for one second' : 'Fire an extra shot');
   // The Colony button stays locked until the unlock sector, and says when it opens.
   const colBtn = $('open-colony');
   const open = game.colonyOpen();
@@ -244,7 +245,7 @@ game.on((e: GameEvent) => {
       if (e.shooter === 0 && !e.tap) log.count('shipShots');
       break;
     case 'beam':
-      log.count(e.tap ? 'taps' : 'beamTicks');
+      log.count(e.tap ? 'heldBeamTicks' : 'beamTicks');
       if (e.weak) log.count('weakBeamTicks');
       break;
     case 'spawn':
@@ -285,8 +286,7 @@ game.on((e: GameEvent) => {
       break;
     case 'beam':
       renderer.beam(e.shooter, e.damage, e.weak, e.tap);
-      if (e.tap) sfx.sfxShot(true, false, e.weak);
-      sfx.sfxBeam();
+      sfx.sfxBeam(e.tap);
       break;
     case 'break':
       renderer.broke(e.reward, e.boss, e.type);
@@ -359,16 +359,22 @@ const local = (ev: PointerEvent) => {
 canvas.addEventListener('pointerdown', (ev) => {
   ev.preventDefault();
   sfx.unlockAudio();
-  game.tap(performance.now());
+  // Ships with the Eon Laser are held down to boost the beam; everything else fires on tap.
+  if (game.shipFiresLaser()) game.setLaserHold(true);
+  else game.tap(performance.now());
   log.count('sceneTouches');
   canvas.setPointerCapture(ev.pointerId);
   renderer.dragStart(...local(ev));
 });
 canvas.addEventListener('pointermove', (ev) => renderer.dragMove(...local(ev)));
 canvas.addEventListener('pointerup', () => {
+  game.setLaserHold(false);
   if (renderer.dragEnd()) log.count('steers');
 });
-canvas.addEventListener('pointercancel', () => renderer.dragEnd());
+canvas.addEventListener('pointercancel', () => {
+  game.setLaserHold(false);
+  renderer.dragEnd();
+});
 document.addEventListener('keydown', (ev) => {
   if (document.querySelector('dialog[open]')) return;
   const step = 28;
@@ -390,6 +396,12 @@ $('line-up').addEventListener('click', () => {
 });
 $('fire').addEventListener('click', () => {
   sfx.unlockAudio();
+  // For the Eon Laser this button holds the boost for one second.
+  if (game.shipFiresLaser()) {
+    game.setLaserHold(true);
+    setTimeout(() => game.setLaserHold(false), 1000);
+    return;
+  }
   game.tap(performance.now());
 });
 challengeBtn.addEventListener('click', () => {

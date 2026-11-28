@@ -87,13 +87,14 @@ export function sfxShot(tap: boolean, drone = false, weak = false) {
 }
 
 let lastBeam = 0;
-export function sfxBeam() {
+// The beam hums; held (boosted) it hums lower and louder.
+export function sfxBeam(boosted = false) {
   if (beltMuted) return;
   const now = performance.now();
   if (now - lastBeam < 110) return;
   lastBeam = now;
-  tone('sawtooth', 220 + Math.random() * 30, 200, 0.03, 0.12);
-  burst('bandpass', 1200, 3, 0.02, 0.1);
+  tone('sawtooth', (boosted ? 150 : 220) + Math.random() * 30, boosted ? 130 : 200, boosted ? 0.06 : 0.03, 0.13);
+  burst('bandpass', boosted ? 800 : 1200, 3, boosted ? 0.04 : 0.02, 0.1);
 }
 
 // Rarer asteroids announce themselves with a rising chime.

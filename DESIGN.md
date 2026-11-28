@@ -15,7 +15,7 @@ Status: design for the owner to approve. Nothing built yet.
 ### Core loop
 - The fleet is always flying forward: the space background scrolls past in layers.
 - Each asteroid drifts slowly in from the top, settles in front of the fleet and sways side to side.
-- Your ship fires automatically and always turns to aim at the asteroid. Tapping empty space fires an extra volley the way the ship fires (every barrel for Twin and Triple Shot, a thick burst of the beam for the Eon Laser); dragging steers the ship. Neither is ever required.
+- Your ship fires automatically and always turns to aim at the asteroid. Tapping empty space fires an extra volley the way the ship fires (every barrel for Twin and Triple Shot). The Eon Laser is held instead: while you hold, the beam runs extra thick and adds 5 extra volleys of damage a second; let go and the beam pauses for half a second before its idle beam resumes. Dragging steers the ship. Neither is ever required.
 - Screen reader players get a hidden "Fire an extra shot" button instead of tapping the scene.
 - Shot colours say who fired: the ship's bolts are always orange (tapped ones a little longer and thicker), drones' bolts always blue, the Eon Laser always gold. Damage numbers: ship yellow-orange, drones white, and any weak-spot hit light red and a size bigger. A weak-spot hit never changes a shot's colour; it also shows a lock ring and plays a higher ping.
 - Each broken asteroid pays credits.
@@ -216,6 +216,7 @@ The colony's forcefield has three upgrade tracks, each bought with credits and l
 
 - Greenhouse and Civilization buff the colony only, never the ships or drones.
 - Fortitude does nothing outside raids. It only decides how hard your forcefield is to break.
+- The forcefield is visible over the colony: a tinted blue honeycomb canopy with a glowing rim at the horizon and a slow shimmer. It looks strong normally and only turns faint and washed-out while it is broken after a raid.
 
 ### Raiding
 - An "Outposts" screen lists five other colonies at a similar point in the game (by furthest sector), refreshed a few times a day. Each entry reads: colony name, Fortitude level, and what a win pays.

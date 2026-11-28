@@ -192,6 +192,9 @@ export const FIRE_METHODS: Record<FireMethod, { name: string; rarity: Rarity; bo
   laser: { name: 'Eon Laser', rarity: 'legendary', bolts: 0, total: 3, perBolt: 3, about: 'an unbroken golden beam, 3x damage, hits 20 times a second' },
 };
 export const LASER_TICKS_PER_SECOND = 20;
+// The Eon Laser is held, not tapped: while the player holds, the beam adds this many extra
+// volleys of damage per second (like tapping that fast); letting go pauses the beam briefly.
+export const LASER_HOLD = { boostPerSecond: 5, pauseSeconds: 0.5 };
 
 export interface Price { credits?: number; crystals?: number }
 

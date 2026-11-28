@@ -1,5 +1,5 @@
 import {
-  BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
+  BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_HOLD, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY,
 } from './balance';
@@ -128,6 +128,9 @@ export class Game {
   bossLeft = 0;
   // Set by the renderer each frame: whether the fleet is lined up on the weak spot.
   weakAligned = false;
+  // Eon Laser hold: boosted while held, then a short pause after letting go.
+  laserHeld = false;
+  private laserPause = 0;
   // Developer panel switches (prototype only, never saved).
   dev = { invincible: false, freezeGiant: false, alwaysWeak: false, nextTier: null as number | null };
   private weakMoveIn = 0;
@@ -286,12 +289,19 @@ export class Game {
       if (!this.asteroid) break;
       if (sh.method === 'laser') {
         // A beam hits in small, fast ticks instead of separate shots.
+        const held = sh.index === 0 && this.laserHeld;
+        if (sh.index === 0 && this.laserPause > 0) {
+          this.laserPause -= dt;
+          this.beamIn[0] = 0;
+          continue;
+        }
         this.beamIn[sh.index] -= dt;
         const tick = 1 / LASER_TICKS_PER_SECOND;
-        const dmg = (sh.boltDamage * sh.rate) / LASER_TICKS_PER_SECOND;
+        const perSecond = sh.boltDamage * sh.rate + (held ? sh.boltDamage * LASER_HOLD.boostPerSecond : 0);
+        const dmg = perSecond / LASER_TICKS_PER_SECOND;
         while (this.beamIn[sh.index] <= 0 && this.asteroid) {
           this.beamIn[sh.index] += tick;
-          this.emit({ kind: 'beam', shooter: sh.index, damage: dmg * mult, weak });
+          this.emit({ kind: 'beam', shooter: sh.index, damage: dmg * mult, weak, tap: held });
           this.damageAsteroid(dmg * mult);
         }
         continue;
@@ -313,7 +323,7 @@ export class Game {
     this.tapTimes = this.tapTimes.filter((t) => now - t < 1000);
     if (this.tapTimes.length >= BALANCE.maxTapsPerSecond || !this.asteroid) return false;
     this.tapTimes.push(now);
-    // A tap fires one extra volley the way the ship's skin fires: every barrel, or a laser burst.
+    // A tap fires one extra volley the way the ship's skin fires, from every barrel.
     const ship = this.shooters().find((x) => x.index === 0);
     const weak = (this.weakAligned || this.dev.alwaysWeak) && this.arriveLeft <= 0;
     const mult = weak ? WEAK_SPOT.damageMult : 1;
@@ -323,16 +333,22 @@ export class Game {
       this.damageAsteroid(dmg);
       return true;
     }
-    if (ship.method === 'laser') {
-      const dmg = ship.boltDamage * mult;
-      this.emit({ kind: 'beam', shooter: 0, damage: dmg, weak, tap: true });
-      this.damageAsteroid(dmg);
-      return true;
-    }
+    // The Eon Laser is held instead (see setLaserHold).
+    if (ship.method === 'laser') return false;
     const per = ship.boltDamage * mult;
     this.emit({ kind: 'shot', shooter: 0, tap: true, damage: per, bolts: ship.bolts, weak });
     this.damageAsteroid(per * ship.bolts);
     return true;
+  }
+
+  shipFiresLaser(): boolean {
+    return this.shipSkinDef().method === 'laser' && this.s.slots[0] !== null;
+  }
+
+  setLaserHold(on: boolean) {
+    if (on === this.laserHeld) return;
+    this.laserHeld = on;
+    if (!on) this.laserPause = LASER_HOLD.pauseSeconds;
   }
 
   challengeBoss() {
