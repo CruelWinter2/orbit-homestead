@@ -43,37 +43,78 @@ Each level costs 20% more than the last (Fire Rate 25%). "Buy 1 / Buy 10 / Buy m
 - Switches "Auto-merge" and "Auto-equip best" let players ignore the Hangar entirely.
 - Upgrades multiply every ship; the weapon sets each ship's base damage.
 
-### Skins (Eon Crystals)
-The first few skins cost credits; the rest cost Eon Crystals (plain numbers in the tables are Eon Crystals). Each skin changes how a ship looks and gives a buff while equipped. Cooler skins cost more Eon Crystals and give bigger buffs. Buying one keeps it forever; swap any time.
+### Skins and pilots
+Three kinds of cosmetics, each with its own job so they never overlap:
+- **Ship skins** boost combat: damage and fire rate, and the top ones change how the ship fires.
+- **Drone skins** boost that drone's damage and fire rate.
+- **Pilots** (the character in the cockpit) boost credits.
 
-Ship skins (your ship):
-| Skin | Price | Buff while equipped |
+The first few of each cost credits; the rest cost Eon Crystals (plain numbers in the tables are Eon Crystals). Buying one keeps it forever; swap any time. Only the equipped skin or pilot counts.
+
+#### Fire methods
+| Method | How it fires |
+|---|---|
+| Single Shot | one bolt per shot (every ship starts here) |
+| Twin Shot | two bolts per shot, 60% damage each (120% total) |
+| Triple Shot | three bolts in a fan, 50% damage each (150% total) |
+| Steady Laser | an unbroken beam that hits 20 times a second; total damage is double what the ship's bolts would do. The fastest damage in the game, top-tier premium only. |
+
+Fire-rate bonuses from skins stack on top of the Fire Rate upgrade cap.
+
+#### Ship skins
+| Skin | Price | Damage | Fire rate | Fire method |
+|---|---|---|---|---|
+| Rustbucket | free | | | Single Shot |
+| Patchwork | 5,000 credits | +5% | | Single Shot |
+| Hauler | 50,000 credits | | +5% | Single Shot |
+| Redline | 500,000 credits | +10% | +5% | Single Shot |
+| Prospector | 50 | +15% | +5% | Single Shot |
+| Ironclad | 150 | +20% | +10% | Single Shot |
+| Comet | 400 | +25% | +10% | **Twin Shot** |
+| Aurora | 1,000 | +35% | +15% | Twin Shot |
+| Nebula Runner | 2,500 | +50% | +20% | **Triple Shot** |
+| Solar Crown | 6,000 | +75% | +25% | Triple Shot |
+| Void Monarch | 15,000 | +100% | +30% | **Steady Laser** |
+
+#### Drone skins (each drone wears its own)
+| Skin | Price | Damage | Fire rate |
+|---|---|---|---|
+| Scrap Drone | free | | |
+| Tin Can | 10,000 credits | +5% | |
+| Buzzer | 250,000 credits | +5% | +5% |
+| Scout | 30 | +15% | +5% |
+| Hornet | 100 | +25% | +10% |
+| Starling | 300 | +50% | +15% |
+| Wraith | 800 | +100% | +20% |
+| Seraph | 2,000 | +150% | +25%, and Twin Shot |
+
+#### Pilots
+The pilot sits in the cockpit, visible on screen, and reacts to the game (cheers when a giant asteroid breaks, looks worried when time runs low). Every pilot you own also moves into the colony as a resident with their own requests and stories.
+
+| Pilot | Price | Credits bonus |
 |---|---|---|
-| Rustbucket | free | none |
-| Patchwork | 5,000 credits | +3% damage |
-| Hauler | 50,000 credits | +3% credits |
-| Redline | 500,000 credits | +5% damage |
-| Prospector | 50 | +5% credits |
-| Ironclad | 150 | +10% damage |
-| Comet | 400 | +15% credits |
-| Aurora | 1,000 | +25% damage |
-| Nebula Runner | 2,500 | +40% credits |
-| Solar Crown | 6,000 | +60% damage |
-| Void Monarch | 15,000 | +100% damage and credits |
+| Zib, the green alien | free | none |
+| Pip-9, a small repair robot | 20,000 credits | +5% |
+| Mora, a grizzled human captain | 400,000 credits | +10% |
+| Quill, a squid-like navigator | 75 | +15% |
+| Grizz, a space bear in goggles | 250 | +25% |
+| Lumi, a glowing star spirit | 700 | +40% |
+| Vex, a hotshot ace | 2,000 | +60% |
+| The Navigator, an ancient being | 6,000 | +100% |
 
-Drone skins (each drone wears its own, buff applies to that drone):
-| Skin | Price | Buff to that drone |
-|---|---|---|
-| Scrap Drone | free | none |
-| Tin Can | 10,000 credits | +5% damage |
-| Buzzer | 250,000 credits | +8% damage |
-| Scout | 30 | +10% damage |
-| Hornet | 100 | +25% damage |
-| Starling | 300 | +50% damage |
-| Wraith | 800 | +100% damage |
-| Seraph | 2,000 | +200% damage |
+Every skin and pilot is reachable with free Eon Crystals from side modes and daily logins; buying Eon Crystals only gets there sooner.
 
-Every skin is reachable with free Eon Crystals from side modes and daily logins; buying Eon Crystals only gets there sooner.
+### Asteroid tiers
+Most asteroids are ordinary, but now and then a richer one drifts in, so mining never feels like the same rock forever. Rarer tiers are tougher and pay far more, and each has its own look and arrival sound. Screen readers announce them ("A rare asteroid is drifting in!").
+
+| Tier | Chance | Health | Credits | Look |
+|---|---|---|---|---|
+| Common | about 89% | normal | normal | plain |
+| Rich | 8% | x1.5 | x3 | gold veins |
+| Rare | 2.5% | x2 | x10 | sparkling gems, soft glow |
+| Legendary | 0.5% | x3 | x50, plus 5 Eon Crystals | glowing aura, trailing sparkles |
+
+Tiers only replace ordinary asteroids, never the giant one, and they count toward the sector's 10 like any other.
 
 ### Side modes (Eon Crystals)
 - **Meteor Shower:** protect the station for 60 seconds.
