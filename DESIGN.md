@@ -76,6 +76,8 @@ Everything you can buy or collect carries a rarity, shown as a coloured frame an
 
 Fire-rate bonuses from skins stack on top of the Fire Rate upgrade cap.
 
+The guns on the ship's nose match the fire method: one cannon for Single Shot, two for Twin, three (middle one longest) for Triple, and a big gold-banded emitter with glowing coils and a gold lens for the Eon Laser. Bolts leave from the real barrels. Drones with Twin Shot (Seraph) carry two guns.
+
 #### Ship skins
 | Skin | Price | Damage | Fire rate | Fire method |
 |---|---|---|---|---|

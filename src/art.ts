@@ -1,6 +1,7 @@
 // Ship skins, drones and pilots. Each skin is a palette plus a few features painted on top
 // of a shared hull, so a new skin is a new entry in SHIP_ART rather than new drawing code.
 import { INK, offscreen, sparkle, rng } from './sprites';
+import { DRONE_SKINS, FireMethod, SHIP_SKINS } from './balance';
 
 type Ctx = CanvasRenderingContext2D;
 type Pt = [number, number];
@@ -26,7 +27,8 @@ export const SHIP_ART: Record<string, ShipArt> = {
   void: { hull: '#2b2850', hullLight: '#4a45a0', hullDark: '#15132e', stripe: '#8ef0ff', wing: '#1f1c40', wingDark: '#0d0c20', trim: '#7b6cff', glass: '#8ef0ff', glow: '#9b8cff', stars: true, crown: true, fins: true },
 };
 
-export interface ShipSprite { canvas: HTMLCanvasElement; w: number; h: number; noseY: number; engines: Pt[] }
+// `barrels` are the x offsets (px) of each gun's muzzle, so multi-shot bolts leave from the real barrels.
+export interface ShipSprite { canvas: HTMLCanvasElement; w: number; h: number; noseY: number; barrels: number[]; engines: Pt[] }
 
 const HULL = (g: Ctx) => {
   g.beginPath();
@@ -39,6 +41,7 @@ const HULL = (g: Ctx) => {
 
 export function makeShip(skinId: string, pilotId: string, scale: number, dpr: number): ShipSprite {
   const a = SHIP_ART[skinId] ?? SHIP_ART.rustbucket;
+  const method = SHIP_SKINS.find((k) => k.id === skinId)?.method ?? 'single';
   const w = 160 * scale;
   const h = 160 * scale;
   const { c, g } = offscreen(w, h, dpr);
@@ -277,16 +280,7 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
       g.stroke();
     }
   } else {
-    g.beginPath();
-    g.roundRect(-4, -72, 8, 18, 3);
-    g.fillStyle = '#6b7685';
-    g.fill();
-    outline(2.5);
-    g.beginPath();
-    g.roundRect(-5.5, -74, 11, 5, 2);
-    g.fillStyle = a.glow ?? '#3a3150';
-    g.fill();
-    outline(2);
+    drawGuns(g, method, a.glow ?? '#3a3150');
   }
 
   // cockpit with the pilot
@@ -341,11 +335,118 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
   g.fill();
   outline(1.5);
 
+  const gun = a.drill ? { muzzle: -80, xs: [0] } : GUNS[method];
   return {
     canvas: c, w, h,
-    noseY: (a.drill ? -80 : -74) * scale - h * 0.05,
+    noseY: gun.muzzle * scale,
+    barrels: gun.xs.map((x) => x * scale),
     engines: [[-26 * scale, 36 * scale + h * 0.05], [26 * scale, 36 * scale + h * 0.05], [0, 40 * scale + h * 0.05]],
   };
+}
+
+// The guns on a ship's nose match its fire method: one cannon, two, three, or the Eon Laser emitter.
+const GUNS: Record<FireMethod, { muzzle: number; xs: number[] }> = {
+  single: { muzzle: -74, xs: [0] },
+  twin: { muzzle: -72, xs: [-10, 10] },
+  triple: { muzzle: -76, xs: [-13, 0, 13] },
+  laser: { muzzle: -95, xs: [0] },
+};
+
+function barrel(g: Ctx, x: number, top: number, len: number, tip: string) {
+  g.beginPath();
+  g.roundRect(x - 4, top, 8, len, 3);
+  const bg = g.createLinearGradient(x - 4, 0, x + 4, 0);
+  bg.addColorStop(0, '#8d98a7');
+  bg.addColorStop(1, '#55606d');
+  g.fillStyle = bg;
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 2.5;
+  g.stroke();
+  g.beginPath();
+  g.roundRect(x - 5.5, top - 2, 11, 5, 2);
+  g.fillStyle = tip;
+  g.fill();
+  g.lineWidth = 2;
+  g.stroke();
+}
+
+function drawGuns(g: Ctx, method: FireMethod, tip: string) {
+  const gun = GUNS[method];
+  if (method === 'laser') {
+    // A big, fat emitter: heavy housing, gold bands, glowing coils and a gold lens.
+    for (const side of [-1, 1]) {
+      g.save();
+      g.shadowColor = '#ffc93c';
+      g.shadowBlur = 8;
+      g.beginPath();
+      g.arc(side * 17, -70, 6, 0, Math.PI * 2);
+      g.fillStyle = '#ffc93c';
+      g.fill();
+      g.restore();
+      g.strokeStyle = INK;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(side * 17, -70, 6, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.fillStyle = '#5f6878';
+    g.fillRect(-17, -72, 34, 4);
+    g.strokeStyle = INK;
+    g.lineWidth = 1.5;
+    g.strokeRect(-17, -72, 34, 4);
+    g.beginPath();
+    g.roundRect(-14, -90, 28, 40, 9);
+    const hg = g.createLinearGradient(-14, 0, 14, 0);
+    hg.addColorStop(0, '#9aa4b5');
+    hg.addColorStop(0.5, '#5f6878');
+    hg.addColorStop(1, '#3a4150');
+    g.fillStyle = hg;
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 3;
+    g.stroke();
+    for (const y of [-81, -66]) {
+      g.fillStyle = '#ffc93c';
+      g.fillRect(-14, y, 28, 4.5);
+      g.strokeStyle = INK;
+      g.lineWidth = 1.4;
+      g.strokeRect(-14, y, 28, 4.5);
+    }
+    g.save();
+    g.shadowColor = '#ffc93c';
+    g.shadowBlur = 14;
+    const lens = g.createRadialGradient(0, -91, 0, 0, -91, 12);
+    lens.addColorStop(0, '#ffffff');
+    lens.addColorStop(0.4, '#ffe08a');
+    lens.addColorStop(1, '#d98a12');
+    g.fillStyle = lens;
+    g.beginPath();
+    g.ellipse(0, -91, 12, 6, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+    g.strokeStyle = INK;
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.ellipse(0, -91, 12, 6, 0, 0, Math.PI * 2);
+    g.stroke();
+    return;
+  }
+  if (gun.xs.length > 1) {
+    // a mount bar joins the barrels to the nose
+    const span = Math.max(...gun.xs) + 6;
+    g.beginPath();
+    g.roundRect(-span, -58, span * 2, 8, 4);
+    g.fillStyle = '#6b7685';
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 2.5;
+    g.stroke();
+  }
+  for (const x of gun.xs) {
+    const top = gun.muzzle + 2 + (method === 'triple' && x !== 0 ? 4 : 0);
+    barrel(g, x, top, -54 - top, tip);
+  }
 }
 
 function patchAt(g: Ctx, x: number, y: number, s: number, color: string) {
@@ -643,7 +744,7 @@ export const DRONE_ART: Record<string, DroneArt> = {
   seraph: { body: '#fff8e0', light: '#ffffff', dark: '#e0c27a', accent: '#ffc93c', eye: '#ffb43c', style: 'seraph' },
 };
 
-export interface DroneSprite { canvas: HTMLCanvasElement; w: number; h: number; noseY: number }
+export interface DroneSprite { canvas: HTMLCanvasElement; w: number; h: number; noseY: number; barrels: number[] }
 
 export function makeDrone(skinId: string, scale: number, dpr: number): DroneSprite {
   const a = DRONE_ART[skinId] ?? DRONE_ART.scrap;
@@ -698,12 +799,16 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
     }
   }
 
-  // gun
-  g.beginPath();
-  g.roundRect(-3.5, -30, 7, 16, 3);
-  g.fillStyle = '#6b7685';
-  g.fill();
-  outline(2.5);
+  // guns: one, or two for Twin Shot drones
+  const dm = DRONE_SKINS.find((k) => k.id === skinId)?.method ?? 'single';
+  const gunXs = dm === 'twin' ? [-6, 6] : dm === 'triple' ? [-8, 0, 8] : [0];
+  for (const gx of gunXs) {
+    g.beginPath();
+    g.roundRect(gx - 3.5, -30, 7, 16, 3);
+    g.fillStyle = '#6b7685';
+    g.fill();
+    outline(2.5);
+  }
 
   // body
   g.beginPath();
@@ -782,7 +887,7 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
     g.fillStyle = INK;
     g.fill();
   }
-  return { canvas: c, w, h, noseY: -30 * scale };
+  return { canvas: c, w, h, noseY: -30 * scale, barrels: gunXs.map((x) => x * scale) };
 }
 
 // A preview of a ship skin, for the Skins menu.

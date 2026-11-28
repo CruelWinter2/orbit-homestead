@@ -280,10 +280,16 @@ export class Renderer {
     const py = dx / len;
     const startGap = MULTI_SHOT.startGap;
     const endGap = MULTI_SHOT.endGap / Math.sqrt(Math.max(1, n - 1));
+    // Bolts leave from the real barrels when the sprite has one per bolt.
+    const sprite = shooter === 0 ? this.ship : this.droneSprites[shooter - 1];
+    const aim = shooter === 0 ? this.aim : this.wings[shooter - 1].aim;
+    const barrels = sprite && sprite.barrels.length === n ? sprite.barrels : null;
     for (let i = 0; i < n; i++) {
       const k = i - (n - 1) / 2;
+      const sx = barrels ? m.x + Math.cos(aim) * barrels[i] : m.x + px * k * startGap;
+      const sy = barrels ? m.y + Math.sin(aim) * barrels[i] : m.y + py * k * startGap;
       this.bolts.push({
-        x: m.x + px * k * startGap, y: m.y + py * k * startGap,
+        x: sx, y: sy,
         ox: centre.x + px * k * endGap, oy: centre.y + py * k * endGap, tx: 0, ty: 0,
         t: 0, dur: 0.16, tap, damage, weak, drone: shooter > 0,
       });
