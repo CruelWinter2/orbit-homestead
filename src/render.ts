@@ -17,7 +17,9 @@ interface Streak { x: number; y: number; len: number; speed: number; life: numbe
 interface Chip { x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number; max: number; color: string; size: number }
 interface Puff { x: number; y: number; r: number; vr: number; life: number; max: number; color: string }
 interface Burst { x: number; y: number; life: number; size: number; color: string }
-interface Floater { x: number; y: number; vy: number; text: string; life: number; kind: 'dmg' | 'tap' | 'cash' | 'boss' | 'weak' | 'crystal' }
+// Damage numbers: the ship's are yellow-orange (auto and tapped alike), drones' are white,
+// and weak-spot hits are a size bigger with a "!".
+interface Floater { x: number; y: number; vy: number; text: string; life: number; kind: 'ship' | 'tap' | 'drone' | 'cash' | 'boss' | 'crystal'; weak?: boolean }
 interface Shard { a0: number; a1: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number }
 interface Drifter { sprite: AsteroidSprite; x: number; y: number; vx: number; vy: number; rot: number; vr: number; scale: number }
 
@@ -680,7 +682,7 @@ export class Renderer {
     if (this.floaters.length < 40) {
       this.floaters.push({
         x: b.tx + (Math.random() - 0.5) * 30, y: b.ty - 10, vy: -55 - Math.random() * 30,
-        text: fmt(b.damage) + (b.weak ? '!' : ''), life: 0.8, kind: b.weak ? 'weak' : b.tap ? 'tap' : 'dmg',
+        text: fmt(b.damage) + (b.weak ? '!' : ''), life: 0.8, kind: b.drone ? 'drone' : b.tap ? 'tap' : 'ship', weak: b.weak,
       });
     }
   }
@@ -847,7 +849,7 @@ export class Renderer {
       this.hitFlash = Math.max(this.hitFlash, 0.25);
       b.accT += dt;
       if (b.accT >= 0.25) {
-        this.floaters.push({ x: tx + (Math.random() - 0.5) * 20, y: ty - 14, vy: -60, text: fmt(b.acc) + (b.weak ? '!' : ''), life: 0.8, kind: b.weak ? 'weak' : 'dmg' });
+        this.floaters.push({ x: tx + (Math.random() - 0.5) * 20, y: ty - 14, vy: -60, text: fmt(b.acc) + (b.weak ? '!' : ''), life: 0.8, kind: i === 0 ? 'ship' : 'drone', weak: b.weak });
         b.acc = 0;
         b.accT = 0;
       }
@@ -944,7 +946,7 @@ export class Renderer {
       f.life -= dt;
       const age = (f.kind === 'cash' || f.kind === 'boss' ? 1.3 : 0.8) - f.life;
       const pop = age < 0.12 ? 0.6 + (age / 0.12) * 0.6 : Math.max(1, 1.2 - (age - 0.12) * 2);
-      const size = { dmg: 20, tap: 26, cash: 28, boss: 40, weak: 25, crystal: 28 }[f.kind] * pop;
+      const size = ({ ship: 21, tap: 26, drone: 18, cash: 28, boss: 40, crystal: 28 }[f.kind] + (f.weak ? 4 : 0)) * pop;
       c.globalAlpha = Math.max(0, Math.min(1, f.life * 3));
       c.font = `${size}px 'Lilita One', 'Arial Rounded MT Bold', sans-serif`;
       let x = f.x;
@@ -957,7 +959,7 @@ export class Renderer {
       c.strokeStyle = INK;
       c.lineWidth = Math.max(4, size * 0.22);
       c.strokeText(f.text, x, f.y);
-      c.fillStyle = { dmg: '#ffffff', tap: '#ffd23c', cash: '#8dff8a', boss: '#ffd23c', weak: '#ff9a4a', crystal: '#7fe3ff' }[f.kind];
+      c.fillStyle = { ship: '#ffd23c', tap: '#ffd23c', drone: '#ffffff', cash: '#8dff8a', boss: '#ffd23c', crystal: '#7fe3ff' }[f.kind];
       c.fillText(f.text, x, f.y);
     }
     c.globalAlpha = 1;
