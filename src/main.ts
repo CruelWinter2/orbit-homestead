@@ -439,9 +439,18 @@ const colony = initColony({
   game,
   speak: (t) => announcer.say(t),
   toast,
-  sound: { claim: sfx.sfxCollect, no: sfx.sfxDenied },
+  sound: { claim: sfx.sfxCollect, no: sfx.sfxDenied, open: sfx.sfxCollect },
   save,
   log: (k, data) => log.event(k, data),
+  onEnter: () => {
+    $('app').classList.add('in-colony');
+    sfx.setBeltMuted(true);
+  },
+  onLeave: () => {
+    $('app').classList.remove('in-colony');
+    sfx.setBeltMuted(false);
+    log.event('leave-colony');
+  },
 });
 $('open-colony').addEventListener('click', () => {
   sfx.unlockAudio();
@@ -451,8 +460,7 @@ $('open-colony').addEventListener('click', () => {
     toast(`Reach sector ${COLONY.unlockSector} to open the colony`);
     return;
   }
-  log.event('open-colony');
-  colony.open();
+  colony.enter();
 });
 
 $('open-skins').addEventListener('click', () => {
@@ -560,7 +568,9 @@ function frame(now: number) {
   last = now;
   // Developer speed-up runs the game in small steps so nothing is skipped.
   for (let left = dt * speed; left > 0; left -= 0.05) game.update(Math.min(0.05, left));
-  renderer.draw(dt);
+  // Only one scene is drawn: the colony while you're home, the asteroid field otherwise.
+  if (colony.isActive()) colony.draw(dt);
+  else renderer.draw(dt);
   if (game.asteroid && game.arriveLeft <= 0) {
     log.count('miningSec', dt);
     if (game.weakAligned) log.count('alignedSec', dt);
@@ -572,6 +582,7 @@ function frame(now: number) {
     hudTimer = 0;
     refreshHud();
     refreshUpgrades();
+    if (colony.isActive()) colony.refresh();
     if (overlayOn) {
       fpsCount = Math.round(frames / Math.max(0.001, (now - fpsFrom) / 1000));
       frames = 0;

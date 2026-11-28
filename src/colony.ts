@@ -1,59 +1,66 @@
-// The Colony screen. For now it holds Ondra, the quartermaster, who hands out an Eon Crystal
-// ration on a real-time timer; the rest of the colony is built around her later.
+// The Colony: its own screen, away from the action. Switching to it hides the asteroid field
+// entirely (the fleet keeps mining in the background); "Back to the Belt" returns.
 import { COLONY } from './balance';
-import { makePilotPortrait } from './art';
+import { ColonyScene } from './colonyScene';
+import { fmt, say } from './format';
 import type { Game } from './game';
 
 export interface ColonyDeps {
   game: Game;
   speak: (text: string) => void;
   toast: (text: string) => void;
-  sound: { claim: () => void; no: () => void };
+  sound: { claim: () => void; no: () => void; open: () => void };
   save: () => void;
   log: (k: string, data?: Record<string, unknown>) => void;
+  onEnter: () => void;
+  onLeave: () => void;
 }
 
 function wait(ms: number) {
   const m = Math.ceil(ms / 60000);
   const h = Math.floor(m / 60);
   const mm = m % 60;
-  return { short: h ? `${h}h ${String(mm).padStart(2, '0')}m` : `${mm}m`, spoken: h ? `${h} hour${h === 1 ? '' : 's'} and ${mm} minute${mm === 1 ? '' : 's'}` : `${mm} minute${mm === 1 ? '' : 's'}` };
+  return {
+    short: h ? `${h}h ${String(mm).padStart(2, '0')}m` : `${mm}m`,
+    spoken: h ? `${h} hour${h === 1 ? '' : 's'} and ${mm} minute${mm === 1 ? '' : 's'}` : `${mm} minute${mm === 1 ? '' : 's'}`,
+  };
 }
 
 export function initColony(d: ColonyDeps) {
-  const dlg = document.getElementById('colony') as HTMLDialogElement;
-  const body = dlg.querySelector('.sheet-body') as HTMLElement;
-  const portrait = makePilotPortrait('ondra', 104, Math.min(window.devicePixelRatio || 1, 2));
-  portrait.setAttribute('aria-hidden', 'true');
-  let timer = 0;
+  const screen = document.getElementById('colony-screen') as HTMLElement;
+  const canvas = screen.querySelector('canvas') as HTMLCanvasElement;
+  const bubble = document.getElementById('ondra-bubble') as HTMLElement;
+  const feed = document.getElementById('colony-feed') as HTMLElement;
+  const ondraBtn = document.getElementById('colony-ondra') as HTMLButtonElement;
+  const scene = new ColonyScene(canvas, () => {
+    const top = (screen.querySelector('.colony-hud') as HTMLElement).getBoundingClientRect();
+    const bottom = (screen.querySelector('.colony-bottom') as HTMLElement).getBoundingClientRect();
+    const s = screen.getBoundingClientRect();
+    return { top: top.bottom - s.top, bottom: bottom.top - s.top };
+  });
+  let active = false;
+  const feedLines: string[] = [];
 
-  function render() {
+  scene.onFeed = (line) => {
+    feedLines.unshift(line);
+    feedLines.length = Math.min(feedLines.length, 6);
+    feed.replaceChildren(...feedLines.map((l) => Object.assign(document.createElement('li'), { textContent: l })));
+  };
+
+  function ondraLine(ready: boolean) {
+    return ready
+      ? `"Supply run just docked. Here, your share: ${COLONY.rationCrystals} Eon Crystals. Spend them well, pilot."`
+      : '"Ration’s handed out for now. Come back when the next supply run docks."';
+  }
+
+  function renderBubble() {
     const g = d.game;
-    body.replaceChildren();
-    const intro = document.createElement('p');
-    intro.className = 'hint';
-    intro.textContent = 'Your home station. Its people are still moving in; more of the colony opens soon.';
-    body.append(intro);
-
-    const card = document.createElement('section');
-    card.className = 'npc';
-    const face = document.createElement('div');
-    face.className = 'npc-face';
-    const pc = document.createElement('canvas');
-    pc.width = portrait.width;
-    pc.height = portrait.height;
-    pc.getContext('2d')!.drawImage(portrait, 0, 0);
-    pc.setAttribute('aria-hidden', 'true');
-    face.append(pc);
-    const text = document.createElement('div');
-    text.className = 'npc-text';
-    const name = document.createElement('h3');
-    name.textContent = 'Ondra, quartermaster';
-    const line = document.createElement('p');
     const left = g.rationReadyIn();
-    line.textContent = left > 0
-      ? '"Ration’s handed out for now. Come back when the next supply run docks."'
-      : `"Supply run just docked. Here, your share: ${COLONY.rationCrystals} Eon Crystals. Spend them well, pilot."`;
+    bubble.replaceChildren();
+    const h = document.createElement('h3');
+    h.textContent = 'Ondra, quartermaster';
+    const p = document.createElement('p');
+    p.textContent = ondraLine(left === 0);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'mini' + (left > 0 ? '' : ' buy');
@@ -64,7 +71,7 @@ export function initColony(d: ColonyDeps) {
       btn.setAttribute('aria-label', `Ondra's next crystal ration is ready in ${w.spoken}.`);
     } else {
       btn.innerHTML = `<svg aria-hidden="true"><use href="#i-crystal"/></svg>Claim ${COLONY.rationCrystals}`;
-      btn.setAttribute('aria-label', `Claim ${COLONY.rationCrystals} Eon Crystals from Ondra. She has more every ${COLONY.rationHours} hours.`);
+      btn.setAttribute('aria-label', `Claim ${COLONY.rationCrystals} Eon Crystals. She has more every ${COLONY.rationHours} hours.`);
     }
     btn.onclick = () => {
       if (!g.claimRation()) {
@@ -77,28 +84,85 @@ export function initColony(d: ColonyDeps) {
       d.save();
       d.speak(`Claimed ${COLONY.rationCrystals} Eon Crystals. The next ration is in ${COLONY.rationHours} hours.`);
       d.toast(`+${COLONY.rationCrystals} Eon Crystals!`);
-      render();
-      (body.querySelector('.npc button') as HTMLElement)?.focus();
+      scene.onFeed(`Ondra handed you ${COLONY.rationCrystals} Eon Crystals.`);
+      renderBubble();
+      (bubble.querySelector('button.mini') as HTMLElement)?.focus();
+    };
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'bubble-close';
+    close.textContent = '×';
+    close.setAttribute('aria-label', 'Close');
+    close.onclick = () => {
+      bubble.hidden = true;
+      ondraBtn.focus();
     };
     const note = document.createElement('small');
     note.textContent = `A new ration every ${COLONY.rationHours} hours.`;
-    text.append(name, line, btn, note);
-    card.append(face, text);
-    body.append(card);
+    bubble.append(close, h, p, btn, note);
   }
 
-  dlg.querySelector('.sheet-close')!.addEventListener('click', () => dlg.close());
-  dlg.addEventListener('close', () => clearInterval(timer));
+  function openOndra() {
+    renderBubble();
+    bubble.hidden = false;
+    const x = Math.max(12, Math.min(screen.clientWidth - bubble.offsetWidth - 12, scene.ondra.x - bubble.offsetWidth / 2));
+    bubble.style.left = `${x}px`;
+    bubble.style.top = `${Math.max(70, scene.ondra.y - 90 - bubble.offsetHeight)}px`;
+    (bubble.querySelector('button.mini') as HTMLElement)?.focus();
+  }
+
+  canvas.addEventListener('pointerdown', (ev) => {
+    const r = canvas.getBoundingClientRect();
+    if (scene.hit(ev.clientX - r.left, ev.clientY - r.top) === 'ondra') openOndra();
+    else bubble.hidden = true;
+  });
+  ondraBtn.addEventListener('click', openOndra);
+  document.getElementById('colony-back')!.addEventListener('click', () => leave());
+
+  function refresh() {
+    const g = d.game;
+    const ready = g.rationReadyIn() === 0;
+    scene.rationReady = ready;
+    scene.setResidents(g.s.owned.pilot);
+    (document.getElementById('colony-credits') as HTMLElement).textContent = fmt(g.s.credits);
+    (document.getElementById('colony-crystals') as HTMLElement).textContent = fmt(g.s.crystals);
+    (document.getElementById('colony-income') as HTMLElement).textContent = `+${fmt(g.incomePerSecond())}/s`;
+    ondraBtn.textContent = ready ? 'Ondra, quartermaster: a crystal ration is ready' : `Ondra, quartermaster: next ration in ${wait(g.rationReadyIn()).spoken}`;
+    if (!bubble.hidden) {
+      const btn = bubble.querySelector('button.mini') as HTMLElement | null;
+      const showsReady = btn?.classList.contains('buy');
+      if (showsReady !== ready) renderBubble();
+    }
+  }
+
+  function enter() {
+    active = true;
+    screen.hidden = false;
+    bubble.hidden = true;
+    d.onEnter();
+    scene.resize();
+    refresh();
+    d.sound.open();
+    d.log('open-colony');
+    d.speak(`You're home at the colony. Your fleet keeps mining while you're here.${d.game.rationReadyIn() === 0 ? ' Ondra has a crystal ration for you.' : ''}`);
+    (screen.querySelector('h2') as HTMLElement).focus();
+  }
+
+  function leave() {
+    if (!active) return;
+    active = false;
+    screen.hidden = true;
+    bubble.hidden = true;
+    d.onLeave();
+    d.speak('Back to the Belt.');
+  }
 
   return {
-    open() {
-      render();
-      dlg.showModal();
-      clearInterval(timer);
-      // Refresh the countdown once a minute while the screen is open.
-      timer = window.setInterval(() => {
-        if (dlg.open) render();
-      }, 60000);
-    },
+    enter,
+    leave,
+    isActive: () => active,
+    draw: (dt: number) => scene.draw(dt),
+    refresh,
+    sayIncome: () => say(d.game.incomePerSecond()),
   };
 }

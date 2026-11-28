@@ -4,6 +4,12 @@ let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let noise: AudioBuffer | null = null;
 let enabled = true;
+// While the player is in the colony, mining sounds are muted so it stays calm.
+let beltMuted = false;
+
+export function setBeltMuted(m: boolean) {
+  beltMuted = m;
+}
 let lastShot = 0;
 
 export function setSound(on: boolean) {
@@ -68,6 +74,7 @@ function burst(filter: BiquadFilterType, freq: number, q: number, peak: number, 
 }
 
 export function sfxShot(tap: boolean, drone = false, weak = false) {
+  if (beltMuted) return;
   const now = performance.now();
   // At high fire rates the auto shots are thinned so they don't drone.
   if (!tap && now - lastShot < 90) return;
@@ -81,6 +88,7 @@ export function sfxShot(tap: boolean, drone = false, weak = false) {
 
 let lastBeam = 0;
 export function sfxBeam() {
+  if (beltMuted) return;
   const now = performance.now();
   if (now - lastBeam < 110) return;
   lastBeam = now;
@@ -90,6 +98,7 @@ export function sfxBeam() {
 
 // Rarer asteroids announce themselves with a rising chime.
 export function sfxTier(tier: number) {
+  if (beltMuted) return;
   const runs = [[], [784, 988], [784, 988, 1175], [523, 659, 784, 1047, 1319, 1568]][tier] ?? [];
   runs.forEach((f, i) => tone('triangle', f, f, 0.1, 0.35, i * 0.09));
 }
@@ -106,6 +115,7 @@ export function sfxMerge() {
 
 // Each asteroid type breaks with its own sound so it can be told apart by ear.
 export function sfxBreak(type: number, boss: boolean) {
+  if (beltMuted) return;
   const big = boss ? 1.8 : 1;
   switch (type % 6) {
     case 0: // rocky: low crumble
@@ -137,14 +147,17 @@ export function sfxBreak(type: number, boss: boolean) {
 }
 
 export function sfxBossStart() {
+  if (beltMuted) return;
   [0, 0.25].forEach((d) => tone('sawtooth', 440, 330, 0.12, 0.22, d));
 }
 
 export function sfxBossWarn() {
+  if (beltMuted) return;
   [0, 0.15, 0.3].forEach((d) => tone('square', 880, 880, 0.06, 0.08, d));
 }
 
 export function sfxBossFail() {
+  if (beltMuted) return;
   [392, 330, 262].forEach((f, i) => tone('triangle', f, f * 0.97, 0.12, 0.3, i * 0.15));
 }
 

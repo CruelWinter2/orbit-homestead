@@ -133,6 +133,30 @@
       <div id="upgrade-list" class="cards"></div>
     </section>
 
+    <!-- The Colony: its own screen. Shown instead of the asteroid field. -->
+    <section id="colony-screen" class="colony-screen" aria-labelledby="colony-heading" hidden>
+      <canvas aria-hidden="true"></canvas>
+      <header class="colony-hud">
+        <h2 id="colony-heading" tabindex="-1" class="colony-title">Colony</h2>
+        <div class="wallet">
+          <p class="pill"><svg aria-hidden="true"><use href="#i-coin"/></svg><span id="colony-credits" class="num">0</span><span class="sr-only"> credits</span></p>
+          <p class="pill"><svg aria-hidden="true"><use href="#i-crystal"/></svg><span id="colony-crystals" class="num">0</span><span class="sr-only"> Eon Crystals</span></p>
+          <p class="income"><span class="sr-only">Your fleet is mining: </span><span id="colony-income">+0/s</span></p>
+        </div>
+      </header>
+      <nav class="sr-only" aria-label="Around the colony">
+        <button type="button" id="colony-ondra">Ondra, quartermaster</button>
+        <p>Greenhouse: coming soon.</p>
+      </nav>
+      <section class="sr-only" aria-label="What's happening">
+        <ul id="colony-feed"></ul>
+      </section>
+      <div id="ondra-bubble" class="ondra-bubble" role="dialog" aria-label="Ondra" hidden></div>
+      <div class="colony-bottom">
+        <button id="colony-back" type="button" class="primary back-belt">Back to the Belt</button>
+      </div>
+    </section>
+
     <div id="health" class="sr-only" role="progressbar" aria-label="Asteroid health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div>
     <div id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   </main>
@@ -161,11 +185,6 @@
 
   <dialog id="dev" class="sheet" aria-labelledby="dev-title">
     <div class="sheet-head"><h2 id="dev-title">Developer</h2><button type="button" class="sheet-close">Close</button></div>
-    <div class="sheet-body"></div>
-  </dialog>
-
-  <dialog id="colony" class="sheet" aria-labelledby="colony-title">
-    <div class="sheet-head"><h2 id="colony-title">Colony</h2><button type="button" class="sheet-close">Close</button></div>
     <div class="sheet-body"></div>
   </dialog>
 

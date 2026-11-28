@@ -388,9 +388,33 @@ dialog.sheet[open] { display: flex; }
   content: ""; position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%;
   background: #5ae0ff; border: 3px solid var(--ink); box-shadow: 0 0 8px #5ae0ff;
 }
-.npc { display: flex; gap: 12px; align-items: center; padding: 12px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); }
-.npc-face canvas { width: 92px; height: 92px; display: block; }
-.npc-text { display: grid; gap: 6px; min-width: 0; justify-items: start; }
-.npc-text h3 { margin: 0; }
-.npc-text p { margin: 0; text-align: left; font-size: 0.95rem; color: #3b3160; font-style: italic; }
-.npc-text small { color: #5b4f7a; }
+
+/* The colony replaces the whole belt view. */
+#app.in-colony > :not(.colony-screen):not(#announcer):not(.toast) { visibility: hidden; }
+.colony-screen { position: absolute; inset: 0; z-index: 5; background: #1b1450; animation: colony-in 0.5s ease-out; }
+@keyframes colony-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+.colony-screen > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.colony-hud {
+  position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start;
+  padding: calc(env(safe-area-inset-top) + 10px) 12px 0; pointer-events: none;
+}
+.colony-title {
+  margin: 4px 0 0; font-family: var(--display); font-weight: 400; font-size: 1.9rem; color: #fff;
+  -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill;
+}
+.colony-title:focus { outline: none; }
+.colony-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 16px calc(env(safe-area-inset-bottom) + 16px); }
+.back-belt { font-size: 1.25rem; }
+.ondra-bubble {
+  position: absolute; z-index: 6; width: min(300px, calc(100% - 24px)); padding: 12px 14px; display: grid; gap: 6px; justify-items: start;
+  background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink);
+  animation: pop 0.25s ease-out;
+}
+.ondra-bubble h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.15rem; }
+.ondra-bubble p { margin: 0; font-style: italic; color: #3b3160; }
+.ondra-bubble small { color: #5b4f7a; }
+.bubble-close { position: absolute; top: 4px; right: 8px; border: 0; background: none; font-size: 1.5rem; color: var(--ink); min-width: 32px; min-height: 32px; }
+@media (prefers-reduced-motion: reduce) { .colony-screen, .ondra-bubble { animation: none; } }
+
+/* Elements with their own display still honour the hidden attribute. */
+[hidden] { display: none !important; }
