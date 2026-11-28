@@ -9,7 +9,8 @@ import {
 interface Twinkle { x: number; y: number; s: number; p: number }
 interface Bolt { x: number; y: number; ox: number; oy: number; tx: number; ty: number; t: number; dur: number; tap: boolean; damage: number; weak: boolean; drone: boolean }
 interface FlyingCrystal { x: number; y: number; vx: number; vy: number; t: number; fly: number; sx: number; sy: number; spin: number }
-interface Beam { until: number; acc: number; accT: number; weak: boolean; burstUntil: number }
+// `fat` is the beam's current thickness, easing towards 1.8 while held and back to 1 after.
+interface Beam { until: number; acc: number; accT: number; weak: boolean; burstUntil: number; fat: number }
 interface Wing { x: number; y: number; aim: number; recoil: number }
 interface Star { x: number; y: number; size: number; speed: number; alpha: number }
 interface Cloud { img: HTMLCanvasElement; x: number; y: number; size: number; speed: number }
@@ -73,7 +74,7 @@ export class Renderer {
   private droneSprites: (DroneSprite | null)[] = [null, null];
   private droneKeys = ['', ''];
   private wings: Wing[] = [{ x: -1, y: -1, aim: 0, recoil: 0 }, { x: -1, y: -1, aim: 0, recoil: 0 }];
-  private beams: Beam[] = [0, 1, 2].map(() => ({ until: 0, acc: 0, accT: 0, weak: false, burstUntil: 0 }));
+  private beams: Beam[] = [0, 1, 2].map(() => ({ until: 0, acc: 0, accT: 0, weak: false, burstUntil: 0, fat: 1 }));
   private weakPulse = 0;
   // Developer panel switch: draws the weak spot's hit area and where the ship's shots land.
   debug = { hitArea: false };
@@ -302,6 +303,16 @@ export class Renderer {
     }
     if (shooter === 0) this.recoil = 1;
     else this.wings[shooter - 1].recoil = 1;
+  }
+
+  // Letting go of the Eon Laser: the beam stays visible through the short firing pause and
+  // shrinks smoothly back to its passive thickness instead of blinking out.
+  laserReleased() {
+    for (const b of this.beams) {
+      if (b.until < this.time) continue;
+      b.burstUntil = this.time;
+      b.until = Math.max(b.until, this.time + 0.35);
+    }
   }
 
   // Eon Laser ticks: keep the beam drawn and roll the damage up into one number every quarter second.
@@ -919,6 +930,7 @@ export class Renderer {
       if (b.until < this.time || !this.game.asteroid) {
         b.acc = 0;
         b.accT = 0;
+        b.fat = 1;
         continue;
       }
       const m = this.muzzle(i);
@@ -932,7 +944,9 @@ export class Renderer {
       c.lineCap = 'round';
       c.shadowColor = col;
       c.shadowBlur = 20;
-      const fat = b.burstUntil > this.time ? 1.8 : 1;
+      const target = b.burstUntil > this.time ? 1.8 : 1;
+      b.fat += (target - b.fat) * Math.min(1, dt * (this.reduceMotion ? 30 : target > b.fat ? 10 : 7));
+      const fat = b.fat;
       for (const [w, stroke] of [[(16 + wob) * fat, INK], [(11 + wob) * fat, col], [4 * fat, '#ffffff']] as [number, string][]) {
         c.strokeStyle = stroke;
         c.lineWidth = w;

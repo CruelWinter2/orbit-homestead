@@ -353,6 +353,7 @@ const canvas = $('space');
 // Holding drives every Eon Laser in the fleet and its sound; letting go stops both.
 function setHold(on: boolean) {
   if (on && !game.laserHeld) sfx.laserPressed();
+  if (!on && game.laserHeld) renderer.laserReleased();
   game.setLaserHold(on);
 }
 
