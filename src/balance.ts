@@ -113,22 +113,30 @@ export interface TierDef {
   id: Rarity;
   name: string;
   chance: number; // percent, rolled for ordinary asteroids only
+  // First sector this tier can appear in; before it, its share goes to Common.
+  fromSector: number;
   hpMult: number;
   rewardMult: number;
   crystals: number;
 }
 
 export const TIERS: TierDef[] = [
-  { id: 'common', name: 'Common', chance: 88.5, hpMult: 1, rewardMult: 1, crystals: 0 },
-  { id: 'rare', name: 'Rare', chance: 8, hpMult: 1.5, rewardMult: 3, crystals: 0 },
-  { id: 'epic', name: 'Epic', chance: 2.5, hpMult: 2, rewardMult: 10, crystals: 0 },
-  { id: 'legendary', name: 'Legendary', chance: 1, hpMult: 3, rewardMult: 50, crystals: 5 },
+  { id: 'common', name: 'Common', fromSector: 1, chance: 88.5, hpMult: 1, rewardMult: 1, crystals: 0 },
+  { id: 'rare', name: 'Rare', fromSector: 3, chance: 8, hpMult: 1.5, rewardMult: 3, crystals: 0 },
+  { id: 'epic', name: 'Epic', fromSector: 10, chance: 2.5, hpMult: 2, rewardMult: 10, crystals: 0 },
+  { id: 'legendary', name: 'Legendary', fromSector: 25, chance: 1, hpMult: 3, rewardMult: 50, crystals: 5 },
 ];
 
-export function rollTier(roll = Math.random() * 100): number {
+// A tier's chance in a given sector (0 before it unlocks; Common takes up the rest).
+export function tierChance(i: number, sector: number): number {
+  if (i === 0) return 100 - TIERS.slice(1).reduce((sum, _t, k) => sum + tierChance(k + 1, sector), 0);
+  return sector >= TIERS[i].fromSector ? TIERS[i].chance : 0;
+}
+
+export function rollTier(sector: number, roll = Math.random() * 100): number {
   let acc = 0;
   for (let i = TIERS.length - 1; i > 0; i--) {
-    acc += TIERS[i].chance;
+    acc += tierChance(i, sector);
     if (roll < acc) return i;
   }
   return 0;

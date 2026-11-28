@@ -1,6 +1,6 @@
 import {
   BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
-  PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier,
+  PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT,
 } from './balance';
 
@@ -233,8 +233,9 @@ export class Game {
     const reward = asteroidReward(this.s.sector, false) * this.creditMult();
     let time = 0;
     let pay = 0;
-    for (const t of TIERS) {
-      const p = t.chance / 100;
+    for (let i = 0; i < TIERS.length; i++) {
+      const t = TIERS[i];
+      const p = tierChance(i, this.s.sector) / 100;
       time += p * ((hp * t.hpMult) / dps + BALANCE.respawnSeconds + BALANCE.arriveSeconds);
       pay += p * reward * t.rewardMult;
     }
@@ -346,7 +347,7 @@ export class Game {
   }
 
   private spawn(boss: boolean) {
-    let tier = boss ? 0 : rollTier();
+    let tier = boss ? 0 : rollTier(this.s.sector);
     if (!boss && this.dev.nextTier !== null) {
       tier = this.dev.nextTier;
       this.dev.nextTier = null;

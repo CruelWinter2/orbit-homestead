@@ -125,12 +125,12 @@ Every skin and pilot is reachable with free Eon Crystals from side modes and dai
 ### Asteroid tiers
 Most asteroids are ordinary, but now and then a richer one drifts in, so mining never feels like the same rock forever. Rarer tiers are tougher and pay far more, and each has its own look and arrival sound. Screen readers announce them ("An epic asteroid is drifting in!").
 
-| Tier | Chance | Health | Credits | Look |
-|---|---|---|---|---|
-| Common | 88.5% | normal | normal | plain |
-| Rare | 8% | x1.5 | x3 | blue veins and gems, blue glow |
-| Epic | 2.5% | x2 | x10 | purple veins and gems, purple glow |
-| Legendary | 1% (1 in 100) | x3 | x50, plus 5 Eon Crystals that burst out and fly into the counter | gold veins, nuggets and sheen, embedded glowing Eon Crystals, pulsing gold aura, trailing sparkles |
+| Tier | Chance | From sector | Health | Credits | Look |
+|---|---|---|---|---|---|
+| Common | 88.5% (the rest, before rarer tiers unlock) | 1 | normal | normal | plain |
+| Rare | 8% | 3 | x1.5 | x3 | blue veins and gems, blue glow |
+| Epic | 2.5% | 10 | x2 | x10 | purple veins and gems, purple glow |
+| Legendary | 1% (1 in 100) | 25 | x3 | x50, plus 5 Eon Crystals that burst out and fly into the counter | gold veins, nuggets and sheen, embedded glowing Eon Crystals, pulsing gold aura, trailing sparkles |
 
 Tiers only replace ordinary asteroids, never the giant one, and they count toward the sector's 10 like any other.
 
