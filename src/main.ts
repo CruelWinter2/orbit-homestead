@@ -1,4 +1,4 @@
-import { ASTEROID_TYPES, BALANCE, COLONY, TIERS, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
+import { ASTEROID_TYPES, BALANCE, COLONY, RARITY, TIERS, UPGRADES, UpgradeId, WEAK_SPOT, weaponName, weaponRarity } from './balance';
 import { fmt, say, sayDuration } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
@@ -307,7 +307,7 @@ game.on((e: GameEvent) => {
     case 'weapon':
       if (e.source === 'drop') {
         sfx.sfxCrate();
-        toast(`Found ${weaponName(e.tier)}!`);
+        toast(['Found ', { text: weaponName(e.tier), color: RARITY[weaponRarity(e.tier)].color }, '!']);
         announcer.say(`The asteroid dropped a ${weaponName(e.tier)}.`);
       }
       menus.refresh();
@@ -429,11 +429,22 @@ document.querySelectorAll<HTMLButtonElement>('.side-btn[data-soon]').forEach((b)
   });
 });
 
-function toast(text: string) {
+// A short message over the scene. Parts given as { text, color } are drawn in that colour
+// (for example a weapon's name in its rarity colour).
+export type ToastPart = string | { text: string; color: string };
+function toast(text: ToastPart | ToastPart[]) {
   const t = document.createElement('div');
   t.className = 'toast';
   t.setAttribute('aria-hidden', 'true');
-  t.textContent = text;
+  for (const part of Array.isArray(text) ? text : [text]) {
+    if (typeof part === 'string') t.append(part);
+    else {
+      const span = document.createElement('span');
+      span.textContent = part.text;
+      span.style.color = part.color;
+      t.append(span);
+    }
+  }
   $('app').appendChild(t);
   setTimeout(() => t.remove(), 1800);
 }

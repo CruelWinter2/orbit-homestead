@@ -12,7 +12,7 @@ import type { Game, SkinKind } from './game';
 export interface MenuDeps {
   game: Game;
   speak: (text: string) => void;
-  toast: (text: string) => void;
+  toast: (text: string | (string | { text: string; color: string })[]) => void;
   sound: { ok: () => void; no: () => void; crate: () => void; merge: () => void };
   save: () => void;
   log: (k: string, data?: Record<string, unknown>) => void;
@@ -155,7 +155,7 @@ export function initMenus(d: MenuDeps) {
       d.sound.crate();
       d.log('crate', { tier: t, price });
       d.speak(`The crate held a ${weaponName(t)}, ${RARITY[weaponRarity(t)].name}.`);
-      d.toast(`${weaponName(t)}!`);
+      d.toast([{ text: weaponName(t), color: RARITY[weaponRarity(t)].color }, '!']);
       d.save();
       render();
     };
