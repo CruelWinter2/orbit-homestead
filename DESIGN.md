@@ -132,27 +132,30 @@ Helping a resident raises their friendship level, unlocking more of their story 
 ## Colony Shield and raids (online, no live connection)
 
 ### Your shield
-- The colony is protected by a forcefield. Players build it up over time with credits, which raises its **Shield Level**.
-- Shield Level buffs the colony only, never the fleet. Each level gives:
-  - +2% greenhouse growth speed;
-  - +2% rewards from resident requests, trades and gifts;
-  - +2% friendship gained when helping residents.
-- Every 10 levels the colony gets one more greenhouse plot or house slot (up to the normal caps).
-- Shield Level is also the shield's strength when someone raids it.
+The colony's forcefield has three upgrade tracks, each bought with credits and levelled separately.
+
+| Track | Each level gives | Every 10 levels |
+|---|---|---|
+| **Greenhouse** | +2% plant growth speed and +2% harvest value | one extra greenhouse plot (up to 12) |
+| **Civilization** | +2% pay from resident requests, trades and gifts, and residents come to you more often (visit gap shrinks from 30 minutes towards a floor of 10) | one extra house slot |
+| **Fortitude** | more shield strength against raids | none |
+
+- Greenhouse and Civilization buff the colony only, never the ships or drones.
+- Fortitude does nothing outside raids. It only decides how hard your forcefield is to break.
 
 ### Raiding
-- An "Outposts" screen lists five other colonies near your shield strength, refreshed a few times a day. Each entry reads: colony name, Shield Level, and what a win pays.
-- A raid is a 60-second attack, played on your own phone against a saved copy of their shield. Your fleet's damage, weapons and skins count. The shield is the colony's buff; the raiders are your fleet. Break the shield before time runs out to win.
+- An "Outposts" screen lists five other colonies at a similar point in the game (by furthest sector), refreshed a few times a day. Each entry reads: colony name, Fortitude level, and what a win pays.
+- A raid is a 60-second attack, played on your own phone against a saved copy of their forcefield, whose strength comes from their Fortitude. Your fleet's damage, weapons and skins count. Break the forcefield before time runs out to win.
 - A win pays credits and a few Eon Crystals.
 
 ### Being raided
-- If your shield is broken, the shield's colony buffs drop by 5% of their value. That loss is capped at 15% a day, and it heals on its own over 24 hours. A cheap repair heals it straight away.
+- If your forcefield is broken, your Greenhouse and Civilization buffs drop by 5% of their value. Fortitude is never reduced. That loss is capped at 15% a day, and it heals on its own over 24 hours. A cheap repair heals it straight away.
 - After being raided, your colony is protected for 8 hours. One player can raid the same colony at most once a day.
-- Your shield never drops a level and you never lose credits, Eon Crystals, weapons or skins.
+- No track ever drops a level and you never lose credits, Eon Crystals, weapons or skins.
 - Next time you open the game you see who raided you, with a "Raid back" button.
 
 ### How it works without a game server
-Nothing happens live and players never connect to each other. Each phone uploads a small snapshot of its colony (name, Shield Level, strength) and fetches a few others. A raid result is a short message: "this colony was broken." The victim's phone picks it up next time it opens. That needs a small online database, nothing more. A managed service runs it with no machine to keep running, for example Cloudflare (free tier) or Google Firebase (free tier). The game checks results for cheating with simple limits (raids per day, damage no higher than the raider's saved stats allow).
+Nothing happens live and players never connect to each other. Each phone uploads a small snapshot of its colony (name, Fortitude, furthest sector) and fetches a few others. A raid result is a short message: "this colony was broken." The victim's phone picks it up next time it opens. That needs a small online database, nothing more. A managed service runs it with no machine to keep running, for example Cloudflare (free tier) or Google Firebase (free tier). The game checks results for cheating with simple limits (raids per day, damage no higher than the raider's saved stats allow).
 
 ## Money
 
