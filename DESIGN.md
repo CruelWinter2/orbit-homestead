@@ -254,7 +254,7 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 
 - Every button, number and screen works with VoiceOver and TalkBack.
 - Spoken updates are short and spaced out so the screen reader isn't flooded.
-- Asteroids break with a real explosion: a crack, a deep boom, a rumble with a reverb tail of about 1.5 seconds (2 for giants) and debris raining down, plus each type's own flavour; haptics on big hits and boss kills.
+- Asteroids break with a real explosion: a crack, a deep boom, a rumble with a light reverb tail of about a second (longer for giants) and debris raining down, plus each type's own flavour; haptics on big hits and boss kills.
 - Colony life is carried by sound too: chatter, footsteps, cantina music, docking ships.
 - A "What's happening" feed narrates the colony ("Grenn is watering the greenhouse. A trader just docked."). New lines are read aloud only if the player turns that on.
 - Visitor prompts are normal dialogs with the resident's name, their message and clear buttons.

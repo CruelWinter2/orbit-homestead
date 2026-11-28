@@ -117,7 +117,7 @@ export function buildBreak(a: BaseAudioContext, dest: AudioNode, t: number, type
   comp.attack.value = 0.003;
   comp.release.value = 0.4;
   const level = a.createGain();
-  level.gain.value = boss ? 1.25 : 1.1;
+  level.gain.value = boss ? 0.8 : 0.68;
   comp.connect(level).connect(dest);
   const out = a.createGain();
   out.gain.value = 0.9;
@@ -125,7 +125,7 @@ export function buildBreak(a: BaseAudioContext, dest: AudioNode, t: number, type
   const verb = a.createConvolver();
   verb.buffer = blastReverb(a);
   const verbGain = a.createGain();
-  verbGain.gain.value = boss ? 0.5 : 0.38;
+  verbGain.gain.value = boss ? 0.28 : 0.2;
   out.connect(verb).connect(verbGain).connect(comp);
   const osc = (kind: OscillatorType, from: number, to: number, peak: number, decay: number, delay = 0, attack = 0.004) => {
     const o = a.createOscillator();
