@@ -71,7 +71,7 @@ One colour scheme ranks everything in the game: **Common** grey-white, **Rare** 
 Everything you can buy or collect carries a rarity, shown as a coloured frame and label:
 - Ship skins: Hauler, Patchwork, Prospector Common; Redline, Ironclad, Comet Rare; Aurora, Nebula Runner Epic; Solar Crown, Void Monarch Legendary.
 - Drone skins: Scrap Drone, Tin Can, Buzzer Common; Scout, Hornet Rare; Starling, Wraith Epic; Seraph, Eon Sentinel Legendary.
-- Pilots: Zib, Pip-9, Mora Common; Quill, Grizz Rare; Lumi, Vex Epic; The Navigator Legendary.
+- Pilots: Zib, Pip-9, Mason Common; Quill, Grizz Rare; Lumi, Vex Epic; The Navigator Legendary.
 - Weapons: Pulse Laser, Ion Beam Common; Plasma Cutter, Railgun Rare; Graviton Lance, Nova Cannon Epic; Quasar Driver, Singularity Projector Legendary.
 
 #### Fire methods
@@ -120,7 +120,7 @@ The pilot sits in the cockpit, visible on screen, and reacts to the game (cheers
 |---|---|---|
 | Zib, the green alien | free | none |
 | Pip-9, a small repair robot | 20,000 credits | +5% |
-| Mora, a grizzled human captain | 400,000 credits | +10% |
+| Mason, a grizzled human captain | 400,000 credits | +10% |
 | Quill, a squid-like navigator | 75 | +15% |
 | Grizz, a space bear in goggles | 250 | +25% |
 | Lumi, a glowing star spirit | 700 | +40% |

@@ -202,7 +202,7 @@ const FACES: Record<string, (g: Ctx) => void> = {
     shine(g, -5, -6.6, 2.2, 0.8, 0, 0.6);
   },
 
-  // Mora: a weathered captain with a peaked cap, badge, bushy grey beard, eyebrows and a scar.
+  // Mason: a weathered captain with a peaked cap, badge, bushy grey beard, eyebrows and a scar.
   mora(g) {
     g.beginPath();
     g.ellipse(0, 0.5, 7.6, 8, 0, 0, Math.PI * 2);

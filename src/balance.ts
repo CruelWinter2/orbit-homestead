@@ -233,7 +233,7 @@ export const DRONE_SKINS: DroneSkinDef[] = [
 export const PILOTS: PilotDef[] = [
   { id: 'zib', name: 'Zib', rarity: 'common', about: 'a cheerful green alien', price: {}, credits: 0 },
   { id: 'pip', name: 'Pip-9', rarity: 'common', about: 'a small repair robot', price: { credits: 20000 }, credits: 5 },
-  { id: 'mora', name: 'Mora', rarity: 'common', about: 'a grizzled human captain', price: { credits: 400000 }, credits: 10 },
+  { id: 'mora', name: 'Mason', rarity: 'common', about: 'a grizzled human captain', price: { credits: 400000 }, credits: 10 },
   { id: 'quill', name: 'Quill', rarity: 'rare', about: 'a squid-like navigator', price: { crystals: 75 }, credits: 15 },
   { id: 'grizz', name: 'Grizz', rarity: 'rare', about: 'a space bear in goggles', price: { crystals: 250 }, credits: 25 },
   { id: 'lumi', name: 'Lumi', rarity: 'epic', about: 'a glowing star spirit', price: { crystals: 700 }, credits: 40 },
