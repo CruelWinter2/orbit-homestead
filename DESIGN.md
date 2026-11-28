@@ -303,3 +303,9 @@ The Settings sheet has four sections.
 - **Visuals:** exact coin and crystal amounts (1,240,512 instead of 1.24M; damage numbers stay compact); screen shake; damage numbers (all, my ship only, off); effects (full, or reduced with fewer chips); reduce motion (also on when the phone asks for it).
 - **Gameplay:** retry giants automatically, auto-merge, auto-equip, and confirm before spending Eon Crystals (a crystal purchase then takes a second tap within 4 seconds).
 - **Accessibility:** vibration and spoken updates.
+
+## Building the apps
+
+The game is wrapped with Capacitor (`capacitor.config.ts`, app id `com.pavelcastro.orbithomestead`). Fonts are bundled, so the app works offline.
+- **Android:** `npx vite build && npx cap sync android`, then in `android/` run `./gradlew assembleDebug` with `JAVA_HOME` set to a Java 21 JDK and `ANDROID_HOME` to the Android SDK. The APK lands in `android/app/build/outputs/apk/debug/`. Updates must be signed with the same key (`~/.android/debug.keystore`) or Android refuses to install them over the old copy.
+- **iOS:** needs a Mac with Xcode (a macOS GitHub Actions runner works), via `npx cap add ios`.

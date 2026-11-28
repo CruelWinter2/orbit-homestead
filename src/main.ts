@@ -1,3 +1,8 @@
+// fonts ship with the game so it works offline
+import '@fontsource/lilita-one/latin.css';
+import '@fontsource/fredoka/latin-500.css';
+import '@fontsource/fredoka/latin-600.css';
+import '@fontsource/fredoka/latin-700.css';
 import { ASTEROID_TYPES, BALANCE, COLONY, RARITY, TIERS, UPGRADES, UpgradeId, WEAK_SPOT, weaponName, weaponRarity } from './balance';
 import { fmt, say, sayDuration, money, setExactMoney } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
