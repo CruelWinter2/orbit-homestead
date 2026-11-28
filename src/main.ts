@@ -1,0 +1,351 @@
+import { ASTEROID_TYPES, BALANCE, UPGRADES, UpgradeId } from './balance';
+import { fmt, say, sayDuration } from './format';
+import { Game, GameEvent, SaveData, Settings, freshSave } from './game';
+import { Renderer } from './render';
+import * as sfx from './audio';
+
+const SAVE_KEY = 'orbit-homestead-save';
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+// ---------- saving
+function load(): SaveData {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const base = freshSave();
+      const data = JSON.parse(raw) as Partial<SaveData>;
+      return {
+        ...base,
+        ...data,
+        levels: { ...base.levels, ...data.levels },
+        settings: { ...base.settings, ...data.settings },
+      };
+    }
+  } catch {
+    // A missing or unreadable save starts a new game.
+  }
+  return freshSave();
+}
+
+function save() {
+  game.s.lastSeen = Date.now();
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(game.s));
+  } catch {
+    // Storage can be unavailable in private browsing; the game still runs.
+  }
+}
+
+// ---------- spoken updates
+// One polite live region, with spacing so screen readers aren't flooded.
+class Announcer {
+  private queue: string[] = [];
+  private busyUntil = 0;
+  constructor(private el: HTMLElement) {
+    setInterval(() => this.pump(), 200);
+  }
+  say(text: string, minor = false) {
+    const level = game.s.settings.speech;
+    if (level === 'off' || (minor && level !== 'all')) return;
+    if (minor && this.queue.length > 1) return;
+    this.queue.push(text);
+    if (this.queue.length > 4) this.queue.shift();
+  }
+  private pump() {
+    if (!this.queue.length || performance.now() < this.busyUntil) return;
+    const text = this.queue.shift()!;
+    this.el.textContent = '';
+    setTimeout(() => (this.el.textContent = text), 60);
+    this.busyUntil = performance.now() + 1400 + text.length * 25;
+  }
+}
+
+function buzz(ms: number | number[]) {
+  if (game.s.settings.haptics && 'vibrate' in navigator) navigator.vibrate(ms);
+}
+
+// ---------- setup
+const game = new Game(load());
+const renderer = new Renderer($('space'), game);
+const announcer = new Announcer($('announcer'));
+sfx.setSound(game.s.settings.sound);
+
+let buyAmount: number = 1;
+
+const effectText: Record<UpgradeId, (lvl: number) => { short: string; spoken: string }> = {
+  power: (lvl) => {
+    const d = BALANCE.shipBaseDamage * Math.pow(game.def('power').effect, lvl);
+    return { short: `${fmt(d)} damage a shot`, spoken: `${say(d)} damage a shot` };
+  },
+  rate: (lvl) => {
+    const r = Math.min(BALANCE.maxRate, BALANCE.shipBaseRate * Math.pow(game.def('rate').effect, lvl));
+    const t = r.toFixed(2).replace(/\.?0+$/, '');
+    const unit = t === '1' ? 'shot' : 'shots';
+    return { short: `${t} ${unit} a second`, spoken: `${t} ${unit} a second` };
+  },
+  cargo: (lvl) => {
+    const m = Math.pow(game.def('cargo').effect, lvl);
+    const pct = Math.round((m - 1) * 100);
+    return { short: `+${fmt(pct)}% credits`, spoken: `plus ${say(pct)} percent credits` };
+  },
+};
+
+// ---------- upgrade buttons
+const upgradeButtons = new Map<UpgradeId, HTMLButtonElement>();
+for (const def of UPGRADES) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'upgrade';
+  b.innerHTML = `<span><span class="name"></span><span class="lvl"></span></span><span class="cost"></span><span class="effect"></span>`;
+  b.addEventListener('click', () => {
+    sfx.unlockAudio();
+    if (game.buy(def.id, buyAmount === 0 ? Infinity : buyAmount)) {
+      sfx.sfxUpgrade();
+      buzz(15);
+    } else {
+      sfx.sfxDenied();
+      const q = game.quote(def.id, buyAmount === 0 ? Infinity : buyAmount);
+      if (q.count === 0) announcer.say(`${def.name} is maxed.`);
+      else announcer.say(`Not enough credits. You need ${say(q.total - game.s.credits)} more.`);
+    }
+    refreshUpgrades(true);
+  });
+  $('upgrade-list').appendChild(b);
+  upgradeButtons.set(def.id, b);
+}
+
+const lastLabel = new Map<UpgradeId, string>();
+function refreshUpgrades(force = false) {
+  for (const def of UPGRADES) {
+    const b = upgradeButtons.get(def.id)!;
+    const lvl = game.s.levels[def.id];
+    const q = game.quote(def.id, buyAmount === 0 ? Infinity : buyAmount);
+    const maxed = q.count === 0;
+    const afford = !maxed && q.total <= game.s.credits;
+    const now = effectText[def.id](lvl);
+    const next = maxed ? null : effectText[def.id](lvl + q.count);
+    const costLine = maxed ? 'Maxed' : fmt(q.total);
+    const label = maxed
+      ? `${def.name}, level ${lvl}, ${now.spoken}. Maxed.`
+      : `${def.name}, level ${lvl}, ${now.spoken}. Buy ${q.count} level${q.count === 1 ? '' : 's'} for ${say(q.total)} credits, goes to ${next!.spoken}.${afford ? '' : ' Not enough credits.'}`;
+    if (!force && lastLabel.get(def.id) === label + afford) continue;
+    lastLabel.set(def.id, label + afford);
+    b.querySelector('.name')!.textContent = def.name;
+    b.querySelector('.lvl')!.textContent = `Lv ${lvl}`;
+    b.querySelector('.effect')!.textContent = maxed ? now.short : `${now.short} → ${next!.short}`;
+    b.querySelector('.cost')!.innerHTML = maxed ? costLine : `${costLine}<small>x${q.count}</small>`;
+    b.setAttribute('aria-label', label);
+    b.setAttribute('aria-disabled', String(!afford));
+    b.classList.toggle('maxed', maxed);
+  }
+}
+
+document.querySelectorAll<HTMLButtonElement>('.buy-amount button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.buy-amount button').forEach((o) => o.setAttribute('aria-checked', 'false'));
+    btn.setAttribute('aria-checked', 'true');
+    buyAmount = btn.dataset.amount === 'max' ? 0 : Number(btn.dataset.amount);
+    refreshUpgrades(true);
+  });
+});
+
+// ---------- HUD
+const credEl = $('credits');
+const incomeEl = $('income');
+const sectorEl = $('sector');
+const healthEl = $('health');
+const healthFill = $('health-fill');
+const bossTimer = $('boss-timer');
+const challengeBtn = $<HTMLButtonElement>('challenge');
+
+function setText(el: HTMLElement, text: string) {
+  if (el.textContent !== text) el.textContent = text;
+}
+
+function refreshHud() {
+  setText(credEl, fmt(game.s.credits));
+  credEl.setAttribute('aria-label', `${say(game.s.credits)}`);
+  setText(incomeEl, `+${fmt(game.incomePerSecond())}`);
+  const type = ASTEROID_TYPES[game.asteroid?.type ?? 0].name;
+  const sectorText = game.inBoss()
+    ? `Sector ${game.s.sector}, giant ${type.toLowerCase()} asteroid`
+    : `Sector ${game.s.sector}, ${type.toLowerCase()} asteroid ${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)} of ${BALANCE.asteroidsPerSector}`;
+  setText(sectorEl, sectorText);
+
+  const a = game.asteroid;
+  const pct = a ? Math.max(0, Math.round((a.hp / a.maxHp) * 100)) : 0;
+  healthFill.style.width = pct + '%';
+  healthEl.setAttribute('aria-valuenow', String(pct));
+  healthEl.classList.toggle('boss', game.inBoss());
+
+  bossTimer.hidden = !game.inBoss();
+  if (game.inBoss()) setText(bossTimer, `${Math.ceil(game.bossLeft)} seconds`);
+  challengeBtn.hidden = !game.canChallenge();
+}
+
+// ---------- events
+game.on((e: GameEvent) => {
+  switch (e.kind) {
+    case 'shot':
+      renderer.shot(e.tap);
+      sfx.sfxShot(e.tap);
+      break;
+    case 'break':
+      renderer.broke(e.reward, e.boss, e.type);
+      sfx.sfxBreak(e.type, e.boss);
+      buzz(e.boss ? [40, 40, 80] : 12);
+      if (!e.boss) announcer.say(`Broken, plus ${say(e.reward)}.`, true);
+      break;
+    case 'spawn':
+      renderer.spawned();
+      break;
+    case 'bossStart':
+      sfx.sfxBossStart();
+      buzz([30, 60, 30]);
+      announcer.say(`Giant asteroid! Break it within ${e.seconds} seconds.`);
+      break;
+    case 'bossWarn':
+      sfx.sfxBossWarn();
+      announcer.say(`${e.seconds} seconds left.`);
+      break;
+    case 'bossFail':
+      sfx.sfxBossFail();
+      announcer.say(
+        game.s.settings.autoBoss
+          ? `The giant asteroid got away. Mining sector ${game.s.sector} again, then trying once more.`
+          : `The giant asteroid got away. Upgrade, then use Challenge when you're ready.`,
+      );
+      break;
+    case 'sector': {
+      const t = ASTEROID_TYPES[e.typeIndex].name.toLowerCase();
+      announcer.say(e.newType ? `Sector ${e.sector} reached. ${t} asteroids ahead.` : `Sector ${e.sector} reached.`);
+      save();
+      break;
+    }
+    case 'upgrade': {
+      const def = game.def(e.id);
+      announcer.say(`${def.name} level ${e.level}. ${effectText[e.id](e.level).spoken}.`);
+      break;
+    }
+  }
+});
+
+// ---------- input
+const canvas = $('space');
+canvas.addEventListener('pointerdown', (ev) => {
+  ev.preventDefault();
+  sfx.unlockAudio();
+  game.tap(performance.now());
+});
+$('fire').addEventListener('click', () => {
+  sfx.unlockAudio();
+  game.tap(performance.now());
+});
+challengeBtn.addEventListener('click', () => {
+  sfx.unlockAudio();
+  game.challengeBoss();
+});
+document.addEventListener('pointerdown', () => sfx.unlockAudio(), { once: true });
+document.addEventListener('keydown', () => sfx.unlockAudio(), { once: true });
+
+// ---------- settings
+const settingsDlg = $<HTMLDialogElement>('settings');
+const setSound = $<HTMLInputElement>('set-sound');
+const setHaptics = $<HTMLInputElement>('set-haptics');
+const setAuto = $<HTMLInputElement>('set-autoboss');
+
+$('open-settings').addEventListener('click', () => {
+  const st = game.s.settings;
+  setSound.checked = st.sound;
+  setHaptics.checked = st.haptics;
+  setAuto.checked = st.autoBoss;
+  settingsDlg.querySelectorAll<HTMLInputElement>('input[name="speech"]').forEach((r) => (r.checked = r.value === st.speech));
+  settingsDlg.showModal();
+});
+setSound.addEventListener('change', () => {
+  game.s.settings.sound = setSound.checked;
+  sfx.setSound(setSound.checked);
+});
+setHaptics.addEventListener('change', () => (game.s.settings.haptics = setHaptics.checked));
+setAuto.addEventListener('change', () => (game.s.settings.autoBoss = setAuto.checked));
+settingsDlg.querySelectorAll<HTMLInputElement>('input[name="speech"]').forEach((r) =>
+  r.addEventListener('change', () => (game.s.settings.speech = r.value as Settings['speech'])),
+);
+$('settings-close').addEventListener('click', () => {
+  settingsDlg.close();
+  save();
+});
+
+// ---------- offline earnings
+const welcome = $<HTMLDialogElement>('welcome');
+let pendingOffline = 0;
+
+function applyAway(seconds: number) {
+  const r = game.offlineEarnings(seconds);
+  if (r.credits <= 0) {
+    // Short breaks are paid quietly.
+    if (seconds > 0 && seconds < BALANCE.offlineMinSeconds) game.addCredits(game.incomePerSecond() * seconds);
+    return;
+  }
+  pendingOffline += r.credits;
+  const capped = seconds > r.seconds ? ` Storage fills after ${BALANCE.offlineMaxHours} hours.` : '';
+  $('welcome-text').textContent = `Your fleet earned ${fmt(pendingOffline)} credits in ${sayDuration(r.seconds)}.${capped}`;
+  $('welcome-text').setAttribute('aria-label', `Your fleet earned ${say(pendingOffline)} credits in ${sayDuration(r.seconds)}.${capped}`);
+  if (!welcome.open) welcome.showModal();
+}
+
+$('welcome-collect').addEventListener('click', () => {
+  sfx.unlockAudio();
+  game.addCredits(pendingOffline);
+  pendingOffline = 0;
+  welcome.close();
+  sfx.sfxCollect();
+  save();
+});
+
+// ---------- loop
+let last = performance.now();
+let hudTimer = 0;
+let saveTimer = 0;
+let running = true;
+
+function frame(now: number) {
+  if (!running) return;
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  game.update(dt);
+  renderer.draw(dt);
+  hudTimer += dt;
+  saveTimer += dt;
+  if (hudTimer > 0.25) {
+    hudTimer = 0;
+    refreshHud();
+    refreshUpgrades();
+  }
+  if (saveTimer > 5) {
+    saveTimer = 0;
+    save();
+  }
+  requestAnimationFrame(frame);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    save();
+    running = false;
+  } else if (!running) {
+    applyAway((Date.now() - game.s.lastSeen) / 1000);
+    running = true;
+    last = performance.now();
+    requestAnimationFrame(frame);
+  }
+});
+window.addEventListener('pagehide', save);
+
+applyAway((Date.now() - game.s.lastSeen) / 1000);
+refreshHud();
+refreshUpgrades(true);
+requestAnimationFrame(frame);
+
+// Exposed for testing in the browser console.
+(window as unknown as { orbit: unknown }).orbit = { game, save };
