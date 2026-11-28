@@ -769,20 +769,21 @@ export function makeTierEmblem(rarity: 'common' | 'rare' | 'epic' | 'legendary',
   const cy = h / 2;
   const s = size;
   const draw = (x: number, y: number, r: number) => star(g, x, y, r, l, m, d, glow);
-  if (rarity === 'common') draw(cx, cy + s * 0.02, s * 0.36);
+  // Spacing between stars follows the Epic badge: a clear gap between neighbouring points.
+  if (rarity === 'common') draw(cx, cy + s * 0.02, s * 0.26);
   else if (rarity === 'rare') {
-    draw(cx - s * 0.3, cy + s * 0.02, s * 0.3);
-    draw(cx + s * 0.3, cy + s * 0.02, s * 0.3);
+    draw(cx - s * 0.305, cy + s * 0.04, s * 0.28);
+    draw(cx + s * 0.305, cy + s * 0.04, s * 0.28);
   } else if (rarity === 'epic') {
     draw(cx - s * 0.46, cy + s * 0.1, s * 0.24);
     draw(cx + s * 0.46, cy + s * 0.1, s * 0.24);
     draw(cx, cy - s * 0.04, s * 0.32);
   } else {
     // like the ship: one above, one at each lower corner, and a big one in the middle
-    draw(cx, cy - s * 0.3, s * 0.17);
-    draw(cx - s * 0.44, cy + s * 0.28, s * 0.17);
-    draw(cx + s * 0.44, cy + s * 0.28, s * 0.17);
-    draw(cx, cy + s * 0.06, s * 0.3);
+    draw(cx, cy - s * 0.31, s * 0.15);
+    draw(cx - s * 0.37, cy + s * 0.29, s * 0.15);
+    draw(cx + s * 0.37, cy + s * 0.29, s * 0.15);
+    draw(cx, cy + s * 0.12, s * 0.26);
   }
   return c;
 }
