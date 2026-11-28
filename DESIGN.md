@@ -133,16 +133,20 @@ Helping a resident raises their friendship level, unlocking more of their story 
 
 ### Your shield
 - The colony is protected by a forcefield. Players build it up over time with credits, which raises its **Shield Level**.
-- Shield Level gives a buff to the whole fleet: +2% credits per level.
+- Shield Level buffs the colony only, never the fleet. Each level gives:
+  - +2% greenhouse growth speed;
+  - +2% rewards from resident requests, trades and gifts;
+  - +2% friendship gained when helping residents.
+- Every 10 levels the colony gets one more greenhouse plot or house slot (up to the normal caps).
 - Shield Level is also the shield's strength when someone raids it.
 
 ### Raiding
 - An "Outposts" screen lists five other colonies near your shield strength, refreshed a few times a day. Each entry reads: colony name, Shield Level, and what a win pays.
-- A raid is a 60-second attack, played on your own phone against a saved copy of their shield. Your fleet's damage, weapons and skins count. Break the shield before time runs out to win.
+- A raid is a 60-second attack, played on your own phone against a saved copy of their shield. Your fleet's damage, weapons and skins count. The shield is the colony's buff; the raiders are your fleet. Break the shield before time runs out to win.
 - A win pays credits and a few Eon Crystals.
 
 ### Being raided
-- If your shield is broken, your shield buff drops by 5% of its value. That loss is capped at 15% a day, and it heals on its own over 24 hours. A cheap repair heals it straight away.
+- If your shield is broken, the shield's colony buffs drop by 5% of their value. That loss is capped at 15% a day, and it heals on its own over 24 hours. A cheap repair heals it straight away.
 - After being raided, your colony is protected for 8 hours. One player can raid the same colony at most once a day.
 - Your shield never drops a level and you never lose credits, Eon Crystals, weapons or skins.
 - Next time you open the game you see who raided you, with a "Raid back" button.
