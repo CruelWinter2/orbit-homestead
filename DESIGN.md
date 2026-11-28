@@ -50,6 +50,13 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 - Switches "Auto-merge" and "Auto-equip best" let players ignore the Hangar entirely.
 - Upgrades multiply every ship; the weapon sets each ship's base damage.
 
+### The Hangar screen
+One screen with three tabs (the separate Skins menu is gone):
+- **Ship:** a big preview of your ship with its damage, fire rate and fire method; its equipped weapon; the ship skins; and the weapon storage.
+- **Drones:** the two drone slots (or their unlock buttons) with each drone's weapon; the drone skins; and the weapon storage, equipping onto the selected drone.
+- **Pilot:** your pilot, then every pilot.
+Every card is tinted and framed in its rarity colour. Weapons each have their own drawing (eight families), their mark shown as five pips, a big damage number and their rank out of 40, with "Equip ▲" when it's an upgrade and a "Merge" button when you have two.
+
 ### Skins and pilots
 Three kinds of cosmetics, each with its own job so they never overlap:
 - **Ship skins** boost combat: damage and fire rate, and the top ones change how the ship fires.

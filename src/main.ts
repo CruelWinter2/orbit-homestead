@@ -480,11 +480,6 @@ $('open-colony').addEventListener('click', () => {
   colony.enter();
 });
 
-$('open-skins').addEventListener('click', () => {
-  sfx.unlockAudio();
-  log.event('open-skins');
-  menus.openSkins();
-});
 
 // ---------- settings
 const settingsDlg = $<HTMLDialogElement>('settings');

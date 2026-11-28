@@ -438,3 +438,74 @@ dialog.sheet[open] { display: flex; }
 
 /* Elements with their own display still honour the hidden attribute. */
 [hidden] { display: none !important; }
+
+/* ---------- Hangar (ship, drones, pilot) */
+.h-sec { display: grid; gap: 10px; }
+.h-sec > h3 { margin: 4px 0 0; font-family: var(--display); font-weight: 400; font-size: 1.35rem; color: var(--ink); }
+.h-sec h4 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.1rem; }
+.h-hero {
+  display: flex; align-items: center; gap: 12px; padding: 12px; border: 3px solid var(--ink); border-radius: 18px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--rar, #fff) 38%, #fff), #fff 70%);
+  box-shadow: 0 4px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent);
+}
+.h-hero canvas { width: 120px; height: 120px; flex: none; }
+.h-hero-text { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.h-hero-text h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.5rem; }
+.h-hero-text p { margin: 0; font-weight: 700; color: #1f5f50; text-align: left; }
+.h-hero-text small { color: #5b4f7a; }
+.h-stats { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; }
+.h-stats dt { color: #5b4f7a; font-weight: 600; }
+.h-stats dd { margin: 0; font-family: var(--display); }
+
+/* weapon in a slot: big, rarity-tinted */
+.wslot {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 3px solid var(--ink); border-radius: 16px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rar, #fff) 45%, #fff), #fff 75%);
+  box-shadow: 0 4px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent);
+}
+.wslot .w-art { width: 90px; height: 56px; flex: none; }
+.w-meta { display: grid; gap: 2px; justify-items: start; flex: 1; min-width: 0; }
+.w-meta b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; }
+.mk { display: inline-flex; align-items: center; gap: 6px; font-family: var(--display); color: var(--rar-deep, #5b4f7a); }
+.pips { display: inline-flex; gap: 3px; }
+.pips i { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--ink); background: #e6e2f2; }
+.pips i.on { background: var(--rar, #ffc93c); box-shadow: 0 0 4px var(--rar, transparent); }
+.w-rank { font-size: 0.8rem; color: #5b4f7a; }
+.w-dmg { display: grid; justify-items: end; text-align: right; }
+.w-dmg b { font-family: var(--display); font-weight: 400; font-size: 1.6rem; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; line-height: 1; }
+.w-dmg small { color: #5b4f7a; font-weight: 700; }
+.w-dmg.small { justify-items: center; }
+.w-dmg.small b { font-size: 1.2rem; -webkit-text-stroke-width: 4px; }
+
+/* storage grid */
+.armory { display: grid; gap: 10px; }
+.wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.wcard {
+  position: relative; display: grid; justify-items: center; gap: 4px; padding: 10px 6px; text-align: center;
+  border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent);
+  background: linear-gradient(color-mix(in srgb, var(--rar, #fff) 40%, #fff), #fff 65%);
+}
+.wcard .w-art { width: 90px; height: 56px; }
+.wcard b { font-family: var(--display); font-weight: 400; font-size: 1rem; }
+.w-count {
+  position: absolute; top: 6px; right: 8px; font-family: var(--display); color: #fff; background: var(--ink);
+  border-radius: 999px; padding: 0 7px; font-size: 0.85rem;
+}
+.w-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.w-btns .mini { padding: 4px 10px; min-height: 36px; font-size: 0.9rem; }
+.crate { background: linear-gradient(90deg, color-mix(in srgb, var(--rar, #7ee8c9) 45%, #a6f5dc), #7ee8c9); }
+
+/* drone slots */
+.dslots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dslot {
+  display: grid; justify-items: center; gap: 4px; padding: 10px 6px; min-height: 140px; border: 3px solid var(--ink);
+  border-radius: 16px; background: #e8f6ff; box-shadow: 0 4px 0 var(--ink); color: var(--ink); font-family: var(--body);
+}
+.dslot canvas { width: 72px; height: 72px; }
+.dslot b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; }
+.dslot.on { background: #ffe9a8; outline: 3px solid #ff9f43; outline-offset: 2px; }
+.dslot.locked { background: #d9d4ec; }
+.dslot-w {
+  font-family: var(--display); font-size: 0.8rem; color: #fff; background: #7d8a99; border: 2px solid var(--ink);
+  border-radius: 999px; padding: 1px 8px; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill;
+}
