@@ -13,7 +13,10 @@ Status: design for the owner to approve. Nothing built yet.
 ## The Belt
 
 ### Core loop
-- Your ship fires automatically. Tapping fires extra shots but is never required.
+- The fleet is always flying forward: the space background scrolls past in layers.
+- Each asteroid drifts slowly in from the top, settles in front of the fleet and sways side to side.
+- Your ship fires automatically and always turns to aim at the asteroid. Tapping empty space fires extra shots; dragging steers the ship. Neither is ever required.
+- Screen reader players get a hidden "Fire an extra shot" button instead of tapping the scene.
 - Each broken asteroid pays credits.
 
 ### Upgrades (credits)
