@@ -53,7 +53,7 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 ### The Hangar screen
 One screen with three tabs (the separate Skins menu is gone):
 - **Ship:** a big preview of your ship with its damage, fire rate and fire method; its equipped weapon; the ship skins; and the weapon storage.
-- **Drones:** the two drone slots (or their unlock buttons) with each drone's weapon; the drone skins; and the weapon storage, equipping onto the selected drone.
+- **Drones:** the two drone slots (or their unlock buttons) with each drone's weapon; a field to rename the selected drone (up to 16 characters; blank goes back to "Drone 1" or "Drone 2"), its name used everywhere it appears; the drone skins; and the weapon storage, equipping onto the selected drone.
 - **Pilot:** your pilot, then every pilot.
 Every card is tinted and framed in its rarity colour. Weapons each have their own drawing (eight families), their mark shown as five pips, a big damage number and their rank out of 40, with "Equip ▲" when it's an upgrade and a "Merge" button when you have two.
 

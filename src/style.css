@@ -469,7 +469,7 @@ dialog.sheet[open] { display: flex; }
 .mk { display: inline-flex; align-items: center; gap: 6px; font-family: var(--display); color: var(--rar-deep, #5b4f7a); }
 .pips { display: inline-flex; gap: 3px; }
 .pips i { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--ink); background: #e6e2f2; }
-.pips i.on { background: var(--rar, #ffc93c); box-shadow: 0 0 4px var(--rar, transparent); }
+.pips i.on { background: var(--rar-deep, #c98a12); box-shadow: 0 0 4px var(--rar, transparent); }
 .w-rank { font-size: 0.8rem; color: #5b4f7a; }
 .w-dmg { display: grid; justify-items: end; text-align: right; }
 .w-dmg b { font-family: var(--display); font-weight: 400; font-size: 1.6rem; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; line-height: 1; }
