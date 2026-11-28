@@ -519,3 +519,22 @@ dialog.sheet[open] { display: flex; }
   border-radius: 12px; background: #fff; color: var(--ink);
 }
 .dname { max-width: 100%; overflow-wrap: anywhere; }
+
+/* ---------- start screen (gets the tap browsers need before they allow sound) */
+.start-screen {
+  position: absolute; inset: 0; z-index: 20; border: 0; padding: 0; margin: 0;
+  display: grid; place-content: center; justify-items: center; gap: 18px;
+  background: radial-gradient(circle at 50% 40%, rgba(42,29,94,0.55), rgba(10,8,30,0.85));
+  color: #fff; cursor: pointer; transition: opacity 0.3s;
+}
+.start-screen.leaving { opacity: 0; }
+.start-title {
+  font-family: var(--display); font-size: 2.6rem; line-height: 1.05; text-align: center; max-width: 90%;
+  -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; color: #ffd166;
+}
+.start-tap {
+  font-family: var(--display); font-size: 1.3rem; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill;
+  animation: start-pulse 1.4s ease-in-out infinite;
+}
+@keyframes start-pulse { 50% { opacity: 0.45; transform: scale(0.96); } }
+@media (prefers-reduced-motion: reduce) { .start-tap { animation: none; } .start-screen { transition: none; } }

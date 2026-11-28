@@ -259,6 +259,8 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 
 ## Accessibility
 
+- Opening the game shows a "Tap anywhere to start" screen while sound is on, because browsers and phones only allow sound after the first tap; that tap turns sound on so the laser hum and every effect play from the start. Any first tap or key clears it.
+
 - Every button, number and screen works with VoiceOver and TalkBack.
 - Spoken updates are short and spaced out so the screen reader isn't flooded.
 - Asteroids break with a real explosion: a crack, a deep boom, a rumble with a light reverb tail of about a second (longer for giants) and debris raining down, plus each type's own flavour; haptics on big hits and boss kills.

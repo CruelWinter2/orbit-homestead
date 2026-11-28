@@ -414,6 +414,24 @@ challengeBtn.addEventListener('click', () => {
   game.challengeBoss();
 });
 document.addEventListener('pointerdown', () => sfx.unlockAudio(), { once: true });
+
+// Start screen: shown on open while sound is on but not yet allowed by the browser.
+const startScreen = $<HTMLButtonElement>('start-screen');
+if (game.s.settings.sound && !sfx.audioRunning()) {
+  startScreen.hidden = false;
+  startScreen.setAttribute('aria-label', 'Start the game');
+  setTimeout(() => startScreen.focus(), 50);
+}
+function dismissStart() {
+  sfx.unlockAudio();
+  if (startScreen.hidden || startScreen.classList.contains('leaving')) return;
+  startScreen.classList.add('leaving');
+  setTimeout(() => (startScreen.hidden = true), 300);
+}
+startScreen.addEventListener('click', dismissStart);
+// Any first tap or key (for example "Collect" on the welcome-back box) also clears it.
+document.addEventListener('pointerdown', dismissStart, { once: true, capture: true });
+document.addEventListener('keydown', dismissStart, { once: true, capture: true });
 document.addEventListener('keydown', () => sfx.unlockAudio(), { once: true });
 
 // ---------- menus that arrive in later updates
@@ -633,6 +651,7 @@ document.addEventListener('visibilitychange', () => {
     log.flush();
     running = false;
   } else if (!running) {
+    sfx.resumeAudio();
     log.event('visible', { awaySeconds: Math.round((Date.now() - game.s.lastSeen) / 1000) });
     applyAway((Date.now() - game.s.lastSeen) / 1000);
     running = true;

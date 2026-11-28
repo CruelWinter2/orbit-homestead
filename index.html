@@ -161,6 +161,11 @@
     </section>
 
     <div id="health" class="sr-only" role="progressbar" aria-label="Asteroid health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div>
+    <!-- Browsers block sound until the first tap; this start screen gets that tap straight away. -->
+    <button id="start-screen" type="button" class="start-screen" hidden>
+      <span class="start-title" aria-hidden="true">Orbit Homestead</span>
+      <span class="start-tap">Tap anywhere to start</span>
+    </button>
     <div id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   </main>
 

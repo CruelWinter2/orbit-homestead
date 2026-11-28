@@ -34,6 +34,15 @@ export function unlockAudio() {
   if (ctx.state === 'suspended') void ctx.resume();
 }
 
+export function audioRunning(): boolean {
+  return !!ctx && ctx.state === 'running';
+}
+
+// Coming back to the app: browsers often suspend audio in the background; try to resume.
+export function resumeAudio() {
+  if (ctx && ctx.state !== 'running') void ctx.resume();
+}
+
 function ready(): boolean {
   return !!ctx && !!master && enabled && ctx.state === 'running';
 }
