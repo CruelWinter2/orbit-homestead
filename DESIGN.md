@@ -253,7 +253,7 @@ Both rewarded ads and Eon Crystal purchases. No forced ads, ever.
 - Eon Crystal packs at several sizes.
 - **Ad-free pass** (one-time): gives every ad reward without watching an ad.
 - A starter pack: Eon Crystals plus a good weapon, offered once.
-- **Longer offline storage:** 1 day for $0.99, 3 days for $2.49, 7 days for $4.99. The free limit is 12 hours.
+- **Longer offline storage** (permanent upgrades): 1 day for $0.99, 3 days for $2.49, 7 days for $4.99. The free limit is 12 hours. Temporary items come later.
 
 Nothing that can only be bought with money is needed to progress. Drones, the colony and relocation are all reachable for free.
 
