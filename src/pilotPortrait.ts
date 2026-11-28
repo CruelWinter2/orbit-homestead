@@ -8,7 +8,10 @@ import { drawPilot } from './pilots';
 // the portrait) or changes its fill.
 const FILL = 0.72;
 interface Fit { dx: number; dy: number; fill: number }
-export const PORTRAIT_FIT: Record<string, Partial<Fit>> = {};
+export const PORTRAIT_FIT: Record<string, Partial<Fit>> = {
+  // the cloak's wide, flat hem needs more room from the rim
+  navigator: { fill: 0.62, dy: -0.03 },
+};
 
 // Finds the drawn edges of a pilot by rendering it once on a scratch canvas.
 function bounds(id: string) {

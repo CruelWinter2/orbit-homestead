@@ -34,7 +34,7 @@ const LINES: Record<string, string[]> = {
   navigator: ['The void remembers.', 'Patience, pilot.', 'All paths return home.'],
 };
 const NAMES: Record<string, string> = {
-  zib: 'Zib', pip: 'Pip-9', mora: 'Mason', quill: 'Quill', grizz: 'Grizz', lumi: 'Lumi', vex: 'Vex', navigator: 'The Navigator',
+  zib: 'Zib', pip: 'Pip-9', mora: 'Mason', quill: 'Quill', grizz: 'Barry', lumi: 'Lumi', vex: 'Vex', navigator: 'The Navigator',
 };
 const SUITS = ['#ff9f43', '#4ecdc4', '#c49bff', '#ff7ac6', '#ffd166', '#7fd6ff', '#8ee07a', '#ff6b6b'];
 

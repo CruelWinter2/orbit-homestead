@@ -331,7 +331,7 @@ const FACES: Record<string, (g: Ctx) => void> = {
     shine(g, -3.5, -8, 2.2, 1, -0.4, 0.5);
   },
 
-  // Grizz: a space bear with textured fur, round ears, a snout and reflective goggles.
+  // Barry: a space bear with textured fur, round ears, a snout and reflective goggles.
   grizz(g) {
     for (const s of [-1, 1]) {
       g.beginPath();
