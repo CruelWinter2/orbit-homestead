@@ -71,9 +71,9 @@ Everything you can buy or collect carries a rarity, shown as a coloured frame an
 | Method | How it fires |
 |---|---|
 | Single Shot | one bolt per shot (every ship starts here) |
-| Twin Shot | two bolts per shot, 60% damage each (120% total) |
-| Triple Shot | three bolts in a fan, 50% damage each (150% total) |
-| Eon Laser | an unbroken golden beam that hits 20 times a second; total damage is double what the ship's bolts would do. The fastest damage in the game, top-tier premium only. |
+| Twin Shot | two bolts per shot, 1.5x damage in total |
+| Triple Shot | three bolts in a fan, 2x damage in total |
+| Eon Laser | an unbroken golden beam that hits 20 times a second; total damage is 3x what the ship's bolts would do. The fastest damage in the game, top-tier premium only. |
 
 Fire-rate bonuses from skins stack on top of the Fire Rate upgrade cap.
 

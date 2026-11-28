@@ -282,7 +282,7 @@ export function initMenus(d: MenuDeps) {
           id: k.id, name: k.name, rarity: k.rarity, price: k.price,
           buff: [k.damage && `+${k.damage}% dmg`, k.rate && `+${k.rate}% rate`].filter(Boolean).join(' · ') || 'No bonus',
           spoken: [k.damage && `plus ${k.damage} percent damage`, k.rate && `plus ${k.rate} percent fire rate`].filter(Boolean).join(', ') || 'no bonus',
-          extra: k.method !== 'single' ? FIRE_METHODS[k.method].name : undefined,
+          extra: k.method !== 'single' ? `${FIRE_METHODS[k.method].name} · x${FIRE_METHODS[k.method].total}` : undefined,
           extraColor: RARITY[FIRE_METHODS[k.method].rarity].deep,
         }))
         : tab === 'drone'
@@ -290,7 +290,7 @@ export function initMenus(d: MenuDeps) {
             id: k.id, name: k.name, rarity: k.rarity, price: k.price,
             buff: [k.damage && `+${k.damage}% dmg`, k.rate && `+${k.rate}% rate`].filter(Boolean).join(' · ') || 'No bonus',
             spoken: [k.damage && `plus ${k.damage} percent damage`, k.rate && `plus ${k.rate} percent fire rate`].filter(Boolean).join(', ') || 'no bonus',
-            extra: k.method !== 'single' ? FIRE_METHODS[k.method].name : undefined,
+            extra: k.method !== 'single' ? `${FIRE_METHODS[k.method].name} · x${FIRE_METHODS[k.method].total}` : undefined,
           extraColor: RARITY[FIRE_METHODS[k.method].rarity].deep,
           }))
           : PILOTS.map((p) => ({
@@ -319,7 +319,7 @@ export function initMenus(d: MenuDeps) {
       } else if (owned) btn.textContent = 'Equip';
       else btn.innerHTML = `<svg aria-hidden="true"><use href="${priceIcon(r.price)}"/></svg>${priceText(r.price)}`;
       const who = tab === 'drone' ? ` for ${SLOT_NAMES[droneSlot + 1]}` : '';
-      btn.setAttribute('aria-label', `${r.name}${who}, ${RARITY[r.rarity].name}: ${r.spoken}${r.extra ? `, ${r.extra}` : ''}. ${on ? 'Equipped.' : owned ? 'Owned. Equip.' : `Buy for ${priceText(r.price, true)}.${game.canAfford(r.price) ? '' : ' Not enough.'}`}`);
+      btn.setAttribute('aria-label', `${r.name}${who}, ${RARITY[r.rarity].name}: ${r.spoken}${r.extra ? `, ${r.extra.replace(' · x', ', ').replace(/$/, ' times damage')}` : ''}. ${on ? 'Equipped.' : owned ? 'Owned. Equip.' : `Buy for ${priceText(r.price, true)}.${game.canAfford(r.price) ? '' : ' Not enough.'}`}`);
       btn.onclick = () => {
         if (on) return;
         if (!owned) {

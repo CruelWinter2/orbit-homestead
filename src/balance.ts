@@ -184,11 +184,12 @@ export const DRONE_SLOT_COSTS = [100, 300];
 
 export type FireMethod = 'single' | 'twin' | 'triple' | 'laser';
 
-export const FIRE_METHODS: Record<FireMethod, { name: string; rarity: Rarity; bolts: number; perBolt: number; about: string }> = {
-  single: { name: 'Single Shot', rarity: 'common', bolts: 1, perBolt: 1, about: 'one bolt per shot' },
-  twin: { name: 'Twin Shot', rarity: 'rare', bolts: 2, perBolt: 0.6, about: 'two bolts per shot, 120% damage' },
-  triple: { name: 'Triple Shot', rarity: 'epic', bolts: 3, perBolt: 0.5, about: 'three bolts in a fan, 150% damage' },
-  laser: { name: 'Eon Laser', rarity: 'legendary', bolts: 0, perBolt: 2, about: 'an unbroken golden beam, double damage, hits 20 times a second' },
+// `total` is the damage of one volley compared with a single bolt; each bolt carries total / bolts.
+export const FIRE_METHODS: Record<FireMethod, { name: string; rarity: Rarity; bolts: number; total: number; perBolt: number; about: string }> = {
+  single: { name: 'Single Shot', rarity: 'common', bolts: 1, total: 1, perBolt: 1, about: 'one bolt per shot' },
+  twin: { name: 'Twin Shot', rarity: 'rare', bolts: 2, total: 1.5, perBolt: 1.5 / 2, about: 'two bolts per shot, 1.5x damage' },
+  triple: { name: 'Triple Shot', rarity: 'epic', bolts: 3, total: 2, perBolt: 2 / 3, about: 'three bolts in a fan, 2x damage' },
+  laser: { name: 'Eon Laser', rarity: 'legendary', bolts: 0, total: 3, perBolt: 3, about: 'an unbroken golden beam, 3x damage, hits 20 times a second' },
 };
 export const LASER_TICKS_PER_SECOND = 20;
 
