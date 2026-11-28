@@ -501,6 +501,39 @@ export const DRONE_ART: Record<string, DroneArt> = {
   sentinel: { body: '#2b2850', light: '#5753a3', dark: '#15132e', accent: '#ffc93c', eye: '#ffe08a', style: 'sentinel' },
 };
 
+// A tilted gold ring orbiting the Eon Sentinel. Drawn in two halves: the far half before
+// the body (so the body hides it) and the near half after, with a bright gem riding on it.
+function orbitRing(g: Ctx, half: 'back' | 'front') {
+  const tilt = -0.25;
+  const [from, to] = half === 'back' ? [Math.PI, Math.PI * 2] : [0, Math.PI];
+  for (const [w, col] of [[6.5, INK], [3.6, '#d98a12'], [1.6, '#ffe08a']] as [number, string][]) {
+    g.beginPath();
+    g.ellipse(0, 3, 28, 10, tilt, from, to);
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.lineCap = 'round';
+    g.stroke();
+  }
+  if (half === 'front') {
+    const a = Math.PI * 0.32;
+    const x = Math.cos(a) * 28 * Math.cos(tilt) - Math.sin(a) * 10 * Math.sin(tilt);
+    const y = 3 + Math.cos(a) * 28 * Math.sin(tilt) + Math.sin(a) * 10 * Math.cos(tilt);
+    g.save();
+    g.shadowColor = '#ffe08a';
+    g.shadowBlur = 6;
+    g.fillStyle = '#fff3b0';
+    g.beginPath();
+    g.arc(x, y, 2.6, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.3;
+    g.beginPath();
+    g.arc(x, y, 2.6, 0, Math.PI * 2);
+    g.stroke();
+  }
+}
+
 export interface DroneSprite { canvas: HTMLCanvasElement; w: number; h: number; noseY: number; barrels: number[] }
 
 export function makeDrone(skinId: string, scale: number, dpr: number): DroneSprite {
@@ -525,6 +558,9 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
     g.fill();
     g.restore();
   }
+
+  // the far half of the Sentinel's orbit ring sits behind the body
+  if (a.style === 'sentinel') orbitRing(g, 'back');
 
   // wings / side parts
   const wings = (count: number, len: number, col: string) => {
@@ -647,17 +683,8 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
   g.arc(-1.5, -4, 1.1, 0, Math.PI * 2);
   g.fill();
 
-  if (a.style === 'sentinel') {
-    // a gold orbit ring around the body and starry specks
-    g.beginPath();
-    g.ellipse(0, 2, 22, 6, -0.25, 0, Math.PI * 2);
-    g.strokeStyle = INK;
-    g.lineWidth = 4;
-    g.stroke();
-    g.strokeStyle = '#ffc93c';
-    g.lineWidth = 2;
-    g.stroke();
-  }
+  // the near half of the Sentinel's orbit ring passes in front of the body
+  if (a.style === 'sentinel') orbitRing(g, 'front');
   if (a.style === 'seraph') {
     g.beginPath();
     g.ellipse(0, -24, 9, 3, 0, 0, Math.PI * 2);
