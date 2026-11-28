@@ -21,6 +21,8 @@ interface Puff { x: number; y: number; r: number; vr: number; life: number; max:
 interface Burst { x: number; y: number; life: number; size: number; color: string }
 // Damage numbers: the ship's are yellow-orange (auto and tapped alike), drones' are white,
 // and weak-spot hits (from anyone) are light red and a size bigger.
+const STAR_ALPHAS = [0.35, 0.6, 0.9];
+
 interface Floater { x: number; y: number; vy: number; text: string; life: number; kind: 'ship' | 'tap' | 'drone' | 'cash' | 'boss' | 'crystal'; weak?: boolean }
 interface Shard { a0: number; a1: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number }
 interface Drifter { sprite: AsteroidSprite; x: number; y: number; vx: number; vy: number; rot: number; vr: number; scale: number }
@@ -92,6 +94,11 @@ export class Renderer {
   // swipe: how far the ship moves per pixel swiped (1.3 = 30% further than the finger)
   opts: { shake: boolean; numbers: 'all' | 'mine' | 'off'; effects: 'full' | 'reduced'; swipe: number } = { shake: true, numbers: 'all', effects: 'full', swipe: 1.3 };
 
+  private skyEl = document.getElementById('sky-bg') as HTMLCanvasElement | null;
+  private cloudEl = document.getElementById('clouds-bg') as HTMLCanvasElement | null;
+  private cloudAnim: Animation | null = null;
+  private shookBg = false;
+
   constructor(private canvas: HTMLCanvasElement, private game: Game, private area: () => PlayArea) {
     this.c = canvas.getContext('2d')!;
     this.resize();
@@ -108,7 +115,7 @@ export class Renderer {
     this.c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.sky = makeSky(this.w, this.h, this.dpr);
     this.stars = [];
-    const layers: [number, number, number, number][] = [[70, 14, 0.8, 0.35], [45, 38, 1.4, 0.6], [18, 90, 2.1, 0.9]];
+    const layers: [number, number, number, number][] = [[70, 14, 0.8, STAR_ALPHAS[0]], [45, 38, 1.4, STAR_ALPHAS[1]], [18, 90, 2.1, STAR_ALPHAS[2]]];
     for (const [n, speed, size, alpha] of layers) {
       for (let i = 0; i < n; i++) this.stars.push({ x: Math.random() * this.w, y: Math.random() * this.h, size: size * (0.7 + Math.random() * 0.6), speed: speed * (0.8 + Math.random() * 0.4), alpha });
     }
@@ -117,6 +124,7 @@ export class Renderer {
       const size = this.w * (0.9 + Math.random() * 0.5);
       return { img: makeCloud(size, col, this.dpr), x: Math.random() * this.w - size / 2, y: (i / cloudColors.length) * (this.h + size) - size, size, speed: 6 + Math.random() * 6 };
     });
+    this.paintBackdrop();
     this.planets = [];
     this.addPlanet(this.h * 0.45);
     if (this.shipX < 0) {
@@ -149,6 +157,106 @@ export class Renderer {
     // Keep clear of the menu buttons on the left.
     this.aimX = Math.max(90 + 40 * s, Math.min(this.w - 40 * s, this.aimX));
     this.aimY = Math.max(a.top + (a.bottom - a.top) * 0.6, Math.min(this.homeY() + 10, this.aimY));
+  }
+
+  // Paints the sky once, and the nebula clouds onto a strip twice the screen's height that
+  // the compositor slides down and loops. Neither is redrawn while playing.
+  private paintBackdrop() {
+    if (!this.skyEl || !this.cloudEl || !this.sky) return;
+    const dpr = this.dpr;
+    this.skyEl.width = Math.round(this.w * dpr);
+    this.skyEl.height = Math.round(this.h * dpr);
+    this.skyEl.getContext('2d')!.drawImage(this.sky, 0, 0, this.skyEl.width, this.skyEl.height);
+    const H = this.h;
+    const cdpr = 1; // the clouds are soft gradients, so a lower resolution looks the same
+    this.cloudEl.width = Math.round(this.w * cdpr);
+    this.cloudEl.height = Math.round(H * 2 * cdpr);
+    this.cloudEl.style.height = `${H * 2}px`;
+    const g = this.cloudEl.getContext('2d')!;
+    g.scale(cdpr, cdpr);
+    for (const cl of this.clouds) {
+      const y = ((cl.y % H) + H) % H;
+      for (const off of [-H, 0, H, 2 * H]) g.drawImage(cl.img, cl.x, y + off, cl.size, cl.size);
+    }
+    this.cloudAnim?.cancel();
+    // one screen height every 110 seconds, about the clouds' old drift speed
+    this.cloudAnim = this.cloudEl.animate([{ transform: `translateY(${-H}px)` }, { transform: 'translateY(0px)' }], { duration: 110000, iterations: Infinity });
+    if (this.reduceMotion) this.cloudAnim.pause();
+  }
+
+  // A bolt's look (glow, outline, colour and shine), drawn once per kind and then stamped.
+  // One colour per shooter, wherever the bolt lands: the ship's are orange, drones' blue.
+  private bolts3: Record<string, { img: HTMLCanvasElement; w: number; h: number }> = {};
+  private boltSprite(tap: boolean, drone: boolean) {
+    const key = `${tap ? 't' : ''}${drone ? 'd' : 's'}`;
+    const hit = this.bolts3[key];
+    if (hit) return hit;
+    const len = tap ? 34 : drone ? 20 : 26;
+    const wid = tap ? 9 : drone ? 6 : 7;
+    const col = drone ? BOLT_COLORS.drone : BOLT_COLORS.ship;
+    const pad = 18;
+    const w = len + 5 + pad * 2;
+    const h = wid + 5 + pad * 2;
+    const img = document.createElement('canvas');
+    img.width = Math.ceil(w * this.dpr);
+    img.height = Math.ceil(h * this.dpr);
+    const g = img.getContext('2d')!;
+    g.scale(this.dpr, this.dpr);
+    g.translate(w / 2, h / 2);
+    g.shadowColor = col;
+    g.shadowBlur = 16;
+    g.fillStyle = INK;
+    g.beginPath();
+    g.roundRect(-len / 2 - 2.5, -wid / 2 - 2.5, len + 5, wid + 5, wid);
+    g.fill();
+    g.shadowBlur = 0;
+    g.fillStyle = col;
+    g.beginPath();
+    g.roundRect(-len / 2, -wid / 2, len, wid, wid / 2);
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.roundRect(-len / 2 + 4, -wid / 4, len - 8, wid / 2, wid / 4);
+    g.fill();
+    return (this.bolts3[key] = { img, w, h });
+  }
+
+  // The tier aura as one image per tier, scaled each frame for the pulse.
+  private auras: Record<number, HTMLCanvasElement> = {};
+  private auraSprite(tier: number, col: string) {
+    const hit = this.auras[tier];
+    if (hit) return hit;
+    const S = 256;
+    const img = document.createElement('canvas');
+    img.width = img.height = S;
+    const g = img.getContext('2d')!;
+    // inner edge where the aura starts, relative to its outer edge at the middle of the pulse
+    const inner = 0.8 / (1.3 * (1.2 + 0.5 * (tier >= 3 ? 0.18 : 0.1)));
+    const gr = g.createRadialGradient(S / 2, S / 2, (S / 2) * inner, S / 2, S / 2, S / 2);
+    gr.addColorStop(0, hexA(col, tier >= 3 ? 0.65 : 0.5));
+    gr.addColorStop(0.5, hexA(col, tier >= 3 ? 0.3 : 0.2));
+    gr.addColorStop(1, hexA(col, 0));
+    g.fillStyle = gr;
+    g.fillRect(0, 0, S, S);
+    return (this.auras[tier] = img);
+  }
+
+  // Soft round glows (hits, breaks, the beam's contact point) stamped from one image per colour.
+  private glows: Record<string, HTMLCanvasElement> = {};
+  private glow(color: string) {
+    const hit = this.glows[color];
+    if (hit) return hit;
+    const S = 64;
+    const img = document.createElement('canvas');
+    img.width = img.height = S;
+    const g = img.getContext('2d')!;
+    const gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    gr.addColorStop(0, 'rgba(255,255,255,0.85)');
+    gr.addColorStop(0.4, color);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, S, S);
+    return (this.glows[color] = img);
   }
 
   // ---- player steering (optional; the fleet aims on its own)
@@ -422,10 +530,22 @@ export class Renderer {
   draw(dt: number) {
     this.time += dt;
     const c = this.c;
+    if (this.cloudAnim) c.clearRect(0, 0, this.w, this.h);
     c.save();
+    let sx = 0;
+    let sy = 0;
     if (this.shake > 0) {
-      c.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
+      sx = (Math.random() - 0.5) * this.shake;
+      sy = (Math.random() - 0.5) * this.shake;
+      c.translate(sx, sy);
       this.shake = Math.max(0, this.shake - dt * 45);
+    }
+    // the sky layers shake with the scene (the CSS translate property stacks with the drift)
+    if (sx || sy || this.shookBg) {
+      const t = sx || sy ? `${sx}px ${sy}px` : '';
+      if (this.skyEl) this.skyEl.style.translate = t;
+      if (this.cloudEl) this.cloudEl.style.translate = t;
+      this.shookBg = !!(sx || sy);
     }
     this.drawSpace(dt);
     this.drawTwinkles();
@@ -448,14 +568,11 @@ export class Renderer {
   private drawSpace(dt: number) {
     const c = this.c;
     const m = this.reduceMotion ? 0 : dt;
-    if (this.sky) c.drawImage(this.sky, 0, 0, this.w, this.h);
-    for (const cl of this.clouds) {
-      cl.y += cl.speed * m;
-      if (cl.y > this.h) {
-        cl.y = -cl.size;
-        cl.x = Math.random() * this.w - cl.size / 2;
-      }
-      c.drawImage(cl.img, cl.x, cl.y, cl.size, cl.size);
+    if (this.cloudAnim) {
+      if (this.reduceMotion && this.cloudAnim.playState === 'running') this.cloudAnim.pause();
+      else if (!this.reduceMotion && this.cloudAnim.playState === 'paused') this.cloudAnim.play();
+    } else if (this.sky) {
+      c.drawImage(this.sky, 0, 0, this.w, this.h);
     }
     this.planetIn -= m;
     if (this.planetIn <= 0 && this.planets.length < 2) {
@@ -467,15 +584,20 @@ export class Renderer {
       c.drawImage(p.img, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
     }
     this.planets = this.planets.filter((p) => p.y - p.size / 2 < this.h);
-    for (const st of this.stars) {
-      st.y += st.speed * m;
-      if (st.y > this.h) {
-        st.y -= this.h + 4;
-        st.x = Math.random() * this.w;
+    // stars are drawn in one batch per brightness
+    for (const alpha of STAR_ALPHAS) {
+      c.beginPath();
+      for (const st of this.stars) {
+        if (st.alpha !== alpha) continue;
+        st.y += st.speed * m;
+        if (st.y > this.h) {
+          st.y -= this.h + 4;
+          st.x = Math.random() * this.w;
+        }
+        c.rect(st.x, st.y, st.size, st.speed > 60 ? st.size * 3 : st.size);
       }
-      c.fillStyle = `rgba(235,240,255,${st.alpha})`;
-      const tail = st.speed > 60 ? st.size * 3 : st.size;
-      c.fillRect(st.x, st.y, st.size, tail);
+      c.fillStyle = `rgba(235,240,255,${alpha})`;
+      c.fill();
     }
     if (!this.reduceMotion && Math.random() < dt * 1.2) {
       this.streaks.push({ x: Math.random() * this.w, y: -60, len: 40 + Math.random() * 50, speed: 500 + Math.random() * 300, life: 2 });
@@ -624,14 +746,8 @@ export class Renderer {
     const col = RARITY[TIERS[tier].id].color;
     const pulse = this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.time * (tier >= 3 ? 4 : 3));
     const rad = R * (1.2 + pulse * (tier >= 3 ? 0.18 : 0.1));
-    const g = c.createRadialGradient(this.ax, this.ay, R * 0.8, this.ax, this.ay, rad * 1.3);
-    g.addColorStop(0, hexA(col, tier >= 3 ? 0.65 : 0.5));
-    g.addColorStop(0.5, hexA(col, tier >= 3 ? 0.3 : 0.2));
-    g.addColorStop(1, hexA(col, 0));
-    c.fillStyle = g;
-    c.beginPath();
-    c.arc(this.ax, this.ay, rad * 1.3, 0, Math.PI * 2);
-    c.fill();
+    const out = rad * 1.3;
+    c.drawImage(this.auraSprite(tier, col), this.ax - out, this.ay - out, out * 2, out * 2);
     if (tier >= 3 && Math.random() < 0.5) {
       const ang = Math.random() * Math.PI * 2;
       this.puffs.push({ x: this.ax + Math.cos(ang) * R, y: this.ay + Math.sin(ang) * R, r: 2, vr: 6, life: 0.6, max: 0.6, color: Math.random() < 0.5 ? col : '#fff3b0' });
@@ -649,8 +765,11 @@ export class Renderer {
     const p = this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.weakPulse);
     const r = R * WEAK_SPOT.spotRadius * (1 + p * 0.15);
     c.save();
-    c.shadowColor = on ? '#ff8a3d' : '#ffd23c';
-    c.shadowBlur = on ? 22 : 10;
+    // halo behind the spot (stronger when lined up)
+    const halo = r + 3 + (on ? 22 : 10);
+    c.globalAlpha = on ? 0.9 : 0.6;
+    c.drawImage(this.glow(on ? '#ff8a3d' : '#ffd23c'), x - halo, y - halo, halo * 2, halo * 2);
+    c.globalAlpha = 1;
     c.fillStyle = INK;
     c.beginPath();
     c.arc(x, y, r + 3, 0, Math.PI * 2);
@@ -758,28 +877,11 @@ export class Renderer {
       const x = b.x + (b.tx - b.x) * k;
       const y = b.y + (b.ty - b.y) * k;
       const ang = Math.atan2(b.ty - b.y, b.tx - b.x);
-      const len = b.tap ? 34 : b.drone ? 20 : 26;
-      const wid = b.tap ? 9 : b.drone ? 6 : 7;
-      // One colour per shooter, wherever the bolt lands: the ship's are orange, drones' blue.
-      const col = b.drone ? BOLT_COLORS.drone : BOLT_COLORS.ship;
+      const spr = this.boltSprite(b.tap, b.drone);
       c.save();
       c.translate(x, y);
       c.rotate(ang);
-      c.shadowColor = col;
-      c.shadowBlur = 16;
-      c.fillStyle = INK;
-      c.beginPath();
-      c.roundRect(-len / 2 - 2.5, -wid / 2 - 2.5, len + 5, wid + 5, wid);
-      c.fill();
-      c.shadowBlur = 0;
-      c.fillStyle = col;
-      c.beginPath();
-      c.roundRect(-len / 2, -wid / 2, len, wid, wid / 2);
-      c.fill();
-      c.fillStyle = '#ffffff';
-      c.beginPath();
-      c.roundRect(-len / 2 + 4, -wid / 4, len - 8, wid / 2, wid / 4);
-      c.fill();
+      c.drawImage(spr.img, -spr.w / 2, -spr.h / 2, spr.w, spr.h);
       c.restore();
       if (k >= 1) this.impact(b);
       else keep.push(b);
@@ -953,11 +1055,20 @@ export class Renderer {
       const col = i === 0 ? RARITY.legendary.color : '#6fc8ff';
       c.save();
       c.lineCap = 'round';
-      c.shadowColor = col;
-      c.shadowBlur = 20;
       const target = b.burstUntil > this.time ? 1.8 : 1;
       b.fat += (target - b.fat) * Math.min(1, dt * (this.reduceMotion ? 30 : target > b.fat ? 10 : 7));
       const fat = b.fat;
+      // the glow is two wide, faint strokes under the beam
+      c.strokeStyle = col;
+      for (const [w, a] of [[(40 + wob) * fat, 0.12], [(26 + wob) * fat, 0.22]]) {
+        c.globalAlpha = a;
+        c.lineWidth = w;
+        c.beginPath();
+        c.moveTo(m.x, m.y);
+        c.lineTo(tx, ty);
+        c.stroke();
+      }
+      c.globalAlpha = 1;
       for (const [w, stroke] of [[(16 + wob) * fat, INK], [(11 + wob) * fat, col], [4 * fat, '#ffffff']] as [number, string][]) {
         c.strokeStyle = stroke;
         c.lineWidth = w;
@@ -965,18 +1076,10 @@ export class Renderer {
         c.moveTo(m.x, m.y);
         c.lineTo(tx, ty);
         c.stroke();
-        c.shadowBlur = 0;
       }
       c.restore();
       // a soft glow where the beam meets the rock
-      const glow = c.createRadialGradient(tx, ty, 0, tx, ty, 9 * fat);
-      glow.addColorStop(0, 'rgba(255,255,255,0.9)');
-      glow.addColorStop(0.35, col);
-      glow.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = glow;
-      c.beginPath();
-      c.arc(tx, ty, 9 * fat, 0, Math.PI * 2);
-      c.fill();
+      c.drawImage(this.glow(col), tx - 9 * fat, ty - 9 * fat, 18 * fat, 18 * fat);
       if (Math.random() < dt * 20) this.chip(tx, ty, '#ffffff', 120);
       this.hitFlash = Math.max(this.hitFlash, 0.25);
       b.accT += dt;
@@ -1045,23 +1148,20 @@ export class Renderer {
       const k = Math.max(0, b.life);
       const r = b.size * (1.4 - k * 1.5);
       if (r <= 0) continue;
-      const g = c.createRadialGradient(b.x, b.y, 0, b.x, b.y, r);
-      g.addColorStop(0, 'rgba(255,255,255,0.85)');
-      g.addColorStop(0.4, b.color);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
       c.globalAlpha = Math.min(1, k * 6);
-      c.fillStyle = g;
-      c.beginPath();
-      c.arc(b.x, b.y, r, 0, Math.PI * 2);
-      c.fill();
+      c.drawImage(this.glow(b.color), b.x - r, b.y - r, r * 2, r * 2);
     }
     c.globalAlpha = 1;
     this.bursts = this.bursts.filter((b) => b.life > 0);
   }
 
 
+  // Damage and reward numbers. The font is set once at a fixed size and each number is
+  // scaled to its own size, which is far cheaper than changing the font for every number.
   private drawFloaters(dt: number) {
     const c = this.c;
+    const BASE = 40;
+    c.font = `${BASE}px 'Lilita One', 'Arial Rounded MT Bold', sans-serif`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.lineJoin = 'round';
@@ -1072,29 +1172,26 @@ export class Renderer {
       const age = (f.kind === 'cash' || f.kind === 'boss' || f.kind === 'crystal' ? 1.3 : 0.8) - f.life;
       const pop = age < 0.12 ? 0.6 + (age / 0.12) * 0.6 : Math.max(1, 1.2 - (age - 0.12) * 2);
       const size = ({ ship: 21, tap: 26, drone: 18, cash: 28, boss: 40, crystal: 28 }[f.kind] + (f.weak ? 4 : 0)) * pop;
+      const k = size / BASE;
       c.globalAlpha = Math.max(0, Math.min(1, f.life * 3));
-      c.font = `${size}px 'Lilita One', 'Arial Rounded MT Bold', sans-serif`;
       let x = f.x;
-      if (f.kind === 'cash' || f.kind === 'boss') {
-        const tw = c.measureText(f.text).width;
+      if (f.kind === 'cash' || f.kind === 'boss' || f.kind === 'crystal') {
+        const tw = c.measureText(f.text).width * k;
         const cr = size * 0.42;
         x = f.x + cr;
-        this.coin(f.x - tw / 2 - cr * 0.2, f.y, cr);
-      } else if (f.kind === 'crystal') {
-        const tw = c.measureText(f.text).width;
-        const cr = size * 0.42;
-        x = f.x + cr;
-        drawEonCrystal(c, f.x - tw / 2 - cr * 0.2, f.y, cr * 1.1, 0, false);
-        c.font = `${size}px 'Lilita One', 'Arial Rounded MT Bold', sans-serif`;
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
+        if (f.kind === 'crystal') drawEonCrystal(c, f.x - tw / 2 - cr * 0.2, f.y, cr * 1.1, 0, false);
+        else this.coin(f.x - tw / 2 - cr * 0.2, f.y, cr);
         c.globalAlpha = Math.max(0, Math.min(1, f.life * 3));
       }
+      c.save();
+      c.translate(x, f.y);
+      c.scale(k, k);
       c.strokeStyle = INK;
-      c.lineWidth = Math.max(4, size * 0.22);
-      c.strokeText(f.text, x, f.y);
+      c.lineWidth = Math.max(4, size * 0.22) / k;
+      c.strokeText(f.text, 0, 0);
       c.fillStyle = f.weak ? WEAK_TEXT : { ship: '#ffd23c', tap: '#ffd23c', drone: '#ffffff', cash: '#8dff8a', boss: '#ffd23c', crystal: '#7fe3ff' }[f.kind];
-      c.fillText(f.text, x, f.y);
+      c.fillText(f.text, 0, 0);
+      c.restore();
     }
     c.globalAlpha = 1;
     this.floaters = this.floaters.filter((f) => f.life > 0);

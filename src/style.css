@@ -50,6 +50,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
   overflow: hidden;
 }
 
+/* The sky and nebula clouds sit on their own layers behind the game canvas; the clouds
+   drift by a compositor animation so the game never repaints them. */
+#sky-bg, #clouds-bg { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
+#sky-bg { height: 100%; }
+#clouds-bg { will-change: transform; }
 /* touch-action none: swipes steer the ship instead of being taken by the phone as a scroll */
 #space { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
