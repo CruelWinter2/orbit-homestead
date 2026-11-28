@@ -19,12 +19,14 @@ interface Chip { x: number; y: number; vx: number; vy: number; rot: number; vr: 
 interface Puff { x: number; y: number; r: number; vr: number; life: number; max: number; color: string }
 interface Burst { x: number; y: number; life: number; size: number; color: string }
 // Damage numbers: the ship's are yellow-orange (auto and tapped alike), drones' are white,
-// and weak-spot hits are a size bigger with a "!".
+// and weak-spot hits (from anyone) are light red and a size bigger.
 interface Floater { x: number; y: number; vy: number; text: string; life: number; kind: 'ship' | 'tap' | 'drone' | 'cash' | 'boss' | 'crystal'; weak?: boolean }
 interface Shard { a0: number; a1: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number }
 interface Drifter { sprite: AsteroidSprite; x: number; y: number; vx: number; vy: number; rot: number; vr: number; scale: number }
 
 const BOSS_SCALE = 1.2;
+// Weak-spot damage numbers.
+const WEAK_TEXT = '#ff8f8f';
 // Bolt colours by shooter.
 const BOLT_COLORS = { ship: '#ff9f2e', drone: '#4bb8ff' };
 // Spacing (px) between multi-shot bolts at the ship and at the target.
@@ -778,7 +780,7 @@ export class Renderer {
     if (this.floaters.length < 40) {
       this.floaters.push({
         x: b.tx + (Math.random() - 0.5) * 30, y: b.ty - 10, vy: -55 - Math.random() * 30,
-        text: fmt(b.damage) + (b.weak ? '!' : ''), life: 0.8, kind: b.drone ? 'drone' : b.tap ? 'tap' : 'ship', weak: b.weak,
+        text: fmt(b.damage), life: 0.8, kind: b.drone ? 'drone' : b.tap ? 'tap' : 'ship', weak: b.weak,
       });
     }
   }
@@ -946,7 +948,7 @@ export class Renderer {
       this.hitFlash = Math.max(this.hitFlash, 0.25);
       b.accT += dt;
       if (b.accT >= 0.25) {
-        this.floaters.push({ x: tx + (Math.random() - 0.5) * 20, y: ty - 14, vy: -60, text: fmt(b.acc) + (b.weak ? '!' : ''), life: 0.8, kind: i === 0 ? 'ship' : 'drone', weak: b.weak });
+        this.floaters.push({ x: tx + (Math.random() - 0.5) * 20, y: ty - 14, vy: -60, text: fmt(b.acc), life: 0.8, kind: i === 0 ? 'ship' : 'drone', weak: b.weak });
         b.acc = 0;
         b.accT = 0;
       }
@@ -1056,7 +1058,7 @@ export class Renderer {
       c.strokeStyle = INK;
       c.lineWidth = Math.max(4, size * 0.22);
       c.strokeText(f.text, x, f.y);
-      c.fillStyle = { ship: '#ffd23c', tap: '#ffd23c', drone: '#ffffff', cash: '#8dff8a', boss: '#ffd23c', crystal: '#7fe3ff' }[f.kind];
+      c.fillStyle = f.weak ? WEAK_TEXT : { ship: '#ffd23c', tap: '#ffd23c', drone: '#ffffff', cash: '#8dff8a', boss: '#ffd23c', crystal: '#7fe3ff' }[f.kind];
       c.fillText(f.text, x, f.y);
     }
     c.globalAlpha = 1;

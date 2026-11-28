@@ -17,7 +17,7 @@ Status: design for the owner to approve. Nothing built yet.
 - Each asteroid drifts slowly in from the top, settles in front of the fleet and sways side to side.
 - Your ship fires automatically and always turns to aim at the asteroid. Tapping empty space fires an extra volley the way the ship fires (every barrel for Twin and Triple Shot, a thick burst of the beam for the Eon Laser); dragging steers the ship. Neither is ever required.
 - Screen reader players get a hidden "Fire an extra shot" button instead of tapping the scene.
-- Shot colours say who fired: the ship's bolts are always orange (tapped ones a little longer and thicker), drones' bolts always blue, the Eon Laser always gold. Damage numbers: ship yellow-orange, drones white. A weak-spot hit never changes a shot's colour; it shows as a bigger number with "!", a lock ring and a higher ping.
+- Shot colours say who fired: the ship's bolts are always orange (tapped ones a little longer and thicker), drones' bolts always blue, the Eon Laser always gold. Damage numbers: ship yellow-orange, drones white, and any weak-spot hit light red and a size bigger. A weak-spot hit never changes a shot's colour; it also shows a lock ring and plays a higher ping.
 - Each broken asteroid pays credits.
 
 ### Weak spots
