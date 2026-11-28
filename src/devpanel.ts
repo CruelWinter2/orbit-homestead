@@ -161,6 +161,14 @@ export function initDevPanel(d: DevDeps) {
       ),
     ));
 
+    // colony
+    body.append(section('Colony',
+      row(
+        btn('Open the colony now', () => { s.bestSector = Math.max(s.bestSector, 10); done('colony', 'Colony unlocked.'); }),
+        btn("Make Ondra's ration ready", () => { s.rationClaimedAt = 0; done('ration', 'Ration ready to claim.'); }),
+      ),
+    ));
+
     // skins
     body.append(section('Skins and pilots',
       row(

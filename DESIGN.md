@@ -147,6 +147,10 @@ Tiers only replace ordinary asteroids, never the giant one, and they count towar
 
 ## The Colony
 
+**Unlocks at sector 10.** Until then the Colony button shows a lock and "Sector 10"; reaching sector 10 announces that the colony is open.
+
+**Ondra's crystal ration.** Ondra, the colony's quartermaster, hands out 5 Eon Crystals every 12 hours of real time (claimed from her card, with a countdown to the next). With Legendary asteroids starting at sector 25, this is the first steady source of Eon Crystals: 10 a day at most, so they stay precious. The Colony button shows a glowing dot when a ration is ready.
+
 ### Feel
 A busy little space village. Residents walk between buildings, chat in pairs, eat at the cantina, tend plants, fix things and wave at you. Small events: a cargo ship docks, a kid chases a floating space jellyfish, sparks fly at the workshop. Soft ambient music. Nothing to fail. A small counter shows credits coming in from the fleet.
 

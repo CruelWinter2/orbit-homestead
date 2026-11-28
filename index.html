@@ -110,7 +110,7 @@
     <nav class="side" aria-label="Menus">
       <button type="button" class="side-btn" id="open-hangar"><svg aria-hidden="true"><use href="#i-hangar"/></svg><span>Hangar</span></button>
       <button type="button" class="side-btn" id="open-skins"><svg aria-hidden="true"><use href="#i-skin"/></svg><span>Skins</span></button>
-      <button type="button" class="side-btn" data-soon="Colony"><svg aria-hidden="true"><use href="#i-colony"/></svg><span>Colony</span><svg class="lock" aria-hidden="true"><use href="#i-lock"/></svg></button>
+      <button type="button" class="side-btn" id="open-colony"><svg aria-hidden="true"><use href="#i-colony"/></svg><span>Colony</span><svg class="lock" aria-hidden="true"><use href="#i-lock"/></svg><small class="side-req" aria-hidden="true">Sector 10</small></button>
       <button type="button" class="side-btn" data-soon="Shop"><svg aria-hidden="true"><use href="#i-shop"/></svg><span>Shop</span><svg class="lock" aria-hidden="true"><use href="#i-lock"/></svg></button>
     </nav>
 
@@ -161,6 +161,11 @@
 
   <dialog id="dev" class="sheet" aria-labelledby="dev-title">
     <div class="sheet-head"><h2 id="dev-title">Developer</h2><button type="button" class="sheet-close">Close</button></div>
+    <div class="sheet-body"></div>
+  </dialog>
+
+  <dialog id="colony" class="sheet" aria-labelledby="colony-title">
+    <div class="sheet-head"><h2 id="colony-title">Colony</h2><button type="button" class="sheet-close">Close</button></div>
     <div class="sheet-body"></div>
   </dialog>
 

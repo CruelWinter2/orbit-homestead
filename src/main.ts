@@ -1,9 +1,10 @@
-import { ASTEROID_TYPES, BALANCE, TIERS, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
+import { ASTEROID_TYPES, BALANCE, COLONY, TIERS, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
 import { fmt, say, sayDuration } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
 import { PlayLog } from './playlog';
 import { initDevPanel } from './devpanel';
+import { initColony } from './colony';
 import { Renderer } from './render';
 import * as sfx from './audio';
 
@@ -223,6 +224,12 @@ function refreshHud() {
   bossTimer.hidden = !game.inBoss();
   if (game.inBoss()) setText(bossTimer, `${Math.ceil(game.bossLeft)}s`);
   challengeBtn.hidden = !game.canChallenge();
+  // The Colony button stays locked until the unlock sector, and says when it opens.
+  const colBtn = $('open-colony');
+  const open = game.colonyOpen();
+  colBtn.classList.toggle('locked', !open);
+  colBtn.setAttribute('aria-label', open ? (game.rationReadyIn() > 0 ? 'Colony' : 'Colony, crystal ration ready') : `Colony, opens at sector ${COLONY.unlockSector}`);
+  colBtn.classList.toggle('ready', open && game.rationReadyIn() === 0);
 }
 
 // ---------- events
@@ -326,6 +333,11 @@ game.on((e: GameEvent) => {
     case 'sector': {
       const t = ASTEROID_TYPES[e.typeIndex].name.toLowerCase();
       announcer.say(e.newType ? `Sector ${e.sector} reached. ${t} asteroids ahead.` : `Sector ${e.sector} reached.`);
+      if (e.sector === COLONY.unlockSector && game.s.bestSector === e.sector) {
+        announcer.say('The colony is open! Visit it from the Colony button.');
+        toast('The colony is open!');
+        sfx.sfxCollect();
+      }
       save();
       break;
     }
@@ -423,6 +435,26 @@ $('open-hangar').addEventListener('click', () => {
   log.event('open-hangar');
   menus.openHangar();
 });
+const colony = initColony({
+  game,
+  speak: (t) => announcer.say(t),
+  toast,
+  sound: { claim: sfx.sfxCollect, no: sfx.sfxDenied },
+  save,
+  log: (k, data) => log.event(k, data),
+});
+$('open-colony').addEventListener('click', () => {
+  sfx.unlockAudio();
+  if (!game.colonyOpen()) {
+    sfx.sfxDenied();
+    announcer.say(`The colony opens when you reach sector ${COLONY.unlockSector}.`);
+    toast(`Reach sector ${COLONY.unlockSector} to open the colony`);
+    return;
+  }
+  log.event('open-colony');
+  colony.open();
+});
+
 $('open-skins').addEventListener('click', () => {
   sfx.unlockAudio();
   log.event('open-skins');

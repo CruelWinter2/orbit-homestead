@@ -506,6 +506,57 @@ export function drawPilot(g: Ctx, id: string, x: number, y: number, r: number) {
   };
 
   switch (id) {
+    case 'ondra': {
+      // the colony's quartermaster: curly hair in a bun, a headset and a warm smile
+      g.fillStyle = '#3a2418';
+      g.beginPath();
+      g.arc(0, -9, 4.5, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = INK;
+      g.lineWidth = 1.6;
+      g.stroke();
+      head('#8a5a3c');
+      g.fillStyle = '#3a2418';
+      g.beginPath();
+      g.arc(0, -1, 8, Math.PI * 1.05, Math.PI * 1.95);
+      g.fill();
+      for (const cx of [-6, -3, 0, 3, 6]) {
+        g.beginPath();
+        g.arc(cx, -6.5, 1.8, 0, Math.PI * 2);
+        g.fill();
+      }
+      eyes(3, 0, false);
+      g.strokeStyle = INK;
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.arc(0, 2.8, 2.8, 0.1 * Math.PI, 0.9 * Math.PI);
+      g.stroke();
+      g.fillStyle = 'rgba(255,120,120,0.35)';
+      g.beginPath();
+      g.arc(-4.8, 2.5, 1.4, 0, Math.PI * 2);
+      g.arc(4.8, 2.5, 1.4, 0, Math.PI * 2);
+      g.fill();
+      // headset
+      g.strokeStyle = INK;
+      g.lineWidth = 1.8;
+      g.beginPath();
+      g.arc(0, 0, 9, Math.PI * 1.1, Math.PI * 1.9);
+      g.stroke();
+      g.fillStyle = '#4ecdc4';
+      g.beginPath();
+      g.roundRect(-10, -2, 3.2, 5, 1.4);
+      g.fill();
+      g.stroke();
+      g.beginPath();
+      g.moveTo(-8.5, 3);
+      g.quadraticCurveTo(-7, 7, -2.5, 6.5);
+      g.stroke();
+      g.fillStyle = '#ffc93c';
+      g.beginPath();
+      g.arc(-2.2, 6.5, 1.2, 0, Math.PI * 2);
+      g.fill();
+      break;
+    }
     case 'pip': {
       g.fillStyle = '#b5c0cc';
       g.beginPath();

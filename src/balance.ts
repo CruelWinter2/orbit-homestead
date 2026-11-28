@@ -253,3 +253,12 @@ export const WEAK_SPOT = {
   // The spot moves to a new place this often while an asteroid lasts.
   moveSeconds: 8,
 };
+
+// ---------------------------------------------------------------- colony
+
+export const COLONY = {
+  unlockSector: 10,
+  // Ondra the quartermaster hands out a ration of Eon Crystals on a real-time timer.
+  rationCrystals: 5,
+  rationHours: 12,
+};

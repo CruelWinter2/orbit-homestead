@@ -1,7 +1,7 @@
 import {
   BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier, tierChance,
-  typeForSector, weaponDamage, WEAK_SPOT,
+  typeForSector, weaponDamage, WEAK_SPOT, COLONY,
 } from './balance';
 
 export interface Settings {
@@ -36,6 +36,8 @@ export interface SaveData {
   shipSkin: string;
   droneSkins: [string, string];
   pilot: string;
+  // When Ondra's crystal ration was last claimed (ms since 1970, 0 = never).
+  rationClaimedAt: number;
   lastSeen: number;
   settings: Settings;
 }
@@ -84,6 +86,7 @@ export function freshSave(): SaveData {
     shipSkin: 'rustbucket',
     droneSkins: ['scrap', 'scrap'],
     pilot: 'zib',
+    rationClaimedAt: 0,
     lastSeen: Date.now(),
     settings: { sound: true, haptics: true, speech: 'key', autoBoss: true, autoMerge: true, autoEquip: true },
   };
@@ -592,6 +595,22 @@ export class Game {
     const capped = Math.min(seconds, BALANCE.offlineMaxHours * 3600);
     if (capped < BALANCE.offlineMinSeconds) return { credits: 0, seconds: 0 };
     return { credits: this.incomePerSecond() * capped, seconds: capped };
+  }
+
+  // ---- colony
+  colonyOpen(): boolean {
+    return this.s.bestSector >= COLONY.unlockSector;
+  }
+
+  rationReadyIn(now = Date.now()): number {
+    return Math.max(0, this.s.rationClaimedAt + COLONY.rationHours * 3600e3 - now);
+  }
+
+  claimRation(now = Date.now()): boolean {
+    if (!this.colonyOpen() || this.rationReadyIn(now) > 0) return false;
+    this.s.rationClaimedAt = now;
+    this.s.crystals += COLONY.rationCrystals;
+    return true;
   }
 
   // ---- developer helpers
