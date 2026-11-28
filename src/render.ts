@@ -1,4 +1,3 @@
-import { BALANCE } from './balance';
 import { fmt } from './format';
 import type { Game } from './game';
 import {
