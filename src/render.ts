@@ -25,6 +25,8 @@ interface Shard { a0: number; a1: number; x: number; y: number; vx: number; vy: 
 interface Drifter { sprite: AsteroidSprite; x: number; y: number; vx: number; vy: number; rot: number; vr: number; scale: number }
 
 const BOSS_SCALE = 1.2;
+// Spacing (px) between multi-shot bolts at the ship and at the target.
+const MULTI_SHOT = { startGap: 22, endGap: 18 };
 
 export interface PlayArea { top: number; bottom: number }
 
@@ -267,13 +269,23 @@ export class Renderer {
   shot(shooter: number, tap: boolean, damage: number, bolts: number, weak: boolean) {
     const m = this.muzzle(shooter);
     const n = Math.max(1, bolts);
+    const centre = this.impactOffset(m.x, m.y, weak, n > 1 ? 0 : 0.6);
+    // Multi-shot bolts sit in separate lanes across the line of fire: wide apart as they
+    // leave the ship, closing to a tighter group at the target so they still share the
+    // weak spot. Works for any number of bolts.
+    const dx = this.ax + centre.x - m.x;
+    const dy = this.ay + centre.y - m.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const px = -dy / len;
+    const py = dx / len;
+    const startGap = MULTI_SHOT.startGap;
+    const endGap = MULTI_SHOT.endGap / Math.sqrt(Math.max(1, n - 1));
     for (let i = 0; i < n; i++) {
-      const off = this.impactOffset(m.x, m.y, weak, n > 1 ? 0 : 0.6);
-      // Twin shots run side by side; triple shots fan out.
-      const spread = n === 1 ? 0 : (i - (n - 1) / 2) * (n === 2 ? 8 : 12);
+      const k = i - (n - 1) / 2;
       this.bolts.push({
-        x: m.x + spread * 0.4, y: m.y, ox: off.x + spread, oy: off.y, tx: 0, ty: 0,
-        t: -i * 0.02, dur: 0.16, tap, damage, weak, drone: shooter > 0,
+        x: m.x + px * k * startGap, y: m.y + py * k * startGap,
+        ox: centre.x + px * k * endGap, oy: centre.y + py * k * endGap, tx: 0, ty: 0,
+        t: 0, dur: 0.16, tap, damage, weak, drone: shooter > 0,
       });
     }
     if (shooter === 0) this.recoil = 1;
