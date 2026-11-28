@@ -15,7 +15,7 @@ Status: design for the owner to approve. Nothing built yet.
 ### Core loop
 - The fleet is always flying forward: the space background scrolls past in layers.
 - Each asteroid drifts slowly in from the top, settles in front of the fleet and sways side to side.
-- Your ship fires automatically and always turns to aim at the asteroid. Tapping empty space fires extra shots; dragging steers the ship. Neither is ever required.
+- Your ship fires automatically and always turns to aim at the asteroid. Tapping empty space fires an extra volley the way the ship fires (every barrel for Twin and Triple Shot, a thick burst of the beam for the Eon Laser); dragging steers the ship. Neither is ever required.
 - Screen reader players get a hidden "Fire an extra shot" button instead of tapping the scene.
 - Each broken asteroid pays credits.
 

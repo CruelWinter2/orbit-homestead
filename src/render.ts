@@ -9,7 +9,7 @@ import {
 interface Twinkle { x: number; y: number; s: number; p: number }
 interface Bolt { x: number; y: number; ox: number; oy: number; tx: number; ty: number; t: number; dur: number; tap: boolean; damage: number; weak: boolean; drone: boolean }
 interface FlyingCrystal { x: number; y: number; vx: number; vy: number; t: number; fly: number; sx: number; sy: number; spin: number }
-interface Beam { until: number; acc: number; accT: number; weak: boolean }
+interface Beam { until: number; acc: number; accT: number; weak: boolean; burstUntil: number }
 interface Wing { x: number; y: number; aim: number; recoil: number }
 interface Star { x: number; y: number; size: number; speed: number; alpha: number }
 interface Cloud { img: HTMLCanvasElement; x: number; y: number; size: number; speed: number }
@@ -69,7 +69,7 @@ export class Renderer {
   private droneSprites: (DroneSprite | null)[] = [null, null];
   private droneKeys = ['', ''];
   private wings: Wing[] = [{ x: -1, y: -1, aim: 0, recoil: 0 }, { x: -1, y: -1, aim: 0, recoil: 0 }];
-  private beams: Beam[] = [0, 1, 2].map(() => ({ until: 0, acc: 0, accT: 0, weak: false }));
+  private beams: Beam[] = [0, 1, 2].map(() => ({ until: 0, acc: 0, accT: 0, weak: false, burstUntil: 0 }));
   private weakPulse = 0;
   private crystals: FlyingCrystal[] = [];
   // Where dropped Eon Crystals fly to (the crystal counter), and what happens when one lands.
@@ -299,9 +299,14 @@ export class Renderer {
   }
 
   // Eon Laser ticks: keep the beam drawn and roll the damage up into one number every quarter second.
-  beam(shooter: number, damage: number, weak: boolean) {
+  beam(shooter: number, damage: number, weak: boolean, tap = false) {
     const b = this.beams[shooter];
-    b.until = this.time + 0.12;
+    // A tapped burst keeps the beam on a little longer and draws it extra thick.
+    b.until = Math.max(b.until, this.time + (tap ? 0.22 : 0.12));
+    if (tap) {
+      b.burstUntil = this.time + 0.22;
+      if (shooter === 0) this.recoil = 1;
+    }
     b.acc += damage;
     b.weak = weak;
   }
@@ -831,7 +836,7 @@ export class Renderer {
     c.restore();
     if (this.recoil > 0.6) {
       c.globalAlpha = (this.recoil - 0.6) * 2.5;
-      sparkle(c, 0, sh.noseY - 4, 7, '#fff6c9');
+      for (const bx of sh.barrels) sparkle(c, bx, sh.noseY - 4, 7, '#fff6c9');
       c.globalAlpha = 1;
     }
     c.restore();
@@ -903,7 +908,8 @@ export class Renderer {
       c.lineCap = 'round';
       c.shadowColor = col;
       c.shadowBlur = 20;
-      for (const [w, stroke] of [[16 + wob, INK], [11 + wob, col], [4, '#ffffff']] as [number, string][]) {
+      const fat = b.burstUntil > this.time ? 1.8 : 1;
+      for (const [w, stroke] of [[(16 + wob) * fat, INK], [(11 + wob) * fat, col], [4 * fat, '#ffffff']] as [number, string][]) {
         c.strokeStyle = stroke;
         c.lineWidth = w;
         c.beginPath();

@@ -236,7 +236,7 @@ game.on((e: GameEvent) => {
       if (e.shooter === 0 && !e.tap) log.count('shipShots');
       break;
     case 'beam':
-      log.count('beamTicks');
+      log.count(e.tap ? 'taps' : 'beamTicks');
       if (e.weak) log.count('weakBeamTicks');
       break;
     case 'spawn':
@@ -276,7 +276,8 @@ game.on((e: GameEvent) => {
       sfx.sfxShot(e.tap, e.shooter > 0, e.weak);
       break;
     case 'beam':
-      renderer.beam(e.shooter, e.damage, e.weak);
+      renderer.beam(e.shooter, e.damage, e.weak, e.tap);
+      if (e.tap) sfx.sfxShot(true, false, e.weak);
       sfx.sfxBeam();
       break;
     case 'break':

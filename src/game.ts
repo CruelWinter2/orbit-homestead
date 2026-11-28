@@ -53,7 +53,7 @@ export interface Asteroid {
 
 export type GameEvent =
   | { kind: 'shot'; shooter: number; tap: boolean; damage: number; bolts: number; weak: boolean }
-  | { kind: 'beam'; shooter: number; damage: number; weak: boolean }
+  | { kind: 'beam'; shooter: number; damage: number; weak: boolean; tap?: boolean }
   | { kind: 'break'; reward: number; boss: boolean; type: number; tier: number; crystals: number }
   | { kind: 'spawn'; boss: boolean; tier: number }
   | { kind: 'bossStart'; seconds: number }
@@ -307,12 +307,25 @@ export class Game {
     this.tapTimes = this.tapTimes.filter((t) => now - t < 1000);
     if (this.tapTimes.length >= BALANCE.maxTapsPerSecond || !this.asteroid) return false;
     this.tapTimes.push(now);
+    // A tap fires one extra volley the way the ship's skin fires: every barrel, or a laser burst.
     const ship = this.shooters().find((x) => x.index === 0);
     const weak = this.weakAligned && this.arriveLeft <= 0;
-    const base = ship ? weaponDamage(ship.weapon) * this.powerMult() * (1 + this.shipSkinDef().damage / 100) : BALANCE.shipBaseDamage;
-    const dmg = base * (weak ? WEAK_SPOT.damageMult : 1);
-    this.emit({ kind: 'shot', shooter: 0, tap: true, damage: dmg, bolts: 1, weak });
-    this.damageAsteroid(dmg);
+    const mult = weak ? WEAK_SPOT.damageMult : 1;
+    if (!ship) {
+      const dmg = BALANCE.shipBaseDamage * mult;
+      this.emit({ kind: 'shot', shooter: 0, tap: true, damage: dmg, bolts: 1, weak });
+      this.damageAsteroid(dmg);
+      return true;
+    }
+    if (ship.method === 'laser') {
+      const dmg = ship.boltDamage * mult;
+      this.emit({ kind: 'beam', shooter: 0, damage: dmg, weak, tap: true });
+      this.damageAsteroid(dmg);
+      return true;
+    }
+    const per = ship.boltDamage * mult;
+    this.emit({ kind: 'shot', shooter: 0, tap: true, damage: per, bolts: ship.bolts, weak });
+    this.damageAsteroid(per * ship.bolts);
     return true;
   }
 
