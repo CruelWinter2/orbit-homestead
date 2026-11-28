@@ -87,17 +87,6 @@ export function sfxShot(tap: boolean, drone = false, weak = false) {
   if (weak) tone('sine', 1760, 1760, 0.05, 0.08, 0.04);
 }
 
-let lastBeam = 0;
-// The beam hums; held (boosted) it hums lower and louder.
-export function sfxBeam(boosted = false) {
-  if (beltMuted) return;
-  const now = performance.now();
-  if (now - lastBeam < 110) return;
-  lastBeam = now;
-  tone('sawtooth', (boosted ? 150 : 220) + Math.random() * 30, boosted ? 130 : 200, boosted ? 0.06 : 0.03, 0.13);
-  burst('bandpass', boosted ? 800 : 1200, 3, boosted ? 0.04 : 0.02, 0.1);
-}
-
 // Rarer asteroids announce themselves with a rising chime.
 export function sfxTier(tier: number) {
   if (beltMuted) return;
@@ -182,130 +171,128 @@ export function sfxCrystal() {
   tone('triangle', f * 2, f * 2, 0.03, 0.18, 0.02);
 }
 
-// ---------------------------------------------------------------- Eon Laser hold
-// While the player holds, a sustained laser plays. Its core is FM synthesis (a sine carrier
-// whose pitch is modulated at audio rate), which gives the bright, metallic ring of a sci-fi
-// beam; a slow vibrato makes it shimmer. On top, short falling "pew" chirps repeat about
-// twelve times a second so it reads as a laser firing, and a high whine pulses with it.
-// Pressing starts with a rising charge; letting go powers it down.
-let holdNodes: { stop: (t: number) => void } | null = null;
+// ---------------------------------------------------------------- Eon Laser
+// "Plasma Hum": a low, buttery hum like a sci-fi energy blade. A filtered pair of slightly
+// detuned square waves at 110 Hz over a sine sub-bass, the filter breathing slowly, with a
+// touch of airy noise. The passive beam plays it muffled and quiet; holding plays it full,
+// with a pitch rise as it charges and a downward glide when let go.
 
-export function buildLaserHold(a: BaseAudioContext, dest: AudioNode, t: number) {
+interface Hum { out: GainNode; all: AudioScheduledSourceNode[]; pitch: OscillatorNode[] }
+
+export function buildPlasmaHum(a: BaseAudioContext, dest: AudioNode, t: number, held: boolean): Hum {
   const out = a.createGain();
-  out.gain.setValueAtTime(0.0001, t);
-  out.gain.exponentialRampToValueAtTime(0.22, t + 0.1);
+  out.gain.value = 0;
   out.connect(dest);
-
-  // charge-up: a sine sweeping up with a quick FM sparkle
-  const charge = a.createOscillator();
-  const chargeGain = a.createGain();
-  charge.type = 'sine';
-  charge.frequency.setValueAtTime(300, t);
-  charge.frequency.exponentialRampToValueAtTime(2400, t + 0.18);
-  chargeGain.gain.setValueAtTime(0.35, t);
-  chargeGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-  charge.connect(chargeGain).connect(out);
-  charge.start(t);
-  charge.stop(t + 0.25);
-
-  // FM beam core
-  const carrier = a.createOscillator();
-  carrier.type = 'sine';
-  carrier.frequency.value = 620;
-  const mod = a.createOscillator();
-  mod.type = 'sine';
-  mod.frequency.value = 930;
-  const modDepth = a.createGain();
-  modDepth.gain.value = 520;
-  mod.connect(modDepth).connect(carrier.frequency);
-  const vib = a.createOscillator();
-  vib.frequency.value = 7;
-  const vibDepth = a.createGain();
-  vibDepth.gain.value = 18;
-  vib.connect(vibDepth).connect(carrier.frequency);
-  // a fast tremolo gives the beam its pulsing energy
-  const trem = a.createOscillator();
-  trem.frequency.value = 24;
-  const tremDepth = a.createGain();
-  tremDepth.gain.value = 0.25;
-  const coreGain = a.createGain();
-  coreGain.gain.value = 0.45;
-  trem.connect(tremDepth).connect(coreGain.gain);
-  const bright = a.createBiquadFilter();
-  bright.type = 'highpass';
-  bright.frequency.value = 220;
-  carrier.connect(coreGain).connect(bright).connect(out);
-
-  // high whine an octave and a fifth up, softly
-  const whine = a.createOscillator();
-  whine.type = 'sine';
-  whine.frequency.value = 2790;
-  const whineGain = a.createGain();
-  whineGain.gain.value = 0.05;
-  trem.connect(tremDepth);
-  whine.connect(whineGain).connect(out);
-
-  const loop = [carrier, mod, vib, trem, whine];
-  loop.forEach((o) => o.start(t));
-
-  // repeating "pew" chirps, scheduled ahead in small batches
-  let next = t + 0.12;
-  let stopped = false;
-  const chirps: OscillatorNode[] = [];
-  const schedule = (until: number) => {
-    while (next < until) {
-      const o = a.createOscillator();
-      const g = a.createGain();
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(2200, next);
-      o.frequency.exponentialRampToValueAtTime(480, next + 0.07);
-      g.gain.setValueAtTime(0.0001, next);
-      g.gain.exponentialRampToValueAtTime(0.16, next + 0.005);
-      g.gain.exponentialRampToValueAtTime(0.0001, next + 0.075);
-      o.connect(g).connect(out);
-      o.start(next);
-      o.stop(next + 0.09);
-      chirps.push(o);
-      next += 0.085;
-    }
-  };
-  schedule(t + 0.6);
-  const timer = typeof window !== 'undefined' && a instanceof AudioContext
-    ? window.setInterval(() => { if (!stopped) schedule(a.currentTime + 0.4); }, 200)
-    : 0;
-
-  return {
-    schedule,
-    stop(at: number) {
-      stopped = true;
-      if (timer) clearInterval(timer);
-      // power down: the beam's pitch falls away as it fades
-      carrier.frequency.cancelScheduledValues(at);
-      carrier.frequency.setValueAtTime(carrier.frequency.value, at);
-      carrier.frequency.exponentialRampToValueAtTime(140, at + 0.3);
-      whine.frequency.exponentialRampToValueAtTime(600, at + 0.3);
-      out.gain.cancelScheduledValues(at);
-      out.gain.setValueAtTime(0.22, at);
-      out.gain.exponentialRampToValueAtTime(0.0001, at + 0.32);
-      loop.forEach((o) => o.stop(at + 0.35));
-      for (const o of chirps) {
-        try {
-          o.stop(at + 0.02);
-        } catch {
-          // already finished
-        }
-      }
-    },
-  };
+  const lp = a.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.Q.value = 3;
+  lp.frequency.value = held ? 750 : 420;
+  const wob = a.createOscillator();
+  wob.frequency.value = held ? 3.2 : 1.6;
+  const wobD = a.createGain();
+  wobD.gain.value = held ? 260 : 120;
+  wob.connect(wobD).connect(lp.frequency);
+  lp.connect(out);
+  const pitch: OscillatorNode[] = [];
+  for (const [f, gain] of [[110, 0.16], [110.7, 0.1]]) {
+    const o = a.createOscillator();
+    o.type = 'square';
+    o.frequency.value = f;
+    const g = a.createGain();
+    g.gain.value = gain;
+    o.connect(g).connect(lp);
+    pitch.push(o);
+  }
+  const sub = a.createOscillator();
+  sub.type = 'sine';
+  sub.frequency.value = 55;
+  const subG = a.createGain();
+  subG.gain.value = 0.35;
+  sub.connect(subG).connect(out);
+  pitch.push(sub);
+  const air = a.createBufferSource();
+  air.buffer = noise ?? makeNoise(a);
+  air.loop = true;
+  const airF = a.createBiquadFilter();
+  airF.type = 'bandpass';
+  airF.frequency.value = 1800;
+  airF.Q.value = 0.8;
+  const airG = a.createGain();
+  airG.gain.value = held ? 0.035 : 0.012;
+  air.connect(airF).connect(airG).connect(out);
+  const all: AudioScheduledSourceNode[] = [...pitch, wob, air];
+  all.forEach((o) => o.start(t));
+  return { out, all, pitch };
 }
 
+function makeNoise(a: BaseAudioContext) {
+  const b = a.createBuffer(1, a.sampleRate, a.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return b;
+}
+
+const PASSIVE_LEVEL = 0.12;
+const HELD_LEVEL = 0.26;
+let passive: Hum | null = null;
+let passiveSeen = 0;
+let held: Hum | null = null;
+
+function fadeOut(h: Hum, secs: number, glide = false) {
+  const a = ctx!;
+  const t = a.currentTime;
+  if (glide) {
+    for (const o of h.pitch) {
+      o.frequency.cancelScheduledValues(t);
+      o.frequency.setValueAtTime(o.frequency.value, t);
+      o.frequency.exponentialRampToValueAtTime(o.frequency.value * 0.5, t + secs);
+    }
+  }
+  h.out.gain.cancelScheduledValues(t);
+  h.out.gain.setValueAtTime(h.out.gain.value, t);
+  h.out.gain.linearRampToValueAtTime(0, t + secs);
+  h.all.forEach((o) => o.stop(t + secs + 0.05));
+}
+
+// Called for every tick of a passive (not held) Eon Laser; keeps the quiet hum going while
+// any laser is firing and lets it fade a moment after they stop.
+export function laserPassiveTick() {
+  if (!ready() || beltMuted || held) return;
+  passiveSeen = performance.now();
+  if (passive) return;
+  const t = ctx!.currentTime;
+  passive = buildPlasmaHum(ctx!, master!, t, false);
+  passive.out.gain.setValueAtTime(0, t);
+  passive.out.gain.linearRampToValueAtTime(PASSIVE_LEVEL, t + 0.2);
+}
+
+setInterval(() => {
+  if (passive && (performance.now() - passiveSeen > 220 || !enabled || beltMuted)) {
+    if (ctx) fadeOut(passive, 0.2);
+    passive = null;
+  }
+}, 100);
+
 export function laserHoldStart() {
-  if (!ready() || beltMuted || holdNodes) return;
-  holdNodes = buildLaserHold(ctx!, master!, ctx!.currentTime);
+  if (!ready() || beltMuted || held) return;
+  if (passive) {
+    fadeOut(passive, 0.1);
+    passive = null;
+  }
+  const t = ctx!.currentTime;
+  held = buildPlasmaHum(ctx!, master!, t, true);
+  // charge-up: a smooth pitch rise into the full hum
+  for (const o of held.pitch) {
+    const f = o.frequency.value;
+    o.frequency.setValueAtTime(f * 0.6, t);
+    o.frequency.exponentialRampToValueAtTime(f, t + 0.25);
+  }
+  held.out.gain.setValueAtTime(0, t);
+  held.out.gain.linearRampToValueAtTime(HELD_LEVEL, t + 0.2);
 }
 
 export function laserHoldStop() {
-  if (!holdNodes || !ctx) return;
-  holdNodes.stop(ctx.currentTime);
-  holdNodes = null;
+  if (!held || !ctx) return;
+  fadeOut(held, 0.4, true);
+  held = null;
 }

@@ -286,8 +286,8 @@ game.on((e: GameEvent) => {
       break;
     case 'beam':
       renderer.beam(e.shooter, e.damage, e.weak, e.tap);
-      // While held, the sustained hold sound plays instead of the idle beam's hum.
-      if (!e.tap) sfx.sfxBeam();
+      // The passive beam keeps a quiet hum going; while held, the full hum plays instead.
+      if (!e.tap) sfx.laserPassiveTick();
       break;
     case 'break':
       renderer.broke(e.reward, e.boss, e.type);
