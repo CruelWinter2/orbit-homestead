@@ -36,6 +36,8 @@ export interface SaveData {
   shipSkin: string;
   // One skin for all drones: it applies to every drone you have and to any you unlock later.
   droneSkin: string;
+  // Names the player gives their drones (blank = "Drone 1" / "Drone 2").
+  droneNames: [string, string];
   pilot: string;
   // When Ondra's crystal ration was last claimed (ms since 1970, 0 = never).
   rationClaimedAt: number;
@@ -86,6 +88,7 @@ export function freshSave(): SaveData {
     owned: { ship: ['rustbucket'], drone: ['scrap'], pilot: ['zib'] },
     shipSkin: 'rustbucket',
     droneSkin: 'scrap',
+    droneNames: ['', ''],
     pilot: 'zib',
     rationClaimedAt: 0,
     lastSeen: Date.now(),
@@ -110,6 +113,7 @@ export function normalizeSave(data: Partial<SaveData>): SaveData {
     weapons: { ...(data.weapons ?? {}) },
     slots: (data.slots ?? base.slots).slice(0, 3) as SaveData['slots'],
     droneSkin: data.droneSkin ?? bestOf(_old) ?? base.droneSkin,
+    droneNames: [data.droneNames?.[0] ?? '', data.droneNames?.[1] ?? ''],
   };
 }
 
@@ -627,6 +631,19 @@ export class Game {
     const capped = Math.min(seconds, BALANCE.offlineMaxHours * 3600);
     if (capped < BALANCE.offlineMinSeconds) return { credits: 0, seconds: 0 };
     return { credits: this.incomePerSecond() * capped, seconds: capped };
+  }
+
+  // ---- drone names
+  static readonly DRONE_NAME_MAX = 16;
+
+  droneName(i: number): string {
+    return this.s.droneNames[i - 1]?.trim() || `Drone ${i}`;
+  }
+
+  renameDrone(i: number, name: string) {
+    const clean = name.replace(/[\u0000-\u001f]/g, '').trim().slice(0, Game.DRONE_NAME_MAX);
+    this.s.droneNames[i - 1] = clean;
+    return this.droneName(i);
   }
 
   // ---- colony

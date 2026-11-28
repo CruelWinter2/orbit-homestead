@@ -319,6 +319,34 @@ export function initMenus(d: MenuDeps) {
     ];
   }
 
+  // Renaming the selected drone: a name field with Save, right in the page (no pop-ups).
+  function renameRow(i: number) {
+    const id = `drone-name-${i}`;
+    const input = el('input', { type: 'text', id, value: game.s.droneNames[i - 1] ?? '', maxLength: 16, placeholder: `Drone ${i}`, autocomplete: 'off' });
+    input.setAttribute('enterkeyhint', 'done');
+    // Leading spaces would eat into the 16-character limit, so they are dropped as you type.
+    input.addEventListener('input', () => {
+      if (/^\s/.test(input.value)) input.value = input.value.replace(/^\s+/, '');
+    });
+    const saveBtn = el('button', { type: 'button', cls: 'mini buy' }, 'Save name');
+    const apply = () => {
+      const name = game.renameDrone(i, input.value);
+      d.sound.ok();
+      d.log('drone-renamed', { drone: i });
+      d.save();
+      d.speak(`Drone ${i} is now called ${name}.`);
+      render();
+    };
+    saveBtn.onclick = apply;
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        apply();
+      }
+    });
+    return el('div', { cls: 'rename' }, el('label', { htmlFor: id }, `Rename ${game.droneName(i)}`), el('div', { cls: 'rename-row' }, input, saveBtn));
+  }
+
   function droneTab() {
     const s = game.s;
     const out: Node[] = [];
@@ -327,7 +355,7 @@ export function initMenus(d: MenuDeps) {
       const unlocked = i <= s.drones;
       const card = el('button', { type: 'button', cls: 'dslot' + (unlocked && droneSlot === i ? ' on' : '') + (unlocked ? '' : ' locked') });
       if (unlocked) {
-        card.append(droneArt(s.droneSkin, 0.8), el('b', {}, `Drone ${i}`));
+        card.append(droneArt(s.droneSkin, 0.8), el('b', { cls: 'dname' }, game.droneName(i)));
         const w = s.slots[i];
         if (w !== null) {
           const tag = el('span', { cls: 'dslot-w' }, `${familyName(w)} Mk ${ROMAN[w % MARKS_PER_FAMILY]}`);
@@ -335,25 +363,25 @@ export function initMenus(d: MenuDeps) {
           card.append(tag);
         } else card.append(el('span', { cls: 'dslot-w' }, 'No weapon'));
         card.setAttribute('aria-pressed', String(droneSlot === i));
-        card.setAttribute('aria-label', `Drone ${i}: ${w !== null ? weaponName(w) : 'no weapon'}. Select to equip weapons on it.`);
+        card.setAttribute('aria-label', `${game.droneName(i)}: ${w !== null ? weaponName(w) : 'no weapon'}. Select to equip weapons on it.`);
         card.onclick = () => {
           droneSlot = i;
           render();
         };
       } else {
         const cost = i === s.drones + 1 ? game.nextDroneCost() : null;
-        card.append(el('b', {}, `Drone ${i}`), el('span', { cls: 's-lock' }, cost ? 'Unlock' : 'Locked'));
+        card.append(el('b', {}, game.droneName(i)), el('span', { cls: 's-lock' }, cost ? 'Unlock' : 'Locked'));
         if (cost) {
           const pr = el('span', { cls: 'price' });
           pr.innerHTML = `<svg aria-hidden="true"><use href="#i-crystal"/></svg>${fmt(cost)}`;
           card.append(pr);
-          card.setAttribute('aria-label', `Drone ${i}, locked. Unlock for ${say(cost)} Eon Crystals.${s.crystals < cost ? ' Not enough Eon Crystals.' : ''}`);
+          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Unlock for ${say(cost)} Eon Crystals.${s.crystals < cost ? ' Not enough Eon Crystals.' : ''}`);
           card.onclick = () => {
             if (game.unlockDrone()) {
               d.log('drone-unlocked', { drones: s.drones });
               d.sound.ok();
-              d.speak(`Drone ${i} unlocked. It flies beside your ship.`);
-              d.toast(`Drone ${i} joined the fleet!`);
+              d.speak(`${game.droneName(i)} unlocked. It flies beside your ship. You can rename it here.`);
+              d.toast(`${game.droneName(i)} joined the fleet!`);
               droneSlot = i;
               d.save();
             } else {
@@ -364,7 +392,7 @@ export function initMenus(d: MenuDeps) {
           };
         } else {
           card.setAttribute('aria-disabled', 'true');
-          card.setAttribute('aria-label', `Drone ${i}, locked. Unlock Drone ${i - 1} first.`);
+          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Unlock ${game.droneName(i - 1)} first.`);
         }
       }
       slots.append(card);
@@ -372,10 +400,11 @@ export function initMenus(d: MenuDeps) {
     out.push(section('Drones', slots));
     if (s.drones > 0) {
       if (droneSlot > s.drones) droneSlot = 1;
-      out.push(section(`Drone ${droneSlot} weapon`, slotWeapon(droneSlot)));
+      out.push(renameRow(droneSlot));
+      out.push(section(`${game.droneName(droneSlot)}'s weapon`, slotWeapon(droneSlot)));
     }
     out.push(section('Drone skins', el('p', { cls: 'hint' }, 'One skin for all your drones, including any you unlock later.'), skinGrid('drone')));
-    if (s.drones > 0) out.push(section('Weapons', armory(droneSlot, `drone ${droneSlot}`)));
+    if (s.drones > 0) out.push(section('Weapons', armory(droneSlot, game.droneName(droneSlot))));
     return out;
   }
 
