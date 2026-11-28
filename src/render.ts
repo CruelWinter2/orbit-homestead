@@ -784,7 +784,7 @@ export class Renderer {
     this.hitFlash = Math.max(this.hitFlash, b.tap ? 1 : 0.5);
     this.wobble = Math.max(this.wobble, b.tap ? 1 : 0.5);
     if (!this.reduceMotion) this.shake = Math.max(this.shake, b.tap ? 4 : 2);
-    this.bursts.push({ x: b.tx, y: b.ty, life: 0.18, size: b.weak || b.tap ? 30 : 22, color: b.drone ? '#c9f6ff' : '#ffe08a' });
+    this.bursts.push({ x: b.tx, y: b.ty, life: 0.16, size: b.weak || b.tap ? 13 : 9, color: b.drone ? '#c9f6ff' : '#ffe08a' });
     const a = this.game.asteroid;
     const pal = ASTEROID_PALETTES[(a?.type ?? 0) % ASTEROID_PALETTES.length];
     for (let i = 0; i < (b.tap ? 5 : 3); i++) this.chip(b.tx, b.ty, i % 2 ? pal.light : pal.base, 140);
@@ -957,8 +957,15 @@ export class Renderer {
         c.shadowBlur = 0;
       }
       c.restore();
-      c.fillStyle = col;
-      this.star(tx, ty, 16 + Math.random() * 8, 6);
+      // a soft glow where the beam meets the rock
+      const glow = c.createRadialGradient(tx, ty, 0, tx, ty, 16 * fat);
+      glow.addColorStop(0, 'rgba(255,255,255,0.9)');
+      glow.addColorStop(0.35, col);
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = glow;
+      c.beginPath();
+      c.arc(tx, ty, 16 * fat, 0, Math.PI * 2);
+      c.fill();
       if (Math.random() < dt * 20) this.chip(tx, ty, '#ffffff', 120);
       this.hitFlash = Math.max(this.hitFlash, 0.25);
       b.accT += dt;
@@ -1019,35 +1026,28 @@ export class Renderer {
     this.chips = this.chips.filter((p) => p.life > 0);
   }
 
+  // Hit and break flashes: soft round glows that swell slightly and fade (no star shapes).
   private drawBursts(dt: number) {
     const c = this.c;
     for (const b of this.bursts) {
       b.life -= dt;
       const k = Math.max(0, b.life);
-      c.globalAlpha = Math.min(1, k * 5);
-      const s = b.size * (1.2 - k);
-      c.fillStyle = INK;
-      this.star(b.x, b.y, s + 4, 8);
-      c.fillStyle = b.color;
-      this.star(b.x, b.y, s, 8);
+      const r = b.size * (1.4 - k * 1.5);
+      if (r <= 0) continue;
+      const g = c.createRadialGradient(b.x, b.y, 0, b.x, b.y, r);
+      g.addColorStop(0, 'rgba(255,255,255,0.85)');
+      g.addColorStop(0.4, b.color);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.globalAlpha = Math.min(1, k * 6);
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(b.x, b.y, r, 0, Math.PI * 2);
+      c.fill();
     }
     c.globalAlpha = 1;
     this.bursts = this.bursts.filter((b) => b.life > 0);
   }
 
-  private star(x: number, y: number, r: number, points: number) {
-    const c = this.c;
-    c.beginPath();
-    for (let i = 0; i < points * 2; i++) {
-      const rad = i % 2 ? r * 0.45 : r;
-      const a = (i / (points * 2)) * Math.PI * 2;
-      const px = x + Math.cos(a) * rad;
-      const py = y + Math.sin(a) * rad;
-      i ? c.lineTo(px, py) : c.moveTo(px, py);
-    }
-    c.closePath();
-    c.fill();
-  }
 
   private drawFloaters(dt: number) {
     const c = this.c;
