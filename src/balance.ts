@@ -34,7 +34,7 @@ export const BALANCE = {
   // Each asteroid type covers this many sectors before the next one appears.
   sectorsPerType: 10,
 
-  offlineMaxHours: 8,
+  offlineMaxHours: 12,
   offlineMinSeconds: 60,
   maxTapsPerSecond: 8,
 };

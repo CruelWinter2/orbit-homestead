@@ -201,7 +201,7 @@ export function initDevPanel(d: DevDeps) {
         })),
       row(
         btn('Pretend I was away 1 hour', () => { dlg.close(); d.log('dev', { what: 'away', h: 1 }); d.applyAway(3600); }),
-        btn('Away 8 hours', () => { dlg.close(); d.log('dev', { what: 'away', h: 8 }); d.applyAway(8 * 3600); }),
+        btn('Away 24 hours', () => { dlg.close(); d.log('dev', { what: 'away', h: 24 }); d.applyAway(24 * 3600); }),
         btn('Away 12 hours', () => { dlg.close(); d.log('dev', { what: 'away', h: 12 }); d.applyAway(12 * 3600); }),
       ),
     ));

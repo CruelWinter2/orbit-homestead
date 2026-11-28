@@ -149,7 +149,7 @@ Tiers only replace ordinary asteroids, never the giant one, and they count towar
 - Eon Crystals buy drone slots, 30-minute 2x credit boosts, seeds and decorations.
 
 ### Offline earnings
-- Earns at the current rate for up to 8 hours while the app is closed.
+- Earns at the current rate for up to 12 hours while the app is closed (free). Longer storage is sold in the store (see Purchases).
 - On return: "Welcome back. Your fleet earned 1.2M credits in 6 hours."
 
 ## The Colony
@@ -253,6 +253,7 @@ Both rewarded ads and Eon Crystal purchases. No forced ads, ever.
 - Eon Crystal packs at several sizes.
 - **Ad-free pass** (one-time): gives every ad reward without watching an ad.
 - A starter pack: Eon Crystals plus a good weapon, offered once.
+- **Longer offline storage:** 1 day for $0.99, 3 days for $2.49, 7 days for $4.99. The free limit is 12 hours.
 
 Nothing that can only be bought with money is needed to progress. Drones, the colony and relocation are all reachable for free.
 
