@@ -339,7 +339,7 @@ dialog.sheet[open] { display: flex; }
 .skin b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; }
 .skin .buff { font-size: 0.85rem; font-weight: 700; color: #1f5f50; }
 .skin .method { font-size: 0.8rem; font-family: var(--display); color: #fff; background: #8a5fd6; border: 2px solid var(--ink); border-radius: 999px; padding: 1px 8px; }
-.proto { display: grid; gap: 8px; }
+#open-dev { display: flex; margin: 16px auto 0; }
 
 /* Eon Crystal glow: slow, subtle breathing light, twinkles and a turning wisp. */
 .eon-glow { animation: eon-breathe 2.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }

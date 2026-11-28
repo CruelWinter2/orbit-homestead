@@ -183,93 +183,125 @@ export function sfxCrystal() {
 }
 
 // ---------------------------------------------------------------- Eon Laser hold
-// While the player holds, a sustained sci-fi beam plays: it charges up with a rising sweep,
-// then holds a deep, detuned saw hum that warbles quickly, with a bright whine on top and a
-// crackle of filtered noise. Letting go powers it down with a falling sweep.
+// While the player holds, a sustained laser plays. Its core is FM synthesis (a sine carrier
+// whose pitch is modulated at audio rate), which gives the bright, metallic ring of a sci-fi
+// beam; a slow vibrato makes it shimmer. On top, short falling "pew" chirps repeat about
+// twelve times a second so it reads as a laser firing, and a high whine pulses with it.
+// Pressing starts with a rising charge; letting go powers it down.
 let holdNodes: { stop: (t: number) => void } | null = null;
+
+export function buildLaserHold(a: BaseAudioContext, dest: AudioNode, t: number) {
+  const out = a.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(0.22, t + 0.1);
+  out.connect(dest);
+
+  // charge-up: a sine sweeping up with a quick FM sparkle
+  const charge = a.createOscillator();
+  const chargeGain = a.createGain();
+  charge.type = 'sine';
+  charge.frequency.setValueAtTime(300, t);
+  charge.frequency.exponentialRampToValueAtTime(2400, t + 0.18);
+  chargeGain.gain.setValueAtTime(0.35, t);
+  chargeGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+  charge.connect(chargeGain).connect(out);
+  charge.start(t);
+  charge.stop(t + 0.25);
+
+  // FM beam core
+  const carrier = a.createOscillator();
+  carrier.type = 'sine';
+  carrier.frequency.value = 620;
+  const mod = a.createOscillator();
+  mod.type = 'sine';
+  mod.frequency.value = 930;
+  const modDepth = a.createGain();
+  modDepth.gain.value = 520;
+  mod.connect(modDepth).connect(carrier.frequency);
+  const vib = a.createOscillator();
+  vib.frequency.value = 7;
+  const vibDepth = a.createGain();
+  vibDepth.gain.value = 18;
+  vib.connect(vibDepth).connect(carrier.frequency);
+  // a fast tremolo gives the beam its pulsing energy
+  const trem = a.createOscillator();
+  trem.frequency.value = 24;
+  const tremDepth = a.createGain();
+  tremDepth.gain.value = 0.25;
+  const coreGain = a.createGain();
+  coreGain.gain.value = 0.45;
+  trem.connect(tremDepth).connect(coreGain.gain);
+  const bright = a.createBiquadFilter();
+  bright.type = 'highpass';
+  bright.frequency.value = 220;
+  carrier.connect(coreGain).connect(bright).connect(out);
+
+  // high whine an octave and a fifth up, softly
+  const whine = a.createOscillator();
+  whine.type = 'sine';
+  whine.frequency.value = 2790;
+  const whineGain = a.createGain();
+  whineGain.gain.value = 0.05;
+  trem.connect(tremDepth);
+  whine.connect(whineGain).connect(out);
+
+  const loop = [carrier, mod, vib, trem, whine];
+  loop.forEach((o) => o.start(t));
+
+  // repeating "pew" chirps, scheduled ahead in small batches
+  let next = t + 0.12;
+  let stopped = false;
+  const chirps: OscillatorNode[] = [];
+  const schedule = (until: number) => {
+    while (next < until) {
+      const o = a.createOscillator();
+      const g = a.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(2200, next);
+      o.frequency.exponentialRampToValueAtTime(480, next + 0.07);
+      g.gain.setValueAtTime(0.0001, next);
+      g.gain.exponentialRampToValueAtTime(0.16, next + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, next + 0.075);
+      o.connect(g).connect(out);
+      o.start(next);
+      o.stop(next + 0.09);
+      chirps.push(o);
+      next += 0.085;
+    }
+  };
+  schedule(t + 0.6);
+  const timer = typeof window !== 'undefined' && a instanceof AudioContext
+    ? window.setInterval(() => { if (!stopped) schedule(a.currentTime + 0.4); }, 200)
+    : 0;
+
+  return {
+    schedule,
+    stop(at: number) {
+      stopped = true;
+      if (timer) clearInterval(timer);
+      // power down: the beam's pitch falls away as it fades
+      carrier.frequency.cancelScheduledValues(at);
+      carrier.frequency.setValueAtTime(carrier.frequency.value, at);
+      carrier.frequency.exponentialRampToValueAtTime(140, at + 0.3);
+      whine.frequency.exponentialRampToValueAtTime(600, at + 0.3);
+      out.gain.cancelScheduledValues(at);
+      out.gain.setValueAtTime(0.22, at);
+      out.gain.exponentialRampToValueAtTime(0.0001, at + 0.32);
+      loop.forEach((o) => o.stop(at + 0.35));
+      for (const o of chirps) {
+        try {
+          o.stop(at + 0.02);
+        } catch {
+          // already finished
+        }
+      }
+    },
+  };
+}
 
 export function laserHoldStart() {
   if (!ready() || beltMuted || holdNodes) return;
-  const a = ctx!;
-  const t = a.currentTime;
-  const out = a.createGain();
-  out.gain.setValueAtTime(0.0001, t);
-  out.gain.exponentialRampToValueAtTime(0.16, t + 0.12);
-  out.connect(master!);
-
-  // charge-up sweep
-  const sweep = a.createOscillator();
-  const sweepGain = a.createGain();
-  sweep.type = 'sawtooth';
-  sweep.frequency.setValueAtTime(180, t);
-  sweep.frequency.exponentialRampToValueAtTime(1400, t + 0.22);
-  sweepGain.gain.setValueAtTime(0.5, t);
-  sweepGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
-  sweep.connect(sweepGain).connect(out);
-  sweep.start(t);
-  sweep.stop(t + 0.3);
-
-  // body: two detuned saws through a resonant low-pass, warbled by a fast LFO
-  const filter = a.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.value = 1500;
-  filter.Q.value = 9;
-  const lfo = a.createOscillator();
-  const lfoGain = a.createGain();
-  lfo.frequency.value = 17;
-  lfoGain.gain.value = 420;
-  lfo.connect(lfoGain).connect(filter.frequency);
-  const saws = [110, 110.9, 220.6].map((f) => {
-    const o = a.createOscillator();
-    o.type = 'sawtooth';
-    o.frequency.value = f;
-    const g = a.createGain();
-    g.gain.value = f > 200 ? 0.18 : 0.35;
-    o.connect(g).connect(filter);
-    return o;
-  });
-  filter.connect(out);
-
-  // bright whine with a slow shimmer
-  const whine = a.createOscillator();
-  whine.type = 'sine';
-  whine.frequency.setValueAtTime(1760, t);
-  const vib = a.createOscillator();
-  const vibGain = a.createGain();
-  vib.frequency.value = 6;
-  vibGain.gain.value = 22;
-  vib.connect(vibGain).connect(whine.frequency);
-  const whineGain = a.createGain();
-  whineGain.gain.value = 0.05;
-  whine.connect(whineGain).connect(out);
-
-  // crackle
-  const crackle = a.createBufferSource();
-  crackle.buffer = noise;
-  crackle.loop = true;
-  const cf = a.createBiquadFilter();
-  cf.type = 'bandpass';
-  cf.frequency.value = 3200;
-  cf.Q.value = 2;
-  const cg = a.createGain();
-  cg.gain.value = 0.06;
-  crackle.connect(cf).connect(cg).connect(out);
-
-  const sources = [lfo, vib, whine, ...saws];
-  sources.forEach((o) => o.start(t));
-  crackle.start(t);
-
-  holdNodes = {
-    stop(at: number) {
-      // power down: everything falls in pitch and fades
-      for (const o of [...saws, whine]) o.frequency.exponentialRampToValueAtTime(Math.max(30, o.frequency.value * 0.35), at + 0.25);
-      out.gain.cancelScheduledValues(at);
-      out.gain.setValueAtTime(out.gain.value, at);
-      out.gain.exponentialRampToValueAtTime(0.0001, at + 0.25);
-      sources.forEach((o) => o.stop(at + 0.3));
-      crackle.stop(at + 0.3);
-    },
-  };
+  holdNodes = buildLaserHold(ctx!, master!, ctx!.currentTime);
 }
 
 export function laserHoldStop() {
