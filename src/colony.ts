@@ -201,6 +201,7 @@ export function initColony(d: ColonyDeps) {
   }
 
   return {
+    setReduceMotion: (on: boolean) => (scene.reduceMotion = on),
     enter,
     leave,
     isActive: () => active,

@@ -53,7 +53,7 @@ export class ColonyScene {
   private lanterns: Lantern[] = [];
   private puffs: Puff[] = [];
   private windows: [number, number][] = [];
-  private reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Camera (left edge of the view, in world px) and its motion.
   cam = 0;

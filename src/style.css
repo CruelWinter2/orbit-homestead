@@ -552,3 +552,18 @@ dialog.sheet[open] { display: flex; }
 .dslot.locked .s-lock { align-self: center; }
 .dslot.locked .price { align-self: end; padding-bottom: 4px; min-height: 1.6em; }
 .price.placeholder { visibility: hidden; }
+
+/* Settings sheet */
+.settings-body { gap: 14px; }
+.set-sec { background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 10px 14px 12px; box-shadow: 0 4px 0 var(--ink); }
+.set-sec h3 { margin-bottom: 4px; }
+.set-sec .toggle:has(small) { flex-wrap: wrap; row-gap: 0; }
+.set-sec .toggle small { flex-basis: 100%; margin: -10px 0 4px 34px; font-size: 0.85rem; color: #5b4f7a; }
+.set-sec input[type="checkbox"], .set-sec input[type="radio"] { width: 24px; height: 24px; accent-color: #ff9f2e; flex: none; }
+.set-sec fieldset { margin-top: 6px; }
+.set-sec fieldset legend { font-family: var(--display); padding: 0 6px; }
+.slider { display: flex; justify-content: space-between; font-size: 1.05rem; margin-top: 4px; }
+#set-volume { width: 100%; height: 32px; accent-color: #ff9f2e; }
+.set-group { border-left: 4px solid #ffd9a8; padding-left: 10px; margin-top: 4px; }
+.set-group.off { opacity: 0.45; }
+.confirming { background: #ffc93c !important; color: var(--ink) !important; font-family: var(--display); }

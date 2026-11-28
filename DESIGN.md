@@ -136,7 +136,7 @@ Most asteroids are ordinary, but now and then a richer one drifts in, so mining 
 |---|---|---|---|---|---|
 | Common | 88.5% (the rest, before rarer tiers unlock) | 1 | normal | normal | plain |
 | Rare | 8% | 3 | x1.5 | x3 | blue veins and gems, blue glow |
-| Epic | 2.5% | 10 | x2 | x10 | purple veins and gems, purple glow |
+| Epic | 2.5% | 10 | x2 | x10, plus 2 Eon Crystals that fly into the counter | purple veins and gems, purple glow |
 | Legendary | 1% (1 in 100) | 25 | x3 | x50, plus 5 Eon Crystals that burst out and fly into the counter | gold veins, nuggets and sheen, embedded glowing Eon Crystals, pulsing gold aura, trailing sparkles |
 
 Tiers only replace ordinary asteroids, never the giant one, and they count toward the sector's 10 like any other.
@@ -164,7 +164,7 @@ Tiers only replace ordinary asteroids, never the giant one, and they count towar
 - **Leisure District:** the Cantina with steam from its chimney and outdoor tables, residents' homes, and at the far edge the docks (open later).
 Residents (every pilot you own) each have a home stretch of the colony, so different people are found in different districts. Screen readers get the arrows as "Go left/right to the ..." buttons, the district name and description on arrival, a list of people and places, and a "What's happening" feed of what residents nearby say.
 
-**Ondra's crystal ration.** Ondra, the colony's quartermaster, hands out 5 Eon Crystals every 12 hours of real time. A glowing marker appears over her when a ration is ready; tap her and a speech bubble opens in the scene with her line and the Claim button, or a countdown to the next ration. With Legendary asteroids starting at sector 25, this is the first steady source of Eon Crystals: 10 a day at most, so they stay precious. The Colony button shows a glowing dot when a ration is ready.
+**Ondra's crystal ration.** Ondra, the colony's quartermaster, hands out 5 Eon Crystals every 12 hours of real time. A glowing marker appears over her when a ration is ready; tap her and a speech bubble opens in the scene with her line and the Claim button, or a countdown to the next ration. Epic asteroids (from sector 10) drop 2 Eon Crystals and Legendary ones (from sector 25) drop 5; this ration is the first steady source of Eon Crystals: 10 a day at most, so they stay precious. The Colony button shows a glowing dot when a ration is ready.
 
 ### Feel
 A busy little space village. Residents walk between buildings, chat in pairs, eat at the cantina, tend plants, fix things and wave at you. Small events: a cargo ship docks, a kid chases a floating space jellyfish, sparks fly at the workshop. Soft ambient music. Nothing to fail. A small counter shows credits coming in from the fleet.
@@ -295,3 +295,11 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 6. **Colony Shield and raids.**
 7. **Store builds,** TestFlight and the Google Play closed test.
 8. **Launch.** Relocation follows in the first update.
+
+## Settings
+
+The Settings sheet has four sections.
+- **Sound:** a master switch and volume slider, plus separate switches for ship sounds (shots, taps, Eon Laser), drone sounds, asteroid sounds (explosions, weak-spot pings, rare and giant asteroid alerts) and menu sounds (buttons, crates, merges, collecting).
+- **Visuals:** screen shake; damage numbers (all, my ship only, off); effects (full, or reduced with fewer chips); reduce motion (also on when the phone asks for it).
+- **Gameplay:** retry giants automatically, auto-merge, auto-equip, and confirm before spending Eon Crystals (a crystal purchase then takes a second tap within 4 seconds).
+- **Accessibility:** vibration and spoken updates.

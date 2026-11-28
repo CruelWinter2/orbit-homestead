@@ -13,9 +13,22 @@ export function setBeltMuted(m: boolean) {
 }
 let lastShot = 0;
 
+// Sound groups the player can switch off separately, and the master volume (0 to 1).
+export const groups = { ship: true, drone: true, asteroid: true, ui: true };
+let volume = 1;
+
+export function setGroups(g: Partial<typeof groups>) {
+  Object.assign(groups, g);
+}
+
+export function setVolume(v: number) {
+  volume = Math.max(0, Math.min(1, v));
+  if (master) master.gain.value = enabled ? 0.6 * volume : 0;
+}
+
 export function setSound(on: boolean) {
   enabled = on;
-  if (master) master.gain.value = on ? 0.6 : 0;
+  if (master) master.gain.value = on ? 0.6 * volume : 0;
 }
 
 // Browsers only allow audio after a user gesture; call this from one.
@@ -25,7 +38,7 @@ export function unlockAudio() {
     if (!AC) return;
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = enabled ? 0.6 : 0;
+    master.gain.value = enabled ? 0.6 * volume : 0;
     master.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noise.getChannelData(0);
@@ -89,26 +102,31 @@ export function sfxShot(tap: boolean, drone = false, weak = false) {
   // At high fire rates the auto shots are thinned so they don't drone.
   if (!tap && now - lastShot < 90) return;
   lastShot = now;
-  if (drone) tone('triangle', 1600, 700, 0.025, 0.07);
-  else tone('square', tap ? 1400 : 1100, tap ? 300 : 420, tap ? 0.08 : 0.04, 0.09);
-  burst('bandpass', 2500, 2, 0.03, 0.04);
-  // Weak-spot hits ring a little higher so they can be heard.
-  if (weak) tone('sine', 1760, 1760, 0.05, 0.08, 0.04);
+  if (drone ? groups.drone : groups.ship) {
+    if (drone) tone('triangle', 1600, 700, 0.025, 0.07);
+    else tone('square', tap ? 1400 : 1100, tap ? 300 : 420, tap ? 0.08 : 0.04, 0.09);
+    burst('bandpass', 2500, 2, 0.03, 0.04);
+  }
+  // Weak-spot hits ring a little higher so they can be heard (an asteroid sound).
+  if (weak && groups.asteroid) tone('sine', 1760, 1760, 0.05, 0.08, 0.04);
 }
 
 // Rarer asteroids announce themselves with a rising chime.
 export function sfxTier(tier: number) {
+  if (!groups.asteroid) return;
   if (beltMuted) return;
   const runs = [[], [784, 988], [784, 988, 1175], [523, 659, 784, 1047, 1319, 1568]][tier] ?? [];
   runs.forEach((f, i) => tone('triangle', f, f, 0.1, 0.35, i * 0.09));
 }
 
 export function sfxCrate() {
+  if (!groups.ui) return;
   burst('lowpass', 800, 1, 0.3, 0.15);
   [659, 880, 1175].forEach((f, i) => tone('sine', f, f, 0.1, 0.3, 0.12 + i * 0.07));
 }
 
 export function sfxMerge() {
+  if (!groups.ui) return;
   tone('sine', 300, 900, 0.12, 0.25);
   [1047, 1568].forEach((f, i) => tone('triangle', f, f, 0.08, 0.3, 0.2 + i * 0.08));
 }
@@ -227,39 +245,47 @@ function blastReverb(a: BaseAudioContext) {
 }
 
 export function sfxBreak(type: number, boss: boolean) {
+  if (!groups.asteroid) return;
   if (beltMuted || !ready() || !noise) return;
   buildBreak(ctx!, master!, ctx!.currentTime, type, boss, noise);
 }
 
 export function sfxBossStart() {
+  if (!groups.asteroid) return;
   if (beltMuted) return;
   [0, 0.25].forEach((d) => tone('sawtooth', 440, 330, 0.12, 0.22, d));
 }
 
 export function sfxBossWarn() {
+  if (!groups.asteroid) return;
   if (beltMuted) return;
   [0, 0.15, 0.3].forEach((d) => tone('square', 880, 880, 0.06, 0.08, d));
 }
 
 export function sfxBossFail() {
+  if (!groups.asteroid) return;
   if (beltMuted) return;
   [392, 330, 262].forEach((f, i) => tone('triangle', f, f * 0.97, 0.12, 0.3, i * 0.15));
 }
 
 export function sfxUpgrade() {
+  if (!groups.ui) return;
   tone('triangle', 660, 990, 0.1, 0.12);
 }
 
 export function sfxDenied() {
+  if (!groups.ui) return;
   tone('square', 160, 140, 0.06, 0.12);
 }
 
 export function sfxCollect() {
+  if (!groups.ui) return;
   [784, 988, 1175, 1568].forEach((f, i) => tone('sine', f, f, 0.1, 0.25, i * 0.06));
 }
 
 // One Eon Crystal landing in the counter: a short glassy ping.
 export function sfxCrystal() {
+  if (!groups.ui) return;
   const f = 1568 + Math.random() * 200;
   tone('sine', f, f, 0.08, 0.25);
   tone('triangle', f * 2, f * 2, 0.03, 0.18, 0.02);

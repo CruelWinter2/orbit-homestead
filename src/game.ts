@@ -12,6 +12,18 @@ export interface Settings {
   autoBoss: boolean;
   autoMerge: boolean;
   autoEquip: boolean;
+  // 0 to 100
+  volume: number;
+  soundShip: boolean;
+  soundDrone: boolean;
+  soundAsteroid: boolean;
+  soundUi: boolean;
+  shake: boolean;
+  damageNumbers: 'all' | 'mine' | 'off';
+  effects: 'full' | 'reduced';
+  // 'device' follows the phone's reduced-motion setting; 'reduce' always reduces motion
+  motion: 'device' | 'reduce';
+  confirmCrystals: boolean;
 }
 
 export type SkinKind = 'ship' | 'drone' | 'pilot';
@@ -92,7 +104,11 @@ export function freshSave(): SaveData {
     pilot: 'zib',
     rationClaimedAt: 0,
     lastSeen: Date.now(),
-    settings: { sound: true, haptics: true, speech: 'key', autoBoss: true, autoMerge: true, autoEquip: true },
+    settings: {
+      sound: true, haptics: true, speech: 'key', autoBoss: true, autoMerge: true, autoEquip: true,
+      volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
+      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true,
+    },
   };
 }
 

@@ -84,7 +84,6 @@ renderer.onCrystalLanded = () => {
 };
 const log = new PlayLog(game);
 let bossStartedAt = 0;
-sfx.setSound(game.s.settings.sound);
 
 let buyAmount: number = 1;
 
@@ -292,7 +291,7 @@ game.on((e: GameEvent) => {
       sfx.sfxBreak(e.type, e.boss);
       buzz(e.boss ? [40, 40, 80] : e.tier ? [20, 30, 20] : 12);
       if (e.crystals) {
-        announcer.say(`Legendary asteroid broken! Plus ${say(e.reward)} credits and ${e.crystals} Eon Crystals.`);
+        announcer.say(`${TIERS[e.tier].name} asteroid broken! Plus ${say(e.reward)} credits and ${e.crystals} Eon Crystals.`);
         renderer.crystalDrop(e.crystals);
       } else if (e.tier) announcer.say(`${TIERS[e.tier].name} asteroid broken, plus ${say(e.reward)} credits.`);
       else if (!e.boss) announcer.say(`Broken, plus ${say(e.reward)}.`, true);
@@ -512,27 +511,89 @@ $('open-colony').addEventListener('click', () => {
 
 // ---------- settings
 const settingsDlg = $<HTMLDialogElement>('settings');
-const setSound = $<HTMLInputElement>('set-sound');
-const setHaptics = $<HTMLInputElement>('set-haptics');
-const setAuto = $<HTMLInputElement>('set-autoboss');
+const st = () => game.s.settings;
+
+// Applies every setting to the sound, the renderers and the page.
+function applySettings() {
+  const s = st();
+  sfx.setSound(s.sound);
+  sfx.setVolume(s.volume / 100);
+  sfx.setGroups({ ship: s.soundShip, drone: s.soundDrone, asteroid: s.soundAsteroid, ui: s.soundUi });
+  const reduce = s.motion === 'reduce' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  renderer.reduceMotion = reduce;
+  renderer.opts.shake = s.shake && !reduce;
+  renderer.opts.numbers = s.damageNumbers;
+  renderer.opts.effects = s.effects;
+  colony.setReduceMotion(reduce);
+  document.documentElement.classList.toggle('reduce-motion', reduce);
+}
+
+const checks: [string, keyof Settings][] = [
+  ['set-sound', 'sound'], ['set-snd-ship', 'soundShip'], ['set-snd-drone', 'soundDrone'], ['set-snd-asteroid', 'soundAsteroid'],
+  ['set-snd-ui', 'soundUi'], ['set-shake', 'shake'], ['set-autoboss', 'autoBoss'], ['set-automerge', 'autoMerge'],
+  ['set-autoequip', 'autoEquip'], ['set-confirm', 'confirmCrystals'], ['set-haptics', 'haptics'],
+];
+const radios: [string, keyof Settings][] = [['dmgnum', 'damageNumbers'], ['effects', 'effects'], ['speech', 'speech']];
+const volume = $<HTMLInputElement>('set-volume');
+const motion = $<HTMLInputElement>('set-motion');
+
+function fillSettings() {
+  const s = st();
+  for (const [id, key] of checks) $<HTMLInputElement>(id).checked = s[key] as boolean;
+  for (const [name, key] of radios) settingsDlg.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`).forEach((r) => (r.checked = r.value === s[key]));
+  volume.value = String(s.volume);
+  setText($('set-volume-value'), `${s.volume}%`);
+  volume.setAttribute('aria-valuetext', `${s.volume} percent`);
+  motion.checked = s.motion === 'reduce';
+  // the sound groups only matter while sound is on
+  $('set-groups').classList.toggle('off', !s.sound);
+  volume.disabled = !s.sound;
+}
+
+for (const [id, key] of checks) {
+  $<HTMLInputElement>(id).addEventListener('change', (e) => {
+    (st() as unknown as Record<string, unknown>)[key] = (e.target as HTMLInputElement).checked;
+    if (key === 'autoMerge' || key === 'autoEquip') game.tidy();
+    applySettings();
+    fillSettings();
+    log.event('setting', { key, on: (e.target as HTMLInputElement).checked });
+    save();
+  });
+}
+for (const [name, key] of radios) {
+  settingsDlg.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`).forEach((r) =>
+    r.addEventListener('change', () => {
+      (st() as unknown as Record<string, unknown>)[key] = r.value;
+      applySettings();
+      log.event('setting', { key, value: r.value });
+      save();
+    }),
+  );
+}
+volume.addEventListener('input', () => {
+  st().volume = Number(volume.value);
+  applySettings();
+  setText($('set-volume-value'), `${st().volume}%`);
+  volume.setAttribute('aria-valuetext', `${st().volume} percent`);
+});
+volume.addEventListener('change', () => {
+  // a short blip so the new level can be heard
+  sfx.sfxUpgrade();
+  save();
+});
+motion.addEventListener('change', () => {
+  st().motion = motion.checked ? 'reduce' : 'device';
+  applySettings();
+  save();
+});
+
+applySettings();
 
 $('open-settings').addEventListener('click', () => {
-  const st = game.s.settings;
-  setSound.checked = st.sound;
-  setHaptics.checked = st.haptics;
-  setAuto.checked = st.autoBoss;
-  settingsDlg.querySelectorAll<HTMLInputElement>('input[name="speech"]').forEach((r) => (r.checked = r.value === st.speech));
+  fillSettings();
   settingsDlg.showModal();
 });
-setSound.addEventListener('change', () => {
-  game.s.settings.sound = setSound.checked;
-  sfx.setSound(setSound.checked);
-});
-setHaptics.addEventListener('change', () => (game.s.settings.haptics = setHaptics.checked));
-setAuto.addEventListener('change', () => (game.s.settings.autoBoss = setAuto.checked));
-settingsDlg.querySelectorAll<HTMLInputElement>('input[name="speech"]').forEach((r) =>
-  r.addEventListener('change', () => (game.s.settings.speech = r.value as Settings['speech'])),
-);
+
 // Developer panel (prototype only).
 let speed = 1;
 let overlayOn = false;

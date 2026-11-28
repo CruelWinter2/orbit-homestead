@@ -87,7 +87,9 @@ export class Renderer {
   private wobble = 0;
   private recoil = 0;
   private time = 0;
-  private reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // player settings: screen shake, which damage numbers show, and how many chips fly
+  opts: { shake: boolean; numbers: 'all' | 'mine' | 'off'; effects: 'full' | 'reduced' } = { shake: true, numbers: 'all', effects: 'full' };
 
   constructor(private canvas: HTMLCanvasElement, private game: Game, private area: () => PlayArea) {
     this.c = canvas.getContext('2d')!;
@@ -330,6 +332,8 @@ export class Renderer {
 
   // Legendary asteroids burst out Eon Crystals that then fly into the crystal counter.
   crystalDrop(n: number) {
+    // a "+5" with a crystal icon just under the credits popup
+    this.floaters.push({ x: this.ax, y: this.ay - this.ar * 0.2 + 44, vy: -70, text: '+' + fmt(n), life: 1.3, kind: 'crystal' });
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + Math.random() * 0.5;
       const sp = 160 + Math.random() * 120;
@@ -397,7 +401,7 @@ export class Renderer {
     }
     this.bursts.push({ x: t.x, y: t.y, life: 0.25, size: t.r * (boss ? 1.4 : 0.9), color: '#fff6c9' });
     this.floaters.push({ x: t.x, y: t.y - t.r * 0.2, vy: -70, text: '+' + fmt(reward), life: 1.3, kind: boss ? 'boss' : 'cash' });
-    if (!this.reduceMotion) this.shake = boss ? 16 : 7;
+    if (this.opts.shake) this.shake = boss ? 16 : 7;
     this.sprite = null;
     this.spriteKey = '';
   }
@@ -407,6 +411,7 @@ export class Renderer {
   }
 
   private chip(x: number, y: number, color: string, speed: number) {
+    if (this.opts.effects === 'reduced' && Math.random() < 0.65) return;
     const a = Math.random() * Math.PI * 2;
     const sp = speed * (0.3 + Math.random() * 0.7);
     this.chips.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 12, life: 0.8, max: 0.8, color, size: 3 + Math.random() * 5 });
@@ -432,9 +437,10 @@ export class Renderer {
     this.drawPuffs(dt);
     this.drawChips(dt);
     this.drawBursts(dt);
-    this.drawFloaters(dt);
     c.restore();
     this.drawCrystals(dt);
+    // numbers go on top of everything so the flying crystals never hide them
+    this.drawFloaters(dt);
   }
 
   // The fleet is always flying forward, so every background layer scrolls down at its own speed.
@@ -783,17 +789,21 @@ export class Renderer {
   private impact(b: Bolt) {
     this.hitFlash = Math.max(this.hitFlash, b.tap ? 1 : 0.5);
     this.wobble = Math.max(this.wobble, b.tap ? 1 : 0.5);
-    if (!this.reduceMotion) this.shake = Math.max(this.shake, b.tap ? 4 : 2);
+    if (this.opts.shake) this.shake = Math.max(this.shake, b.tap ? 4 : 2);
     this.bursts.push({ x: b.tx, y: b.ty, life: 0.16, size: b.weak || b.tap ? 8 : 6, color: b.drone ? '#c9f6ff' : '#ffe08a' });
     const a = this.game.asteroid;
     const pal = ASTEROID_PALETTES[(a?.type ?? 0) % ASTEROID_PALETTES.length];
     for (let i = 0; i < (b.tap ? 5 : 3); i++) this.chip(b.tx, b.ty, i % 2 ? pal.light : pal.base, 140);
-    if (this.floaters.length < 40) {
+    if (this.floaters.length < 40 && this.showNumber(b.drone)) {
       this.floaters.push({
         x: b.tx + (Math.random() - 0.5) * 30, y: b.ty - 10, vy: -55 - Math.random() * 30,
         text: fmt(b.damage), life: 0.8, kind: b.drone ? 'drone' : b.tap ? 'tap' : 'ship', weak: b.weak,
       });
     }
+  }
+
+  private showNumber(drone: boolean) {
+    return this.opts.numbers === 'all' || (this.opts.numbers === 'mine' && !drone);
   }
 
   // Rebuilds the ship and drone art when the skin, pilot or drone count changes.
@@ -970,7 +980,7 @@ export class Renderer {
       this.hitFlash = Math.max(this.hitFlash, 0.25);
       b.accT += dt;
       if (b.accT >= 0.25) {
-        this.floaters.push({ x: tx + (Math.random() - 0.5) * 20, y: ty - 14, vy: -60, text: fmt(b.acc), life: 0.8, kind: i === 0 ? 'ship' : 'drone', weak: b.weak });
+        if (this.showNumber(i !== 0)) this.floaters.push({ x: tx + (Math.random() - 0.5) * 20, y: ty - 14, vy: -60, text: fmt(b.acc), life: 0.8, kind: i === 0 ? 'ship' : 'drone', weak: b.weak });
         b.acc = 0;
         b.accT = 0;
       }
@@ -1058,7 +1068,7 @@ export class Renderer {
       f.y += f.vy * dt;
       f.vy *= 0.97;
       f.life -= dt;
-      const age = (f.kind === 'cash' || f.kind === 'boss' ? 1.3 : 0.8) - f.life;
+      const age = (f.kind === 'cash' || f.kind === 'boss' || f.kind === 'crystal' ? 1.3 : 0.8) - f.life;
       const pop = age < 0.12 ? 0.6 + (age / 0.12) * 0.6 : Math.max(1, 1.2 - (age - 0.12) * 2);
       const size = ({ ship: 21, tap: 26, drone: 18, cash: 28, boss: 40, crystal: 28 }[f.kind] + (f.weak ? 4 : 0)) * pop;
       c.globalAlpha = Math.max(0, Math.min(1, f.life * 3));
@@ -1069,6 +1079,15 @@ export class Renderer {
         const cr = size * 0.42;
         x = f.x + cr;
         this.coin(f.x - tw / 2 - cr * 0.2, f.y, cr);
+      } else if (f.kind === 'crystal') {
+        const tw = c.measureText(f.text).width;
+        const cr = size * 0.42;
+        x = f.x + cr;
+        drawEonCrystal(c, f.x - tw / 2 - cr * 0.2, f.y, cr * 1.1, 0, false);
+        c.font = `${size}px 'Lilita One', 'Arial Rounded MT Bold', sans-serif`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.globalAlpha = Math.max(0, Math.min(1, f.life * 3));
       }
       c.strokeStyle = INK;
       c.lineWidth = Math.max(4, size * 0.22);

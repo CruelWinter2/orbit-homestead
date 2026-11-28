@@ -176,19 +176,56 @@
     <button id="welcome-collect" type="button" class="primary">Collect</button>
   </dialog>
 
-  <dialog id="settings" aria-labelledby="settings-title">
-    <h2 id="settings-title">Settings</h2>
-    <label class="toggle"><input type="checkbox" id="set-sound"> Sound</label>
-    <label class="toggle"><input type="checkbox" id="set-haptics"> Vibration</label>
-    <label class="toggle"><input type="checkbox" id="set-autoboss"> Retry giant asteroids automatically</label>
-    <fieldset>
-      <legend>Spoken updates</legend>
-      <label><input type="radio" name="speech" value="off"> Off</label>
-      <label><input type="radio" name="speech" value="key"> Key moments</label>
-      <label><input type="radio" name="speech" value="all"> Everything, including each asteroid</label>
-    </fieldset>
-    <button id="open-dev" type="button" class="mini proto">Developer panel</button>
-    <button id="settings-close" type="button" class="primary">Done</button>
+  <dialog id="settings" class="sheet" aria-labelledby="settings-title">
+    <div class="sheet-head"><h2 id="settings-title">Settings</h2><button id="settings-close" type="button" class="sheet-close">Done</button></div>
+    <div class="sheet-body settings-body">
+      <section class="set-sec">
+        <h3>Sound</h3>
+        <label class="toggle"><input type="checkbox" id="set-sound"> Sound on</label>
+        <label class="slider" for="set-volume">Volume <span id="set-volume-value" aria-hidden="true"></span></label>
+        <input type="range" id="set-volume" min="0" max="100" step="5">
+        <div class="set-group" id="set-groups">
+          <label class="toggle"><input type="checkbox" id="set-snd-ship"> Ship sounds <small>your shots, taps and Eon Laser</small></label>
+          <label class="toggle"><input type="checkbox" id="set-snd-drone"> Drone sounds <small>your drones' shots and lasers</small></label>
+          <label class="toggle"><input type="checkbox" id="set-snd-asteroid"> Asteroid sounds <small>explosions, weak spots, rare and giant asteroids</small></label>
+          <label class="toggle"><input type="checkbox" id="set-snd-ui"> Menu sounds <small>buttons, crates, merges and collecting</small></label>
+        </div>
+      </section>
+      <section class="set-sec">
+        <h3>Visuals</h3>
+        <label class="toggle"><input type="checkbox" id="set-shake"> Screen shake</label>
+        <fieldset>
+          <legend>Damage numbers</legend>
+          <label><input type="radio" name="dmgnum" value="all"> All</label>
+          <label><input type="radio" name="dmgnum" value="mine"> My ship only</label>
+          <label><input type="radio" name="dmgnum" value="off"> Off</label>
+        </fieldset>
+        <fieldset>
+          <legend>Effects</legend>
+          <label><input type="radio" name="effects" value="full"> Full</label>
+          <label><input type="radio" name="effects" value="reduced"> Reduced (fewer chips and dust)</label>
+        </fieldset>
+        <label class="toggle"><input type="checkbox" id="set-motion"> Reduce motion <small>also on when your phone asks for it</small></label>
+      </section>
+      <section class="set-sec">
+        <h3>Gameplay</h3>
+        <label class="toggle"><input type="checkbox" id="set-autoboss"> Retry giant asteroids automatically</label>
+        <label class="toggle"><input type="checkbox" id="set-automerge"> Auto-merge weapons</label>
+        <label class="toggle"><input type="checkbox" id="set-autoequip"> Auto-equip the best weapons</label>
+        <label class="toggle"><input type="checkbox" id="set-confirm"> Confirm before spending Eon Crystals</label>
+      </section>
+      <section class="set-sec">
+        <h3>Accessibility</h3>
+        <label class="toggle"><input type="checkbox" id="set-haptics"> Vibration</label>
+        <fieldset>
+          <legend>Spoken updates</legend>
+          <label><input type="radio" name="speech" value="off"> Off</label>
+          <label><input type="radio" name="speech" value="key"> Key moments</label>
+          <label><input type="radio" name="speech" value="all"> Everything, including each asteroid</label>
+        </fieldset>
+      </section>
+      <button id="open-dev" type="button" class="mini proto">Developer panel</button>
+    </div>
   </dialog>
 
   <dialog id="dev" class="sheet" aria-labelledby="dev-title">

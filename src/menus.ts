@@ -83,6 +83,27 @@ export function initMenus(d: MenuDeps) {
     if (cls) copy.className = cls;
     return copy;
   }
+  // With "Confirm before spending Eon Crystals" on, a crystal purchase takes a second tap
+  // within 4 seconds. Returns true when the purchase should go ahead.
+  let armed: string | null = null;
+  let armTimer = 0;
+  const confirmSpend = (key: string, crystals: number, what: string) => {
+    if (!crystals || !game.s.settings.confirmCrystals || armed === key) {
+      armed = null;
+      return true;
+    }
+    if (game.s.crystals < crystals) return true;
+    armed = key;
+    clearTimeout(armTimer);
+    armTimer = window.setTimeout(() => {
+      armed = null;
+      render();
+    }, 4000);
+    d.speak(`Tap again to spend ${say(crystals)} Eon Crystals on ${what}.`);
+    render();
+    return false;
+  };
+
   // Weapons show their rarity as a star badge (the mark is shown by the pips beside it).
   const weaponArt = (tier: number, size: number) => art(`w${weaponRarity(tier)}:${size}`, () => makeTierEmblem(weaponRarity(tier), size, dpr), 'w-art');
   const shipArt = (id: string, scale = 0.62) => art(`s${id}:${game.s.pilot}:${scale}`, () => makeShip(id, game.s.pilot, scale, dpr).canvas);
@@ -272,12 +293,16 @@ export function initMenus(d: MenuDeps) {
         btn.textContent = 'Equipped';
         btn.setAttribute('aria-disabled', 'true');
       } else if (owned) btn.textContent = 'Equip';
-      else btn.innerHTML = `<svg aria-hidden="true"><use href="${r.price.crystals ? '#i-crystal' : '#i-coin'}"/></svg>${priceText(r.price)}`;
+      else if (armed === `skin:${kind}:${r.id}`) {
+        btn.textContent = 'Tap to confirm';
+        btn.classList.add('confirming');
+      } else btn.innerHTML = `<svg aria-hidden="true"><use href="${r.price.crystals ? '#i-crystal' : '#i-coin'}"/></svg>${priceText(r.price)}`;
       const who = kind === 'drone' ? ' for all drones' : '';
       btn.setAttribute('aria-label', `${r.name}${who}, ${RARITY[r.rarity].name}: ${spoken}${methodText ? `, ${methodText}` : ''}. ${on ? 'Equipped.' : owned ? 'Owned. Equip.' : `Buy for ${priceText(r.price, true)}.${game.canAfford(r.price) ? '' : ' Not enough.'}`}`);
       btn.onclick = () => {
         if (on) return;
         if (!owned) {
+          if (!confirmSpend(`skin:${kind}:${r.id}`, r.price.crystals ?? 0, r.name)) return;
           if (!game.buySkin(kind, r.id, r.price)) {
             d.sound.no();
             d.speak(`Not enough for ${r.name}.`);
@@ -374,10 +399,14 @@ export function initMenus(d: MenuDeps) {
         card.append(el('b', {}, game.droneName(i)), el('span', { cls: 's-lock' }, cost ? 'Unlock' : 'Locked'));
         if (cost) {
           const pr = el('span', { cls: 'price' });
-          pr.innerHTML = `<svg aria-hidden="true"><use href="#i-crystal"/></svg>${fmt(cost)}`;
+          if (armed === `drone:${i}`) {
+            pr.textContent = 'Tap to confirm';
+            pr.classList.add('confirming');
+          } else pr.innerHTML = `<svg aria-hidden="true"><use href="#i-crystal"/></svg>${fmt(cost)}`;
           card.append(pr);
           card.setAttribute('aria-label', `${game.droneName(i)}, locked. Unlock for ${say(cost)} Eon Crystals.${s.crystals < cost ? ' Not enough Eon Crystals.' : ''}`);
           card.onclick = () => {
+            if (!confirmSpend(`drone:${i}`, cost, game.droneName(i))) return;
             if (game.unlockDrone()) {
               d.log('drone-unlocked', { drones: s.drones });
               d.sound.ok();
