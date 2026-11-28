@@ -784,7 +784,7 @@ export class Renderer {
     this.hitFlash = Math.max(this.hitFlash, b.tap ? 1 : 0.5);
     this.wobble = Math.max(this.wobble, b.tap ? 1 : 0.5);
     if (!this.reduceMotion) this.shake = Math.max(this.shake, b.tap ? 4 : 2);
-    this.bursts.push({ x: b.tx, y: b.ty, life: 0.16, size: b.weak || b.tap ? 13 : 9, color: b.drone ? '#c9f6ff' : '#ffe08a' });
+    this.bursts.push({ x: b.tx, y: b.ty, life: 0.16, size: b.weak || b.tap ? 8 : 6, color: b.drone ? '#c9f6ff' : '#ffe08a' });
     const a = this.game.asteroid;
     const pal = ASTEROID_PALETTES[(a?.type ?? 0) % ASTEROID_PALETTES.length];
     for (let i = 0; i < (b.tap ? 5 : 3); i++) this.chip(b.tx, b.ty, i % 2 ? pal.light : pal.base, 140);
@@ -958,13 +958,13 @@ export class Renderer {
       }
       c.restore();
       // a soft glow where the beam meets the rock
-      const glow = c.createRadialGradient(tx, ty, 0, tx, ty, 16 * fat);
+      const glow = c.createRadialGradient(tx, ty, 0, tx, ty, 9 * fat);
       glow.addColorStop(0, 'rgba(255,255,255,0.9)');
       glow.addColorStop(0.35, col);
       glow.addColorStop(1, 'rgba(0,0,0,0)');
       c.fillStyle = glow;
       c.beginPath();
-      c.arc(tx, ty, 16 * fat, 0, Math.PI * 2);
+      c.arc(tx, ty, 9 * fat, 0, Math.PI * 2);
       c.fill();
       if (Math.random() < dt * 20) this.chip(tx, ty, '#ffffff', 120);
       this.hitFlash = Math.max(this.hitFlash, 0.25);
