@@ -18,33 +18,44 @@
         <circle cx="16" cy="15" r="8" fill="none" stroke="#e8a21a" stroke-width="2.5"/>
         <path d="M11 9 q3-3 7-2" stroke="#fff6c9" stroke-width="2.5" fill="none" stroke-linecap="round"/>
       </symbol>
-      <!-- Eon Crystal: a whitish-blue star-core shard with a soft, slow glow. -->
-      <radialGradient id="eon-glow" cx="50%" cy="50%" r="50%">
-        <stop offset="0" stop-color="#e9f8ff" stop-opacity="0.95"/>
-        <stop offset="0.45" stop-color="#8fd8ff" stop-opacity="0.45"/>
-        <stop offset="1" stop-color="#4aa8ff" stop-opacity="0"/>
-      </radialGradient>
-      <linearGradient id="eon-left" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#ffffff"/>
-        <stop offset="0.6" stop-color="#d6f3ff"/>
-        <stop offset="1" stop-color="#9fdcff"/>
-      </linearGradient>
-      <linearGradient id="eon-right" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#bfeaff"/>
-        <stop offset="0.55" stop-color="#6fc3ff"/>
-        <stop offset="1" stop-color="#3a8fe0"/>
-      </linearGradient>
+      <!-- Eon Crystal options being compared in the game: Star Core (i-crystal) and Eon Prism. -->
+      <radialGradient id="eonx-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#eefaff" stop-opacity=".95"/>
+      <stop offset=".45" stop-color="#8fd8ff" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#4aa8ff" stop-opacity="0"/>
+    </radialGradient>
+      <linearGradient id="eonx-lt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#d6f3ff"/><stop offset="1" stop-color="#9fdcff"/></linearGradient>
+      <linearGradient id="eonx-dk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfeaff"/><stop offset=".55" stop-color="#6fc3ff"/><stop offset="1" stop-color="#3a8fe0"/></linearGradient>
+      <radialGradient id="eonx-orb" cx="40%" cy="35%" r="65%">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#dff6ff"/><stop offset=".75" stop-color="#7fcfff"/><stop offset="1" stop-color="#3a8fe0"/>
+    </radialGradient>
+      <linearGradient id="eonx-ring" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9fdcff"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#6fc3ff"/></linearGradient>
+      <radialGradient id="eonx-core" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#bff0ff"/><stop offset="1" stop-color="#5ab8ff" stop-opacity="0"/></radialGradient>
       <symbol id="i-crystal" viewBox="0 0 32 32" overflow="visible">
-        <circle class="eon-glow" cx="16" cy="16" r="16" fill="url(#eon-glow)"/>
-        <path d="M8.5 13 L5 20 L8 26 L11 21 Z" fill="url(#eon-right)" stroke="#1d1433" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="M23.5 11 L27.5 17 L25 25 L21.5 19 Z" fill="url(#eon-left)" stroke="#1d1433" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="M16 2 L21.5 9 L20.5 24 L16 30 L11.5 24 L10.5 9 Z" fill="url(#eon-right)" stroke="#1d1433" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M16 2 L10.5 9 L11.5 24 L16 30 L15 9 Z" fill="url(#eon-left)"/>
-        <path d="M16 2 L21.5 9 L20.5 24 L16 30 L11.5 24 L10.5 9 Z" fill="none" stroke="#1d1433" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M10.5 9 L16 11.5 L21.5 9 M16 11.5 L16 30" fill="none" stroke="#1d1433" stroke-width="1.1" stroke-opacity="0.55"/>
-        <ellipse cx="16" cy="16" rx="2.2" ry="6" fill="#ffffff" opacity="0.75"/>
-        <path class="eon-spark" d="M24 3.5 Q24 6 26.5 6 Q24 6 24 8.5 Q24 6 21.5 6 Q24 6 24 3.5 Z" fill="#ffffff"/>
-      </symbol>
+      <circle class="eon-glow" cx="16" cy="16" r="17" fill="url(#eonx-glow)"/>
+      <path class="eon-spark" d="M16 -3 Q16.8 15.2 35 16 Q16.8 16.8 16 35 Q15.2 16.8 -3 16 Q15.2 15.2 16 -3 Z" fill="#eafaff" opacity=".85"/>
+      <ellipse cx="16" cy="16" rx="14.5" ry="5" fill="none" stroke="#1d1433" stroke-width="4"/>
+      <circle cx="16" cy="16" r="9" fill="url(#eonx-orb)" stroke="#1d1433" stroke-width="2.2"/>
+      <path d="M16 7 L21 11 L16 15 L11 11 Z" fill="#fff" opacity=".55"/>
+      <path d="M11 11 L16 15 L13 21 L8 17 Z" fill="#fff" opacity=".25"/>
+      <path d="M21 11 L24 17 L19 21 L16 15 Z" fill="#3a8fe0" opacity=".25"/>
+      <path d="M16 7 L21 11 L24 17 L19 21 L13 21 L8 17 L11 11 Z M11 11 L16 15 L21 11 M16 15 L13 21 M16 15 L19 21" fill="none" stroke="#1d1433" stroke-width=".8" stroke-opacity=".35" stroke-linejoin="round"/>
+      <ellipse cx="13" cy="12" rx="2.6" ry="1.6" fill="#fff" opacity=".9" transform="rotate(-30 13 12)"/>
+      <path d="M1.5 16 A14.5 5 0 0 0 30.5 16" fill="none" stroke="#1d1433" stroke-width="4"/>
+      <path d="M1.5 16 A14.5 5 0 0 0 30.5 16" fill="none" stroke="url(#eonx-ring)" stroke-width="2"/>
+      <path d="M1.5 16 A14.5 5 0 0 1 30.5 16" fill="none" stroke="url(#eonx-ring)" stroke-width="2" opacity=".7"/>
+    </symbol>
+      <symbol id="i-crystal-prism" viewBox="0 0 32 32" overflow="visible">
+      <circle class="eon-glow" cx="16" cy="16" r="16" fill="url(#eonx-glow)"/>
+      <path d="M16 1 L25 12 L16 31 L7 12 Z" fill="url(#eonx-dk)" stroke="#1d1433" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M16 1 L7 12 L16 31 L13 12 Z" fill="url(#eonx-lt)"/>
+      <path d="M16 1 L25 12 L16 31 L7 12 Z M7 12 L25 12 M16 1 L13 12 L16 31 M16 1 L19.5 12 L16 31" fill="none" stroke="#1d1433" stroke-width="1.1" stroke-opacity=".5" stroke-linejoin="round"/>
+      <path d="M16 1 L25 12 L16 31 L7 12 Z" fill="none" stroke="#1d1433" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle class="eon-glow" cx="16" cy="14" r="5" fill="url(#eonx-core)"/>
+      <g class="eon-spin"><path d="M16 9.5 Q19.5 12 16 14 Q12.5 16 16 18.5" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" opacity=".9"/></g>
+      <path class="eon-spark" d="M26 2.5 Q26 5 28.5 5 Q26 5 26 7.5 Q26 5 23.5 5 Q26 5 26 2.5 Z" fill="#fff"/>
+      <path class="eon-spark" style="animation-delay:1.4s" d="M5 23 Q5 24.6 6.6 24.6 Q5 24.6 5 26.2 Q5 24.6 3.4 24.6 Q5 24.6 5 23 Z" fill="#fff"/>
+    </symbol>
       <symbol id="i-gear" viewBox="0 0 32 32">
         <path d="M14 3h4l1 4 3 1.5 3.5-2 3 3-2 3.5L28 15v4l-4 1-1.5 3 2 3.5-3 3-3.5-2L15 29h-4l-1-4-3-1.5-3.5 2-3-3 2-3.5L2 17v-4l4-1 1.5-3-2-3.5 3-3 3.5 2L13 3z" transform="translate(1 0)" fill="#d9d4ec" stroke="#1d1433" stroke-width="2.2" stroke-linejoin="round"/>
         <circle cx="17" cy="16" r="5" fill="#8f88b5" stroke="#1d1433" stroke-width="2.2"/>
@@ -100,6 +111,8 @@
       <div class="wallet">
         <p class="pill"><svg aria-hidden="true"><use href="#i-coin"/></svg><span id="credits" class="num">0</span><span id="credits-sr" class="sr-only"></span></p>
         <p class="pill"><svg aria-hidden="true"><use href="#i-crystal"/></svg><span id="crystals" class="num">0</span><span class="sr-only"> Eon Crystals</span></p>
+        <!-- Temporary: the same counter with the Eon Prism icon, for comparing designs. -->
+        <p class="pill" aria-hidden="true"><svg><use href="#i-crystal-prism"/></svg><span id="crystals-b" class="num">0</span></p>
         <p class="income"><span id="income">+0</span>/s</p>
       </div>
     </header>

@@ -337,11 +337,14 @@ dialog.sheet[open] { display: flex; }
 .skin .method { font-size: 0.8rem; font-family: var(--display); color: #fff; background: #8a5fd6; border: 2px solid var(--ink); border-radius: 999px; padding: 1px 8px; }
 .proto { display: grid; gap: 8px; }
 
-/* Eon Crystal glow: slow, subtle breathing light plus a twinkle. */
-.eon-glow { animation: eon-breathe 2.8s ease-in-out infinite; transform-origin: 16px 16px; transform-box: view-box; }
-.eon-spark { animation: eon-twinkle 2.8s ease-in-out infinite; transform-origin: 24px 6px; transform-box: view-box; }
+/* Eon Crystal glow: slow, subtle breathing light, twinkles and a turning wisp. */
+.eon-glow { animation: eon-breathe 2.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.eon-spark { animation: eon-twinkle 2.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.eon-spin { animation: eon-spin 14s linear infinite; transform-box: view-box; transform-origin: 16px 16px; }
 @keyframes eon-breathe { 0%, 100% { opacity: 0.55; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1.06); } }
 @keyframes eon-twinkle { 0%, 60%, 100% { opacity: 0.2; transform: scale(0.6); } 75% { opacity: 1; transform: scale(1.15); } }
+@keyframes eon-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .eon-glow, .eon-spark { animation: none; }
+  .eon-glow, .eon-spark, .eon-spin { animation: none; }
 }
+.pill svg { overflow: visible; }
