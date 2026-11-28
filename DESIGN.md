@@ -300,6 +300,6 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 
 The Settings sheet has four sections.
 - **Sound:** a master switch and volume slider, plus separate switches for ship sounds (shots, taps, Eon Laser), drone sounds, asteroid sounds (explosions, weak-spot pings, rare and giant asteroid alerts) and menu sounds (buttons, crates, merges, collecting).
-- **Visuals:** screen shake; damage numbers (all, my ship only, off); effects (full, or reduced with fewer chips); reduce motion (also on when the phone asks for it).
+- **Visuals:** exact coin and crystal amounts (1,240,512 instead of 1.24M; damage numbers stay compact); screen shake; damage numbers (all, my ship only, off); effects (full, or reduced with fewer chips); reduce motion (also on when the phone asks for it).
 - **Gameplay:** retry giants automatically, auto-merge, auto-equip, and confirm before spending Eon Crystals (a crystal purchase then takes a second tap within 4 seconds).
 - **Accessibility:** vibration and spoken updates.

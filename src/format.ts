@@ -43,3 +43,17 @@ export function sayDuration(seconds: number): string {
   if (m || !h) parts.push(`${m} minute${m === 1 ? '' : 's'}`);
   return parts.join(' ');
 }
+
+// Coin and crystal amounts: compact (1.24M) or, with the "Exact amounts" setting, the full
+// number with commas (1,240,512). Amounts past 999 quadrillion always use the compact form.
+let exactMoney = false;
+export function setExactMoney(on: boolean) {
+  exactMoney = on;
+}
+const exact = (n: number) => (exactMoney && isFinite(n) && n < 1e18 ? Math.floor(n).toLocaleString('en-US') : null);
+export function money(n: number): string {
+  return exact(n) ?? fmt(n);
+}
+export function sayMoney(n: number): string {
+  return exact(n) ?? say(n);
+}

@@ -6,7 +6,7 @@ import {
   SHIP_SKINS, WEAPON_FAMILIES, weaponDamage, weaponName, weaponRarity,
 } from './balance';
 import { makeDrone, makePilotPortrait, makeShip, makeTierEmblem } from './art';
-import { fmt, say } from './format';
+import { fmt, say, money, sayMoney } from './format';
 import type { Game, SkinKind } from './game';
 
 export interface MenuDeps {
@@ -31,8 +31,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
 }
 
 function priceText(p: Price, spoken = false): string {
-  if (p.crystals) return spoken ? `${say(p.crystals)} Eon Crystals` : `${fmt(p.crystals)}`;
-  if (p.credits) return spoken ? `${say(p.credits)} credits` : `${fmt(p.credits)}`;
+  if (p.crystals) return spoken ? `${sayMoney(p.crystals)} Eon Crystals` : `${money(p.crystals)}`;
+  if (p.credits) return spoken ? `${sayMoney(p.credits)} credits` : `${money(p.credits)}`;
   return 'Free';
 }
 
@@ -163,7 +163,7 @@ export function initMenus(d: MenuDeps) {
       el('span', { cls: 'crate-text' }, el('b', {}, 'Supply Crate'), el('small', {}, `${weaponName(base)} or better`)),
     );
     const pr = el('span', { cls: 'price' });
-    pr.innerHTML = `<svg aria-hidden="true"><use href="#i-coin"/></svg>${fmt(price)}`;
+    pr.innerHTML = `<svg aria-hidden="true"><use href="#i-coin"/></svg>${money(price)}`;
     crate.append(pr);
     crate.setAttribute('aria-label', `Buy a supply crate for ${say(price)} credits. Holds ${weaponName(base)} or better.${s.credits < price ? ' Not enough credits.' : ''}`);
     if (s.credits < price) crate.setAttribute('aria-disabled', 'true');
@@ -402,7 +402,7 @@ export function initMenus(d: MenuDeps) {
           if (armed === `drone:${i}`) {
             pr.textContent = 'Tap to confirm';
             pr.classList.add('confirming');
-          } else pr.innerHTML = `<svg aria-hidden="true"><use href="#i-crystal"/></svg>${fmt(cost)}`;
+          } else pr.innerHTML = `<svg aria-hidden="true"><use href="#i-crystal"/></svg>${money(cost)}`;
           card.append(pr);
           card.setAttribute('aria-label', `${game.droneName(i)}, locked. Unlock for ${say(cost)} Eon Crystals.${s.crystals < cost ? ' Not enough Eon Crystals.' : ''}`);
           card.onclick = () => {

@@ -92,7 +92,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .wallet { display: grid; gap: 6px; justify-items: end; }
 .pill {
   margin: 0; display: flex; align-items: center; gap: 6px; min-width: 112px; justify-content: flex-end;
-  background: var(--pill); border: 3px solid var(--ink); border-radius: 999px; padding: 1px 12px 1px 2px;
+  background: var(--pill); border: 3px solid var(--ink); border-radius: 999px; padding: 1px 12px 1px 24px;
   box-shadow: 0 3px 0 var(--ink); position: relative;
 }
 .pill svg { width: 30px; height: 30px; position: absolute; left: -10px; }
@@ -557,8 +557,9 @@ dialog.sheet[open] { display: flex; }
 .settings-body { gap: 14px; }
 .set-sec { background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 10px 14px 12px; box-shadow: 0 4px 0 var(--ink); }
 .set-sec h3 { margin-bottom: 4px; }
-.set-sec .toggle:has(small) { flex-wrap: wrap; row-gap: 0; }
-.set-sec .toggle small { flex-basis: 100%; margin: -10px 0 4px 34px; font-size: 0.85rem; color: #5b4f7a; }
+/* title and description share one left edge beside the checkbox */
+.set-sec .t-text { display: grid; gap: 1px; padding: 4px 0; }
+.set-sec .toggle small { font-size: 0.85rem; color: #5b4f7a; line-height: 1.25; }
 .set-sec input[type="checkbox"], .set-sec input[type="radio"] { width: 24px; height: 24px; accent-color: #ff9f2e; flex: none; }
 .set-sec fieldset { margin-top: 6px; }
 .set-sec fieldset legend { font-family: var(--display); padding: 0 6px; }

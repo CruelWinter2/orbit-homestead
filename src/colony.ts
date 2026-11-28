@@ -2,7 +2,7 @@
 // entirely (the fleet keeps mining in the background); "Back to the Belt" returns.
 import { COLONY } from './balance';
 import { ColonyScene, DISTRICTS } from './colonyScene';
-import { fmt, say } from './format';
+import { say, money } from './format';
 import type { Game } from './game';
 
 export interface ColonyDeps {
@@ -167,9 +167,9 @@ export function initColony(d: ColonyDeps) {
     const ready = g.rationReadyIn() === 0;
     scene.rationReady = ready;
     scene.setResidents(g.s.owned.pilot);
-    (document.getElementById('colony-credits') as HTMLElement).textContent = fmt(g.s.credits);
-    (document.getElementById('colony-crystals') as HTMLElement).textContent = fmt(g.s.crystals);
-    (document.getElementById('colony-income') as HTMLElement).textContent = `+${fmt(g.incomePerSecond())}/s`;
+    (document.getElementById('colony-credits') as HTMLElement).textContent = money(g.s.credits);
+    (document.getElementById('colony-crystals') as HTMLElement).textContent = money(g.s.crystals);
+    (document.getElementById('colony-income') as HTMLElement).textContent = `+${money(g.incomePerSecond())}/s`;
     ondraBtn.textContent = ready ? 'Ondra, quartermaster: a crystal ration is ready' : `Ondra, quartermaster: next ration in ${wait(g.rationReadyIn()).spoken}`;
     if (!bubble.hidden) {
       const btn = bubble.querySelector('button.mini') as HTMLElement | null;

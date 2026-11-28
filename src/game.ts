@@ -24,6 +24,8 @@ export interface Settings {
   // 'device' follows the phone's reduced-motion setting; 'reduce' always reduces motion
   motion: 'device' | 'reduce';
   confirmCrystals: boolean;
+  // show coin and crystal amounts in full (1,240,512) instead of compact (1.24M)
+  exactAmounts: boolean;
 }
 
 export type SkinKind = 'ship' | 'drone' | 'pilot';
@@ -107,7 +109,7 @@ export function freshSave(): SaveData {
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoMerge: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
-      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true,
+      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false,
     },
   };
 }

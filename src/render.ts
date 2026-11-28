@@ -1,6 +1,6 @@
 import { BALANCE, RARITY, TIERS, WEAK_SPOT } from './balance';
 import { DroneSprite, ShipSprite, makeDrone, makeShip } from './art';
-import { fmt } from './format';
+import { fmt, money } from './format';
 import type { Game } from './game';
 import {
   ASTEROID_PALETTES, AsteroidSprite, INK, blob, drawEonCrystal, makeAsteroid, makeCloud, makePlanet, makeSky, sparkle,
@@ -333,7 +333,7 @@ export class Renderer {
   // Legendary asteroids burst out Eon Crystals that then fly into the crystal counter.
   crystalDrop(n: number) {
     // a "+5" with a crystal icon just under the credits popup
-    this.floaters.push({ x: this.ax, y: this.ay - this.ar * 0.2 + 44, vy: -70, text: '+' + fmt(n), life: 1.3, kind: 'crystal' });
+    this.floaters.push({ x: this.ax, y: this.ay - this.ar * 0.2 + 44, vy: -70, text: '+' + money(n), life: 1.3, kind: 'crystal' });
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + Math.random() * 0.5;
       const sp = 160 + Math.random() * 120;
@@ -400,7 +400,7 @@ export class Renderer {
       this.puffs.push({ x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d, r: t.r * 0.2, vr: t.r * (0.6 + Math.random()), life: 0.7, max: 0.7, color: pal.light });
     }
     this.bursts.push({ x: t.x, y: t.y, life: 0.25, size: t.r * (boss ? 1.4 : 0.9), color: '#fff6c9' });
-    this.floaters.push({ x: t.x, y: t.y - t.r * 0.2, vy: -70, text: '+' + fmt(reward), life: 1.3, kind: boss ? 'boss' : 'cash' });
+    this.floaters.push({ x: t.x, y: t.y - t.r * 0.2, vy: -70, text: '+' + money(reward), life: 1.3, kind: boss ? 'boss' : 'cash' });
     if (this.opts.shake) this.shake = boss ? 16 : 7;
     this.sprite = null;
     this.spriteKey = '';

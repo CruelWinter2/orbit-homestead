@@ -1,5 +1,5 @@
 import { ASTEROID_TYPES, BALANCE, COLONY, RARITY, TIERS, UPGRADES, UpgradeId, WEAK_SPOT, weaponName, weaponRarity } from './balance';
-import { fmt, say, sayDuration } from './format';
+import { fmt, say, sayDuration, money, setExactMoney } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
 import { PlayLog } from './playlog';
@@ -153,7 +153,7 @@ function refreshUpgrades(force = false) {
     const afford = !maxed && q.total <= game.s.credits;
     const now = effectText[def.id](lvl);
     const next = maxed ? null : effectText[def.id](lvl + q.count);
-    const costLine = maxed ? 'Maxed' : fmt(q.total);
+    const costLine = maxed ? 'Maxed' : money(q.total);
     const label = maxed
       ? `${def.name}, level ${lvl}, ${now.spoken}. Maxed.`
       : `${def.name}, level ${lvl}, ${now.spoken}. Buy ${q.count} level${q.count === 1 ? '' : 's'} for ${say(q.total)} credits, goes to ${next!.spoken}.${afford ? '' : ' Not enough credits.'}`;
@@ -199,11 +199,16 @@ function setText(el: HTMLElement, text: string) {
 }
 
 function refreshHud() {
-  setText(credEl, fmt(game.s.credits));
+  setText(credEl, money(game.s.credits));
   setText(creditsSr, ` ${say(game.s.credits)} credits`);
   credEl.setAttribute('aria-hidden', 'true');
-  setText(crystalsEl, fmt(game.s.crystals));
-  setText(incomeEl, `+${fmt(game.incomePerSecond())}`);
+  setText(crystalsEl, money(game.s.crystals));
+  // long exact amounts shrink so they stay clear of the coin and crystal icons
+  for (const el of [credEl, crystalsEl]) {
+    const len = (el.textContent ?? '').length;
+    el.style.fontSize = len > 13 ? '0.8rem' : len > 10 ? '0.95rem' : '';
+  }
+  setText(incomeEl, `+${money(game.incomePerSecond())}`);
   const type = ASTEROID_TYPES[game.asteroid?.type ?? 0].name;
   const sectorText = game.inBoss()
     ? `Sector ${game.s.sector}, giant ${type.toLowerCase()} asteroid`
@@ -518,6 +523,7 @@ function applySettings() {
   const s = st();
   sfx.setSound(s.sound);
   sfx.setVolume(s.volume / 100);
+  setExactMoney(s.exactAmounts);
   sfx.setGroups({ ship: s.soundShip, drone: s.soundDrone, asteroid: s.soundAsteroid, ui: s.soundUi });
   const reduce = s.motion === 'reduce' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   renderer.reduceMotion = reduce;
@@ -531,7 +537,7 @@ function applySettings() {
 const checks: [string, keyof Settings][] = [
   ['set-sound', 'sound'], ['set-snd-ship', 'soundShip'], ['set-snd-drone', 'soundDrone'], ['set-snd-asteroid', 'soundAsteroid'],
   ['set-snd-ui', 'soundUi'], ['set-shake', 'shake'], ['set-autoboss', 'autoBoss'], ['set-automerge', 'autoMerge'],
-  ['set-autoequip', 'autoEquip'], ['set-confirm', 'confirmCrystals'], ['set-haptics', 'haptics'],
+  ['set-autoequip', 'autoEquip'], ['set-confirm', 'confirmCrystals'], ['set-haptics', 'haptics'], ['set-exact', 'exactAmounts'],
 ];
 const radios: [string, keyof Settings][] = [['dmgnum', 'damageNumbers'], ['effects', 'effects'], ['speech', 'speech']];
 const volume = $<HTMLInputElement>('set-volume');
@@ -640,7 +646,7 @@ function applyAway(seconds: number) {
   }
   pendingOffline += r.credits;
   const capped = seconds > r.seconds ? ` Storage fills after ${BALANCE.offlineMaxHours} hours.` : '';
-  $('welcome-text').textContent = `Your fleet earned ${fmt(pendingOffline)} credits in ${sayDuration(r.seconds)}.${capped}`;
+  $('welcome-text').textContent = `Your fleet earned ${money(pendingOffline)} credits in ${sayDuration(r.seconds)}.${capped}`;
   $('welcome-text').setAttribute('aria-label', `Your fleet earned ${say(pendingOffline)} credits in ${sayDuration(r.seconds)}.${capped}`);
   if (!welcome.open) welcome.showModal();
 }
