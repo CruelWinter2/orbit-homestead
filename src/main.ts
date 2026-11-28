@@ -189,7 +189,6 @@ function refreshHud() {
   setText(creditsSr, ` ${say(game.s.credits)} credits`);
   credEl.setAttribute('aria-hidden', 'true');
   setText(crystalsEl, fmt(game.s.crystals));
-  setText($('crystals-b'), fmt(game.s.crystals));
   setText(incomeEl, `+${fmt(game.incomePerSecond())}`);
   const type = ASTEROID_TYPES[game.asteroid?.type ?? 0].name;
   const sectorText = game.inBoss()

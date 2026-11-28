@@ -341,10 +341,13 @@ dialog.sheet[open] { display: flex; }
 .eon-glow { animation: eon-breathe 2.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .eon-spark { animation: eon-twinkle 2.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .eon-spin { animation: eon-spin 14s linear infinite; transform-box: view-box; transform-origin: 16px 16px; }
+/* The faint star flare behind the crystal breathes on its own slower beat. */
+.eon-flare { opacity: 0.3; animation: eon-flare 4.2s ease-in-out infinite; transform-box: view-box; transform-origin: 16px 16px; }
+@keyframes eon-flare { 0%, 100% { opacity: 0.18; transform: scale(0.9) rotate(0deg); } 50% { opacity: 0.4; transform: scale(1.05) rotate(8deg); } }
 @keyframes eon-breathe { 0%, 100% { opacity: 0.55; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1.06); } }
 @keyframes eon-twinkle { 0%, 60%, 100% { opacity: 0.2; transform: scale(0.6); } 75% { opacity: 1; transform: scale(1.15); } }
 @keyframes eon-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .eon-glow, .eon-spark, .eon-spin { animation: none; }
+  .eon-glow, .eon-spark, .eon-spin, .eon-flare { animation: none; }
 }
 .pill svg { overflow: visible; }

@@ -18,7 +18,8 @@
         <circle cx="16" cy="15" r="8" fill="none" stroke="#e8a21a" stroke-width="2.5"/>
         <path d="M11 9 q3-3 7-2" stroke="#fff6c9" stroke-width="2.5" fill="none" stroke-linecap="round"/>
       </symbol>
-      <!-- Eon Crystal options being compared in the game: Star Core (i-crystal) and Eon Prism. -->
+      <!-- Eon Crystal: a double-pointed star-core crystal with a glowing heart, a turning wisp of light,
+           twinkles and a faint cross-shaped star flare behind it. -->
       <radialGradient id="eonx-glow" cx="50%" cy="50%" r="50%">
       <stop offset="0" stop-color="#eefaff" stop-opacity=".95"/>
       <stop offset=".45" stop-color="#8fd8ff" stop-opacity=".45"/>
@@ -26,27 +27,10 @@
     </radialGradient>
       <linearGradient id="eonx-lt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#d6f3ff"/><stop offset="1" stop-color="#9fdcff"/></linearGradient>
       <linearGradient id="eonx-dk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfeaff"/><stop offset=".55" stop-color="#6fc3ff"/><stop offset="1" stop-color="#3a8fe0"/></linearGradient>
-      <radialGradient id="eonx-orb" cx="40%" cy="35%" r="65%">
-      <stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#dff6ff"/><stop offset=".75" stop-color="#7fcfff"/><stop offset="1" stop-color="#3a8fe0"/>
-    </radialGradient>
-      <linearGradient id="eonx-ring" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9fdcff"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#6fc3ff"/></linearGradient>
       <radialGradient id="eonx-core" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#bff0ff"/><stop offset="1" stop-color="#5ab8ff" stop-opacity="0"/></radialGradient>
       <symbol id="i-crystal" viewBox="0 0 32 32" overflow="visible">
-      <circle class="eon-glow" cx="16" cy="16" r="17" fill="url(#eonx-glow)"/>
-      <path class="eon-spark" d="M16 -3 Q16.8 15.2 35 16 Q16.8 16.8 16 35 Q15.2 16.8 -3 16 Q15.2 15.2 16 -3 Z" fill="#eafaff" opacity=".85"/>
-      <ellipse cx="16" cy="16" rx="14.5" ry="5" fill="none" stroke="#1d1433" stroke-width="4"/>
-      <circle cx="16" cy="16" r="9" fill="url(#eonx-orb)" stroke="#1d1433" stroke-width="2.2"/>
-      <path d="M16 7 L21 11 L16 15 L11 11 Z" fill="#fff" opacity=".55"/>
-      <path d="M11 11 L16 15 L13 21 L8 17 Z" fill="#fff" opacity=".25"/>
-      <path d="M21 11 L24 17 L19 21 L16 15 Z" fill="#3a8fe0" opacity=".25"/>
-      <path d="M16 7 L21 11 L24 17 L19 21 L13 21 L8 17 L11 11 Z M11 11 L16 15 L21 11 M16 15 L13 21 M16 15 L19 21" fill="none" stroke="#1d1433" stroke-width=".8" stroke-opacity=".35" stroke-linejoin="round"/>
-      <ellipse cx="13" cy="12" rx="2.6" ry="1.6" fill="#fff" opacity=".9" transform="rotate(-30 13 12)"/>
-      <path d="M1.5 16 A14.5 5 0 0 0 30.5 16" fill="none" stroke="#1d1433" stroke-width="4"/>
-      <path d="M1.5 16 A14.5 5 0 0 0 30.5 16" fill="none" stroke="url(#eonx-ring)" stroke-width="2"/>
-      <path d="M1.5 16 A14.5 5 0 0 1 30.5 16" fill="none" stroke="url(#eonx-ring)" stroke-width="2" opacity=".7"/>
-    </symbol>
-      <symbol id="i-crystal-prism" viewBox="0 0 32 32" overflow="visible">
       <circle class="eon-glow" cx="16" cy="16" r="16" fill="url(#eonx-glow)"/>
+        <path class="eon-flare" d="M16 -4 Q16.8 15.2 36 16 Q16.8 16.8 16 36 Q15.2 16.8 -4 16 Q15.2 15.2 16 -4 Z" fill="#eafaff"/>
       <path d="M16 1 L25 12 L16 31 L7 12 Z" fill="url(#eonx-dk)" stroke="#1d1433" stroke-width="2.2" stroke-linejoin="round"/>
       <path d="M16 1 L7 12 L16 31 L13 12 Z" fill="url(#eonx-lt)"/>
       <path d="M16 1 L25 12 L16 31 L7 12 Z M7 12 L25 12 M16 1 L13 12 L16 31 M16 1 L19.5 12 L16 31" fill="none" stroke="#1d1433" stroke-width="1.1" stroke-opacity=".5" stroke-linejoin="round"/>
@@ -111,8 +95,6 @@
       <div class="wallet">
         <p class="pill"><svg aria-hidden="true"><use href="#i-coin"/></svg><span id="credits" class="num">0</span><span id="credits-sr" class="sr-only"></span></p>
         <p class="pill"><svg aria-hidden="true"><use href="#i-crystal"/></svg><span id="crystals" class="num">0</span><span class="sr-only"> Eon Crystals</span></p>
-        <!-- Temporary: the same counter with the Eon Prism icon, for comparing designs. -->
-        <p class="pill" aria-hidden="true"><svg><use href="#i-crystal-prism"/></svg><span id="crystals-b" class="num">0</span></p>
         <p class="income"><span id="income">+0</span>/s</p>
       </div>
     </header>
