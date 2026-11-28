@@ -13,6 +13,7 @@ export interface Settings {
 export interface SaveData {
   v: 1;
   credits: number;
+  crystals: number;
   totalEarned: number;
   sector: number;
   bestSector: number;
@@ -45,6 +46,7 @@ export function freshSave(): SaveData {
   return {
     v: 1,
     credits: 0,
+    crystals: 0,
     totalEarned: 0,
     sector: 1,
     bestSector: 1,

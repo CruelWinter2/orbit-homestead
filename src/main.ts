@@ -66,7 +66,13 @@ function buzz(ms: number | number[]) {
 
 // ---------- setup
 const game = new Game(load());
-const renderer = new Renderer($('space'), game);
+// The scene leaves room for the HUD at the top and the upgrade cards at the bottom.
+const renderer = new Renderer($('space'), game, () => {
+  const app = $('app').getBoundingClientRect();
+  const hud = document.querySelector('.hud')!.getBoundingClientRect();
+  const cards = document.querySelector('.upgrades')!.getBoundingClientRect();
+  return { top: hud.bottom - app.top + 30, bottom: cards.top - app.top };
+});
 const announcer = new Announcer($('announcer'));
 sfx.setSound(game.s.settings.sound);
 
@@ -90,18 +96,32 @@ const effectText: Record<UpgradeId, (lvl: number) => { short: string; spoken: st
   },
 };
 
-// ---------- upgrade buttons
+// ---------- upgrade cards
+const CARD_ICON: Record<UpgradeId, string> = { power: 'i-bolt', rate: 'i-hangar', cargo: 'i-coin' };
+const CARD_NAME: Record<UpgradeId, string> = { power: 'Laser', rate: 'Fire Rate', cargo: 'Cargo' };
+const cardValue: Record<UpgradeId, (lvl: number) => string> = {
+  power: (lvl) => fmt(BALANCE.shipBaseDamage * Math.pow(game.def('power').effect, lvl)),
+  rate: (lvl) => Math.min(BALANCE.maxRate, BALANCE.shipBaseRate * Math.pow(game.def('rate').effect, lvl)).toFixed(2).replace(/\.?0+$/, '') + '/s',
+  cargo: (lvl) => 'x' + (Math.round(Math.pow(game.def('cargo').effect, lvl) * 100) / 100).toString(),
+};
+
 const upgradeButtons = new Map<UpgradeId, HTMLButtonElement>();
 for (const def of UPGRADES) {
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = 'upgrade';
-  b.innerHTML = `<span><span class="name"></span><span class="lvl"></span></span><span class="cost"></span><span class="effect"></span>`;
+  b.className = 'card';
+  b.innerHTML = `<span class="c-icon" aria-hidden="true"><svg><use href="#${CARD_ICON[def.id]}"/></svg></span>`
+    + `<span class="c-lvl" aria-hidden="true"></span><span class="c-name" aria-hidden="true"></span>`
+    + `<span class="c-val" aria-hidden="true"></span><span class="c-next" aria-hidden="true"></span>`
+    + `<span class="c-cost" aria-hidden="true"></span>`;
   b.addEventListener('click', () => {
     sfx.unlockAudio();
     if (game.buy(def.id, buyAmount === 0 ? Infinity : buyAmount)) {
       sfx.sfxUpgrade();
       buzz(15);
+      b.classList.remove('bought');
+      void b.offsetWidth;
+      b.classList.add('bought');
     } else {
       sfx.sfxDenied();
       const q = game.quote(def.id, buyAmount === 0 ? Infinity : buyAmount);
@@ -130,10 +150,11 @@ function refreshUpgrades(force = false) {
       : `${def.name}, level ${lvl}, ${now.spoken}. Buy ${q.count} level${q.count === 1 ? '' : 's'} for ${say(q.total)} credits, goes to ${next!.spoken}.${afford ? '' : ' Not enough credits.'}`;
     if (!force && lastLabel.get(def.id) === label + afford) continue;
     lastLabel.set(def.id, label + afford);
-    b.querySelector('.name')!.textContent = def.name;
-    b.querySelector('.lvl')!.textContent = `Lv ${lvl}`;
-    b.querySelector('.effect')!.textContent = maxed ? now.short : `${now.short} → ${next!.short}`;
-    b.querySelector('.cost')!.innerHTML = maxed ? costLine : `${costLine}<small>x${q.count}</small>`;
+    b.querySelector('.c-name')!.textContent = CARD_NAME[def.id];
+    b.querySelector('.c-lvl')!.textContent = `Lv.${lvl}`;
+    b.querySelector('.c-val')!.textContent = cardValue[def.id](lvl);
+    b.querySelector('.c-next')!.textContent = maxed ? '' : `next ${cardValue[def.id](lvl + q.count)}`;
+    b.querySelector('.c-cost')!.innerHTML = maxed ? costLine : `<svg><use href="#i-coin"/></svg>${costLine}${q.count > 1 ? ' x' + q.count : ''}`;
     b.setAttribute('aria-label', label);
     b.setAttribute('aria-disabled', String(!afford));
     b.classList.toggle('maxed', maxed);
@@ -154,7 +175,13 @@ const credEl = $('credits');
 const incomeEl = $('income');
 const sectorEl = $('sector');
 const healthEl = $('health');
-const healthFill = $('health-fill');
+const sectorShort = $('sector-short');
+const crystalsEl = $('crystals');
+const creditsSr = $('credits-sr');
+const track = $('stage-track');
+for (let i = 0; i < BALANCE.asteroidsPerSector; i++) track.appendChild(Object.assign(document.createElement('span'), { className: 'seg' }));
+track.appendChild(Object.assign(document.createElement('span'), { className: 'boss' }));
+const segs = [...track.children] as HTMLElement[];
 const bossTimer = $('boss-timer');
 const challengeBtn = $<HTMLButtonElement>('challenge');
 
@@ -164,22 +191,28 @@ function setText(el: HTMLElement, text: string) {
 
 function refreshHud() {
   setText(credEl, fmt(game.s.credits));
-  credEl.setAttribute('aria-label', `${say(game.s.credits)}`);
+  setText(creditsSr, ` ${say(game.s.credits)} credits`);
+  credEl.setAttribute('aria-hidden', 'true');
+  setText(crystalsEl, fmt(game.s.crystals));
   setText(incomeEl, `+${fmt(game.incomePerSecond())}`);
   const type = ASTEROID_TYPES[game.asteroid?.type ?? 0].name;
   const sectorText = game.inBoss()
     ? `Sector ${game.s.sector}, giant ${type.toLowerCase()} asteroid`
     : `Sector ${game.s.sector}, ${type.toLowerCase()} asteroid ${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)} of ${BALANCE.asteroidsPerSector}`;
   setText(sectorEl, sectorText);
+  setText(sectorShort, game.inBoss() ? `Sector ${game.s.sector} Giant!` : `Sector ${game.s.sector}-${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)}`);
+  segs.forEach((el, i) => {
+    const isBoss = i === BALANCE.asteroidsPerSector;
+    el.classList.toggle('done', !isBoss && i < game.s.kills);
+    el.classList.toggle('now', isBoss ? game.inBoss() : !game.inBoss() && i === game.s.kills);
+  });
 
   const a = game.asteroid;
   const pct = a ? Math.max(0, Math.round((a.hp / a.maxHp) * 100)) : 0;
-  healthFill.style.width = pct + '%';
   healthEl.setAttribute('aria-valuenow', String(pct));
-  healthEl.classList.toggle('boss', game.inBoss());
 
   bossTimer.hidden = !game.inBoss();
-  if (game.inBoss()) setText(bossTimer, `${Math.ceil(game.bossLeft)} seconds`);
+  if (game.inBoss()) setText(bossTimer, `${Math.ceil(game.bossLeft)}s`);
   challengeBtn.hidden = !game.canChallenge();
 }
 
@@ -187,7 +220,7 @@ function refreshHud() {
 game.on((e: GameEvent) => {
   switch (e.kind) {
     case 'shot':
-      renderer.shot(e.tap);
+      renderer.shot(e.tap, e.damage);
       sfx.sfxShot(e.tap);
       break;
     case 'break':
@@ -247,6 +280,28 @@ challengeBtn.addEventListener('click', () => {
 });
 document.addEventListener('pointerdown', () => sfx.unlockAudio(), { once: true });
 document.addEventListener('keydown', () => sfx.unlockAudio(), { once: true });
+
+// ---------- menus that arrive in later updates
+document.querySelectorAll<HTMLButtonElement>('.side-btn').forEach((b) => {
+  const name = b.dataset.soon!;
+  b.setAttribute('aria-disabled', 'true');
+  b.setAttribute('aria-label', `${name}, coming soon`);
+  b.addEventListener('click', () => {
+    sfx.unlockAudio();
+    sfx.sfxDenied();
+    announcer.say(`${name} is coming in a later update.`);
+    toast(`${name} is coming soon!`);
+  });
+});
+
+function toast(text: string) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.setAttribute('aria-hidden', 'true');
+  t.textContent = text;
+  $('app').appendChild(t);
+  setTimeout(() => t.remove(), 1800);
+}
 
 // ---------- settings
 const settingsDlg = $<HTMLDialogElement>('settings');
