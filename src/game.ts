@@ -351,8 +351,9 @@ export class Game {
 
   // What the Eon Laser sound should be doing right now: silent unless a beam is firing.
   laserSoundState(): 'off' | 'passive' | 'held' {
-    if (!this.asteroid || this.laserPause > 0 || !this.fleetHasLaser()) return 'off';
+    if (!this.asteroid || !this.fleetHasLaser()) return 'off';
     if (this.arriveLeft > 0 && BALANCE.arriveSeconds - this.arriveLeft < BALANCE.openFireSeconds) return 'off';
+    // The short pause after letting go doesn't silence the hum; it just eases back to passive.
     return this.laserHeld ? 'held' : 'passive';
   }
 
