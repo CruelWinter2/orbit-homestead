@@ -392,6 +392,8 @@ export function initMenus(d: MenuDeps) {
             render();
           };
         } else {
+          // an empty price row keeps "Locked" level with "Unlock" on the card beside it
+          card.append(el('span', { cls: 'price placeholder' }, '\u00a0'));
           card.setAttribute('aria-disabled', 'true');
           card.setAttribute('aria-label', `${game.droneName(i)}, locked. Unlock ${game.droneName(i - 1)} first.`);
         }
