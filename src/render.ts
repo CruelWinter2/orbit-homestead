@@ -233,23 +233,37 @@ export class Renderer {
   // Shots land on the side of the asteroid that faces the fleet, or on the weak spot when lined up.
   private impactOffset(fromX: number, fromY: number, weak: boolean, jitter: number) {
     const R = this.ar || this.target().r;
-    if (weak && this.game.asteroid) {
-      const wa = this.game.asteroid.weakAngle;
-      return { x: Math.sin(wa) * R * 0.82 + (Math.random() - 0.5) * 6, y: Math.cos(wa) * R * 0.82 + (Math.random() - 0.5) * 6 };
-    }
-    const face = Math.atan2(fromX - this.ax, fromY - this.ay);
-    const d = R * 0.55;
-    return { x: Math.sin(face) * d + (Math.random() - 0.5) * jitter, y: Math.cos(face) * d + (Math.random() - 0.5) * jitter };
+    // Drones share the ship's lock: when it is lined up, every bolt goes into the spot.
+    const p = weak ? this.shipImpact() : this.edgePoint(fromX, fromY);
+    return { x: p.x + (Math.random() - 0.5) * jitter * R * 0.1, y: p.y + (Math.random() - 0.5) * jitter * R * 0.1 };
   }
+
+  // The point on the asteroid's edge facing (fromX, fromY), relative to its centre.
+  private edgePoint(fromX: number, fromY: number) {
+    const R = this.ar || this.target().r;
+    const face = Math.atan2(fromX - this.ax, fromY - this.ay);
+    return { x: Math.sin(face) * R * WEAK_SPOT.edgeRadius, y: Math.cos(face) * R * WEAK_SPOT.edgeRadius };
+  }
+
+  private shipImpact() {
+    return this.edgePoint(this.shipX, this.shipY);
+  }
+
+  private weakSpotPoint(angle: number) {
+    const R = this.ar || this.target().r;
+    return { x: Math.sin(angle) * R * WEAK_SPOT.edgeRadius, y: Math.cos(angle) * R * WEAK_SPOT.edgeRadius };
+  }
+
+  // How far the ship's impact point is from the weak spot, as a fraction of the asteroid's radius.
+  weakDistance = Infinity;
 
   shot(shooter: number, tap: boolean, damage: number, bolts: number, weak: boolean) {
     const m = this.muzzle(shooter);
-    const R = this.ar || this.target().r;
     const n = Math.max(1, bolts);
     for (let i = 0; i < n; i++) {
-      const off = this.impactOffset(m.x, m.y, weak, R * 0.5);
+      const off = this.impactOffset(m.x, m.y, weak, n > 1 ? 0 : 0.6);
       // Twin shots run side by side; triple shots fan out.
-      const spread = n === 1 ? 0 : (i - (n - 1) / 2) * (n === 2 ? 14 : 22);
+      const spread = n === 1 ? 0 : (i - (n - 1) / 2) * (n === 2 ? 8 : 12);
       this.bolts.push({
         x: m.x + spread * 0.4, y: m.y, ox: off.x + spread, oy: off.y, tx: 0, ty: 0,
         t: -i * 0.02, dur: 0.16, tap, damage, weak, drone: shooter > 0,
@@ -536,12 +550,12 @@ export class Renderer {
   // when the ship is lined up, so steering towards it is easy to read.
   private drawWeakSpot(dt: number, R: number, angle: number) {
     const c = this.c;
-    const x = this.ax + Math.sin(angle) * R * 0.82;
-    const y = this.ay + Math.cos(angle) * R * 0.82;
+    const x = this.ax + Math.sin(angle) * R * WEAK_SPOT.edgeRadius;
+    const y = this.ay + Math.cos(angle) * R * WEAK_SPOT.edgeRadius;
     const on = this.game.weakAligned;
     this.weakPulse += dt * (on ? 9 : 4);
     const p = this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.weakPulse);
-    const r = R * 0.13 * (1 + p * 0.15);
+    const r = R * WEAK_SPOT.spotRadius * (1 + p * 0.15);
     c.save();
     c.shadowColor = on ? '#ff8a3d' : '#ffd23c';
     c.shadowBlur = on ? 22 : 10;
@@ -724,9 +738,14 @@ export class Renderer {
     // Lined up on the weak spot? The game reads this when it fires.
     const a = this.game.asteroid;
     if (a && this.game.arriveLeft <= 0) {
-      const face = Math.atan2(this.shipX - this.ax, this.shipY - this.ay);
-      this.game.weakAligned = Math.abs(face - a.weakAngle) <= WEAK_SPOT.tolerance;
-    } else this.game.weakAligned = false;
+      const hit = this.shipImpact();
+      const spot = this.weakSpotPoint(a.weakAngle);
+      this.weakDistance = Math.hypot(hit.x - spot.x, hit.y - spot.y) / (this.ar || 1);
+      this.game.weakAligned = this.weakDistance <= WEAK_SPOT.hitRadius;
+    } else {
+      this.game.weakAligned = false;
+      this.weakDistance = Infinity;
+    }
 
     this.drawDrones(dt, scale);
     this.drawBeams(dt);

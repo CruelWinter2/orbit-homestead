@@ -584,7 +584,7 @@ function randomWeakAngle(previous: number): number {
   const span = WEAK_SPOT.maxAngle - WEAK_SPOT.minAngle;
   for (let i = 0; i < 6; i++) {
     const a = (WEAK_SPOT.minAngle + Math.random() * span) * (Math.random() < 0.5 ? -1 : 1);
-    if (Math.abs(a - previous) > WEAK_SPOT.tolerance * 2) return a;
+    if (Math.abs(a - previous) > WEAK_SPOT.minShift) return a;
   }
   return -previous || WEAK_SPOT.minAngle;
 }

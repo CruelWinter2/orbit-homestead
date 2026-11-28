@@ -1,4 +1,4 @@
-import { ASTEROID_TYPES, BALANCE, TIERS, UPGRADES, UpgradeId, weaponName } from './balance';
+import { ASTEROID_TYPES, BALANCE, TIERS, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
 import { fmt, say, sayDuration } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
@@ -218,6 +218,8 @@ game.on((e: GameEvent) => {
     case 'shot':
       log.count(e.tap ? 'taps' : 'shots');
       if (e.weak) log.count('weakShots');
+      // Shots that landed close to the spot without counting: if this grows, the hit area is too tight.
+      else if (e.shooter === 0 && renderer.weakDistance <= WEAK_SPOT.hitRadius * 2) log.count('nearMissShots');
       if (e.shooter === 0 && !e.tap) log.count('shipShots');
       break;
     case 'beam':
@@ -505,6 +507,11 @@ function frame(now: number) {
   last = now;
   game.update(dt);
   renderer.draw(dt);
+  if (game.asteroid && game.arriveLeft <= 0) {
+    log.count('miningSec', dt);
+    if (game.weakAligned) log.count('alignedSec', dt);
+    else if (renderer.weakDistance <= WEAK_SPOT.hitRadius * 2) log.count('nearMissSec', dt);
+  }
   hudTimer += dt;
   saveTimer += dt;
   if (hudTimer > 0.25) {

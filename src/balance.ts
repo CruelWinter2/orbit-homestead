@@ -218,8 +218,14 @@ export const WEAK_SPOT = {
   // so the ship has to move to line up.
   minAngle: 0.12,
   maxAngle: 0.38,
-  // How close the ship's angle must be to count as lined up.
-  tolerance: 0.1,
+  // Shots land on the asteroid's edge (at edgeRadius x its radius) facing the ship.
+  // They count as weak-spot hits when that point is within hitRadius of the spot's
+  // centre, i.e. when the bolts visibly touch the glowing spot.
+  edgeRadius: 0.82,
+  spotRadius: 0.13,
+  hitRadius: 0.2,
+  // A new spot is placed at least this far (radians) from the old one.
+  minShift: 0.2,
   // The spot moves to a new place this often while an asteroid lasts.
   moveSeconds: 8,
 };

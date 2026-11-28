@@ -10,6 +10,8 @@ type Db = {
 
 interface LogEvent { t: number; k: string; [key: string]: unknown }
 
+// Bumped with each published change so log entries can be matched to the rules they ran under.
+const BUILD = '2026-11-28.3';
 const FLUSH_SECONDS = 60;
 const MAX_EVENTS = 150;
 
@@ -72,7 +74,9 @@ export class PlayLog {
 
   flush() {
     if (!this.db || !this.dirty) return;
+    for (const k of Object.keys(this.counts)) this.counts[k] = Math.round(this.counts[k] * 10) / 10;
     const doc = {
+      build: BUILD,
       session: this.session,
       part: this.seq,
       at: new Date().toISOString(),
