@@ -477,7 +477,8 @@ dialog.sheet[open] { display: flex; }
 .pips i { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--ink); background: #e6e2f2; }
 .pips i.on { background: var(--rar-deep, #c98a12); box-shadow: 0 0 4px var(--rar, transparent); }
 .w-rank { font-size: 0.8rem; color: #5b4f7a; }
-.w-dmg { display: grid; justify-items: end; text-align: right; }
+/* The number sits centred over the word "damage", whatever its length. */
+.w-dmg { display: grid; justify-items: center; text-align: center; min-width: 4.5em; flex: none; }
 .w-dmg b { font-family: var(--display); font-weight: 400; font-size: 1.6rem; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; line-height: 1; }
 .w-dmg small { color: #5b4f7a; font-weight: 700; }
 .w-dmg.small { justify-items: center; }
