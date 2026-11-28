@@ -19,6 +19,12 @@ Status: design for the owner to approve. Nothing built yet.
 - Screen reader players get a hidden "Fire an extra shot" button instead of tapping the scene.
 - Each broken asteroid pays credits.
 
+### Weak spots
+- Each asteroid has a glowing weak spot on its lower edge, off to one side. Shots land on the side of the asteroid facing the fleet.
+- Steer the ship until the shots line up with the spot (a green lock ring appears) and every hit from the ship and drones does 1.25x damage, on top of all upgrades, weapons and skins.
+- On giant asteroids the spot moves every 8 seconds. Steering is never required; it just pays.
+- Screen reader players get a hidden "Line up on the weak spot" button that moves the ship there.
+
 ### Upgrades (credits)
 | Upgrade | Effect per level | Notes |
 |---|---|---|

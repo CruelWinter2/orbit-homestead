@@ -67,13 +67,41 @@ function burst(filter: BiquadFilterType, freq: number, q: number, peak: number, 
   src.stop(t + decay + 0.05);
 }
 
-export function sfxShot(tap: boolean) {
+export function sfxShot(tap: boolean, drone = false, weak = false) {
   const now = performance.now();
   // At high fire rates the auto shots are thinned so they don't drone.
   if (!tap && now - lastShot < 90) return;
   lastShot = now;
-  tone('square', tap ? 1400 : 1100, tap ? 300 : 420, tap ? 0.08 : 0.04, 0.09);
+  if (drone) tone('triangle', 1600, 700, 0.025, 0.07);
+  else tone('square', tap ? 1400 : 1100, tap ? 300 : 420, tap ? 0.08 : 0.04, 0.09);
   burst('bandpass', 2500, 2, 0.03, 0.04);
+  // Weak-spot hits ring a little higher so they can be heard.
+  if (weak) tone('sine', 1760, 1760, 0.05, 0.08, 0.04);
+}
+
+let lastBeam = 0;
+export function sfxBeam() {
+  const now = performance.now();
+  if (now - lastBeam < 110) return;
+  lastBeam = now;
+  tone('sawtooth', 220 + Math.random() * 30, 200, 0.03, 0.12);
+  burst('bandpass', 1200, 3, 0.02, 0.1);
+}
+
+// Rarer asteroids announce themselves with a rising chime.
+export function sfxTier(tier: number) {
+  const runs = [[], [784, 988], [784, 988, 1175], [523, 659, 784, 1047, 1319, 1568]][tier] ?? [];
+  runs.forEach((f, i) => tone('triangle', f, f, 0.1, 0.35, i * 0.09));
+}
+
+export function sfxCrate() {
+  burst('lowpass', 800, 1, 0.3, 0.15);
+  [659, 880, 1175].forEach((f, i) => tone('sine', f, f, 0.1, 0.3, 0.12 + i * 0.07));
+}
+
+export function sfxMerge() {
+  tone('sine', 300, 900, 0.12, 0.25);
+  [1047, 1568].forEach((f, i) => tone('triangle', f, f, 0.08, 0.3, 0.2 + i * 0.08));
 }
 
 // Each asteroid type breaks with its own sound so it can be told apart by ear.

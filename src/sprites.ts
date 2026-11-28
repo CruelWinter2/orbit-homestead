@@ -13,7 +13,7 @@ export function rng(seed: number) {
 type Ctx = CanvasRenderingContext2D;
 type Pt = [number, number];
 
-function offscreen(w: number, h: number, scale: number) {
+export function offscreen(w: number, h: number, scale: number) {
   const c = document.createElement('canvas');
   c.width = Math.ceil(w * scale);
   c.height = Math.ceil(h * scale);
@@ -100,7 +100,7 @@ export const ASTEROID_PALETTES: Palette[] = [
   { base: '#2e2b57', light: '#5753a3', dark: '#1a1838', deep: '#0d0c20', accent: '#8ef0ff', glow: '#7b6cff' }, // void
 ];
 
-export function makeAsteroid(type: number, seed: number, radius: number, boss: boolean, dpr: number): AsteroidSprite {
+export function makeAsteroid(type: number, seed: number, radius: number, boss: boolean, dpr: number, tier = 0): AsteroidSprite {
   const r = rng(seed);
   const p = ASTEROID_PALETTES[type % ASTEROID_PALETTES.length];
   const R = radius;
@@ -145,6 +145,8 @@ export function makeAsteroid(type: number, seed: number, radius: number, boss: b
     case 4: paintMolten(g, r, R, p); break;
     default: paintVoid(g, r, R, p); break;
   }
+
+  if (tier > 0) paintTier(g, rng(seed + 99), R, tier);
 
   // Shadow side and rim light give every type the same round, chunky volume.
   const shade = g.createRadialGradient(R * 0.55, R * 0.6, R * 0.2, R * 0.2, R * 0.25, R * 1.35);
@@ -550,266 +552,6 @@ export function sparkle(g: Ctx, x: number, y: number, s: number, color: string) 
   g.fill();
 }
 
-// ---------------------------------------------------------------- ship
-
-export interface ShipSkin {
-  hull: string;
-  hullLight: string;
-  hullDark: string;
-  stripe: string;
-  wing: string;
-  wingDark: string;
-  trim: string;
-  glass: string;
-  pilot: string;
-}
-
-// "Rustbucket", the free starting skin.
-export const RUSTBUCKET: ShipSkin = {
-  hull: '#f2e3c6', hullLight: '#fff8ea', hullDark: '#c9b28c', stripe: '#ff8a3d',
-  wing: '#4ecdc4', wingDark: '#2a9d8f', trim: '#7d8a99', glass: '#7fe3ff', pilot: '#8ee07a',
-};
-
-export interface ShipSprite { canvas: HTMLCanvasElement; w: number; h: number; noseY: number; engines: Pt[] }
-
-export function makeShip(skin: ShipSkin, scale: number, dpr: number): ShipSprite {
-  const w = 150 * scale;
-  const h = 150 * scale;
-  const { c, g } = offscreen(w, h, dpr);
-  g.translate(w / 2, h * 0.55);
-  g.scale(scale, scale);
-  g.lineJoin = 'round';
-  g.lineCap = 'round';
-
-  const outline = (lw = 3.5) => { g.strokeStyle = INK; g.lineWidth = lw; g.stroke(); };
-
-  // wings
-  for (const side of [-1, 1]) {
-    g.save();
-    g.scale(side, 1);
-    g.beginPath();
-    g.moveTo(12, -6);
-    g.lineTo(58, 22);
-    g.quadraticCurveTo(64, 30, 56, 34);
-    g.lineTo(18, 28);
-    g.closePath();
-    const wg = g.createLinearGradient(12, -6, 58, 34);
-    wg.addColorStop(0, skin.wing);
-    wg.addColorStop(1, skin.wingDark);
-    g.fillStyle = wg;
-    g.fill();
-    outline();
-    // wing stripe
-    g.beginPath();
-    g.moveTo(26, 8);
-    g.lineTo(48, 22);
-    g.lineTo(44, 26);
-    g.lineTo(22, 14);
-    g.closePath();
-    g.fillStyle = skin.stripe;
-    g.fill();
-    outline(2);
-    // tip light housing
-    g.beginPath();
-    g.arc(56, 29, 4, 0, Math.PI * 2);
-    g.fillStyle = skin.trim;
-    g.fill();
-    outline(2);
-    g.restore();
-  }
-
-  // side engine pods
-  for (const side of [-1, 1]) {
-    g.save();
-    g.translate(side * 26, 18);
-    g.beginPath();
-    g.roundRect(-9, -18, 18, 34, 8);
-    const pg = g.createLinearGradient(-9, 0, 9, 0);
-    pg.addColorStop(0, skin.trim);
-    pg.addColorStop(0.4, '#b5c0cc');
-    pg.addColorStop(1, '#55606d');
-    g.fillStyle = pg;
-    g.fill();
-    outline();
-    g.beginPath();
-    g.roundRect(-6, 10, 12, 9, 3);
-    g.fillStyle = '#3a3150';
-    g.fill();
-    outline(2);
-    for (const yy of [-10, -3]) {
-      g.beginPath();
-      g.moveTo(-6, yy);
-      g.lineTo(6, yy);
-      g.strokeStyle = 'rgba(29,20,51,0.6)';
-      g.lineWidth = 1.5;
-      g.stroke();
-    }
-    g.restore();
-  }
-
-  // main hull
-  g.beginPath();
-  g.moveTo(0, -58);
-  g.bezierCurveTo(20, -44, 24, -6, 20, 30);
-  g.quadraticCurveTo(0, 40, -20, 30);
-  g.bezierCurveTo(-24, -6, -20, -44, 0, -58);
-  g.closePath();
-  const hg = g.createLinearGradient(-22, 0, 22, 0);
-  hg.addColorStop(0, skin.hullLight);
-  hg.addColorStop(0.55, skin.hull);
-  hg.addColorStop(1, skin.hullDark);
-  g.fillStyle = hg;
-  g.fill();
-  g.save();
-  g.clip();
-  // nose cone
-  g.fillStyle = skin.stripe;
-  g.fillRect(-30, -70, 60, 24);
-  g.strokeStyle = INK;
-  g.lineWidth = 2.5;
-  g.beginPath();
-  g.moveTo(-30, -46);
-  g.lineTo(30, -46);
-  g.stroke();
-  // belly stripe
-  g.fillStyle = skin.stripe;
-  g.fillRect(-30, 12, 60, 7);
-  g.beginPath();
-  g.moveTo(-30, 12); g.lineTo(30, 12);
-  g.moveTo(-30, 19); g.lineTo(30, 19);
-  g.lineWidth = 2;
-  g.stroke();
-  // panel lines
-  g.strokeStyle = 'rgba(29,20,51,0.35)';
-  g.lineWidth = 1.5;
-  g.beginPath();
-  g.moveTo(-20, -8); g.lineTo(20, -8);
-  g.moveTo(-8, 19); g.lineTo(-8, 34);
-  g.moveTo(8, 19); g.lineTo(8, 34);
-  g.stroke();
-  // a welded patch (it is the Rustbucket)
-  g.fillStyle = '#d8c39b';
-  g.beginPath();
-  g.roundRect(5, -4, 11, 12, 2);
-  g.fill();
-  g.strokeStyle = 'rgba(29,20,51,0.55)';
-  g.stroke();
-  for (const [x, y] of [[7, -2], [14, -2], [7, 6], [14, 6]] as Pt[]) {
-    g.fillStyle = '#8a7a5c';
-    g.beginPath();
-    g.arc(x, y, 1.2, 0, Math.PI * 2);
-    g.fill();
-  }
-  // rivets
-  for (let i = -2; i <= 2; i++) {
-    g.fillStyle = skin.hullDark;
-    g.beginPath();
-    g.arc(i * 7, 25, 1.4, 0, Math.PI * 2);
-    g.fill();
-  }
-  // shading
-  g.fillStyle = 'rgba(29,20,51,0.12)';
-  g.beginPath();
-  g.ellipse(14, 0, 10, 50, 0, 0, Math.PI * 2);
-  g.fill();
-  g.restore();
-  g.beginPath();
-  g.moveTo(0, -58);
-  g.bezierCurveTo(20, -44, 24, -6, 20, 30);
-  g.quadraticCurveTo(0, 40, -20, 30);
-  g.bezierCurveTo(-24, -6, -20, -44, 0, -58);
-  g.closePath();
-  outline(4);
-
-  // nose cannon
-  g.beginPath();
-  g.roundRect(-4, -72, 8, 18, 3);
-  g.fillStyle = '#6b7685';
-  g.fill();
-  outline(2.5);
-  g.beginPath();
-  g.roundRect(-5.5, -74, 11, 5, 2);
-  g.fillStyle = '#3a3150';
-  g.fill();
-  outline(2);
-
-  // cockpit with pilot
-  g.save();
-  g.beginPath();
-  g.ellipse(0, -24, 12, 15, 0, 0, Math.PI * 2);
-  g.clip();
-  const gl = g.createLinearGradient(0, -40, 0, -8);
-  gl.addColorStop(0, '#d8f7ff');
-  gl.addColorStop(1, skin.glass);
-  g.fillStyle = gl;
-  g.fillRect(-14, -40, 28, 32);
-  // pilot: a round little alien
-  g.fillStyle = skin.pilot;
-  g.beginPath();
-  g.arc(0, -18, 8, 0, Math.PI * 2);
-  g.fill();
-  g.strokeStyle = INK;
-  g.lineWidth = 2;
-  g.stroke();
-  g.beginPath();
-  g.moveTo(-3, -25);
-  g.lineTo(-6, -32);
-  g.moveTo(3, -25);
-  g.lineTo(6, -32);
-  g.stroke();
-  g.fillStyle = '#ff6b9a';
-  g.beginPath();
-  g.arc(-6, -32, 1.8, 0, Math.PI * 2);
-  g.arc(6, -32, 1.8, 0, Math.PI * 2);
-  g.fill();
-  for (const ex of [-3, 3]) {
-    g.fillStyle = '#ffffff';
-    g.beginPath();
-    g.ellipse(ex, -19, 2.4, 2.8, 0, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = INK;
-    g.beginPath();
-    g.arc(ex, -18.5, 1.3, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.strokeStyle = INK;
-  g.lineWidth = 1.4;
-  g.beginPath();
-  g.arc(0, -15, 2.5, 0.15 * Math.PI, 0.85 * Math.PI);
-  g.stroke();
-  // glass shine
-  g.fillStyle = 'rgba(255,255,255,0.55)';
-  g.beginPath();
-  g.ellipse(-5, -30, 3, 6, -0.4, 0, Math.PI * 2);
-  g.fill();
-  g.restore();
-  g.beginPath();
-  g.ellipse(0, -24, 12, 15, 0, 0, Math.PI * 2);
-  g.strokeStyle = skin.trim;
-  g.lineWidth = 5;
-  g.stroke();
-  outline(2.5);
-
-  // antenna
-  g.beginPath();
-  g.moveTo(-14, 26);
-  g.lineTo(-22, 40);
-  g.strokeStyle = INK;
-  g.lineWidth = 2.5;
-  g.stroke();
-  g.beginPath();
-  g.arc(-22, 40, 2.5, 0, Math.PI * 2);
-  g.fillStyle = skin.stripe;
-  g.fill();
-  outline(1.5);
-
-  return {
-    canvas: c, w, h,
-    noseY: -74 * scale - h * 0.05,
-    engines: [[-26 * scale, 36 * scale + h * 0.05], [26 * scale, 36 * scale + h * 0.05], [0, 40 * scale + h * 0.05]],
-  };
-}
-
 // ---------------------------------------------------------------- background
 
 // Static sky gradient; everything that moves is drawn on top by the renderer.
@@ -898,4 +640,97 @@ function planet(g: Ctx, x: number, y: number, R: number, base: string, dark: str
     g.stroke();
   }
   g.restore();
+}
+
+// Rich, rare and legendary asteroids carry visible treasure on top of their type's surface.
+function paintTier(g: Ctx, r: () => number, R: number, tier: number) {
+  if (tier >= 1) {
+    // gold veins
+    g.save();
+    g.shadowColor = '#ffd23c';
+    g.shadowBlur = tier >= 2 ? 10 : 4;
+    for (let i = 0; i < 4 + tier; i++) {
+      let x = (r() - 0.5) * R * 1.2;
+      let y = (r() - 0.5) * R * 1.2;
+      g.beginPath();
+      g.moveTo(x, y);
+      for (let k = 0; k < 4; k++) {
+        x += (r() - 0.5) * R * 0.45;
+        y += (r() - 0.5) * R * 0.45;
+        g.lineTo(x, y);
+      }
+      g.strokeStyle = INK;
+      g.lineWidth = 5;
+      g.stroke();
+      g.strokeStyle = '#ffd23c';
+      g.lineWidth = 2.5;
+      g.stroke();
+    }
+    g.restore();
+    for (let i = 0; i < 5; i++) {
+      const a = r() * Math.PI * 2;
+      const d = r() * R * 0.7;
+      nugget(g, Math.cos(a) * d, Math.sin(a) * d, R * (0.05 + r() * 0.04));
+    }
+  }
+  if (tier >= 2) {
+    const colors = ['#ff5a8a', '#5ae0ff', '#8dff8a', '#c77dff'];
+    for (let i = 0; i < 6; i++) {
+      const a = r() * Math.PI * 2;
+      const d = r() * R * 0.65;
+      bigGem(g, Math.cos(a) * d, Math.sin(a) * d, R * (0.08 + r() * 0.05), colors[i % colors.length]);
+    }
+  }
+  if (tier >= 3) {
+    // iridescent sheen
+    const sheen = g.createLinearGradient(-R, -R, R, R);
+    sheen.addColorStop(0, 'rgba(255,90,200,0.28)');
+    sheen.addColorStop(0.35, 'rgba(90,220,255,0.22)');
+    sheen.addColorStop(0.7, 'rgba(255,230,90,0.28)');
+    sheen.addColorStop(1, 'rgba(160,110,255,0.25)');
+    g.fillStyle = sheen;
+    g.fillRect(-R * 1.5, -R * 1.5, R * 3, R * 3);
+    for (let i = 0; i < 8; i++) sparkle(g, (r() - 0.5) * R * 1.5, (r() - 0.5) * R * 1.5, R * 0.05, '#ffffff');
+  }
+}
+
+function nugget(g: Ctx, x: number, y: number, s: number) {
+  g.beginPath();
+  g.moveTo(x - s, y);
+  g.lineTo(x - s * 0.3, y - s * 0.9);
+  g.lineTo(x + s * 0.8, y - s * 0.5);
+  g.lineTo(x + s, y + s * 0.4);
+  g.lineTo(x, y + s * 0.9);
+  g.closePath();
+  g.fillStyle = '#ffc93c';
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.8;
+  g.stroke();
+  g.fillStyle = '#fff3b0';
+  g.beginPath();
+  g.arc(x - s * 0.25, y - s * 0.3, s * 0.3, 0, Math.PI * 2);
+  g.fill();
+}
+
+function bigGem(g: Ctx, x: number, y: number, s: number, color: string) {
+  g.beginPath();
+  g.moveTo(x, y - s);
+  g.lineTo(x + s * 0.85, y - s * 0.3);
+  g.lineTo(x + s * 0.55, y + s);
+  g.lineTo(x - s * 0.55, y + s);
+  g.lineTo(x - s * 0.85, y - s * 0.3);
+  g.closePath();
+  g.fillStyle = color;
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 2;
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.6)';
+  g.beginPath();
+  g.moveTo(x, y - s);
+  g.lineTo(x - s * 0.85, y - s * 0.3);
+  g.lineTo(x - s * 0.2, y - s * 0.1);
+  g.closePath();
+  g.fill();
 }

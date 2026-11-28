@@ -1,5 +1,7 @@
 import {
-  BALANCE, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, typeForSector,
+  BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
+  PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier,
+  typeForSector, weaponDamage, WEAK_SPOT,
 } from './balance';
 
 export interface Settings {
@@ -8,7 +10,11 @@ export interface Settings {
   // off: nothing spoken; key: sectors, bosses and purchases; all: also every asteroid
   speech: 'off' | 'key' | 'all';
   autoBoss: boolean;
+  autoMerge: boolean;
+  autoEquip: boolean;
 }
+
+export type SkinKind = 'ship' | 'drone' | 'pilot';
 
 export interface SaveData {
   v: 1;
@@ -20,6 +26,16 @@ export interface SaveData {
   kills: number;
   bossFailed: boolean;
   levels: Record<UpgradeId, number>;
+  // Weapons in storage: tier -> how many.
+  weapons: Record<number, number>;
+  // Weapon tier equipped on the ship and each drone (null = empty).
+  slots: [number | null, number | null, number | null];
+  drones: number;
+  cratesBought: number;
+  owned: { ship: string[]; drone: string[]; pilot: string[] };
+  shipSkin: string;
+  droneSkins: [string, string];
+  pilot: string;
   lastSeen: number;
   settings: Settings;
 }
@@ -29,18 +45,25 @@ export interface Asteroid {
   maxHp: number;
   boss: boolean;
   type: number;
+  tier: number;
   seed: number;
+  // Direction of the weak spot from the asteroid's centre, 0 = straight down, positive = right.
+  weakAngle: number;
 }
 
 export type GameEvent =
-  | { kind: 'shot'; tap: boolean; damage: number }
-  | { kind: 'break'; reward: number; boss: boolean; type: number }
-  | { kind: 'spawn'; boss: boolean }
+  | { kind: 'shot'; shooter: number; tap: boolean; damage: number; bolts: number; weak: boolean }
+  | { kind: 'beam'; shooter: number; damage: number; weak: boolean }
+  | { kind: 'break'; reward: number; boss: boolean; type: number; tier: number; crystals: number }
+  | { kind: 'spawn'; boss: boolean; tier: number }
   | { kind: 'bossStart'; seconds: number }
   | { kind: 'bossWarn'; seconds: number }
   | { kind: 'bossFail' }
   | { kind: 'sector'; sector: number; newType: boolean; typeIndex: number }
-  | { kind: 'upgrade'; id: UpgradeId; count: number; level: number };
+  | { kind: 'upgrade'; id: UpgradeId; count: number; level: number }
+  | { kind: 'weapon'; tier: number; source: 'crate' | 'drop' }
+  | { kind: 'merge'; tier: number; count: number }
+  | { kind: 'loadout' };
 
 export function freshSave(): SaveData {
   return {
@@ -53,9 +76,45 @@ export function freshSave(): SaveData {
     kills: 0,
     bossFailed: false,
     levels: { power: 0, rate: 0, cargo: 0 },
+    weapons: {},
+    slots: [0, null, null],
+    drones: 0,
+    cratesBought: 0,
+    owned: { ship: ['rustbucket'], drone: ['scrap'], pilot: ['zib'] },
+    shipSkin: 'rustbucket',
+    droneSkins: ['scrap', 'scrap'],
+    pilot: 'zib',
     lastSeen: Date.now(),
-    settings: { sound: true, haptics: true, speech: 'key', autoBoss: true },
+    settings: { sound: true, haptics: true, speech: 'key', autoBoss: true, autoMerge: true, autoEquip: true },
   };
+}
+
+// Fills in anything an older save is missing.
+export function normalizeSave(data: Partial<SaveData>): SaveData {
+  const base = freshSave();
+  return {
+    ...base,
+    ...data,
+    levels: { ...base.levels, ...data.levels },
+    settings: { ...base.settings, ...data.settings },
+    owned: {
+      ship: data.owned?.ship ?? base.owned.ship,
+      drone: data.owned?.drone ?? base.owned.drone,
+      pilot: data.owned?.pilot ?? base.owned.pilot,
+    },
+    weapons: { ...(data.weapons ?? {}) },
+    slots: (data.slots ?? base.slots).slice(0, 3) as SaveData['slots'],
+    droneSkins: (data.droneSkins ?? base.droneSkins).slice(0, 2) as SaveData['droneSkins'],
+  };
+}
+
+export interface Shooter {
+  index: number;
+  weapon: number;
+  boltDamage: number;
+  bolts: number;
+  rate: number;
+  method: FireMethod;
 }
 
 export class Game {
@@ -64,7 +123,11 @@ export class Game {
   respawnIn = 0;
   arriveLeft = 0;
   bossLeft = 0;
-  private fireIn = 0;
+  // Set by the renderer each frame: whether the fleet is lined up on the weak spot.
+  weakAligned = false;
+  private weakMoveIn = 0;
+  private fireIn = [0, 0, 0];
+  private beamIn = [0, 0, 0];
   private bossWarned = false;
   private tapTimes: number[] = [];
   private listeners: ((e: GameEvent) => void)[] = [];
@@ -83,20 +146,73 @@ export class Game {
   }
 
   // ---- derived stats
-  damage(): number {
-    return BALANCE.shipBaseDamage * Math.pow(this.def('power').effect, this.s.levels.power);
-  }
-
-  rate(): number {
-    return Math.min(BALANCE.maxRate, BALANCE.shipBaseRate * Math.pow(this.def('rate').effect, this.s.levels.rate));
-  }
-
-  cargoMult(): number {
-    return Math.pow(this.def('cargo').effect, this.s.levels.cargo);
-  }
-
   def(id: UpgradeId) {
     return UPGRADES.find((u) => u.id === id)!;
+  }
+
+  powerMult(level = this.s.levels.power): number {
+    return Math.pow(this.def('power').effect, level);
+  }
+
+  upgradeRate(level = this.s.levels.rate): number {
+    return Math.min(BALANCE.maxRate, BALANCE.shipBaseRate * Math.pow(this.def('rate').effect, level));
+  }
+
+  cargoMult(level = this.s.levels.cargo): number {
+    return Math.pow(this.def('cargo').effect, level);
+  }
+
+  pilotDef() {
+    return PILOTS.find((p) => p.id === this.s.pilot) ?? PILOTS[0];
+  }
+
+  shipSkinDef() {
+    return SHIP_SKINS.find((k) => k.id === this.s.shipSkin) ?? SHIP_SKINS[0];
+  }
+
+  droneSkinDef(i: number) {
+    return DRONE_SKINS.find((k) => k.id === this.s.droneSkins[i]) ?? DRONE_SKINS[0];
+  }
+
+  creditMult(cargoLevel = this.s.levels.cargo): number {
+    return this.cargoMult(cargoLevel) * (1 + this.pilotDef().credits / 100);
+  }
+
+  // Everything that fires: the ship, then each unlocked drone with a weapon.
+  shooters(levels: Partial<Record<UpgradeId, number>> = {}): Shooter[] {
+    const power = this.powerMult(levels.power);
+    const rate = this.upgradeRate(levels.rate);
+    const list: Shooter[] = [];
+    for (let i = 0; i < 3; i++) {
+      if (i > 0 && i > this.s.drones) break;
+      const weapon = this.s.slots[i];
+      if (weapon === null) continue;
+      const skin = i === 0 ? this.shipSkinDef() : this.droneSkinDef(i - 1);
+      const m = FIRE_METHODS[skin.method];
+      list.push({
+        index: i,
+        weapon,
+        boltDamage: weaponDamage(weapon) * power * (1 + skin.damage / 100) * m.perBolt,
+        bolts: m.bolts,
+        rate: rate * (1 + skin.rate / 100),
+        method: skin.method,
+      });
+    }
+    return list;
+  }
+
+  dps(levels: Partial<Record<UpgradeId, number>> = {}): number {
+    return this.shooters(levels).reduce((sum, sh) => sum + sh.boltDamage * Math.max(1, sh.bolts) * sh.rate, 0);
+  }
+
+  // Damage one ship volley does (what the Laser card shows).
+  shipVolley(levels: Partial<Record<UpgradeId, number>> = {}): number {
+    const sh = this.shooters(levels).find((x) => x.index === 0);
+    return sh ? sh.boltDamage * Math.max(1, sh.bolts) : 0;
+  }
+
+  shipRate(levels: Partial<Record<UpgradeId, number>> = {}): number {
+    return this.upgradeRate(levels.rate) * (1 + this.shipSkinDef().rate / 100);
   }
 
   levelCap(id: UpgradeId): number {
@@ -107,12 +223,20 @@ export class Game {
     return !!this.asteroid?.boss;
   }
 
-  // Credits per second against ordinary asteroids of the current sector.
+  // Average credits per second against the current sector, counting rarer tiers by their odds.
   incomePerSecond(): number {
+    const dps = this.dps();
+    if (dps <= 0) return 0;
     const hp = asteroidHp(this.s.sector, false);
-    const shots = Math.ceil(hp / this.damage());
-    const seconds = shots / this.rate() + BALANCE.respawnSeconds + BALANCE.arriveSeconds;
-    return (asteroidReward(this.s.sector, false) * this.cargoMult()) / seconds;
+    const reward = asteroidReward(this.s.sector, false) * this.creditMult();
+    let time = 0;
+    let pay = 0;
+    for (const t of TIERS) {
+      const p = t.chance / 100;
+      time += p * ((hp * t.hpMult) / dps + BALANCE.respawnSeconds + BALANCE.arriveSeconds);
+      pay += p * reward * t.rewardMult;
+    }
+    return pay / time;
   }
 
   // ---- simulation
@@ -144,20 +268,51 @@ export class Game {
       return;
     }
 
-    this.fireIn -= dt;
-    const interval = 1 / this.rate();
-    while (this.fireIn <= 0 && this.asteroid) {
-      this.fireIn += interval;
-      this.hit(false);
+    this.weakMoveIn -= dt;
+    if (this.weakMoveIn <= 0) {
+      this.asteroid.weakAngle = randomWeakAngle(this.asteroid.weakAngle);
+      this.weakMoveIn = WEAK_SPOT.moveSeconds;
     }
-    if (!this.asteroid) this.fireIn = Math.max(this.fireIn, 0);
+    const weak = this.weakAligned;
+    const mult = weak ? WEAK_SPOT.damageMult : 1;
+
+    for (const sh of this.shooters()) {
+      if (!this.asteroid) break;
+      if (sh.method === 'laser') {
+        // A beam hits in small, fast ticks instead of separate shots.
+        this.beamIn[sh.index] -= dt;
+        const tick = 1 / LASER_TICKS_PER_SECOND;
+        const dmg = (sh.boltDamage * sh.rate) / LASER_TICKS_PER_SECOND;
+        while (this.beamIn[sh.index] <= 0 && this.asteroid) {
+          this.beamIn[sh.index] += tick;
+          this.emit({ kind: 'beam', shooter: sh.index, damage: dmg * mult, weak });
+          this.damageAsteroid(dmg * mult);
+        }
+        continue;
+      }
+      this.fireIn[sh.index] -= dt;
+      while (this.fireIn[sh.index] <= 0 && this.asteroid) {
+        this.fireIn[sh.index] += 1 / sh.rate;
+        this.emit({ kind: 'shot', shooter: sh.index, tap: false, damage: sh.boltDamage * mult, bolts: sh.bolts, weak });
+        this.damageAsteroid(sh.boltDamage * sh.bolts * mult);
+      }
+    }
+    if (!this.asteroid) {
+      this.fireIn = this.fireIn.map((f) => Math.max(f, 0));
+      this.beamIn = this.beamIn.map((f) => Math.max(f, 0));
+    }
   }
 
   tap(now: number): boolean {
     this.tapTimes = this.tapTimes.filter((t) => now - t < 1000);
     if (this.tapTimes.length >= BALANCE.maxTapsPerSecond || !this.asteroid) return false;
     this.tapTimes.push(now);
-    this.hit(true);
+    const ship = this.shooters().find((x) => x.index === 0);
+    const weak = this.weakAligned && this.arriveLeft <= 0;
+    const base = ship ? weaponDamage(ship.weapon) * this.powerMult() * (1 + this.shipSkinDef().damage / 100) : BALANCE.shipBaseDamage;
+    const dmg = base * (weak ? WEAK_SPOT.damageMult : 1);
+    this.emit({ kind: 'shot', shooter: 0, tap: true, damage: dmg, bolts: 1, weak });
+    this.damageAsteroid(dmg);
     return true;
   }
 
@@ -176,38 +331,43 @@ export class Game {
   }
 
   private spawn(boss: boolean) {
-    const maxHp = asteroidHp(this.s.sector, boss);
+    const tier = boss ? 0 : rollTier();
+    const maxHp = Math.ceil(asteroidHp(this.s.sector, boss) * TIERS[tier].hpMult);
     this.asteroid = {
       hp: maxHp,
       maxHp,
       boss,
       type: typeForSector(this.s.sector),
+      tier,
       seed: Math.floor(Math.random() * 1e9),
+      weakAngle: randomWeakAngle(0),
     };
+    this.weakMoveIn = boss ? WEAK_SPOT.moveSeconds : Infinity;
     this.arriveLeft = BALANCE.arriveSeconds;
-    this.fireIn = 0;
+    this.fireIn = [0, 0.15, 0.3];
+    this.beamIn = [0, 0, 0];
     if (boss) {
       this.bossLeft = BALANCE.bossSeconds;
       this.bossWarned = false;
       this.emit({ kind: 'bossStart', seconds: BALANCE.bossSeconds });
     }
-    this.emit({ kind: 'spawn', boss });
+    this.emit({ kind: 'spawn', boss, tier });
   }
 
-  private hit(tap: boolean) {
+  private damageAsteroid(damage: number) {
     const a = this.asteroid;
     if (!a) return;
-    const damage = this.damage();
     a.hp -= damage;
-    this.emit({ kind: 'shot', tap, damage });
     if (a.hp > 0) return;
 
-    const reward = asteroidReward(this.s.sector, a.boss) * this.cargoMult();
+    const t = TIERS[a.tier];
+    const reward = asteroidReward(this.s.sector, a.boss) * this.creditMult() * t.rewardMult;
     this.s.credits += reward;
     this.s.totalEarned += reward;
+    this.s.crystals += t.crystals;
     this.asteroid = null;
     this.respawnIn = BALANCE.respawnSeconds;
-    this.emit({ kind: 'break', reward, boss: a.boss, type: a.type });
+    this.emit({ kind: 'break', reward, boss: a.boss, type: a.type, tier: a.tier, crystals: t.crystals });
 
     if (a.boss) {
       const oldType = typeForSector(this.s.sector);
@@ -217,13 +377,16 @@ export class Game {
       this.s.bossFailed = false;
       const typeIndex = typeForSector(this.s.sector);
       this.emit({ kind: 'sector', sector: this.s.sector, newType: typeIndex !== oldType, typeIndex });
-    } else if (this.s.kills < BALANCE.asteroidsPerSector) {
+      return;
+    }
+    if (this.s.kills < BALANCE.asteroidsPerSector) {
       this.s.kills++;
     } else if (this.s.bossFailed && this.s.settings.autoBoss) {
       // After a failed boss, auto mode farms another full sector before retrying.
       this.s.kills = 0;
       this.s.bossFailed = false;
     }
+    if (Math.random() * 100 < CRATES.dropChance) this.addWeapon(this.rollCrateTier(), 'drop');
   }
 
   // ---- upgrades
@@ -247,6 +410,162 @@ export class Game {
     return true;
   }
 
+  // ---- weapons
+  cratePrice(): number {
+    const base = asteroidReward(this.s.bestSector, false) * CRATES.rewardsPerCrate;
+    return Math.ceil(base * Math.pow(CRATES.priceGrowth, this.s.cratesBought));
+  }
+
+  crateBaseTier(): number {
+    return Math.min(MAX_WEAPON_TIER, Math.floor((this.s.bestSector - 1) / CRATES.sectorsPerTier));
+  }
+
+  private rollCrateTier(): number {
+    let roll = Math.random() * 100;
+    let bonus = 0;
+    for (let i = 0; i < CRATES.bonusTierChances.length; i++) {
+      roll -= CRATES.bonusTierChances[i];
+      if (roll < 0) { bonus = i; break; }
+    }
+    return Math.min(MAX_WEAPON_TIER, this.crateBaseTier() + bonus);
+  }
+
+  buyCrate(): number | null {
+    const price = this.cratePrice();
+    if (this.s.credits < price) return null;
+    this.s.credits -= price;
+    this.s.cratesBought++;
+    const tier = this.rollCrateTier();
+    this.addWeapon(tier, 'crate');
+    return tier;
+  }
+
+  addWeapon(tier: number, source: 'crate' | 'drop') {
+    this.s.weapons[tier] = (this.s.weapons[tier] ?? 0) + 1;
+    this.emit({ kind: 'weapon', tier, source });
+    this.tidy();
+  }
+
+  // Applies the auto-merge and auto-equip switches.
+  tidy() {
+    if (this.s.settings.autoMerge) this.mergeAll(true);
+    if (this.s.settings.autoEquip) this.equipBest(true);
+    this.emit({ kind: 'loadout' });
+  }
+
+  storageCount(): number {
+    return Object.values(this.s.weapons).reduce((a, b) => a + b, 0);
+  }
+
+  merge(tier: number): boolean {
+    if ((this.s.weapons[tier] ?? 0) < 2 || tier >= MAX_WEAPON_TIER) return false;
+    this.take(tier, 2);
+    this.s.weapons[tier + 1] = (this.s.weapons[tier + 1] ?? 0) + 1;
+    this.emit({ kind: 'merge', tier: tier + 1, count: 1 });
+    if (this.s.settings.autoEquip) this.equipBest(true);
+    this.emit({ kind: 'loadout' });
+    return true;
+  }
+
+  // Merges every pair it can, lowest tier first, so new weapons can merge again.
+  mergeAll(quiet = false): number {
+    let made = 0;
+    let best = -1;
+    for (let t = 0; t < MAX_WEAPON_TIER; t++) {
+      const n = this.s.weapons[t] ?? 0;
+      if (n < 2) continue;
+      const pairs = Math.floor(n / 2);
+      this.take(t, pairs * 2);
+      this.s.weapons[t + 1] = (this.s.weapons[t + 1] ?? 0) + pairs;
+      made += pairs;
+      best = t + 1;
+    }
+    if (made) this.emit({ kind: 'merge', tier: best, count: made });
+    if (!quiet) {
+      if (this.s.settings.autoEquip) this.equipBest(true);
+      this.emit({ kind: 'loadout' });
+    }
+    return made;
+  }
+
+  private take(tier: number, n: number) {
+    this.s.weapons[tier] -= n;
+    if (this.s.weapons[tier] <= 0) delete this.s.weapons[tier];
+  }
+
+  // Puts a weapon from storage into a slot; whatever was there goes back to storage.
+  equip(slot: number, tier: number | null): boolean {
+    if (slot > this.s.drones) return false;
+    if (tier !== null && (this.s.weapons[tier] ?? 0) < 1) return false;
+    const old = this.s.slots[slot];
+    if (old !== null) this.s.weapons[old] = (this.s.weapons[old] ?? 0) + 1;
+    if (tier !== null) this.take(tier, 1);
+    this.s.slots[slot] = tier;
+    this.emit({ kind: 'loadout' });
+    return true;
+  }
+
+  // Best weapon on the ship, next best on the drones.
+  equipBest(quiet = false) {
+    const pool: number[] = [];
+    for (let i = 0; i <= this.s.drones; i++) {
+      const w = this.s.slots[i];
+      if (w !== null) pool.push(w);
+      this.s.slots[i] = null;
+    }
+    for (const [t, n] of Object.entries(this.s.weapons)) for (let k = 0; k < n; k++) pool.push(Number(t));
+    pool.sort((a, b) => b - a);
+    this.s.weapons = {};
+    for (let i = 0; i <= this.s.drones; i++) this.s.slots[i] = pool.length ? pool.shift()! : null;
+    for (const t of pool) this.s.weapons[t] = (this.s.weapons[t] ?? 0) + 1;
+    if (!quiet) this.emit({ kind: 'loadout' });
+  }
+
+  // ---- drones
+  nextDroneCost(): number | null {
+    return this.s.drones < DRONE_SLOT_COSTS.length ? DRONE_SLOT_COSTS[this.s.drones] : null;
+  }
+
+  unlockDrone(): boolean {
+    const cost = this.nextDroneCost();
+    if (cost === null || this.s.crystals < cost) return false;
+    this.s.crystals -= cost;
+    this.s.drones++;
+    // Every new drone arrives with a starter weapon so it helps straight away.
+    this.s.weapons[0] = (this.s.weapons[0] ?? 0) + 1;
+    if (this.s.settings.autoEquip) this.equipBest(true);
+    else this.equip(this.s.drones, this.bestInStorage());
+    this.emit({ kind: 'loadout' });
+    return true;
+  }
+
+  bestInStorage(): number | null {
+    const tiers = Object.keys(this.s.weapons).map(Number);
+    return tiers.length ? Math.max(...tiers) : null;
+  }
+
+  // ---- skins and pilots
+  canAfford(p: Price): boolean {
+    return (p.credits ?? 0) <= this.s.credits && (p.crystals ?? 0) <= this.s.crystals;
+  }
+
+  buySkin(kind: SkinKind, id: string, price: Price): boolean {
+    if (this.s.owned[kind].includes(id) || !this.canAfford(price)) return false;
+    this.s.credits -= price.credits ?? 0;
+    this.s.crystals -= price.crystals ?? 0;
+    this.s.owned[kind].push(id);
+    return true;
+  }
+
+  equipSkin(kind: SkinKind, id: string, drone = 0) {
+    if (!this.s.owned[kind].includes(id)) return false;
+    if (kind === 'ship') this.s.shipSkin = id;
+    else if (kind === 'pilot') this.s.pilot = id;
+    else this.s.droneSkins[drone] = id;
+    this.emit({ kind: 'loadout' });
+    return true;
+  }
+
   // ---- offline
   offlineEarnings(seconds: number): { credits: number; seconds: number } {
     const capped = Math.min(seconds, BALANCE.offlineMaxHours * 3600);
@@ -258,4 +577,14 @@ export class Game {
     this.s.credits += n;
     this.s.totalEarned += n;
   }
+}
+
+// A new weak spot angle, on a random side, away from where it was.
+function randomWeakAngle(previous: number): number {
+  const span = WEAK_SPOT.maxAngle - WEAK_SPOT.minAngle;
+  for (let i = 0; i < 6; i++) {
+    const a = (WEAK_SPOT.minAngle + Math.random() * span) * (Math.random() < 0.5 ? -1 : 1);
+    if (Math.abs(a - previous) > WEAK_SPOT.tolerance * 2) return a;
+  }
+  return -previous || WEAK_SPOT.minAngle;
 }

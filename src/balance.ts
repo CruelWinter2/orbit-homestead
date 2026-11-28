@@ -96,3 +96,130 @@ export function rateLevelCap(): number {
   const def = UPGRADES.find((u) => u.id === 'rate')!;
   return Math.ceil(Math.log(BALANCE.maxRate / BALANCE.shipBaseRate) / Math.log(def.effect));
 }
+
+// ---------------------------------------------------------------- asteroid tiers
+
+export interface TierDef {
+  id: 'common' | 'rich' | 'rare' | 'legendary';
+  name: string;
+  chance: number; // percent, rolled for ordinary asteroids only
+  hpMult: number;
+  rewardMult: number;
+  crystals: number;
+}
+
+export const TIERS: TierDef[] = [
+  { id: 'common', name: 'Common', chance: 89, hpMult: 1, rewardMult: 1, crystals: 0 },
+  { id: 'rich', name: 'Rich', chance: 8, hpMult: 1.5, rewardMult: 3, crystals: 0 },
+  { id: 'rare', name: 'Rare', chance: 2.5, hpMult: 2, rewardMult: 10, crystals: 0 },
+  { id: 'legendary', name: 'Legendary', chance: 0.5, hpMult: 3, rewardMult: 50, crystals: 5 },
+];
+
+export function rollTier(roll = Math.random() * 100): number {
+  let acc = 0;
+  for (let i = TIERS.length - 1; i > 0; i--) {
+    acc += TIERS[i].chance;
+    if (roll < acc) return i;
+  }
+  return 0;
+}
+
+// ---------------------------------------------------------------- weapons
+
+export const WEAPON_FAMILIES = [
+  'Pulse Laser', 'Ion Beam', 'Plasma Cutter', 'Railgun',
+  'Graviton Lance', 'Nova Cannon', 'Quasar Driver', 'Singularity Projector',
+];
+export const MARKS_PER_FAMILY = 5;
+export const MAX_WEAPON_TIER = WEAPON_FAMILIES.length * MARKS_PER_FAMILY - 1;
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+
+export function weaponName(tier: number): string {
+  return `${WEAPON_FAMILIES[Math.floor(tier / MARKS_PER_FAMILY)]} Mk ${ROMAN[tier % MARKS_PER_FAMILY]}`;
+}
+
+// Every tier doubles damage; tier 0 matches the ship's starting damage.
+export function weaponDamage(tier: number): number {
+  return BALANCE.shipBaseDamage * Math.pow(2, tier);
+}
+
+export const CRATES = {
+  // Price follows what an asteroid in your best sector pays, and creeps up with each crate bought.
+  rewardsPerCrate: 20,
+  priceGrowth: 1.03,
+  // Crates hand out weapons around (best sector / sectorsPerTier), with a chance of one or two better.
+  sectorsPerTier: 5,
+  bonusTierChances: [70, 25, 5],
+  // Chance an ordinary broken asteroid drops a free weapon.
+  dropChance: 2,
+};
+
+export const DRONE_SLOT_COSTS = [100, 300];
+
+// ---------------------------------------------------------------- skins and pilots
+
+export type FireMethod = 'single' | 'twin' | 'triple' | 'laser';
+
+export const FIRE_METHODS: Record<FireMethod, { name: string; bolts: number; perBolt: number; about: string }> = {
+  single: { name: 'Single Shot', bolts: 1, perBolt: 1, about: 'one bolt per shot' },
+  twin: { name: 'Twin Shot', bolts: 2, perBolt: 0.6, about: 'two bolts per shot, 120% damage' },
+  triple: { name: 'Triple Shot', bolts: 3, perBolt: 0.5, about: 'three bolts in a fan, 150% damage' },
+  laser: { name: 'Steady Laser', bolts: 0, perBolt: 2, about: 'an unbroken beam, double damage, hits 20 times a second' },
+};
+export const LASER_TICKS_PER_SECOND = 20;
+
+export interface Price { credits?: number; crystals?: number }
+
+export interface ShipSkinDef { id: string; name: string; price: Price; damage: number; rate: number; method: FireMethod }
+export interface DroneSkinDef { id: string; name: string; price: Price; damage: number; rate: number; method: FireMethod }
+export interface PilotDef { id: string; name: string; about: string; price: Price; credits: number }
+
+export const SHIP_SKINS: ShipSkinDef[] = [
+  { id: 'rustbucket', name: 'Rustbucket', price: {}, damage: 0, rate: 0, method: 'single' },
+  { id: 'patchwork', name: 'Patchwork', price: { credits: 5000 }, damage: 5, rate: 0, method: 'single' },
+  { id: 'hauler', name: 'Hauler', price: { credits: 50000 }, damage: 0, rate: 5, method: 'single' },
+  { id: 'redline', name: 'Redline', price: { credits: 500000 }, damage: 10, rate: 5, method: 'single' },
+  { id: 'prospector', name: 'Prospector', price: { crystals: 50 }, damage: 15, rate: 5, method: 'single' },
+  { id: 'ironclad', name: 'Ironclad', price: { crystals: 150 }, damage: 20, rate: 10, method: 'single' },
+  { id: 'comet', name: 'Comet', price: { crystals: 400 }, damage: 25, rate: 10, method: 'twin' },
+  { id: 'aurora', name: 'Aurora', price: { crystals: 1000 }, damage: 35, rate: 15, method: 'twin' },
+  { id: 'nebula', name: 'Nebula Runner', price: { crystals: 2500 }, damage: 50, rate: 20, method: 'triple' },
+  { id: 'solar', name: 'Solar Crown', price: { crystals: 6000 }, damage: 75, rate: 25, method: 'triple' },
+  { id: 'void', name: 'Void Monarch', price: { crystals: 15000 }, damage: 100, rate: 30, method: 'laser' },
+];
+
+export const DRONE_SKINS: DroneSkinDef[] = [
+  { id: 'scrap', name: 'Scrap Drone', price: {}, damage: 0, rate: 0, method: 'single' },
+  { id: 'tincan', name: 'Tin Can', price: { credits: 10000 }, damage: 5, rate: 0, method: 'single' },
+  { id: 'buzzer', name: 'Buzzer', price: { credits: 250000 }, damage: 5, rate: 5, method: 'single' },
+  { id: 'scout', name: 'Scout', price: { crystals: 30 }, damage: 15, rate: 5, method: 'single' },
+  { id: 'hornet', name: 'Hornet', price: { crystals: 100 }, damage: 25, rate: 10, method: 'single' },
+  { id: 'starling', name: 'Starling', price: { crystals: 300 }, damage: 50, rate: 15, method: 'single' },
+  { id: 'wraith', name: 'Wraith', price: { crystals: 800 }, damage: 100, rate: 20, method: 'single' },
+  { id: 'seraph', name: 'Seraph', price: { crystals: 2000 }, damage: 150, rate: 25, method: 'twin' },
+];
+
+export const PILOTS: PilotDef[] = [
+  { id: 'zib', name: 'Zib', about: 'a cheerful green alien', price: {}, credits: 0 },
+  { id: 'pip', name: 'Pip-9', about: 'a small repair robot', price: { credits: 20000 }, credits: 5 },
+  { id: 'mora', name: 'Mora', about: 'a grizzled human captain', price: { credits: 400000 }, credits: 10 },
+  { id: 'quill', name: 'Quill', about: 'a squid-like navigator', price: { crystals: 75 }, credits: 15 },
+  { id: 'grizz', name: 'Grizz', about: 'a space bear in goggles', price: { crystals: 250 }, credits: 25 },
+  { id: 'lumi', name: 'Lumi', about: 'a glowing star spirit', price: { crystals: 700 }, credits: 40 },
+  { id: 'vex', name: 'Vex', about: 'a hotshot ace pilot', price: { crystals: 2000 }, credits: 60 },
+  { id: 'navigator', name: 'The Navigator', about: 'an ancient, hooded being', price: { crystals: 6000 }, credits: 100 },
+];
+
+// ---------------------------------------------------------------- weak spots
+
+export const WEAK_SPOT = {
+  damageMult: 1.25,
+  // Angle from straight below the asteroid, in radians. The spot never sits dead centre,
+  // so the ship has to move to line up.
+  minAngle: 0.12,
+  maxAngle: 0.38,
+  // How close the ship's angle must be to count as lined up.
+  tolerance: 0.1,
+  // The spot moves to a new place this often while an asteroid lasts.
+  moveSeconds: 8,
+};

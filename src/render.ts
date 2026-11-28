@@ -1,12 +1,15 @@
-import { BALANCE } from './balance';
+import { BALANCE, TIERS, WEAK_SPOT } from './balance';
+import { DroneSprite, ShipSprite, makeDrone, makeShip } from './art';
 import { fmt } from './format';
 import type { Game } from './game';
 import {
-  ASTEROID_PALETTES, AsteroidSprite, INK, RUSTBUCKET, ShipSprite, blob, makeAsteroid, makeCloud, makePlanet, makeShip, makeSky, sparkle,
+  ASTEROID_PALETTES, AsteroidSprite, INK, blob, makeAsteroid, makeCloud, makePlanet, makeSky, sparkle,
 } from './sprites';
 
 interface Twinkle { x: number; y: number; s: number; p: number }
-interface Bolt { x: number; y: number; ox: number; oy: number; tx: number; ty: number; t: number; dur: number; tap: boolean; damage: number }
+interface Bolt { x: number; y: number; ox: number; oy: number; tx: number; ty: number; t: number; dur: number; tap: boolean; damage: number; weak: boolean; drone: boolean }
+interface Beam { until: number; acc: number; accT: number; weak: boolean }
+interface Wing { x: number; y: number; aim: number; recoil: number }
 interface Star { x: number; y: number; size: number; speed: number; alpha: number }
 interface Cloud { img: HTMLCanvasElement; x: number; y: number; size: number; speed: number }
 interface Planet { img: HTMLCanvasElement; x: number; y: number; size: number; speed: number; spin: number }
@@ -14,7 +17,7 @@ interface Streak { x: number; y: number; len: number; speed: number; life: numbe
 interface Chip { x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number; max: number; color: string; size: number }
 interface Puff { x: number; y: number; r: number; vr: number; life: number; max: number; color: string }
 interface Burst { x: number; y: number; life: number; size: number; color: string }
-interface Floater { x: number; y: number; vy: number; text: string; life: number; kind: 'dmg' | 'tap' | 'cash' | 'boss' }
+interface Floater { x: number; y: number; vy: number; text: string; life: number; kind: 'dmg' | 'tap' | 'cash' | 'boss' | 'weak' | 'crystal' }
 interface Shard { a0: number; a1: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number }
 interface Drifter { sprite: AsteroidSprite; x: number; y: number; vx: number; vy: number; rot: number; vr: number; scale: number }
 
@@ -57,6 +60,12 @@ export class Renderer {
   private sprite: AsteroidSprite | null = null;
   private spriteKey = '';
   private ship: ShipSprite | null = null;
+  private shipKey = '';
+  private droneSprites: (DroneSprite | null)[] = [null, null];
+  private droneKeys = ['', ''];
+  private wings: Wing[] = [{ x: -1, y: -1, aim: 0, recoil: 0 }, { x: -1, y: -1, aim: 0, recoil: 0 }];
+  private beams: Beam[] = [0, 1, 2].map(() => ({ until: 0, acc: 0, accT: 0, weak: false }));
+  private weakPulse = 0;
   private shake = 0;
   private hitFlash = 0;
   private wobble = 0;
@@ -98,7 +107,8 @@ export class Renderer {
     this.aimX = this.shipX;
     this.aimY = this.shipY;
     this.clampShip();
-    this.ship = makeShip(RUSTBUCKET, this.shipScale(), this.dpr);
+    this.shipKey = '';
+    this.droneKeys = ['', ''];
     this.sprite = null;
     this.spriteKey = '';
     this.twinkles = Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random() * 0.8, s: 1.5 + Math.random() * 2.5, p: Math.random() * 6 }));
@@ -138,6 +148,14 @@ export class Renderer {
     this.dragFrom = null;
   }
 
+  // Moves the ship to where its shots land on the weak spot.
+  lineUp() {
+    const a = this.game.asteroid;
+    if (!a) return;
+    this.aimX = this.ax + Math.tan(a.weakAngle) * (this.aimY - this.ay);
+    this.clampShip();
+  }
+
   nudge(dx: number, dy: number) {
     this.aimX += dx;
     this.aimY += dy;
@@ -160,10 +178,6 @@ export class Renderer {
     const span = a.bottom - a.top;
     const base = Math.min(this.w * 0.24, span * 0.2);
     return { x: this.w / 2, y: a.top + span * 0.32, r: base };
-  }
-
-  private shipPos() {
-    return { x: this.shipX, y: this.shipY };
   }
 
   // Asteroids drift in from above, settle where they used to sit, then sway with the fleet.
@@ -202,17 +216,52 @@ export class Renderer {
   }
 
   // ---- events from the game
-  shot(tap: boolean, damage: number) {
-    const t = this.target();
-    const s = this.shipPos();
-    const noseY = s.y + (this.ship?.noseY ?? -40);
-    const ang = Math.random() * Math.PI * 2;
-    const d = Math.random() * t.r * 0.45;
-    const reach = noseY - s.y;
-    const nx = s.x - Math.sin(this.aim) * reach;
-    const ny = s.y + Math.cos(this.aim) * reach;
-    this.bolts.push({ x: nx, y: ny, ox: Math.cos(ang) * d, oy: Math.sin(ang) * d, tx: 0, ty: 0, t: 0, dur: 0.16, tap, damage });
-    this.recoil = 1;
+  // Where a shooter's nose is, in screen space.
+  private muzzle(shooter: number) {
+    if (shooter === 0) {
+      const reach = this.ship?.noseY ?? -40;
+      return { x: this.shipX - Math.sin(this.aim) * reach, y: this.shipY + Math.cos(this.aim) * reach };
+    }
+    const wg = this.wings[shooter - 1];
+    const reach = this.droneSprites[shooter - 1]?.noseY ?? -24;
+    return { x: wg.x - Math.sin(wg.aim) * reach, y: wg.y + Math.cos(wg.aim) * reach };
+  }
+
+  // Shots land on the side of the asteroid that faces the fleet, or on the weak spot when lined up.
+  private impactOffset(fromX: number, fromY: number, weak: boolean, jitter: number) {
+    const R = this.ar || this.target().r;
+    if (weak && this.game.asteroid) {
+      const wa = this.game.asteroid.weakAngle;
+      return { x: Math.sin(wa) * R * 0.82 + (Math.random() - 0.5) * 6, y: Math.cos(wa) * R * 0.82 + (Math.random() - 0.5) * 6 };
+    }
+    const face = Math.atan2(fromX - this.ax, fromY - this.ay);
+    const d = R * 0.55;
+    return { x: Math.sin(face) * d + (Math.random() - 0.5) * jitter, y: Math.cos(face) * d + (Math.random() - 0.5) * jitter };
+  }
+
+  shot(shooter: number, tap: boolean, damage: number, bolts: number, weak: boolean) {
+    const m = this.muzzle(shooter);
+    const R = this.ar || this.target().r;
+    const n = Math.max(1, bolts);
+    for (let i = 0; i < n; i++) {
+      const off = this.impactOffset(m.x, m.y, weak, R * 0.5);
+      // Twin shots run side by side; triple shots fan out.
+      const spread = n === 1 ? 0 : (i - (n - 1) / 2) * (n === 2 ? 14 : 22);
+      this.bolts.push({
+        x: m.x + spread * 0.4, y: m.y, ox: off.x + spread, oy: off.y, tx: 0, ty: 0,
+        t: -i * 0.02, dur: 0.16, tap, damage, weak, drone: shooter > 0,
+      });
+    }
+    if (shooter === 0) this.recoil = 1;
+    else this.wings[shooter - 1].recoil = 1;
+  }
+
+  // Steady Laser ticks: keep the beam drawn and roll the damage up into one number every quarter second.
+  beam(shooter: number, damage: number, weak: boolean) {
+    const b = this.beams[shooter];
+    b.until = this.time + 0.12;
+    b.acc += damage;
+    b.weak = weak;
   }
 
   broke(reward: number, boss: boolean, type: number) {
@@ -364,9 +413,9 @@ export class Renderer {
     if (!a) return;
     const t = this.target();
     const R = t.r * (a.boss ? BOSS_SCALE : 1);
-    const key = `${a.seed}:${Math.round(R)}`;
+    const key = `${a.seed}:${a.tier}:${Math.round(R)}`;
     if (key !== this.spriteKey) {
-      this.sprite = makeAsteroid(a.type, a.seed, R, a.boss, this.dpr);
+      this.sprite = makeAsteroid(a.type, a.seed, R, a.boss, this.dpr, a.tier);
       this.spriteKey = key;
     }
     const sp = this.sprite!;
@@ -374,6 +423,7 @@ export class Renderer {
     this.wobble = Math.max(0, this.wobble - dt * 8);
 
     const c = this.c;
+    if (a.tier >= 2) this.drawAura(R, a.tier);
     c.save();
     c.translate(this.ax, this.ay);
     c.rotate(this.reduceMotion ? 0 : Math.sin(this.time * 0.4) * 0.12);
@@ -408,6 +458,7 @@ export class Renderer {
     c.restore();
     c.restore();
     this.hitFlash = Math.max(0, this.hitFlash - dt * 8);
+    if (this.game.arriveLeft <= 0) this.drawWeakSpot(dt, R, a.weakAngle);
 
     // health bar
     const bw = Math.max(110, R * 1.3);
@@ -433,6 +484,100 @@ export class Renderer {
       c.beginPath();
       c.roundRect(bx + 3, by + 2, Math.max(0, bw * frac - 6), bh * 0.3, 3);
       c.fill();
+    }
+    if (a.tier > 0) {
+      const label = TIERS[a.tier].name.toUpperCase();
+      c.font = `${a.tier === 3 ? 22 : 18}px 'Lilita One', 'Arial Rounded MT Bold', sans-serif`;
+      c.textAlign = 'center';
+      c.textBaseline = 'bottom';
+      c.lineJoin = 'round';
+      c.strokeStyle = INK;
+      c.lineWidth = 6;
+      c.strokeText(label, this.ax, by - 6);
+      if (a.tier === 3) {
+        const gr = c.createLinearGradient(this.ax - 60, 0, this.ax + 60, 0);
+        const shift = (this.time * 0.5) % 1;
+        ['#ff7ac6', '#ffd23c', '#7fe3ff', '#c49bff', '#ff7ac6'].forEach((col, i) => gr.addColorStop((i / 4 + shift) % 1, col));
+        c.fillStyle = gr;
+      } else c.fillStyle = a.tier === 2 ? '#7fe3ff' : '#ffd23c';
+      c.fillText(label, this.ax, by - 6);
+    }
+  }
+
+  // Rare asteroids glow; legendary ones pulse with a shifting rainbow halo and shed sparkles.
+  private drawAura(R: number, tier: number) {
+    const c = this.c;
+    const pulse = this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.time * 3);
+    const rad = R * (1.25 + pulse * 0.12);
+    const g = c.createRadialGradient(this.ax, this.ay, R * 0.8, this.ax, this.ay, rad * 1.3);
+    if (tier >= 3) {
+      const hue = (this.time * 60) % 360;
+      g.addColorStop(0, `hsla(${hue},100%,70%,0.55)`);
+      g.addColorStop(0.5, `hsla(${(hue + 90) % 360},100%,70%,0.3)`);
+    } else {
+      g.addColorStop(0, 'rgba(127,227,255,0.45)');
+      g.addColorStop(0.5, 'rgba(127,227,255,0.18)');
+    }
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(this.ax, this.ay, rad * 1.3, 0, Math.PI * 2);
+    c.fill();
+    if (tier >= 3 && Math.random() < 0.5) {
+      const ang = Math.random() * Math.PI * 2;
+      this.puffs.push({ x: this.ax + Math.cos(ang) * R, y: this.ay + Math.sin(ang) * R, r: 2, vr: 6, life: 0.6, max: 0.6, color: ['#ff7ac6', '#ffd23c', '#7fe3ff'][Math.floor(Math.random() * 3)] });
+    }
+  }
+
+  // A glowing cracked spot on the asteroid's lower edge. It lights up and gets a lock ring
+  // when the ship is lined up, so steering towards it is easy to read.
+  private drawWeakSpot(dt: number, R: number, angle: number) {
+    const c = this.c;
+    const x = this.ax + Math.sin(angle) * R * 0.82;
+    const y = this.ay + Math.cos(angle) * R * 0.82;
+    const on = this.game.weakAligned;
+    this.weakPulse += dt * (on ? 9 : 4);
+    const p = this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.weakPulse);
+    const r = R * 0.13 * (1 + p * 0.15);
+    c.save();
+    c.shadowColor = on ? '#ff8a3d' : '#ffd23c';
+    c.shadowBlur = on ? 22 : 10;
+    c.fillStyle = INK;
+    c.beginPath();
+    c.arc(x, y, r + 3, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = on ? '#ff8a3d' : '#ffb43c';
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+    c.fillStyle = '#fff6c9';
+    c.beginPath();
+    c.arc(x, y, r * 0.45, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const a2 = i * Math.PI / 2 + 0.4;
+      c.beginPath();
+      c.moveTo(x + Math.cos(a2) * r * 0.5, y + Math.sin(a2) * r * 0.5);
+      c.lineTo(x + Math.cos(a2) * r * 1.6, y + Math.sin(a2) * r * 1.6);
+      c.stroke();
+    }
+    if (on) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(this.time * 2);
+      c.strokeStyle = INK;
+      c.lineWidth = 6;
+      c.setLineDash([8, 6]);
+      c.beginPath();
+      c.arc(0, 0, r * 2.2, 0, Math.PI * 2);
+      c.stroke();
+      c.strokeStyle = '#8dff8a';
+      c.lineWidth = 3;
+      c.stroke();
+      c.restore();
     }
   }
 
@@ -475,6 +620,10 @@ export class Renderer {
     const keep: Bolt[] = [];
     for (const b of this.bolts) {
       b.t += dt;
+      if (b.t < 0) {
+        keep.push(b);
+        continue;
+      }
       // Bolts home in on the asteroid as it sways.
       if (this.game.asteroid || b.t <= dt) {
         b.tx = this.ax + b.ox;
@@ -484,19 +633,20 @@ export class Renderer {
       const x = b.x + (b.tx - b.x) * k;
       const y = b.y + (b.ty - b.y) * k;
       const ang = Math.atan2(b.ty - b.y, b.tx - b.x);
-      const len = b.tap ? 34 : 26;
-      const wid = b.tap ? 9 : 7;
+      const len = b.tap ? 34 : b.drone ? 20 : 26;
+      const wid = b.tap ? 9 : b.drone ? 6 : 7;
+      const col = b.weak ? '#ff8a3d' : b.tap ? '#ffb43c' : b.drone ? '#8dff8a' : '#4be3ff';
       c.save();
       c.translate(x, y);
       c.rotate(ang);
-      c.shadowColor = b.tap ? '#ffb43c' : '#4be3ff';
+      c.shadowColor = col;
       c.shadowBlur = 16;
       c.fillStyle = INK;
       c.beginPath();
       c.roundRect(-len / 2 - 2.5, -wid / 2 - 2.5, len + 5, wid + 5, wid);
       c.fill();
       c.shadowBlur = 0;
-      c.fillStyle = b.tap ? '#ffb43c' : '#4be3ff';
+      c.fillStyle = col;
       c.beginPath();
       c.roundRect(-len / 2, -wid / 2, len, wid, wid / 2);
       c.fill();
@@ -515,19 +665,44 @@ export class Renderer {
     this.hitFlash = Math.max(this.hitFlash, b.tap ? 1 : 0.5);
     this.wobble = Math.max(this.wobble, b.tap ? 1 : 0.5);
     if (!this.reduceMotion) this.shake = Math.max(this.shake, b.tap ? 4 : 2);
-    this.bursts.push({ x: b.tx, y: b.ty, life: 0.18, size: b.tap ? 30 : 22, color: b.tap ? '#ffe08a' : '#c9f6ff' });
+    this.bursts.push({ x: b.tx, y: b.ty, life: 0.18, size: b.weak ? 30 : b.tap ? 30 : 22, color: b.weak ? '#ffb36b' : b.tap ? '#ffe08a' : '#c9f6ff' });
     const a = this.game.asteroid;
     const pal = ASTEROID_PALETTES[(a?.type ?? 0) % ASTEROID_PALETTES.length];
     for (let i = 0; i < (b.tap ? 5 : 3); i++) this.chip(b.tx, b.ty, i % 2 ? pal.light : pal.base, 140);
     if (this.floaters.length < 40) {
       this.floaters.push({
         x: b.tx + (Math.random() - 0.5) * 30, y: b.ty - 10, vy: -55 - Math.random() * 30,
-        text: fmt(b.damage), life: 0.8, kind: b.tap ? 'tap' : 'dmg',
+        text: fmt(b.damage) + (b.weak ? '!' : ''), life: 0.8, kind: b.weak ? 'weak' : b.tap ? 'tap' : 'dmg',
       });
     }
   }
 
+  // Rebuilds the ship and drone art when the skin, pilot or drone count changes.
+  private refreshSprites() {
+    const s = this.game.s;
+    const key = `${s.shipSkin}:${s.pilot}:${this.shipScale()}`;
+    if (key !== this.shipKey) {
+      this.ship = makeShip(s.shipSkin, s.pilot, this.shipScale(), this.dpr);
+      this.shipKey = key;
+    }
+    for (let i = 0; i < 2; i++) {
+      const dk = i < s.drones ? `${s.droneSkins[i]}:${this.shipScale()}` : '';
+      if (dk !== this.droneKeys[i]) {
+        this.droneSprites[i] = dk ? makeDrone(s.droneSkins[i], this.shipScale(), this.dpr) : null;
+        this.droneKeys[i] = dk;
+        this.wings[i].x = -1;
+      }
+    }
+  }
+
+  private aimAt(fromX: number, fromY: number) {
+    const tx = this.game.asteroid ? this.ax : this.w / 2;
+    const ty = this.game.asteroid ? this.ay : this.area().top;
+    return Math.max(-0.6, Math.min(0.6, Math.atan2(tx - fromX, fromY - ty)));
+  }
+
   private drawShip(dt: number) {
+    this.refreshSprites();
     if (!this.ship) return;
     const c = this.c;
     const sh = this.ship;
@@ -538,44 +713,26 @@ export class Renderer {
     this.shipY += (this.aimY - this.shipY) * follow;
 
     // Always turn to face the asteroid; bank a little when moving sideways.
-    const tx = this.game.asteroid ? this.ax : this.w / 2;
-    const ty = this.game.asteroid ? this.ay : this.area().top;
-    const want = Math.max(-0.6, Math.min(0.6, Math.atan2(tx - this.shipX, this.shipY - ty)));
-    this.aim += (want - this.aim) * Math.min(1, dt * 10);
+    this.aim += (this.aimAt(this.shipX, this.shipY) - this.aim) * Math.min(1, dt * 10);
     const bank = Math.max(-0.25, Math.min(0.25, vx * 0.04));
-
     const bob = this.reduceMotion ? 0 : Math.sin(this.time * 2.2) * 3;
     this.recoil = Math.max(0, this.recoil - dt * 10);
+
+    // Lined up on the weak spot? The game reads this when it fires.
+    const a = this.game.asteroid;
+    if (a && this.game.arriveLeft <= 0) {
+      const face = Math.atan2(this.shipX - this.ax, this.shipY - this.ay);
+      this.game.weakAligned = Math.abs(face - a.weakAngle) <= WEAK_SPOT.tolerance;
+    } else this.game.weakAligned = false;
+
+    this.drawDrones(dt, scale);
+    this.drawBeams(dt);
 
     c.save();
     c.translate(this.shipX, this.shipY + bob);
     c.rotate(this.aim);
     c.translate(0, this.recoil * 5);
-
-    // engine flames, long because the fleet is always cruising forward
-    for (const [ex, ey] of sh.engines) {
-      const big = ex === 0 ? 1 : 0.8;
-      const fl = (22 + Math.sin(this.time * 30 + ex) * 5 + Math.random() * 5) * scale * big;
-      c.beginPath();
-      c.moveTo(ex - 7 * scale * big, ey);
-      c.quadraticCurveTo(ex, ey + fl * 2.2, ex + 7 * scale * big, ey);
-      c.closePath();
-      c.fillStyle = INK;
-      c.fill();
-      c.beginPath();
-      c.moveTo(ex - 5 * scale * big, ey);
-      c.quadraticCurveTo(ex, ey + fl * 1.9, ex + 5 * scale * big, ey);
-      c.closePath();
-      c.fillStyle = '#ff9f43';
-      c.fill();
-      c.beginPath();
-      c.moveTo(ex - 2.5 * scale * big, ey);
-      c.quadraticCurveTo(ex, ey + fl * 1.1, ex + 2.5 * scale * big, ey);
-      c.closePath();
-      c.fillStyle = '#fff1a8';
-      c.fill();
-    }
-
+    this.flames(sh.engines, scale);
     c.save();
     c.scale(1 - Math.abs(bank) * 0.5, 1);
     c.drawImage(sh.canvas, -sh.w / 2, -sh.h * 0.55, sh.w, sh.h);
@@ -587,13 +744,101 @@ export class Renderer {
       c.fill();
     }
     c.restore();
-
     if (this.recoil > 0.6) {
       c.globalAlpha = (this.recoil - 0.6) * 2.5;
       sparkle(c, 0, sh.noseY - 4, 7, '#fff6c9');
       c.globalAlpha = 1;
     }
     c.restore();
+  }
+
+  private flames(engines: [number, number][], scale: number) {
+    const c = this.c;
+    for (const [ex, ey] of engines) {
+      const big = ex === 0 ? 1 : 0.8;
+      const fl = (22 + Math.sin(this.time * 30 + ex) * 5 + Math.random() * 5) * scale * big;
+      const layers: [number, number, string][] = [[7, 2.2, INK], [5, 1.9, '#ff9f43'], [2.5, 1.1, '#fff1a8']];
+      for (const [wdt, len, col] of layers) {
+        c.beginPath();
+        c.moveTo(ex - wdt * scale * big, ey);
+        c.quadraticCurveTo(ex, ey + fl * len, ex + wdt * scale * big, ey);
+        c.closePath();
+        c.fillStyle = col;
+        c.fill();
+      }
+    }
+  }
+
+  // Drones fly in formation either side of the ship, a little behind, and aim for themselves.
+  private drawDrones(dt: number, scale: number) {
+    const c = this.c;
+    for (let i = 0; i < 2; i++) {
+      const sp = this.droneSprites[i];
+      if (!sp) continue;
+      const wg = this.wings[i];
+      const side = i === 0 ? -1 : 1;
+      const hx = this.shipX + side * 92 * scale;
+      const hy = this.shipY + 26 * scale;
+      if (wg.x < 0) {
+        wg.x = hx;
+        wg.y = hy + 80;
+      }
+      const lag = Math.min(1, dt * 5);
+      wg.x += (hx - wg.x) * lag;
+      wg.y += (hy - wg.y) * lag;
+      wg.aim += (this.aimAt(wg.x, wg.y) - wg.aim) * Math.min(1, dt * 10);
+      wg.recoil = Math.max(0, wg.recoil - dt * 10);
+      const bob = this.reduceMotion ? 0 : Math.sin(this.time * 2.6 + i * 2) * 3;
+      c.save();
+      c.translate(wg.x, wg.y + bob);
+      c.rotate(wg.aim);
+      c.translate(0, wg.recoil * 4);
+      this.flames([[-8 * scale, 16 * scale], [8 * scale, 16 * scale]], scale * 0.6);
+      c.drawImage(sp.canvas, -sp.w / 2, -sp.h / 2, sp.w, sp.h);
+      c.restore();
+    }
+  }
+
+  private drawBeams(dt: number) {
+    const c = this.c;
+    for (let i = 0; i < 3; i++) {
+      const b = this.beams[i];
+      if (b.until < this.time || !this.game.asteroid) {
+        b.acc = 0;
+        b.accT = 0;
+        continue;
+      }
+      const m = this.muzzle(i);
+      const off = this.impactOffset(m.x, m.y, b.weak, 0);
+      const tx = this.ax + off.x;
+      const ty = this.ay + off.y;
+      const wob = this.reduceMotion ? 0 : Math.sin(this.time * 40) * 1.5;
+      const col = b.weak ? '#ff8a3d' : '#b98cff';
+      c.save();
+      c.lineCap = 'round';
+      c.shadowColor = col;
+      c.shadowBlur = 20;
+      for (const [w, stroke] of [[16 + wob, INK], [11 + wob, col], [4, '#ffffff']] as [number, string][]) {
+        c.strokeStyle = stroke;
+        c.lineWidth = w;
+        c.beginPath();
+        c.moveTo(m.x, m.y);
+        c.lineTo(tx, ty);
+        c.stroke();
+        c.shadowBlur = 0;
+      }
+      c.restore();
+      c.fillStyle = col;
+      this.star(tx, ty, 16 + Math.random() * 8, 6);
+      if (Math.random() < dt * 20) this.chip(tx, ty, '#ffffff', 120);
+      this.hitFlash = Math.max(this.hitFlash, 0.25);
+      b.accT += dt;
+      if (b.accT >= 0.25) {
+        this.floaters.push({ x: tx + (Math.random() - 0.5) * 20, y: ty - 14, vy: -60, text: fmt(b.acc) + (b.weak ? '!' : ''), life: 0.8, kind: b.weak ? 'weak' : 'dmg' });
+        b.acc = 0;
+        b.accT = 0;
+      }
+    }
   }
 
   private drawPuffs(dt: number) {
@@ -686,7 +931,7 @@ export class Renderer {
       f.life -= dt;
       const age = (f.kind === 'cash' || f.kind === 'boss' ? 1.3 : 0.8) - f.life;
       const pop = age < 0.12 ? 0.6 + (age / 0.12) * 0.6 : Math.max(1, 1.2 - (age - 0.12) * 2);
-      const size = { dmg: 20, tap: 26, cash: 28, boss: 40 }[f.kind] * pop;
+      const size = { dmg: 20, tap: 26, cash: 28, boss: 40, weak: 25, crystal: 28 }[f.kind] * pop;
       c.globalAlpha = Math.max(0, Math.min(1, f.life * 3));
       c.font = `${size}px 'Lilita One', 'Arial Rounded MT Bold', sans-serif`;
       let x = f.x;
@@ -699,7 +944,7 @@ export class Renderer {
       c.strokeStyle = INK;
       c.lineWidth = Math.max(4, size * 0.22);
       c.strokeText(f.text, x, f.y);
-      c.fillStyle = { dmg: '#ffffff', tap: '#ffd23c', cash: '#8dff8a', boss: '#ffd23c' }[f.kind];
+      c.fillStyle = { dmg: '#ffffff', tap: '#ffd23c', cash: '#8dff8a', boss: '#ffd23c', weak: '#ff9a4a', crystal: '#7fe3ff' }[f.kind];
       c.fillText(f.text, x, f.y);
     }
     c.globalAlpha = 1;

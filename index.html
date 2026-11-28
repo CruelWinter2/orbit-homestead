@@ -86,8 +86,8 @@
     <p id="boss-timer" class="boss-pill" hidden></p>
 
     <nav class="side" aria-label="Menus">
-      <button type="button" class="side-btn" data-soon="Hangar"><svg aria-hidden="true"><use href="#i-hangar"/></svg><span>Hangar</span><svg class="lock" aria-hidden="true"><use href="#i-lock"/></svg></button>
-      <button type="button" class="side-btn" data-soon="Skins"><svg aria-hidden="true"><use href="#i-skin"/></svg><span>Skins</span><svg class="lock" aria-hidden="true"><use href="#i-lock"/></svg></button>
+      <button type="button" class="side-btn" id="open-hangar"><svg aria-hidden="true"><use href="#i-hangar"/></svg><span>Hangar</span></button>
+      <button type="button" class="side-btn" id="open-skins"><svg aria-hidden="true"><use href="#i-skin"/></svg><span>Skins</span></button>
       <button type="button" class="side-btn" data-soon="Colony"><svg aria-hidden="true"><use href="#i-colony"/></svg><span>Colony</span><svg class="lock" aria-hidden="true"><use href="#i-lock"/></svg></button>
       <button type="button" class="side-btn" data-soon="Shop"><svg aria-hidden="true"><use href="#i-shop"/></svg><span>Shop</span><svg class="lock" aria-hidden="true"><use href="#i-lock"/></svg></button>
     </nav>
@@ -96,6 +96,7 @@
       <button id="challenge" class="challenge" type="button" hidden>Challenge<br>Giant</button>
       <!-- Sighted players tap the scene; this stays for screen reader users. -->
       <button id="fire" class="sr-only" type="button">Fire an extra shot</button>
+      <button id="line-up" class="sr-only" type="button">Line up on the weak spot</button>
     </div>
 
     <section class="upgrades" aria-labelledby="upgrades-heading">
@@ -132,7 +133,23 @@
       <label><input type="radio" name="speech" value="key"> Key moments</label>
       <label><input type="radio" name="speech" value="all"> Everything, including each asteroid</label>
     </fieldset>
+    <fieldset class="proto">
+      <legend>Prototype testing</legend>
+      <button id="proto-crystals" type="button" class="mini">Add 1,000 Eon Crystals</button>
+      <button id="proto-credits" type="button" class="mini">Add 1 hour of credits</button>
+      <button id="proto-reset" type="button" class="mini danger">Start over</button>
+    </fieldset>
     <button id="settings-close" type="button" class="primary">Done</button>
+  </dialog>
+
+  <dialog id="hangar" class="sheet" aria-labelledby="hangar-title">
+    <div class="sheet-head"><h2 id="hangar-title">Hangar</h2><button type="button" class="sheet-close">Close</button></div>
+    <div class="sheet-body"></div>
+  </dialog>
+
+  <dialog id="skins" class="sheet" aria-labelledby="skins-title">
+    <div class="sheet-head"><h2 id="skins-title">Skins</h2><button type="button" class="sheet-close">Close</button></div>
+    <div class="sheet-body"></div>
   </dialog>
 
   <script type="module" src="./src/main.ts"></script>

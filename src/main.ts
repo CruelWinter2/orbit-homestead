@@ -1,6 +1,7 @@
-import { ASTEROID_TYPES, BALANCE, UPGRADES, UpgradeId } from './balance';
+import { ASTEROID_TYPES, BALANCE, TIERS, UPGRADES, UpgradeId, weaponName } from './balance';
 import { fmt, say, sayDuration } from './format';
-import { Game, GameEvent, SaveData, Settings, freshSave } from './game';
+import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
+import { initMenus } from './menus';
 import { Renderer } from './render';
 import * as sfx from './audio';
 
@@ -11,16 +12,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 function load(): SaveData {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) {
-      const base = freshSave();
-      const data = JSON.parse(raw) as Partial<SaveData>;
-      return {
-        ...base,
-        ...data,
-        levels: { ...base.levels, ...data.levels },
-        settings: { ...base.settings, ...data.settings },
-      };
-    }
+    if (raw) return normalizeSave(JSON.parse(raw) as Partial<SaveData>);
   } catch {
     // A missing or unreadable save starts a new game.
   }
@@ -80,11 +72,11 @@ let buyAmount: number = 1;
 
 const effectText: Record<UpgradeId, (lvl: number) => { short: string; spoken: string }> = {
   power: (lvl) => {
-    const d = BALANCE.shipBaseDamage * Math.pow(game.def('power').effect, lvl);
+    const d = game.shipVolley({ power: lvl });
     return { short: `${fmt(d)} damage a shot`, spoken: `${say(d)} damage a shot` };
   },
   rate: (lvl) => {
-    const r = Math.min(BALANCE.maxRate, BALANCE.shipBaseRate * Math.pow(game.def('rate').effect, lvl));
+    const r = game.shipRate({ rate: lvl });
     const t = r.toFixed(2).replace(/\.?0+$/, '');
     const unit = t === '1' ? 'shot' : 'shots';
     return { short: `${t} ${unit} a second`, spoken: `${t} ${unit} a second` };
@@ -100,8 +92,8 @@ const effectText: Record<UpgradeId, (lvl: number) => { short: string; spoken: st
 const CARD_ICON: Record<UpgradeId, string> = { power: 'i-bolt', rate: 'i-hangar', cargo: 'i-coin' };
 const CARD_NAME: Record<UpgradeId, string> = { power: 'Laser', rate: 'Fire Rate', cargo: 'Cargo' };
 const cardValue: Record<UpgradeId, (lvl: number) => string> = {
-  power: (lvl) => fmt(BALANCE.shipBaseDamage * Math.pow(game.def('power').effect, lvl)),
-  rate: (lvl) => Math.min(BALANCE.maxRate, BALANCE.shipBaseRate * Math.pow(game.def('rate').effect, lvl)).toFixed(2).replace(/\.?0+$/, '') + '/s',
+  power: (lvl) => fmt(game.shipVolley({ power: lvl })),
+  rate: (lvl) => game.shipRate({ rate: lvl }).toFixed(2).replace(/\.?0+$/, '') + '/s',
   cargo: (lvl) => 'x' + (Math.round(Math.pow(game.def('cargo').effect, lvl) * 100) / 100).toString(),
 };
 
@@ -220,17 +212,37 @@ function refreshHud() {
 game.on((e: GameEvent) => {
   switch (e.kind) {
     case 'shot':
-      renderer.shot(e.tap, e.damage);
-      sfx.sfxShot(e.tap);
+      renderer.shot(e.shooter, e.tap, e.damage, e.bolts, e.weak);
+      sfx.sfxShot(e.tap, e.shooter > 0, e.weak);
+      break;
+    case 'beam':
+      renderer.beam(e.shooter, e.damage, e.weak);
+      sfx.sfxBeam();
       break;
     case 'break':
       renderer.broke(e.reward, e.boss, e.type);
       sfx.sfxBreak(e.type, e.boss);
-      buzz(e.boss ? [40, 40, 80] : 12);
-      if (!e.boss) announcer.say(`Broken, plus ${say(e.reward)}.`, true);
+      buzz(e.boss ? [40, 40, 80] : e.tier ? [20, 30, 20] : 12);
+      if (e.crystals) {
+        announcer.say(`Legendary asteroid broken! Plus ${say(e.reward)} credits and ${e.crystals} Eon Crystals.`);
+        toast(`+${e.crystals} Eon Crystals!`);
+      } else if (e.tier) announcer.say(`${TIERS[e.tier].name} asteroid broken, plus ${say(e.reward)} credits.`);
+      else if (!e.boss) announcer.say(`Broken, plus ${say(e.reward)}.`, true);
       break;
     case 'spawn':
       renderer.spawned();
+      if (e.tier) {
+        sfx.sfxTier(e.tier);
+        announcer.say(`A ${TIERS[e.tier].name.toLowerCase()} asteroid is drifting in!`);
+      }
+      break;
+    case 'weapon':
+      if (e.source === 'drop') {
+        sfx.sfxCrate();
+        toast(`Found ${weaponName(e.tier)}!`);
+        announcer.say(`The asteroid dropped a ${weaponName(e.tier)}.`);
+      }
+      menus.refresh();
       break;
     case 'bossStart':
       sfx.sfxBossStart();
@@ -290,6 +302,14 @@ document.addEventListener('keydown', (ev) => {
     renderer.nudge(m[0], m[1]);
   }
 });
+$('line-up').addEventListener('click', () => {
+  if (!game.asteroid) {
+    announcer.say('No asteroid yet.');
+    return;
+  }
+  renderer.lineUp();
+  announcer.say('Lined up on the weak spot. Hits do extra damage until it moves.');
+});
 $('fire').addEventListener('click', () => {
   sfx.unlockAudio();
   game.tap(performance.now());
@@ -302,7 +322,7 @@ document.addEventListener('pointerdown', () => sfx.unlockAudio(), { once: true }
 document.addEventListener('keydown', () => sfx.unlockAudio(), { once: true });
 
 // ---------- menus that arrive in later updates
-document.querySelectorAll<HTMLButtonElement>('.side-btn').forEach((b) => {
+document.querySelectorAll<HTMLButtonElement>('.side-btn[data-soon]').forEach((b) => {
   const name = b.dataset.soon!;
   b.setAttribute('aria-disabled', 'true');
   b.setAttribute('aria-label', `${name}, coming soon`);
@@ -322,6 +342,23 @@ function toast(text: string) {
   $('app').appendChild(t);
   setTimeout(() => t.remove(), 1800);
 }
+
+// ---------- Hangar and Skins
+const menus = initMenus({
+  game,
+  speak: (t) => announcer.say(t),
+  toast,
+  sound: { ok: sfx.sfxUpgrade, no: sfx.sfxDenied, crate: sfx.sfxCrate, merge: sfx.sfxMerge },
+  save,
+});
+$('open-hangar').addEventListener('click', () => {
+  sfx.unlockAudio();
+  menus.openHangar();
+});
+$('open-skins').addEventListener('click', () => {
+  sfx.unlockAudio();
+  menus.openSkins();
+});
 
 // ---------- settings
 const settingsDlg = $<HTMLDialogElement>('settings');
@@ -346,6 +383,29 @@ setAuto.addEventListener('change', () => (game.s.settings.autoBoss = setAuto.che
 settingsDlg.querySelectorAll<HTMLInputElement>('input[name="speech"]').forEach((r) =>
   r.addEventListener('change', () => (game.s.settings.speech = r.value as Settings['speech'])),
 );
+// Prototype-only helpers so every feature can be tried without hours of play.
+$('proto-crystals').addEventListener('click', () => {
+  game.s.crystals += 1000;
+  announcer.say('Added 1,000 Eon Crystals.');
+  save();
+});
+$('proto-credits').addEventListener('click', () => {
+  const n = Math.max(1000, game.incomePerSecond() * 3600);
+  game.addCredits(n);
+  announcer.say(`Added ${say(n)} credits.`);
+  save();
+});
+$('proto-reset').addEventListener('click', () => {
+  if ($('proto-reset').dataset.armed !== '1') {
+    $('proto-reset').dataset.armed = '1';
+    $('proto-reset').textContent = 'Tap again to wipe this game';
+    announcer.say('Tap Start over again to wipe this game.');
+    return;
+  }
+  try { localStorage.removeItem(SAVE_KEY); } catch { /* nothing saved */ }
+  location.reload();
+});
+
 $('settings-close').addEventListener('click', () => {
   settingsDlg.close();
   save();
