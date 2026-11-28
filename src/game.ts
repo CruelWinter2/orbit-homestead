@@ -349,6 +349,13 @@ export class Game {
     return this.shipSkinDef().method === 'laser' && this.s.slots[0] !== null;
   }
 
+  // What the Eon Laser sound should be doing right now: silent unless a beam is firing.
+  laserSoundState(): 'off' | 'passive' | 'held' {
+    if (!this.asteroid || this.laserPause > 0 || !this.fleetHasLaser()) return 'off';
+    if (this.arriveLeft > 0 && BALANCE.arriveSeconds - this.arriveLeft < BALANCE.openFireSeconds) return 'off';
+    return this.laserHeld ? 'held' : 'passive';
+  }
+
   fleetHasLaser(): boolean {
     return this.shooters().some((x) => x.method === 'laser');
   }

@@ -9,7 +9,7 @@ let beltMuted = false;
 
 export function setBeltMuted(m: boolean) {
   beltMuted = m;
-  if (m) laserHoldStop();
+  if (m) setLaserSound('off');
 }
 let lastShot = 0;
 
@@ -104,37 +104,81 @@ export function sfxMerge() {
   [1047, 1568].forEach((f, i) => tone('triangle', f, f, 0.08, 0.3, 0.2 + i * 0.08));
 }
 
-// Each asteroid type breaks with its own sound so it can be told apart by ear.
-export function sfxBreak(type: number, boss: boolean) {
-  if (beltMuted) return;
-  const big = boss ? 1.8 : 1;
-  switch (type % 6) {
-    case 0: // rocky: low crumble
-      burst('lowpass', 500, 1, 0.5 * big, 0.35 * big);
-      tone('sine', 120, 50, 0.3 * big, 0.25 * big);
-      break;
-    case 1: // icy: bright shatter
-      burst('highpass', 3500, 1, 0.35 * big, 0.3 * big);
-      [1760, 2350, 2790].forEach((f, i) => tone('triangle', f, f * 0.98, 0.08, 0.4, i * 0.03));
-      break;
-    case 2: // metallic: clang
-      [310, 467, 701, 1013].forEach((f) => tone('sine', f, f * 0.995, 0.1 * big, 0.6 * big));
-      burst('bandpass', 1800, 4, 0.2, 0.12);
-      break;
-    case 3: // crystal: chime run
-      [1047, 1319, 1568, 2093].forEach((f, i) => tone('sine', f, f, 0.1, 0.45, i * 0.05));
-      burst('highpass', 5000, 1, 0.12, 0.15);
-      break;
-    case 4: // molten: hiss and pop
-      burst('bandpass', 900, 0.7, 0.45 * big, 0.5 * big);
-      tone('sawtooth', 90, 40, 0.15 * big, 0.3);
-      break;
-    default: // void: falling hum
-      tone('sine', 220, 55, 0.3 * big, 0.6 * big);
-      tone('triangle', 330, 82, 0.12, 0.6 * big);
-      break;
+// Breaking an asteroid: a deep thump, a low rumble of rock, a sharp crack and a rattle of
+// falling debris, with each asteroid type's own flavour on top. Giants are bigger and longer.
+export function buildBreak(a: BaseAudioContext, dest: AudioNode, t: number, type: number, boss: boolean, noiseBuf: AudioBuffer) {
+  const big = boss ? 1.7 : 1;
+  const out = a.createGain();
+  out.gain.value = boss ? 0.62 : 0.55;
+  out.connect(dest);
+  const osc = (kind: OscillatorType, from: number, to: number, peak: number, decay: number, delay = 0, attack = 0.004) => {
+    const o = a.createOscillator();
+    const g = a.createGain();
+    o.type = kind;
+    o.frequency.setValueAtTime(from, t + delay);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + delay + decay);
+    g.gain.setValueAtTime(0.0001, t + delay);
+    g.gain.exponentialRampToValueAtTime(peak, t + delay + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + delay + attack + decay);
+    o.connect(g).connect(out);
+    o.start(t + delay);
+    o.stop(t + delay + attack + decay + 0.05);
+  };
+  const hiss = (kind: BiquadFilterType, freq: number, q: number, peak: number, decay: number, delay = 0, attack = 0.003) => {
+    const src = a.createBufferSource();
+    src.buffer = noiseBuf;
+    const f = a.createBiquadFilter();
+    f.type = kind;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = a.createGain();
+    g.gain.setValueAtTime(0.0001, t + delay);
+    g.gain.exponentialRampToValueAtTime(peak, t + delay + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + delay + attack + decay);
+    src.connect(f).connect(g).connect(out);
+    src.start(t + delay, Math.random() * 0.5);
+    src.stop(t + delay + attack + decay + 0.05);
+  };
+
+  // the body of the break
+  osc('sine', 120, 36, 0.9, 0.45 * big);
+  osc('sine', 72, 28, 0.6 * big, 0.6 * big, 0.01);
+  hiss('lowpass', 240, 0.8, 0.75, 0.7 * big);
+  hiss('lowpass', 600, 0.6, 0.35, 0.35 * big, 0.02);
+  hiss('bandpass', 1400, 1.2, 0.35, 0.07);
+  // debris rattling down
+  for (let i = 0; i < (boss ? 16 : 10); i++) {
+    hiss('bandpass', 1500 + Math.random() * 2500, 3, 0.05 + Math.random() * 0.07, 0.03, 0.06 + Math.random() * 0.45 * big);
   }
-  if (boss) [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.12, 0.3, 0.25 + i * 0.08));
+
+  // each type's flavour
+  switch (type % 6) {
+    case 1: // icy: glassy shatter
+      hiss('highpass', 4000, 0.8, 0.18 * big, 0.35);
+      [1760, 2350, 2790].forEach((f, i) => osc('sine', f, f * 0.98, 0.05, 0.45, 0.02 + i * 0.03));
+      break;
+    case 2: // metallic: a deep clang
+      [196, 294, 467, 701].forEach((f) => osc('sine', f, f * 0.99, 0.08 * big, 0.8 * big));
+      break;
+    case 3: // crystal: a soft chime
+      [1047, 1319, 1568].forEach((f, i) => osc('sine', f, f, 0.05, 0.5, 0.03 + i * 0.05));
+      break;
+    case 4: // molten: a hissing pop of magma
+      hiss('bandpass', 900, 0.7, 0.25 * big, 0.6 * big, 0.02);
+      osc('triangle', 90, 40, 0.18 * big, 0.35);
+      break;
+    case 5: // void: a falling, hollow tone
+      osc('sine', 220, 55, 0.22 * big, 0.7 * big);
+      break;
+    default: // rocky: an extra crumble
+      hiss('lowpass', 400, 1, 0.25, 0.5 * big, 0.08);
+  }
+  if (boss) [523, 659, 784, 1047].forEach((f, i) => osc('triangle', f, f, 0.1, 0.3, 0.3 + i * 0.08));
+}
+
+export function sfxBreak(type: number, boss: boolean) {
+  if (beltMuted || !ready() || !noise) return;
+  buildBreak(ctx!, master!, ctx!.currentTime, type, boss, noise);
 }
 
 export function sfxBossStart() {
@@ -234,9 +278,10 @@ function makeNoise(a: BaseAudioContext) {
 
 const PASSIVE_LEVEL = 0.12;
 const HELD_LEVEL = 0.26;
-let passive: Hum | null = null;
-let passiveSeen = 0;
-let held: Hum | null = null;
+type LaserSound = 'off' | 'passive' | 'held';
+let laserState: LaserSound = 'off';
+let laserHum: Hum | null = null;
+let chargeNext = false;
 
 function fadeOut(h: Hum, secs: number, glide = false) {
   const a = ctx!;
@@ -254,45 +299,37 @@ function fadeOut(h: Hum, secs: number, glide = false) {
   h.all.forEach((o) => o.stop(t + secs + 0.05));
 }
 
-// Called for every tick of a passive (not held) Eon Laser; keeps the quiet hum going while
-// any laser is firing and lets it fade a moment after they stop.
-export function laserPassiveTick() {
-  if (!ready() || beltMuted || held) return;
-  passiveSeen = performance.now();
-  if (passive) return;
-  const t = ctx!.currentTime;
-  passive = buildPlasmaHum(ctx!, master!, t, false);
-  passive.out.gain.setValueAtTime(0, t);
-  passive.out.gain.linearRampToValueAtTime(PASSIVE_LEVEL, t + 0.2);
+// The player just pressed: the next held hum starts with a charge-up.
+export function laserPressed() {
+  chargeNext = true;
 }
 
-setInterval(() => {
-  if (passive && (performance.now() - passiveSeen > 220 || !enabled || beltMuted)) {
-    if (ctx) fadeOut(passive, 0.2);
-    passive = null;
+// Called every frame with whether an Eon Laser is firing right now and whether it is held.
+// The hum only plays while a beam is actually firing.
+export function setLaserSound(state: LaserSound) {
+  if (!ready() || beltMuted) state = 'off';
+  if (state === laserState) {
+    if (state !== 'held') chargeNext = false;
+    return;
   }
-}, 100);
-
-export function laserHoldStart() {
-  if (!ready() || beltMuted || held) return;
-  if (passive) {
-    fadeOut(passive, 0.1);
-    passive = null;
+  const from = laserState;
+  laserState = state;
+  if (laserHum && ctx) {
+    // letting go glides down; anything else just fades quickly
+    fadeOut(laserHum, from === 'held' && state !== 'held' ? 0.3 : 0.08, from === 'held' && state === 'off');
+    laserHum = null;
   }
+  if (state === 'off') return;
   const t = ctx!.currentTime;
-  held = buildPlasmaHum(ctx!, master!, t, true);
-  // charge-up: a smooth pitch rise into the full hum
-  for (const o of held.pitch) {
-    const f = o.frequency.value;
-    o.frequency.setValueAtTime(f * 0.6, t);
-    o.frequency.exponentialRampToValueAtTime(f, t + 0.25);
+  laserHum = buildPlasmaHum(ctx!, master!, t, state === 'held');
+  if (state === 'held' && chargeNext) {
+    for (const o of laserHum.pitch) {
+      const f = o.frequency.value;
+      o.frequency.setValueAtTime(f * 0.6, t);
+      o.frequency.exponentialRampToValueAtTime(f, t + 0.25);
+    }
   }
-  held.out.gain.setValueAtTime(0, t);
-  held.out.gain.linearRampToValueAtTime(HELD_LEVEL, t + 0.2);
-}
-
-export function laserHoldStop() {
-  if (!held || !ctx) return;
-  fadeOut(held, 0.4, true);
-  held = null;
+  chargeNext = false;
+  laserHum.out.gain.setValueAtTime(0, t);
+  laserHum.out.gain.linearRampToValueAtTime(state === 'held' ? HELD_LEVEL : PASSIVE_LEVEL, t + (state === 'held' ? 0.15 : 0.12));
 }

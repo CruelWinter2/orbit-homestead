@@ -286,8 +286,6 @@ game.on((e: GameEvent) => {
       break;
     case 'beam':
       renderer.beam(e.shooter, e.damage, e.weak, e.tap);
-      // The passive beam keeps a quiet hum going; while held, the full hum plays instead.
-      if (!e.tap) sfx.laserPassiveTick();
       break;
     case 'break':
       renderer.broke(e.reward, e.boss, e.type);
@@ -354,9 +352,8 @@ game.on((e: GameEvent) => {
 const canvas = $('space');
 // Holding drives every Eon Laser in the fleet and its sound; letting go stops both.
 function setHold(on: boolean) {
+  if (on && !game.laserHeld) sfx.laserPressed();
   game.setLaserHold(on);
-  if (on && game.fleetHasLaser()) sfx.laserHoldStart();
-  else sfx.laserHoldStop();
 }
 
 // Tapping the scene fires an extra shot; dragging steers the ship (optional, it aims by itself).
@@ -587,6 +584,8 @@ function frame(now: number) {
   last = now;
   // Developer speed-up runs the game in small steps so nothing is skipped.
   for (let left = dt * speed; left > 0; left -= 0.05) game.update(Math.min(0.05, left));
+  // The Eon Laser hum follows the beam exactly: silent whenever no laser is firing.
+  sfx.setLaserSound(colony.isActive() ? 'off' : game.laserSoundState());
   // Only one scene is drawn: the colony while you're home, the asteroid field otherwise.
   if (colony.isActive()) colony.draw(dt);
   else renderer.draw(dt);
