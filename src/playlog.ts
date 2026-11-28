@@ -1,0 +1,93 @@
+// Prototype play log. When the game runs as a published test page, it saves what happens
+// in each session (progress, purchases, boss results, how players use steering and menus)
+// to the page's own database so the balance can be tuned from real play.
+// Outside that page (and in the store builds) it does nothing.
+import type { Game } from './game';
+
+type Db = {
+  collection(path: string): { doc(id: string): { set(data: Record<string, unknown>): Promise<void> } };
+};
+
+interface LogEvent { t: number; k: string; [key: string]: unknown }
+
+const FLUSH_SECONDS = 60;
+const MAX_EVENTS = 150;
+
+export class PlayLog {
+  private db: Db | null = null;
+  private session = `${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}-${Math.random().toString(36).slice(2, 6)}`;
+  private started = performance.now();
+  private seq = 0;
+  private events: LogEvent[] = [];
+  private counts: Record<string, number> = {};
+  private dirty = false;
+
+  constructor(private game: Game) {
+    const claude = (window as unknown as { claude?: { use(name: string): Promise<unknown> } }).claude;
+    if (!claude?.use) return;
+    claude.use('db').then((db) => {
+      this.db = (db as Db) ?? null;
+      if (this.db) this.event('session-start', { ua: navigator.userAgent.slice(0, 120), w: innerWidth, h: innerHeight });
+    }).catch(() => {});
+    setInterval(() => this.flush(), FLUSH_SECONDS * 1000);
+  }
+
+  private now() {
+    return Math.round((performance.now() - this.started) / 100) / 10;
+  }
+
+  event(k: string, data: Record<string, unknown> = {}) {
+    this.events.push({ t: this.now(), k, ...data });
+    if (this.events.length > MAX_EVENTS) this.events.shift();
+    this.dirty = true;
+  }
+
+  count(name: string, n = 1) {
+    this.counts[name] = (this.counts[name] ?? 0) + n;
+    this.dirty = true;
+  }
+
+  private snapshot() {
+    const g = this.game;
+    const s = g.s;
+    return {
+      sector: s.sector,
+      bestSector: s.bestSector,
+      kills: s.kills,
+      levels: { ...s.levels },
+      credits: Math.round(s.credits),
+      crystals: s.crystals,
+      totalEarned: Math.round(s.totalEarned),
+      incomePerSec: Math.round(g.incomePerSecond() * 100) / 100,
+      dps: Math.round(g.dps() * 100) / 100,
+      slots: [...s.slots],
+      drones: s.drones,
+      storage: g.storageCount(),
+      shipSkin: s.shipSkin,
+      droneSkins: [...s.droneSkins],
+      pilot: s.pilot,
+      settings: { ...s.settings },
+    };
+  }
+
+  flush() {
+    if (!this.db || !this.dirty) return;
+    const doc = {
+      session: this.session,
+      part: this.seq,
+      at: new Date().toISOString(),
+      secondsIn: this.now(),
+      snapshot: this.snapshot(),
+      counts: this.counts,
+      events: this.events,
+    };
+    const id = `${this.session}-${String(this.seq).padStart(3, '0')}`;
+    this.seq++;
+    this.events = [];
+    this.counts = {};
+    this.dirty = false;
+    this.db.collection('playlog').doc(id).set(doc).catch(() => {
+      // A refused write (not the owner, offline) just drops this batch.
+    });
+  }
+}

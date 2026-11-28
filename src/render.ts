@@ -144,8 +144,11 @@ export class Renderer {
     this.clampShip();
   }
 
-  dragEnd() {
+  // Returns true when the pointer actually moved the ship (a steer, not just a tap).
+  dragEnd(): boolean {
+    const moved = !!this.dragFrom && (Math.abs(this.aimX - this.dragFrom.sx) > 12 || Math.abs(this.aimY - this.dragFrom.sy) > 12);
     this.dragFrom = null;
+    return moved;
   }
 
   // Moves the ship to where its shots land on the weak spot.

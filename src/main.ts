@@ -2,6 +2,7 @@ import { ASTEROID_TYPES, BALANCE, TIERS, UPGRADES, UpgradeId, weaponName } from 
 import { fmt, say, sayDuration } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
+import { PlayLog } from './playlog';
 import { Renderer } from './render';
 import * as sfx from './audio';
 
@@ -66,6 +67,8 @@ const renderer = new Renderer($('space'), game, () => {
   return { top: hud.bottom - app.top + 30, bottom: cards.top - app.top };
 });
 const announcer = new Announcer($('announcer'));
+const log = new PlayLog(game);
+let bossStartedAt = 0;
 sfx.setSound(game.s.settings.sound);
 
 let buyAmount: number = 1;
@@ -209,6 +212,48 @@ function refreshHud() {
 }
 
 // ---------- events
+// What the play log keeps from each game event.
+game.on((e: GameEvent) => {
+  switch (e.kind) {
+    case 'shot':
+      log.count(e.tap ? 'taps' : 'shots');
+      if (e.weak) log.count('weakShots');
+      if (e.shooter === 0 && !e.tap) log.count('shipShots');
+      break;
+    case 'beam':
+      log.count('beamTicks');
+      if (e.weak) log.count('weakBeamTicks');
+      break;
+    case 'spawn':
+      if (e.tier) log.event('tier', { tier: e.tier, sector: game.s.sector });
+      break;
+    case 'break':
+      log.count(e.boss ? 'giants' : 'asteroids');
+      if (e.tier) log.event('tier-broken', { tier: e.tier, reward: Math.round(e.reward) });
+      if (e.boss) log.event('giant-won', { sector: game.s.sector - 1, seconds: Math.round((performance.now() - bossStartedAt) / 100) / 10 });
+      break;
+    case 'bossStart':
+      bossStartedAt = performance.now();
+      log.event('giant-start', { sector: game.s.sector, dps: Math.round(game.dps()), hp: Math.round(game.asteroid?.maxHp ?? 0) });
+      break;
+    case 'bossFail':
+      log.event('giant-failed', { sector: game.s.sector, dps: Math.round(game.dps()), levels: { ...game.s.levels } });
+      break;
+    case 'sector':
+      log.event('sector', { sector: e.sector });
+      break;
+    case 'upgrade':
+      log.event('upgrade', { id: e.id, level: e.level, count: e.count, creditsLeft: Math.round(game.s.credits) });
+      break;
+    case 'weapon':
+      log.event('weapon', { tier: e.tier, source: e.source });
+      break;
+    case 'merge':
+      log.event('merge', { tier: e.tier, count: e.count });
+      break;
+  }
+});
+
 game.on((e: GameEvent) => {
   switch (e.kind) {
     case 'shot':
@@ -286,11 +331,14 @@ canvas.addEventListener('pointerdown', (ev) => {
   ev.preventDefault();
   sfx.unlockAudio();
   game.tap(performance.now());
+  log.count('sceneTouches');
   canvas.setPointerCapture(ev.pointerId);
   renderer.dragStart(...local(ev));
 });
 canvas.addEventListener('pointermove', (ev) => renderer.dragMove(...local(ev)));
-canvas.addEventListener('pointerup', () => renderer.dragEnd());
+canvas.addEventListener('pointerup', () => {
+  if (renderer.dragEnd()) log.count('steers');
+});
 canvas.addEventListener('pointercancel', () => renderer.dragEnd());
 document.addEventListener('keydown', (ev) => {
   if (document.querySelector('dialog[open]')) return;
@@ -308,6 +356,7 @@ $('line-up').addEventListener('click', () => {
     return;
   }
   renderer.lineUp();
+  log.count('lineUpButton');
   announcer.say('Lined up on the weak spot. Hits do extra damage until it moves.');
 });
 $('fire').addEventListener('click', () => {
@@ -350,13 +399,16 @@ const menus = initMenus({
   toast,
   sound: { ok: sfx.sfxUpgrade, no: sfx.sfxDenied, crate: sfx.sfxCrate, merge: sfx.sfxMerge },
   save,
+  log: (k, data) => log.event(k, data),
 });
 $('open-hangar').addEventListener('click', () => {
   sfx.unlockAudio();
+  log.event('open-hangar');
   menus.openHangar();
 });
 $('open-skins').addEventListener('click', () => {
   sfx.unlockAudio();
+  log.event('open-skins');
   menus.openSkins();
 });
 
@@ -386,12 +438,14 @@ settingsDlg.querySelectorAll<HTMLInputElement>('input[name="speech"]').forEach((
 // Prototype-only helpers so every feature can be tried without hours of play.
 $('proto-crystals').addEventListener('click', () => {
   game.s.crystals += 1000;
+  log.event('test-tool', { what: 'crystals' });
   announcer.say('Added 1,000 Eon Crystals.');
   save();
 });
 $('proto-credits').addEventListener('click', () => {
   const n = Math.max(1000, game.incomePerSecond() * 3600);
   game.addCredits(n);
+  log.event('test-tool', { what: 'credits', n: Math.round(n) });
   announcer.say(`Added ${say(n)} credits.`);
   save();
 });
@@ -432,6 +486,7 @@ function applyAway(seconds: number) {
 $('welcome-collect').addEventListener('click', () => {
   sfx.unlockAudio();
   game.addCredits(pendingOffline);
+  log.event('offline-collect', { credits: Math.round(pendingOffline) });
   pendingOffline = 0;
   welcome.close();
   sfx.sfxCollect();
@@ -467,8 +522,11 @@ function frame(now: number) {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     save();
+    log.event('hidden');
+    log.flush();
     running = false;
   } else if (!running) {
+    log.event('visible', { awaySeconds: Math.round((Date.now() - game.s.lastSeen) / 1000) });
     applyAway((Date.now() - game.s.lastSeen) / 1000);
     running = true;
     last = performance.now();

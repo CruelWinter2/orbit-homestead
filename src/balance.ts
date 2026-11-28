@@ -25,7 +25,7 @@ export const BALANCE = {
   // How long a new asteroid takes to drift into place. The fleet holds fire until it arrives.
   arriveSeconds: 1.5,
 
-  bossHpMult: 8,
+  bossHpMult: 5,
   bossRewardMult: 5,
   bossSeconds: 30,
 
@@ -38,9 +38,9 @@ export const BALANCE = {
 };
 
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'power', name: 'Laser Power', baseCost: 10, costGrowth: 1.2, effect: 1.1 },
-  { id: 'rate', name: 'Fire Rate', baseCost: 25, costGrowth: 1.25, effect: 1.05 },
-  { id: 'cargo', name: 'Cargo Value', baseCost: 12, costGrowth: 1.2, effect: 1.1 },
+  { id: 'power', name: 'Laser Power', baseCost: 10, costGrowth: 1.3, effect: 1.15 },
+  { id: 'rate', name: 'Fire Rate', baseCost: 25, costGrowth: 1.3, effect: 1.1 },
+  { id: 'cargo', name: 'Cargo Value', baseCost: 12, costGrowth: 1.3, effect: 1.15 },
 ];
 
 export interface AsteroidType {

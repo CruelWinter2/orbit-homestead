@@ -13,6 +13,7 @@ export interface MenuDeps {
   toast: (text: string) => void;
   sound: { ok: () => void; no: () => void; crate: () => void; merge: () => void };
   save: () => void;
+  log: (k: string, data?: Record<string, unknown>) => void;
 }
 
 const FAMILY_COLORS = ['#4be3ff', '#8dff8a', '#ff9f43', '#c49bff', '#ff7ac6', '#ffd23c', '#7fe3ff', '#ff5a5a'];
@@ -76,6 +77,7 @@ export function initMenus(d: MenuDeps) {
           b.setAttribute('aria-label', `${SLOT_NAMES[i]}, locked. Unlock for ${say(cost)} Eon Crystals.${s.crystals < cost ? ' Not enough Eon Crystals.' : ''}`);
           b.onclick = () => {
             if (game.unlockDrone()) {
+              d.log('drone-unlocked', { drones: s.drones });
               d.sound.ok();
               d.speak(`${SLOT_NAMES[i]} unlocked. It flies beside your ship.`);
               d.toast(`${SLOT_NAMES[i]} joined the fleet!`);
@@ -136,6 +138,7 @@ export function initMenus(d: MenuDeps) {
         return;
       }
       d.sound.crate();
+      d.log('crate', { tier: t, price });
       d.speak(`The crate held a ${weaponName(t)}.`);
       d.toast(weaponName(t) + '!');
       d.save();
@@ -312,6 +315,7 @@ export function initMenus(d: MenuDeps) {
             return;
           }
           d.speak(`${r.name} bought and equipped.`);
+          d.log('skin-bought', { kind: tab, id: r.id });
         } else d.speak(`${r.name} equipped.`);
         game.equipSkin(tab, r.id, droneSlot);
         d.sound.ok();

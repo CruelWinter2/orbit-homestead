@@ -28,14 +28,14 @@ Status: design for the owner to approve. Nothing built yet.
 ### Upgrades (credits)
 | Upgrade | Effect per level | Notes |
 |---|---|---|
-| Laser Power | +10% damage | |
-| Fire Rate | +5% shots per second | Starts at 1/s, caps at 10/s |
-| Cargo Value | +10% credits per asteroid | |
+| Laser Power | +15% damage | |
+| Fire Rate | +10% shots per second | Starts at 1/s, caps at 10/s (level 25) |
+| Cargo Value | +15% credits per asteroid | |
 
-Each level costs 20% more than the last (Fire Rate 25%). "Buy 1 / Buy 10 / Buy max" buttons.
+Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 
 ### Sectors
-- 10 asteroids per sector, then a giant asteroid to break within 30 seconds.
+- 10 asteroids per sector, then a giant asteroid (5x normal health) to break within 30 seconds.
 - Fail and you keep mining the current sector until you're stronger.
 - Asteroid health and payout grow each sector.
 - The asteroid type changes every 10 sectors (rocky, icy, metallic, crystal, then more), each with its own look and break sound.
