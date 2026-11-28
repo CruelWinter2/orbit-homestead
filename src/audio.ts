@@ -107,10 +107,26 @@ export function sfxMerge() {
 // Breaking an asteroid: a deep thump, a low rumble of rock, a sharp crack and a rattle of
 // falling debris, with each asteroid type's own flavour on top. Giants are bigger and longer.
 export function buildBreak(a: BaseAudioContext, dest: AudioNode, t: number, type: number, boss: boolean, noiseBuf: AudioBuffer) {
-  const big = boss ? 1.7 : 1;
+  const big = boss ? 1.5 : 1;
+  // A compressor keeps the blast loud and punchy without distorting, and a reverb send gives
+  // it the long rolling tail of a real explosion.
+  const comp = a.createDynamicsCompressor();
+  comp.threshold.value = -20;
+  comp.knee.value = 12;
+  comp.ratio.value = 5;
+  comp.attack.value = 0.003;
+  comp.release.value = 0.4;
+  const level = a.createGain();
+  level.gain.value = boss ? 1.25 : 1.1;
+  comp.connect(level).connect(dest);
   const out = a.createGain();
-  out.gain.value = boss ? 0.62 : 0.55;
-  out.connect(dest);
+  out.gain.value = 0.9;
+  out.connect(comp);
+  const verb = a.createConvolver();
+  verb.buffer = blastReverb(a);
+  const verbGain = a.createGain();
+  verbGain.gain.value = boss ? 0.5 : 0.38;
+  out.connect(verb).connect(verbGain).connect(comp);
   const osc = (kind: OscillatorType, from: number, to: number, peak: number, decay: number, delay = 0, attack = 0.004) => {
     const o = a.createOscillator();
     const g = a.createGain();
@@ -140,15 +156,17 @@ export function buildBreak(a: BaseAudioContext, dest: AudioNode, t: number, type
     src.stop(t + delay + attack + decay + 0.05);
   };
 
-  // the body of the break
-  osc('sine', 120, 36, 0.9, 0.45 * big);
-  osc('sine', 72, 28, 0.6 * big, 0.6 * big, 0.01);
-  hiss('lowpass', 240, 0.8, 0.75, 0.7 * big);
-  hiss('lowpass', 600, 0.6, 0.35, 0.35 * big, 0.02);
-  hiss('bandpass', 1400, 1.2, 0.35, 0.07);
-  // debris rattling down
-  for (let i = 0; i < (boss ? 16 : 10); i++) {
-    hiss('bandpass', 1500 + Math.random() * 2500, 3, 0.05 + Math.random() * 0.07, 0.03, 0.06 + Math.random() * 0.45 * big);
+  // the blast: a wide crack, a deep boom that drops away, and a long rolling rumble
+  hiss('bandpass', 1400, 0.9, 0.5, 0.09);
+  hiss('lowpass', 2500, 0.5, 0.35, 0.25, 0, 0.002);
+  osc('sine', 130, 34, 1, 0.9 * big);
+  osc('sine', 70, 26, 0.75, 1.3 * big, 0.01);
+  hiss('lowpass', 260, 0.8, 0.85, 1.8 * big, 0, 0.01);
+  hiss('lowpass', 140, 0.7, 0.6, 2.2 * big, 0.05, 0.05);
+  hiss('lowpass', 700, 0.6, 0.35, 0.7 * big, 0.02);
+  // debris raining down for about a second
+  for (let i = 0; i < (boss ? 26 : 16); i++) {
+    hiss('bandpass', 900 + Math.random() * 2600, 2.5, 0.04 + Math.random() * 0.07, 0.04 + Math.random() * 0.05, 0.08 + Math.random() * 1.0 * big);
   }
 
   // each type's flavour
@@ -174,6 +192,29 @@ export function buildBreak(a: BaseAudioContext, dest: AudioNode, t: number, type
       hiss('lowpass', 400, 1, 0.25, 0.5 * big, 0.08);
   }
   if (boss) [523, 659, 784, 1047].forEach((f, i) => osc('triangle', f, f, 0.1, 0.3, 0.3 + i * 0.08));
+}
+
+// A long, dark reverb tail made once per audio context: decaying noise that loses its
+// highs over about two seconds.
+const reverbs = new WeakMap<BaseAudioContext, AudioBuffer>();
+function blastReverb(a: BaseAudioContext) {
+  let b = reverbs.get(a);
+  if (b) return b;
+  const len = Math.floor(a.sampleRate * 2.2);
+  b = a.createBuffer(2, len, a.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const k = i / len;
+      // low-pass the noise more as it decays, so the tail darkens like distant rumble
+      const alpha = 0.25 - k * 0.2;
+      lp += alpha * (Math.random() * 2 - 1 - lp);
+      d[i] = lp * Math.pow(1 - k, 2.4) * 2.2;
+    }
+  }
+  reverbs.set(a, b);
+  return b;
 }
 
 export function sfxBreak(type: number, boss: boolean) {
@@ -221,7 +262,7 @@ export function sfxCrystal() {
 // touch of airy noise. The passive beam plays it muffled and quiet; holding plays it full,
 // with a pitch rise as it charges and a downward glide when let go.
 
-interface Hum { out: GainNode; all: AudioScheduledSourceNode[]; pitch: OscillatorNode[] }
+interface Hum { out: GainNode; all: AudioScheduledSourceNode[]; pitch: OscillatorNode[]; lp: BiquadFilterNode; wob: OscillatorNode; wobD: GainNode; airG: GainNode }
 
 export function buildPlasmaHum(a: BaseAudioContext, dest: AudioNode, t: number, held: boolean): Hum {
   const out = a.createGain();
@@ -266,7 +307,7 @@ export function buildPlasmaHum(a: BaseAudioContext, dest: AudioNode, t: number, 
   air.connect(airF).connect(airG).connect(out);
   const all: AudioScheduledSourceNode[] = [...pitch, wob, air];
   all.forEach((o) => o.start(t));
-  return { out, all, pitch };
+  return { out, all, pitch, lp, wob, wobD, airG };
 }
 
 function makeNoise(a: BaseAudioContext) {
@@ -276,60 +317,70 @@ function makeNoise(a: BaseAudioContext) {
   return b;
 }
 
-const PASSIVE_LEVEL = 0.12;
-const HELD_LEVEL = 0.26;
+// One hum plays for as long as a beam fires. Holding and letting go don't restart it: its
+// level, brightness, breathing speed and air all glide between the passive and held settings.
+const LEVELS = {
+  passive: { gain: 0.12, cutoff: 420, wob: 1.6, wobDepth: 120, air: 0.012, pitch: 1 },
+  held: { gain: 0.26, cutoff: 750, wob: 3.2, wobDepth: 260, air: 0.035, pitch: 1.06 },
+};
+const RISE = 0.25;
+const FALL = 0.35;
 type LaserSound = 'off' | 'passive' | 'held';
 let laserState: LaserSound = 'off';
 let laserHum: Hum | null = null;
-let chargeNext = false;
+let basePitch: number[] = [];
 
-function fadeOut(h: Hum, secs: number, glide = false) {
-  const a = ctx!;
-  const t = a.currentTime;
-  if (glide) {
-    for (const o of h.pitch) {
-      o.frequency.cancelScheduledValues(t);
-      o.frequency.setValueAtTime(o.frequency.value, t);
-      o.frequency.exponentialRampToValueAtTime(o.frequency.value * 0.5, t + secs);
-    }
-  }
-  h.out.gain.cancelScheduledValues(t);
-  h.out.gain.setValueAtTime(h.out.gain.value, t);
-  h.out.gain.linearRampToValueAtTime(0, t + secs);
-  h.all.forEach((o) => o.stop(t + secs + 0.05));
-}
+// Kept so a press can be marked; the transition itself now carries the charge-up feel.
+export function laserPressed() {}
 
-// The player just pressed: the next held hum starts with a charge-up.
-export function laserPressed() {
-  chargeNext = true;
+function glideTo(h: Hum, level: 'passive' | 'held', secs: number) {
+  const t = ctx!.currentTime;
+  const L = LEVELS[level];
+  const go = (p: AudioParam, v: number) => {
+    p.cancelScheduledValues(t);
+    p.setValueAtTime(p.value, t);
+    p.linearRampToValueAtTime(v, t + secs);
+  };
+  go(h.out.gain, L.gain);
+  go(h.lp.frequency, L.cutoff);
+  go(h.wob.frequency, L.wob);
+  go(h.wobD.gain, L.wobDepth);
+  go(h.airG.gain, L.air);
+  h.pitch.forEach((o, i) => go(o.frequency, basePitch[i] * L.pitch));
 }
 
 // Called every frame with whether an Eon Laser is firing right now and whether it is held.
-// The hum only plays while a beam is actually firing.
+// The hum starts when a beam starts, glides between passive and held, and stops only when
+// no beam is firing.
 export function setLaserSound(state: LaserSound) {
   if (!ready() || beltMuted) state = 'off';
-  if (state === laserState) {
-    if (state !== 'held') chargeNext = false;
-    return;
-  }
+  if (state === laserState) return;
   const from = laserState;
   laserState = state;
-  if (laserHum && ctx) {
-    // letting go glides down; anything else just fades quickly
-    fadeOut(laserHum, from === 'held' && state !== 'held' ? 0.3 : 0.08, from === 'held' && state === 'off');
-    laserHum = null;
-  }
-  if (state === 'off') return;
-  const t = ctx!.currentTime;
-  laserHum = buildPlasmaHum(ctx!, master!, t, state === 'held');
-  if (state === 'held' && chargeNext) {
-    for (const o of laserHum.pitch) {
-      const f = o.frequency.value;
-      o.frequency.setValueAtTime(f * 0.6, t);
-      o.frequency.exponentialRampToValueAtTime(f, t + 0.25);
+  if (state === 'off') {
+    if (laserHum && ctx) {
+      const t = ctx.currentTime;
+      const h = laserHum;
+      // fade out, gliding down a little if it was running at full power
+      if (from === 'held') h.pitch.forEach((o) => {
+        o.frequency.cancelScheduledValues(t);
+        o.frequency.setValueAtTime(o.frequency.value, t);
+        o.frequency.exponentialRampToValueAtTime(o.frequency.value * 0.6, t + 0.25);
+      });
+      h.out.gain.cancelScheduledValues(t);
+      h.out.gain.setValueAtTime(h.out.gain.value, t);
+      h.out.gain.linearRampToValueAtTime(0, t + 0.18);
+      h.all.forEach((o) => o.stop(t + 0.3));
     }
+    laserHum = null;
+    return;
   }
-  chargeNext = false;
-  laserHum.out.gain.setValueAtTime(0, t);
-  laserHum.out.gain.linearRampToValueAtTime(state === 'held' ? HELD_LEVEL : PASSIVE_LEVEL, t + (state === 'held' ? 0.15 : 0.12));
+  if (!laserHum) {
+    // a beam has just started: begin at the passive settings, fading in
+    const t = ctx!.currentTime;
+    laserHum = buildPlasmaHum(ctx!, master!, t, false);
+    basePitch = laserHum.pitch.map((o) => o.frequency.value);
+    laserHum.out.gain.setValueAtTime(0, t);
+  }
+  glideTo(laserHum, state, from === 'off' ? 0.12 : state === 'held' ? RISE : FALL);
 }

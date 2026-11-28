@@ -15,7 +15,7 @@ Status: design for the owner to approve. Nothing built yet.
 ### Core loop
 - The fleet is always flying forward: the space background scrolls past in layers.
 - Each asteroid drifts slowly in from the top, settles in front of the fleet and sways side to side. The fleet (bolts, drones and the Eon Laser alike) opens fire as soon as it is on screen, while it is still drifting in. The weak spot appears once it has settled.
-- Your ship fires automatically and always turns to aim at the asteroid. Tapping empty space fires an extra volley the way the ship fires (every barrel for Twin and Triple Shot). The Eon Laser is held instead: while you hold, the beam runs extra thick and adds 5 extra volleys of damage a second; let go and the beam pauses for 0.2 seconds before its idle beam resumes. The Eon Laser sound is the "Plasma Hum" (placeholder, to be reworked): a low, warm energy-blade hum. The passive beam plays it quiet and muffled; holding plays it full, with a pitch rise as it charges and a downward glide on release. The hum only plays while a beam is actually firing: it is silent between asteroids, during the pause after letting go, and whenever no asteroid is in range. Dragging steers the ship. Neither is ever required.
+- Your ship fires automatically and always turns to aim at the asteroid. Tapping empty space fires an extra volley the way the ship fires (every barrel for Twin and Triple Shot). The Eon Laser is held instead: while you hold, the beam runs extra thick and adds 5 extra volleys of damage a second; let go and the beam pauses for 0.2 seconds before its idle beam resumes. The Eon Laser sound is the "Plasma Hum" (placeholder, to be reworked): a low, warm energy-blade hum. The passive beam plays it quiet and muffled; holding plays it full, with a pitch rise as it charges and a downward glide on release. It is one continuous sound: holding glides it up to full intensity and letting go glides it back down, without restarting. The hum only plays while a beam is actually firing: it is silent between asteroids, during the pause after letting go, and whenever no asteroid is in range. Dragging steers the ship. Neither is ever required.
 - Screen reader players get a hidden "Fire an extra shot" button instead of tapping the scene.
 - Shot colours say who fired: the ship's bolts are always orange (tapped ones a little longer and thicker), drones' bolts always blue, the Eon Laser always gold. Damage numbers: ship yellow-orange, drones white, and any weak-spot hit light red and a size bigger. A weak-spot hit never changes a shot's colour; it also shows a lock ring and plays a higher ping.
 - Each broken asteroid pays credits.
@@ -254,7 +254,7 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 
 - Every button, number and screen works with VoiceOver and TalkBack.
 - Spoken updates are short and spaced out so the screen reader isn't flooded.
-- Each asteroid type has its own break sound; haptics on big hits and boss kills.
+- Asteroids break with a real explosion: a crack, a deep boom, a rumble with a reverb tail of about 1.5 seconds (2 for giants) and debris raining down, plus each type's own flavour; haptics on big hits and boss kills.
 - Colony life is carried by sound too: chatter, footsteps, cantina music, docking ships.
 - A "What's happening" feed narrates the colony ("Grenn is watering the greenhouse. A trader just docked."). New lines are read aloud only if the player turns that on.
 - Visitor prompts are normal dialogs with the resident's name, their message and clear buttons.
