@@ -1,0 +1,255 @@
+// Developer panel (prototype only): everything needed to try any part of the game quickly.
+// Opened from Settings. Remove before store release.
+import { DRONE_SKINS, MAX_WEAPON_TIER, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName } from './balance';
+import { fmt, say } from './format';
+import type { Game } from './game';
+import { normalizeSave } from './game';
+import type { Renderer } from './render';
+
+export interface DevDeps {
+  game: Game;
+  renderer: Renderer;
+  save: () => void;
+  applyAway: (seconds: number) => void;
+  speak: (text: string) => void;
+  toast: (text: string) => void;
+  log: (what: string, data?: Record<string, unknown>) => void;
+  logStatus: () => string;
+  flushLog: () => void;
+  speed: { get: () => number; set: (n: number) => void };
+  overlay: { get: () => boolean; set: (on: boolean) => void };
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { cls?: string } = {}, ...kids: (Node | string)[]) {
+  const e = document.createElement(tag);
+  const { cls, ...rest } = props;
+  if (cls) e.className = cls;
+  Object.assign(e, rest);
+  for (const k of kids) e.append(k);
+  return e;
+}
+
+let uid = 0;
+
+export function initDevPanel(d: DevDeps) {
+  const dlg = document.getElementById('dev') as HTMLDialogElement;
+  const body = dlg.querySelector('.sheet-body') as HTMLElement;
+  const g = () => d.game;
+
+  const done = (what: string, msg: string, data?: Record<string, unknown>) => {
+    d.log('dev', { what, ...data });
+    d.save();
+    d.speak(msg);
+    d.toast(msg);
+    render();
+  };
+
+  const section = (title: string, ...kids: Node[]) => el('section', { cls: 'dev-sec' }, el('h3', {}, title), ...kids);
+  const row = (...kids: Node[]) => el('div', { cls: 'dev-row' }, ...kids);
+  const btn = (label: string, on: () => void, cls = 'mini') => {
+    const b = el('button', { type: 'button', cls }, label);
+    b.onclick = on;
+    return b;
+  };
+  const num = (label: string, value: number, set: (n: number) => void, min = 0) => {
+    const id = `dev-${uid++}`;
+    const input = el('input', { type: 'number', id, value: String(value), min: String(min), inputMode: 'decimal' });
+    const go = btn('Set', () => {
+      const n = Number(input.value);
+      if (!Number.isFinite(n) || n < min) {
+        d.speak(`Enter a number of ${min} or more.`);
+        return;
+      }
+      set(n);
+    });
+    return el('div', { cls: 'dev-field' }, el('label', { htmlFor: id }, label), input, go);
+  };
+  const toggle = (label: string, get: () => boolean, set: (on: boolean) => void) => {
+    const input = el('input', { type: 'checkbox', checked: get() });
+    input.onchange = () => {
+      set(input.checked);
+      d.log('dev', { what: label, on: input.checked });
+      d.speak(`${label} ${input.checked ? 'on' : 'off'}.`);
+    };
+    return el('label', { cls: 'switch' }, input, label);
+  };
+
+  let armed = false;
+
+  function render() {
+    const s = g().s;
+    body.replaceChildren();
+    body.append(el('p', { cls: 'hint' }, 'Just for testing. Every change here is marked in the play log so it never counts as real progress.'));
+
+    // live readout
+    body.append(section('Right now',
+      el('p', { cls: 'dev-stats' },
+        `Sector ${s.sector} (best ${s.bestSector}), asteroid ${s.kills} of 10. Damage ${fmt(g().dps())}/s, income ${fmt(g().incomePerSecond())}/s. `
+        + `Credits ${fmt(s.credits)}, Eon Crystals ${fmt(s.crystals)}. Drones ${s.drones}. Speed x${d.speed.get()}.`),
+      row(toggle('Stats overlay on screen', d.overlay.get, d.overlay.set)),
+    ));
+
+    // money
+    body.append(section('Money',
+      num('Credits', Math.floor(s.credits), (n) => { s.credits = n; done('set-credits', `Credits set to ${fmt(n)}.`, { n }); }),
+      num('Eon Crystals', s.crystals, (n) => { s.crystals = Math.floor(n); done('set-crystals', `Eon Crystals set to ${fmt(n)}.`, { n }); }),
+      row(
+        btn('+1K', () => { g().addCredits(1e3); done('credits', 'Added 1 thousand credits.'); }),
+        btn('+1M', () => { g().addCredits(1e6); done('credits', 'Added 1 million credits.'); }),
+        btn('+1B', () => { g().addCredits(1e9); done('credits', 'Added 1 billion credits.'); }),
+        btn('Credits x10', () => { s.credits *= 10; done('credits', 'Credits times 10.'); }),
+      ),
+      row(
+        btn('+1 hour of income', () => { const n = g().incomePerSecond() * 3600; g().addCredits(n); done('credits', `Added ${say(n)} credits.`); }),
+        btn('+100 crystals', () => { s.crystals += 100; done('crystals', 'Added 100 Eon Crystals.'); }),
+        btn('+1,000 crystals', () => { s.crystals += 1000; done('crystals', 'Added 1,000 Eon Crystals.'); }),
+      ),
+    ));
+
+    // progress
+    body.append(section('Progress',
+      num('Sector', s.sector, (n) => { s.sector = Math.max(1, Math.floor(n)); s.bestSector = Math.max(s.bestSector, s.sector); s.kills = 0; g().spawnNow(false); done('sector', `Jumped to sector ${s.sector}.`); }, 1),
+      row(
+        btn('Next sector', () => { s.sector++; s.bestSector = Math.max(s.bestSector, s.sector); s.kills = 0; g().spawnNow(false); done('sector', `Sector ${s.sector}.`); }),
+        btn('+10 sectors', () => { s.sector += 10; s.bestSector = Math.max(s.bestSector, s.sector); s.kills = 0; g().spawnNow(false); done('sector', `Sector ${s.sector}.`); }),
+        btn('Back 1 sector', () => { s.sector = Math.max(1, s.sector - 1); s.kills = 0; g().spawnNow(false); done('sector', `Sector ${s.sector}.`); }),
+      ),
+      ...UPGRADES.map((u) => num(`${u.name} level`, s.levels[u.id], (n) => { s.levels[u.id] = Math.floor(n); done('level', `${u.name} set to level ${Math.floor(n)}.`, { id: u.id, n }); })),
+      row(btn('All upgrades +10', () => { for (const u of UPGRADES) s.levels[u.id] += 10; done('levels', 'All upgrades up 10 levels.'); })),
+    ));
+
+    // asteroids
+    body.append(section('Asteroids',
+      row(...TIERS.map((t, i) => btn(`Spawn ${t.name}`, () => { g().dev.nextTier = i; g().spawnNow(false); done('spawn', `${t.name} asteroid spawned.`, { tier: i }); }))),
+      row(
+        btn('Spawn giant now', () => { g().spawnNow(true); done('giant', 'Giant asteroid spawned.'); }),
+        btn('Break this asteroid', () => { g().breakNow(); done('break', 'Asteroid broken.'); }),
+      ),
+      row(
+        toggle('Asteroids never break', () => g().dev.invincible, (on) => (g().dev.invincible = on)),
+        toggle('Freeze giant timer', () => g().dev.freezeGiant, (on) => (g().dev.freezeGiant = on)),
+      ),
+    ));
+
+    // weak spot
+    body.append(section('Weak spot',
+      row(
+        toggle('Every hit counts as a weak-spot hit', () => g().dev.alwaysWeak, (on) => (g().dev.alwaysWeak = on)),
+        toggle('Show the hit area', () => d.renderer.debug.hitArea, (on) => (d.renderer.debug.hitArea = on)),
+      ),
+    ));
+
+    // weapons and drones
+    const pickId = `dev-${uid++}`;
+    const pick = el('select', { id: pickId });
+    for (let t = 0; t <= MAX_WEAPON_TIER; t++) pick.append(el('option', { value: String(t) }, `${t + 1}. ${weaponName(t)}`));
+    body.append(section('Weapons and drones',
+      el('div', { cls: 'dev-field' }, el('label', { htmlFor: pickId }, 'Weapon'), pick,
+        btn('Give 1', () => { g().addWeapon(Number(pick.value), 'crate'); done('weapon', `Gave ${weaponName(Number(pick.value))}.`); }),
+        btn('Give 2', () => { const t = Number(pick.value); g().s.weapons[t] = (g().s.weapons[t] ?? 0) + 2; g().tidy(); done('weapon', `Gave two ${weaponName(t)}.`); })),
+      row(
+        btn('10 free crates', () => { const c = s.credits; for (let i = 0; i < 10; i++) { s.credits = Infinity; g().buyCrate(); } s.credits = c; done('crates', 'Opened 10 free crates.'); }),
+        btn('Empty storage', () => { s.weapons = {}; done('storage', 'Storage emptied.'); }),
+      ),
+      row(
+        ...[0, 1, 2].map((n) => btn(`${n} drone${n === 1 ? '' : 's'}`, () => {
+          s.drones = n;
+          for (let i = 1; i <= 2; i++) if (i > n) s.slots[i] = null; else if (s.slots[i] === null) s.slots[i] = 0;
+          g().tidy();
+          done('drones', `${n} drone${n === 1 ? '' : 's'}.`);
+        })),
+      ),
+    ));
+
+    // skins
+    body.append(section('Skins and pilots',
+      row(
+        btn('Unlock everything', () => {
+          s.owned.ship = SHIP_SKINS.map((k) => k.id);
+          s.owned.drone = DRONE_SKINS.map((k) => k.id);
+          s.owned.pilot = PILOTS.map((p) => p.id);
+          done('skins', 'Every skin and pilot unlocked.');
+        }),
+        btn('Lock everything again', () => {
+          s.owned = { ship: ['rustbucket'], drone: ['scrap'], pilot: ['zib'] };
+          s.shipSkin = 'rustbucket';
+          s.droneSkins = ['scrap', 'scrap'];
+          s.pilot = 'zib';
+          g().tidy();
+          done('skins', 'Skins and pilots back to the free ones.');
+        }),
+      ),
+    ));
+
+    // time
+    const speeds = [0.5, 1, 2, 4, 10];
+    body.append(section('Time',
+      el('div', { cls: 'tabs small', role: 'radiogroup', ariaLabel: 'Game speed' },
+        ...speeds.map((n) => {
+          const b = el('button', { type: 'button', cls: 'tab', role: 'radio' }, `x${n}`);
+          b.setAttribute('aria-checked', String(d.speed.get() === n));
+          b.onclick = () => { d.speed.set(n); done('speed', `Game speed times ${n}.`, { n }); };
+          return b;
+        })),
+      row(
+        btn('Pretend I was away 1 hour', () => { dlg.close(); d.log('dev', { what: 'away', h: 1 }); d.applyAway(3600); }),
+        btn('Away 8 hours', () => { dlg.close(); d.log('dev', { what: 'away', h: 8 }); d.applyAway(8 * 3600); }),
+        btn('Away 12 hours', () => { dlg.close(); d.log('dev', { what: 'away', h: 12 }); d.applyAway(12 * 3600); }),
+      ),
+    ));
+
+    // play log
+    body.append(section('Play log',
+      el('p', { cls: 'dev-stats' }, d.logStatus()),
+      row(btn('Send the log now', () => { d.flushLog(); d.speak('Log sent.'); render(); })),
+    ));
+
+    // save
+    const boxId = `dev-${uid++}`;
+    const box = el('textarea', { id: boxId, rows: 4, spellcheck: false });
+    const wipe = btn(armed ? 'Tap again to wipe everything' : 'Start over', () => {
+      if (!armed) {
+        armed = true;
+        d.speak('Tap Start over again to wipe this game.');
+        render();
+        return;
+      }
+      armed = false;
+      g().resetAll();
+      d.log('dev', { what: 'wipe' });
+      d.save();
+      dlg.close();
+      d.speak('New game started.');
+      d.toast('New game started!');
+    }, 'mini danger');
+    body.append(section('Save',
+      el('label', { htmlFor: boxId }, 'Save data (copy it out, or paste one in and load it)'),
+      box,
+      row(
+        btn('Show my save', () => { box.value = JSON.stringify(g().s); box.select(); d.speak('Save shown in the box.'); }),
+        btn('Copy my save', () => {
+          box.value = JSON.stringify(g().s);
+          navigator.clipboard?.writeText(box.value).then(() => d.speak('Save copied.'), () => { box.select(); d.speak('Copying is blocked here. The save is selected in the box instead.'); });
+        }),
+        btn('Load from box', () => {
+          try {
+            g().s = normalizeSave(JSON.parse(box.value));
+            g().spawnNow(false);
+            done('load', 'Save loaded.');
+          } catch {
+            d.speak('That text is not a save.');
+          }
+        }),
+      ),
+      row(wipe),
+    ));
+  }
+
+  return {
+    open() {
+      armed = false;
+      render();
+      dlg.showModal();
+    },
+  };
+}

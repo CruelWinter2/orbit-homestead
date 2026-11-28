@@ -11,7 +11,7 @@ type Db = {
 interface LogEvent { t: number; k: string; [key: string]: unknown }
 
 // Bumped with each published change so log entries can be matched to the rules they ran under.
-const BUILD = '2026-11-28.14';
+const BUILD = '2026-11-28.15';
 const FLUSH_SECONDS = 60;
 const MAX_EVENTS = 150;
 
@@ -47,6 +47,11 @@ export class PlayLog {
   count(name: string, n = 1) {
     this.counts[name] = (this.counts[name] ?? 0) + n;
     this.dirty = true;
+  }
+
+  status(): string {
+    if (!this.db) return 'Not recording here. The log only records on the published game page.';
+    return `Recording. Session ${this.session}, ${this.seq} part${this.seq === 1 ? '' : 's'} sent, ${this.events.length} events waiting.`;
   }
 
   private snapshot() {

@@ -125,6 +125,8 @@ export class Game {
   bossLeft = 0;
   // Set by the renderer each frame: whether the fleet is lined up on the weak spot.
   weakAligned = false;
+  // Developer panel switches (prototype only, never saved).
+  dev = { invincible: false, freezeGiant: false, alwaysWeak: false, nextTier: null as number | null };
   private weakMoveIn = 0;
   private fireIn = [0, 0, 0];
   private beamIn = [0, 0, 0];
@@ -242,7 +244,7 @@ export class Game {
   // ---- simulation
   update(dt: number) {
     if (this.inBoss() && this.arriveLeft <= 0) {
-      this.bossLeft -= dt;
+      if (!this.dev.freezeGiant) this.bossLeft -= dt;
       if (!this.bossWarned && this.bossLeft <= 10) {
         this.bossWarned = true;
         this.emit({ kind: 'bossWarn', seconds: 10 });
@@ -273,7 +275,7 @@ export class Game {
       this.asteroid.weakAngle = randomWeakAngle(this.asteroid.weakAngle);
       this.weakMoveIn = WEAK_SPOT.moveSeconds;
     }
-    const weak = this.weakAligned;
+    const weak = this.weakAligned || this.dev.alwaysWeak;
     const mult = weak ? WEAK_SPOT.damageMult : 1;
 
     for (const sh of this.shooters()) {
@@ -309,7 +311,7 @@ export class Game {
     this.tapTimes.push(now);
     // A tap fires one extra volley the way the ship's skin fires: every barrel, or a laser burst.
     const ship = this.shooters().find((x) => x.index === 0);
-    const weak = this.weakAligned && this.arriveLeft <= 0;
+    const weak = (this.weakAligned || this.dev.alwaysWeak) && this.arriveLeft <= 0;
     const mult = weak ? WEAK_SPOT.damageMult : 1;
     if (!ship) {
       const dmg = BALANCE.shipBaseDamage * mult;
@@ -344,7 +346,11 @@ export class Game {
   }
 
   private spawn(boss: boolean) {
-    const tier = boss ? 0 : rollTier();
+    let tier = boss ? 0 : rollTier();
+    if (!boss && this.dev.nextTier !== null) {
+      tier = this.dev.nextTier;
+      this.dev.nextTier = null;
+    }
     const maxHp = Math.ceil(asteroidHp(this.s.sector, boss) * TIERS[tier].hpMult);
     this.asteroid = {
       hp: maxHp,
@@ -371,6 +377,7 @@ export class Game {
     const a = this.asteroid;
     if (!a) return;
     a.hp -= damage;
+    if (this.dev.invincible && a.hp < a.maxHp * 0.05) a.hp = a.maxHp;
     if (a.hp > 0) return;
 
     const t = TIERS[a.tier];
@@ -584,6 +591,34 @@ export class Game {
     const capped = Math.min(seconds, BALANCE.offlineMaxHours * 3600);
     if (capped < BALANCE.offlineMinSeconds) return { credits: 0, seconds: 0 };
     return { credits: this.incomePerSecond() * capped, seconds: capped };
+  }
+
+  // ---- developer helpers
+  // Starts a brand-new game in place (the page keeps running, so nothing can save the old one back).
+  resetAll() {
+    this.s = freshSave();
+    this.asteroid = null;
+    this.respawnIn = 0;
+    this.bossLeft = 0;
+    this.fireIn = [0, 0, 0];
+    this.beamIn = [0, 0, 0];
+    this.emit({ kind: 'loadout' });
+  }
+
+  breakNow() {
+    if (this.asteroid) {
+      const keep = this.dev.invincible;
+      this.dev.invincible = false;
+      this.damageAsteroid(this.asteroid.hp + 1);
+      this.dev.invincible = keep;
+    }
+  }
+
+  spawnNow(boss: boolean) {
+    if (boss) this.s.kills = BALANCE.asteroidsPerSector;
+    this.asteroid = null;
+    this.respawnIn = 0;
+    this.spawn(boss);
   }
 
   addCredits(n: number) {

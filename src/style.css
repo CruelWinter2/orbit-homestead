@@ -360,3 +360,17 @@ dialog.sheet[open] { display: flex; }
 .pill.gain { animation: pill-gain 0.3s ease-out; }
 @keyframes pill-gain { 40% { transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .pill.gain { animation: none; } }
+
+/* ---------- developer panel */
+.dev-sec { display: grid; gap: 8px; padding: 10px 12px; background: #fff; border: 3px solid var(--ink); border-radius: 14px; }
+.dev-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.dev-field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dev-field label { font-weight: 700; min-width: 110px; }
+.dev-field input, .dev-field select { font: inherit; padding: 6px 8px; border: 2px solid var(--ink); border-radius: 10px; min-width: 0; width: 130px; background: #fff; color: var(--ink); }
+.dev-sec textarea { font: 0.8rem ui-monospace, monospace; width: 100%; border: 2px solid var(--ink); border-radius: 10px; padding: 6px; color: var(--ink); background: #fff; }
+.dev-stats { margin: 0; font-size: 0.9rem; color: #3b3160; text-align: left; }
+.dev-overlay {
+  position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 128px); transform: translateX(-50%);
+  margin: 0; padding: 3px 10px; border-radius: 8px; background: rgba(10,8,30,0.75); color: #9ff0ff;
+  font: 0.72rem ui-monospace, monospace; text-align: center; width: max-content; max-width: calc(100% - 32px); pointer-events: none;
+}

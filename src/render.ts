@@ -73,6 +73,8 @@ export class Renderer {
   private wings: Wing[] = [{ x: -1, y: -1, aim: 0, recoil: 0 }, { x: -1, y: -1, aim: 0, recoil: 0 }];
   private beams: Beam[] = [0, 1, 2].map(() => ({ until: 0, acc: 0, accT: 0, weak: false, burstUntil: 0 }));
   private weakPulse = 0;
+  // Developer panel switch: draws the weak spot's hit area and where the ship's shots land.
+  debug = { hitArea: false };
   private crystals: FlyingCrystal[] = [];
   // Where dropped Eon Crystals fly to (the crystal counter), and what happens when one lands.
   crystalTarget: () => { x: number; y: number } = () => ({ x: this.w - 40, y: 60 });
@@ -650,6 +652,22 @@ export class Renderer {
       c.moveTo(x + Math.cos(a2) * r * 0.5, y + Math.sin(a2) * r * 0.5);
       c.lineTo(x + Math.cos(a2) * r * 1.6, y + Math.sin(a2) * r * 1.6);
       c.stroke();
+    }
+    if (this.debug.hitArea) {
+      c.save();
+      c.setLineDash([4, 4]);
+      c.strokeStyle = '#ff5ad6';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(x, y, R * WEAK_SPOT.hitRadius, 0, Math.PI * 2);
+      c.stroke();
+      const hit = this.shipImpact();
+      c.setLineDash([]);
+      c.fillStyle = on ? '#8dff8a' : '#ff5ad6';
+      c.beginPath();
+      c.arc(this.ax + hit.x, this.ay + hit.y, 4, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
     }
     if (on) {
       c.save();

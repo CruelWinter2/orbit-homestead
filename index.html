@@ -105,6 +105,7 @@
     </header>
 
     <p id="boss-timer" class="boss-pill" hidden></p>
+    <p id="dev-overlay" class="dev-overlay" aria-hidden="true" hidden></p>
 
     <nav class="side" aria-label="Menus">
       <button type="button" class="side-btn" id="open-hangar"><svg aria-hidden="true"><use href="#i-hangar"/></svg><span>Hangar</span></button>
@@ -154,13 +155,13 @@
       <label><input type="radio" name="speech" value="key"> Key moments</label>
       <label><input type="radio" name="speech" value="all"> Everything, including each asteroid</label>
     </fieldset>
-    <fieldset class="proto">
-      <legend>Prototype testing</legend>
-      <button id="proto-crystals" type="button" class="mini">Add 1,000 Eon Crystals</button>
-      <button id="proto-credits" type="button" class="mini">Add 1 hour of credits</button>
-      <button id="proto-reset" type="button" class="mini danger">Start over</button>
-    </fieldset>
+    <button id="open-dev" type="button" class="mini proto">Developer panel</button>
     <button id="settings-close" type="button" class="primary">Done</button>
+  </dialog>
+
+  <dialog id="dev" class="sheet" aria-labelledby="dev-title">
+    <div class="sheet-head"><h2 id="dev-title">Developer</h2><button type="button" class="sheet-close">Close</button></div>
+    <div class="sheet-body"></div>
   </dialog>
 
   <dialog id="hangar" class="sheet" aria-labelledby="hangar-title">

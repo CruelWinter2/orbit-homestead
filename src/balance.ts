@@ -119,10 +119,10 @@ export interface TierDef {
 }
 
 export const TIERS: TierDef[] = [
-  { id: 'common', name: 'Common', chance: 89, hpMult: 1, rewardMult: 1, crystals: 0 },
+  { id: 'common', name: 'Common', chance: 88.5, hpMult: 1, rewardMult: 1, crystals: 0 },
   { id: 'rare', name: 'Rare', chance: 8, hpMult: 1.5, rewardMult: 3, crystals: 0 },
   { id: 'epic', name: 'Epic', chance: 2.5, hpMult: 2, rewardMult: 10, crystals: 0 },
-  { id: 'legendary', name: 'Legendary', chance: 0.5, hpMult: 3, rewardMult: 50, crystals: 5 },
+  { id: 'legendary', name: 'Legendary', chance: 1, hpMult: 3, rewardMult: 50, crystals: 5 },
 ];
 
 export function rollTier(roll = Math.random() * 100): number {

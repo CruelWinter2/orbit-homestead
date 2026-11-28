@@ -3,6 +3,7 @@ import { fmt, say, sayDuration } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
 import { PlayLog } from './playlog';
+import { initDevPanel } from './devpanel';
 import { Renderer } from './render';
 import * as sfx from './audio';
 
@@ -451,30 +452,33 @@ setAuto.addEventListener('change', () => (game.s.settings.autoBoss = setAuto.che
 settingsDlg.querySelectorAll<HTMLInputElement>('input[name="speech"]').forEach((r) =>
   r.addEventListener('change', () => (game.s.settings.speech = r.value as Settings['speech'])),
 );
-// Prototype-only helpers so every feature can be tried without hours of play.
-$('proto-crystals').addEventListener('click', () => {
-  game.s.crystals += 1000;
-  log.event('test-tool', { what: 'crystals' });
-  announcer.say('Added 1,000 Eon Crystals.');
-  save();
+// Developer panel (prototype only).
+let speed = 1;
+let overlayOn = false;
+const dev = initDevPanel({
+  game,
+  renderer,
+  save,
+  applyAway: (secs) => applyAway(secs),
+  speak: (t) => announcer.say(t),
+  toast,
+  log: (k, data) => log.event(k, data),
+  logStatus: () => log.status(),
+  flushLog: () => log.flush(),
+  speed: { get: () => speed, set: (n) => (speed = n) },
+  overlay: {
+    get: () => overlayOn,
+    set: (on) => {
+      overlayOn = on;
+      $('dev-overlay').hidden = !on;
+    },
+  },
 });
-$('proto-credits').addEventListener('click', () => {
-  const n = Math.max(1000, game.incomePerSecond() * 3600);
-  game.addCredits(n);
-  log.event('test-tool', { what: 'credits', n: Math.round(n) });
-  announcer.say(`Added ${say(n)} credits.`);
-  save();
+$('open-dev').addEventListener('click', () => {
+  settingsDlg.close();
+  dev.open();
 });
-$('proto-reset').addEventListener('click', () => {
-  if ($('proto-reset').dataset.armed !== '1') {
-    $('proto-reset').dataset.armed = '1';
-    $('proto-reset').textContent = 'Tap again to wipe this game';
-    announcer.say('Tap Start over again to wipe this game.');
-    return;
-  }
-  try { localStorage.removeItem(SAVE_KEY); } catch { /* nothing saved */ }
-  location.reload();
-});
+$('dev').querySelector('.sheet-close')!.addEventListener('click', () => ($('dev') as HTMLDialogElement).close());
 
 $('settings-close').addEventListener('click', () => {
   settingsDlg.close();
@@ -514,12 +518,16 @@ let last = performance.now();
 let hudTimer = 0;
 let saveTimer = 0;
 let running = true;
+let frames = 0;
+let fpsFrom = performance.now();
+let fpsCount = 0;
 
 function frame(now: number) {
   if (!running) return;
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  game.update(dt);
+  // Developer speed-up runs the game in small steps so nothing is skipped.
+  for (let left = dt * speed; left > 0; left -= 0.05) game.update(Math.min(0.05, left));
   renderer.draw(dt);
   if (game.asteroid && game.arriveLeft <= 0) {
     log.count('miningSec', dt);
@@ -532,7 +540,16 @@ function frame(now: number) {
     hudTimer = 0;
     refreshHud();
     refreshUpgrades();
+    if (overlayOn) {
+      fpsCount = Math.round(frames / Math.max(0.001, (now - fpsFrom) / 1000));
+      frames = 0;
+      fpsFrom = now;
+      const a = game.asteroid;
+      $('dev-overlay').textContent = `${fpsCount} fps · x${speed} · dmg ${fmt(game.dps())}/s · ${fmt(game.incomePerSecond())}/s · `
+        + `${a ? `${TIERS[a.tier].name} ${fmt(Math.max(0, a.hp))}/${fmt(a.maxHp)}` : 'next asteroid'} · weak ${game.weakAligned ? 'ON' : 'off'}`;
+    }
   }
+  frames++;
   if (saveTimer > 5) {
     saveTimer = 0;
     save();
