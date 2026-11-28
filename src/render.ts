@@ -1,11 +1,16 @@
+import { BALANCE } from './balance';
 import { fmt } from './format';
 import type { Game } from './game';
 import {
-  ASTEROID_PALETTES, AsteroidSprite, INK, RUSTBUCKET, ShipSprite, blob, makeAsteroid, makeBackdrop, makeShip, sparkle,
+  ASTEROID_PALETTES, AsteroidSprite, INK, RUSTBUCKET, ShipSprite, blob, makeAsteroid, makeCloud, makePlanet, makeShip, makeSky, sparkle,
 } from './sprites';
 
 interface Twinkle { x: number; y: number; s: number; p: number }
-interface Bolt { x: number; y: number; tx: number; ty: number; t: number; dur: number; tap: boolean; damage: number }
+interface Bolt { x: number; y: number; ox: number; oy: number; tx: number; ty: number; t: number; dur: number; tap: boolean; damage: number }
+interface Star { x: number; y: number; size: number; speed: number; alpha: number }
+interface Cloud { img: HTMLCanvasElement; x: number; y: number; size: number; speed: number }
+interface Planet { img: HTMLCanvasElement; x: number; y: number; size: number; speed: number; spin: number }
+interface Streak { x: number; y: number; len: number; speed: number; life: number }
 interface Chip { x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number; max: number; color: string; size: number }
 interface Puff { x: number; y: number; r: number; vr: number; life: number; max: number; color: string }
 interface Burst { x: number; y: number; life: number; size: number; color: string }
@@ -22,7 +27,24 @@ export class Renderer {
   private w = 0;
   private h = 0;
   private dpr = 1;
-  private backdrop: HTMLCanvasElement | null = null;
+  private sky: HTMLCanvasElement | null = null;
+  private stars: Star[] = [];
+  private clouds: Cloud[] = [];
+  private planets: Planet[] = [];
+  private streaks: Streak[] = [];
+  private planetIn = 20;
+  private planetStyle = 0;
+  // Where the current asteroid is drawn this frame.
+  private ax = 0;
+  private ay = 0;
+  private ar = 0;
+  private swayPhase = Math.random() * 10;
+  private shipX = -1;
+  private shipY = -1;
+  private aimX = -1;
+  private aimY = -1;
+  private aim = 0;
+  private dragFrom: { x: number; y: number; sx: number; sy: number } | null = null;
   private twinkles: Twinkle[] = [];
   private bolts: Bolt[] = [];
   private chips: Chip[] = [];
@@ -39,7 +61,6 @@ export class Renderer {
   private hitFlash = 0;
   private wobble = 0;
   private recoil = 0;
-  private spawnT = 1;
   private time = 0;
   private reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -57,7 +78,26 @@ export class Renderer {
     this.canvas.width = Math.round(r.width * this.dpr);
     this.canvas.height = Math.round(r.height * this.dpr);
     this.c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.backdrop = makeBackdrop(this.w, this.h, this.dpr);
+    this.sky = makeSky(this.w, this.h, this.dpr);
+    this.stars = [];
+    const layers: [number, number, number, number][] = [[70, 14, 0.8, 0.35], [45, 38, 1.4, 0.6], [18, 90, 2.1, 0.9]];
+    for (const [n, speed, size, alpha] of layers) {
+      for (let i = 0; i < n; i++) this.stars.push({ x: Math.random() * this.w, y: Math.random() * this.h, size: size * (0.7 + Math.random() * 0.6), speed: speed * (0.8 + Math.random() * 0.4), alpha });
+    }
+    const cloudColors = ['rgba(255,120,200,0.2)', 'rgba(120,220,255,0.18)', 'rgba(160,120,255,0.2)', 'rgba(255,190,120,0.15)'];
+    this.clouds = cloudColors.map((col, i) => {
+      const size = this.w * (0.9 + Math.random() * 0.5);
+      return { img: makeCloud(size, col, this.dpr), x: Math.random() * this.w - size / 2, y: (i / cloudColors.length) * (this.h + size) - size, size, speed: 6 + Math.random() * 6 };
+    });
+    this.planets = [];
+    this.addPlanet(this.h * 0.45);
+    if (this.shipX < 0) {
+      this.shipX = this.w / 2;
+      this.shipY = this.homeY();
+    }
+    this.aimX = this.shipX;
+    this.aimY = this.shipY;
+    this.clampShip();
     this.ship = makeShip(RUSTBUCKET, this.shipScale(), this.dpr);
     this.sprite = null;
     this.spriteKey = '';
@@ -70,6 +110,51 @@ export class Renderer {
     return Math.max(0.55, Math.min(0.85, this.w / 520));
   }
 
+  private homeY() {
+    return this.area().bottom - 70 * this.shipScale();
+  }
+
+  private clampShip() {
+    const s = this.shipScale();
+    const a = this.area();
+    // Keep clear of the menu buttons on the left.
+    this.aimX = Math.max(90 + 40 * s, Math.min(this.w - 40 * s, this.aimX));
+    this.aimY = Math.max(a.top + (a.bottom - a.top) * 0.6, Math.min(this.homeY() + 10, this.aimY));
+  }
+
+  // ---- player steering (optional; the fleet aims on its own)
+  dragStart(x: number, y: number) {
+    this.dragFrom = { x, y, sx: this.aimX, sy: this.aimY };
+  }
+
+  dragMove(x: number, y: number) {
+    if (!this.dragFrom) return;
+    this.aimX = this.dragFrom.sx + (x - this.dragFrom.x);
+    this.aimY = this.dragFrom.sy + (y - this.dragFrom.y);
+    this.clampShip();
+  }
+
+  dragEnd() {
+    this.dragFrom = null;
+  }
+
+  nudge(dx: number, dy: number) {
+    this.aimX += dx;
+    this.aimY += dy;
+    this.clampShip();
+  }
+
+  private addPlanet(y?: number) {
+    const R = Math.min(this.w, this.h) * (0.08 + Math.random() * 0.14);
+    const p = makePlanet(R, this.planetStyle++, this.dpr);
+    const left = Math.random() < 0.5;
+    this.planets.push({
+      img: p.canvas, size: p.size, speed: 8 + R * 0.06,
+      x: left ? this.w * (0.02 + Math.random() * 0.15) : this.w * (0.83 + Math.random() * 0.15),
+      y: y ?? -p.size / 2, spin: (Math.random() - 0.5) * 0.3,
+    });
+  }
+
   private target() {
     const a = this.area();
     const span = a.bottom - a.top;
@@ -78,8 +163,27 @@ export class Renderer {
   }
 
   private shipPos() {
-    const a = this.area();
-    return { x: this.w / 2, y: a.bottom - 70 * this.shipScale() };
+    return { x: this.shipX, y: this.shipY };
+  }
+
+  // Asteroids drift in from above, settle where they used to sit, then sway with the fleet.
+  private placeAsteroid() {
+    const a = this.game.asteroid;
+    const t = this.target();
+    if (!a) return;
+    const R = t.r * (a.boss ? BOSS_SCALE : 1);
+    const k = 1 - Math.max(0, this.game.arriveLeft) / BALANCE.arriveSeconds;
+    const e = 1 - (1 - k) * (1 - k);
+    const minX = 90 + R;
+    const maxX = this.w - 12 - R;
+    const home = Math.max(minX, Math.min(maxX, t.x));
+    const range = Math.max(0, Math.min(home - minX, maxX - home, this.w * 0.2));
+    const sway = this.reduceMotion ? 0 : (Math.sin(this.time * 0.45 + this.swayPhase) + 0.4 * Math.sin(this.time * 0.21 + this.swayPhase * 2)) / 1.4;
+    const bob = this.reduceMotion ? 0 : Math.sin(this.time * 0.9 + this.swayPhase) * 8;
+    const startY = -R * 1.6;
+    this.ax = home + sway * range * e;
+    this.ay = startY + (t.y + bob - startY) * e;
+    this.ar = R;
   }
 
   private addDrifter(anywhere: boolean) {
@@ -87,10 +191,10 @@ export class Renderer {
     const R = 10 + Math.random() * 14;
     this.drifters.push({
       sprite: makeAsteroid(type, Math.floor(Math.random() * 1e9), R, false, this.dpr),
-      x: anywhere ? Math.random() * this.w : -40,
-      y: Math.random() * this.h * 0.7,
-      vx: 6 + Math.random() * 10,
-      vy: (Math.random() - 0.5) * 4,
+      x: Math.random() * this.w,
+      y: anywhere ? Math.random() * this.h : -40,
+      vx: (Math.random() - 0.5) * 10,
+      vy: 45 + Math.random() * 40,
       rot: Math.random() * 6,
       vr: (Math.random() - 0.5) * 0.4,
       scale: 1,
@@ -104,12 +208,15 @@ export class Renderer {
     const noseY = s.y + (this.ship?.noseY ?? -40);
     const ang = Math.random() * Math.PI * 2;
     const d = Math.random() * t.r * 0.45;
-    this.bolts.push({ x: s.x, y: noseY, tx: t.x + Math.cos(ang) * d, ty: t.y + Math.sin(ang) * d, t: 0, dur: 0.14, tap, damage });
+    const reach = noseY - s.y;
+    const nx = s.x - Math.sin(this.aim) * reach;
+    const ny = s.y + Math.cos(this.aim) * reach;
+    this.bolts.push({ x: nx, y: ny, ox: Math.cos(ang) * d, oy: Math.sin(ang) * d, tx: 0, ty: 0, t: 0, dur: 0.16, tap, damage });
     this.recoil = 1;
   }
 
   broke(reward: number, boss: boolean, type: number) {
-    const t = this.target();
+    const t = { x: this.ax, y: this.ay, r: this.ar / (boss ? BOSS_SCALE : 1) };
     const pal = ASTEROID_PALETTES[type % ASTEROID_PALETTES.length];
     if (this.sprite) {
       this.shardSprite = this.sprite;
@@ -129,7 +236,7 @@ export class Renderer {
       const d = Math.random() * t.r * 0.6;
       this.puffs.push({ x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d, r: t.r * 0.2, vr: t.r * (0.6 + Math.random()), life: 0.7, max: 0.7, color: pal.light });
     }
-    this.bursts.push({ x: t.x, y: t.y, life: 0.35, size: t.r * (boss ? 2.4 : 1.6), color: '#fff6c9' });
+    this.bursts.push({ x: t.x, y: t.y, life: 0.25, size: t.r * (boss ? 1.4 : 0.9), color: '#fff6c9' });
     this.floaters.push({ x: t.x, y: t.y - t.r * 0.2, vy: -70, text: '+' + fmt(reward), life: 1.3, kind: boss ? 'boss' : 'cash' });
     if (!this.reduceMotion) this.shake = boss ? 16 : 7;
     this.sprite = null;
@@ -137,7 +244,7 @@ export class Renderer {
   }
 
   spawned() {
-    this.spawnT = 0;
+    this.swayPhase = Math.random() * 10;
   }
 
   private chip(x: number, y: number, color: string, speed: number) {
@@ -155,9 +262,10 @@ export class Renderer {
       c.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
       this.shake = Math.max(0, this.shake - dt * 45);
     }
-    if (this.backdrop) c.drawImage(this.backdrop, 0, 0, this.w, this.h);
+    this.drawSpace(dt);
     this.drawTwinkles();
     this.drawDrifters(dt);
+    this.placeAsteroid();
     this.drawAsteroid(dt);
     this.drawShards(dt);
     this.drawBolts(dt);
@@ -169,8 +277,61 @@ export class Renderer {
     c.restore();
   }
 
+  // The fleet is always flying forward, so every background layer scrolls down at its own speed.
+  private drawSpace(dt: number) {
+    const c = this.c;
+    const m = this.reduceMotion ? 0 : dt;
+    if (this.sky) c.drawImage(this.sky, 0, 0, this.w, this.h);
+    for (const cl of this.clouds) {
+      cl.y += cl.speed * m;
+      if (cl.y > this.h) {
+        cl.y = -cl.size;
+        cl.x = Math.random() * this.w - cl.size / 2;
+      }
+      c.drawImage(cl.img, cl.x, cl.y, cl.size, cl.size);
+    }
+    this.planetIn -= m;
+    if (this.planetIn <= 0 && this.planets.length < 2) {
+      this.addPlanet();
+      this.planetIn = 30 + Math.random() * 25;
+    }
+    for (const p of this.planets) {
+      p.y += p.speed * m;
+      c.drawImage(p.img, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    }
+    this.planets = this.planets.filter((p) => p.y - p.size / 2 < this.h);
+    for (const st of this.stars) {
+      st.y += st.speed * m;
+      if (st.y > this.h) {
+        st.y -= this.h + 4;
+        st.x = Math.random() * this.w;
+      }
+      c.fillStyle = `rgba(235,240,255,${st.alpha})`;
+      const tail = st.speed > 60 ? st.size * 3 : st.size;
+      c.fillRect(st.x, st.y, st.size, tail);
+    }
+    if (!this.reduceMotion && Math.random() < dt * 1.2) {
+      this.streaks.push({ x: Math.random() * this.w, y: -60, len: 40 + Math.random() * 50, speed: 500 + Math.random() * 300, life: 2 });
+    }
+    c.strokeStyle = 'rgba(200,230,255,0.35)';
+    c.lineWidth = 1.5;
+    c.lineCap = 'round';
+    for (const sk of this.streaks) {
+      sk.y += sk.speed * dt;
+      sk.life -= dt;
+      c.beginPath();
+      c.moveTo(sk.x, sk.y);
+      c.lineTo(sk.x, sk.y + sk.len);
+      c.stroke();
+    }
+    this.streaks = this.streaks.filter((sk) => sk.y < this.h && sk.life > 0);
+  }
+
   private drawTwinkles() {
+    const m = this.reduceMotion ? 0 : 1 / 60;
     for (const t of this.twinkles) {
+      t.y += 0.0004 * m * 60;
+      if (t.y > 1) t.y -= 1;
       const a = 0.35 + 0.65 * Math.abs(Math.sin(this.time * 1.3 + t.p));
       this.c.globalAlpha = this.reduceMotion ? 0.8 : a;
       sparkle(this.c, t.x * this.w, t.y * this.h, t.s, '#fff8e0');
@@ -194,7 +355,7 @@ export class Renderer {
       c.restore();
     }
     const before = this.drifters.length;
-    this.drifters = this.drifters.filter((d) => d.x < this.w + 60);
+    this.drifters = this.drifters.filter((d) => d.y < this.h + 60);
     for (let i = this.drifters.length; i < before; i++) this.addDrifter(false);
   }
 
@@ -209,16 +370,12 @@ export class Renderer {
       this.spriteKey = key;
     }
     const sp = this.sprite!;
-    this.spawnT = Math.min(1, this.spawnT + dt * 2.5);
-    const e = 1 - Math.pow(1 - this.spawnT, 3);
-    const enterY = this.reduceMotion ? 0 : (1 - e) * -this.h * 0.5;
-    const bob = this.reduceMotion ? 0 : Math.sin(this.time * 1.1) * 5;
     const squash = 1 + this.wobble * 0.06;
     this.wobble = Math.max(0, this.wobble - dt * 8);
 
     const c = this.c;
     c.save();
-    c.translate(t.x, t.y + bob + enterY);
+    c.translate(this.ax, this.ay);
     c.rotate(this.reduceMotion ? 0 : Math.sin(this.time * 0.4) * 0.12);
     c.scale(squash, 2 - squash);
     c.drawImage(sp.canvas, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
@@ -255,9 +412,9 @@ export class Renderer {
     // health bar
     const bw = Math.max(110, R * 1.3);
     const bh = a.boss ? 16 : 13;
-    const bx = t.x - bw / 2;
+    const bx = this.ax - bw / 2;
     // Crystal spikes stick out above the rock, so their bar sits higher.
-    const by = t.y + enterY - R * (a.type % 6 === 3 ? 1.42 : 1) - (a.boss ? 34 : 26);
+    const by = this.ay - R * (a.type % 6 === 3 ? 1.42 : 1) - (a.boss ? 34 : 26);
     const frac = Math.max(0, a.hp) / a.maxHp;
     c.fillStyle = INK;
     c.beginPath();
@@ -318,6 +475,11 @@ export class Renderer {
     const keep: Bolt[] = [];
     for (const b of this.bolts) {
       b.t += dt;
+      // Bolts home in on the asteroid as it sways.
+      if (this.game.asteroid || b.t <= dt) {
+        b.tx = this.ax + b.ox;
+        b.ty = this.ay + b.oy;
+      }
       const k = Math.min(1, b.t / b.dur);
       const x = b.x + (b.tx - b.x) * k;
       const y = b.y + (b.ty - b.y) * k;
@@ -368,56 +530,70 @@ export class Renderer {
   private drawShip(dt: number) {
     if (!this.ship) return;
     const c = this.c;
-    const s = this.shipPos();
     const sh = this.ship;
     const scale = this.shipScale();
+    const follow = Math.min(1, dt * 8);
+    const vx = (this.aimX - this.shipX) * follow;
+    this.shipX += vx;
+    this.shipY += (this.aimY - this.shipY) * follow;
+
+    // Always turn to face the asteroid; bank a little when moving sideways.
+    const tx = this.game.asteroid ? this.ax : this.w / 2;
+    const ty = this.game.asteroid ? this.ay : this.area().top;
+    const want = Math.max(-0.6, Math.min(0.6, Math.atan2(tx - this.shipX, this.shipY - ty)));
+    this.aim += (want - this.aim) * Math.min(1, dt * 10);
+    const bank = Math.max(-0.25, Math.min(0.25, vx * 0.04));
+
     const bob = this.reduceMotion ? 0 : Math.sin(this.time * 2.2) * 3;
     this.recoil = Math.max(0, this.recoil - dt * 10);
-    const y = s.y + bob + this.recoil * 5;
 
-    // engine flames
+    c.save();
+    c.translate(this.shipX, this.shipY + bob);
+    c.rotate(this.aim);
+    c.translate(0, this.recoil * 5);
+
+    // engine flames, long because the fleet is always cruising forward
     for (const [ex, ey] of sh.engines) {
       const big = ex === 0 ? 1 : 0.8;
-      const fl = (16 + Math.sin(this.time * 30 + ex) * 4 + Math.random() * 4) * scale * big;
-      const fx = s.x + ex;
-      const fy = y + ey;
+      const fl = (22 + Math.sin(this.time * 30 + ex) * 5 + Math.random() * 5) * scale * big;
       c.beginPath();
-      c.moveTo(fx - 7 * scale * big, fy);
-      c.quadraticCurveTo(fx, fy + fl * 2.2, fx + 7 * scale * big, fy);
+      c.moveTo(ex - 7 * scale * big, ey);
+      c.quadraticCurveTo(ex, ey + fl * 2.2, ex + 7 * scale * big, ey);
       c.closePath();
       c.fillStyle = INK;
       c.fill();
       c.beginPath();
-      c.moveTo(fx - 5 * scale * big, fy);
-      c.quadraticCurveTo(fx, fy + fl * 1.9, fx + 5 * scale * big, fy);
+      c.moveTo(ex - 5 * scale * big, ey);
+      c.quadraticCurveTo(ex, ey + fl * 1.9, ex + 5 * scale * big, ey);
       c.closePath();
       c.fillStyle = '#ff9f43';
       c.fill();
       c.beginPath();
-      c.moveTo(fx - 2.5 * scale * big, fy);
-      c.quadraticCurveTo(fx, fy + fl * 1.1, fx + 2.5 * scale * big, fy);
+      c.moveTo(ex - 2.5 * scale * big, ey);
+      c.quadraticCurveTo(ex, ey + fl * 1.1, ex + 2.5 * scale * big, ey);
       c.closePath();
       c.fillStyle = '#fff1a8';
       c.fill();
     }
 
-    c.drawImage(sh.canvas, s.x - sh.w / 2, y - sh.h * 0.55, sh.w, sh.h);
-
-    // blinking wing lights
+    c.save();
+    c.scale(1 - Math.abs(bank) * 0.5, 1);
+    c.drawImage(sh.canvas, -sh.w / 2, -sh.h * 0.55, sh.w, sh.h);
     const on = Math.sin(this.time * 4) > 0;
     for (const side of [-1, 1]) {
       c.fillStyle = on ? (side < 0 ? '#ff5a5a' : '#6ee86e') : '#55606d';
       c.beginPath();
-      c.arc(s.x + side * 56 * scale, y + 29 * scale, 2.6 * scale + 0.5, 0, Math.PI * 2);
+      c.arc(side * 56 * scale, 29 * scale, 2.6 * scale + 0.5, 0, Math.PI * 2);
       c.fill();
     }
+    c.restore();
 
-    // muzzle flash
     if (this.recoil > 0.6) {
       c.globalAlpha = (this.recoil - 0.6) * 2.5;
-      sparkle(c, s.x, y + sh.noseY - 4, 7, '#fff6c9');
+      sparkle(c, 0, sh.noseY - 4, 7, '#fff6c9');
       c.globalAlpha = 1;
     }
+    c.restore();
   }
 
   private drawPuffs(dt: number) {

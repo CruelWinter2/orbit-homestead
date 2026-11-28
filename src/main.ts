@@ -265,10 +265,30 @@ game.on((e: GameEvent) => {
 
 // ---------- input
 const canvas = $('space');
+// Tapping the scene fires an extra shot; dragging steers the ship (optional, it aims by itself).
+const local = (ev: PointerEvent) => {
+  const r = canvas.getBoundingClientRect();
+  return [ev.clientX - r.left, ev.clientY - r.top] as const;
+};
 canvas.addEventListener('pointerdown', (ev) => {
   ev.preventDefault();
   sfx.unlockAudio();
   game.tap(performance.now());
+  canvas.setPointerCapture(ev.pointerId);
+  renderer.dragStart(...local(ev));
+});
+canvas.addEventListener('pointermove', (ev) => renderer.dragMove(...local(ev)));
+canvas.addEventListener('pointerup', () => renderer.dragEnd());
+canvas.addEventListener('pointercancel', () => renderer.dragEnd());
+document.addEventListener('keydown', (ev) => {
+  if (document.querySelector('dialog[open]')) return;
+  const step = 28;
+  const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+  const m = moves[ev.key];
+  if (m) {
+    ev.preventDefault();
+    renderer.nudge(m[0], m[1]);
+  }
 });
 $('fire').addEventListener('click', () => {
   sfx.unlockAudio();

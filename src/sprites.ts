@@ -812,44 +812,42 @@ export function makeShip(skin: ShipSkin, scale: number, dpr: number): ShipSprite
 
 // ---------------------------------------------------------------- background
 
-export function makeBackdrop(w: number, h: number, dpr: number): HTMLCanvasElement {
+// Static sky gradient; everything that moves is drawn on top by the renderer.
+export function makeSky(w: number, h: number, dpr: number): HTMLCanvasElement {
   const { c, g } = offscreen(w, h, dpr);
-  const r = rng(7);
   const sky = g.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, '#2a1d5e');
   sky.addColorStop(0.5, '#33307a');
   sky.addColorStop(1, '#1f4f7d');
   g.fillStyle = sky;
   g.fillRect(0, 0, w, h);
-
-  // soft nebula clouds
-  const clouds: [number, number, number, string][] = [
-    [0.15, 0.2, 0.55, 'rgba(255,120,200,0.16)'],
-    [0.85, 0.35, 0.5, 'rgba(120,220,255,0.14)'],
-    [0.4, 0.65, 0.6, 'rgba(160,120,255,0.16)'],
-    [0.9, 0.85, 0.45, 'rgba(255,190,120,0.12)'],
-  ];
-  for (const [x, y, s, col] of clouds) {
-    const cg = g.createRadialGradient(x * w, y * h, 0, x * w, y * h, s * w);
-    cg.addColorStop(0, col);
-    cg.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = cg;
-    g.fillRect(0, 0, w, h);
-  }
-
-  // dust stars
-  for (let i = 0; i < 160; i++) {
-    g.fillStyle = `rgba(255,255,255,${0.2 + r() * 0.5})`;
-    g.beginPath();
-    g.arc(r() * w, r() * h, 0.5 + r() * 1.1, 0, Math.PI * 2);
-    g.fill();
-  }
-
-  // ringed planet, lower left
-  planet(g, w * 0.08, h * 0.62, Math.min(w, h) * 0.2, '#ff9f6b', '#d8604a', '#ffd1a8', true);
-  // small moon, upper right
-  planet(g, w * 0.88, h * 0.2, Math.min(w, h) * 0.06, '#c7d3e8', '#8794b0', '#ffffff', false);
   return c;
+}
+
+export function makeCloud(size: number, color: string, dpr: number): HTMLCanvasElement {
+  const { c, g } = offscreen(size, size, Math.min(dpr, 1));
+  const cg = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  cg.addColorStop(0, color);
+  cg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = cg;
+  g.fillRect(0, 0, size, size);
+  return c;
+}
+
+export const PLANET_STYLES: [string, string, string, boolean][] = [
+  ['#ff9f6b', '#d8604a', '#ffd1a8', true],
+  ['#c7d3e8', '#8794b0', '#ffffff', false],
+  ['#7ee8c9', '#2a9d8f', '#d8fff2', false],
+  ['#c49bff', '#7b52c7', '#f0e0ff', true],
+  ['#ffd166', '#e09a2a', '#fff3c4', false],
+];
+
+export function makePlanet(R: number, style: number, dpr: number): { canvas: HTMLCanvasElement; size: number } {
+  const [base, dark, light, rings] = PLANET_STYLES[style % PLANET_STYLES.length];
+  const size = R * 4.2;
+  const { c, g } = offscreen(size, size, dpr);
+  planet(g, size / 2, size / 2, R, base, dark, light, rings);
+  return { canvas: c, size };
 }
 
 function planet(g: Ctx, x: number, y: number, R: number, base: string, dark: string, light: string, rings: boolean) {

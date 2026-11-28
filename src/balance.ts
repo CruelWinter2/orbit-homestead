@@ -21,7 +21,9 @@ export const BALANCE = {
   hpGrowth: 1.4,
   rewardBase: 3,
   rewardGrowth: 1.18,
-  respawnSeconds: 0.6,
+  respawnSeconds: 0.3,
+  // How long a new asteroid takes to drift into place. The fleet holds fire until it arrives.
+  arriveSeconds: 1.5,
 
   bossHpMult: 8,
   bossRewardMult: 5,

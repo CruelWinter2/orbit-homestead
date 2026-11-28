@@ -143,7 +143,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .upgrades {
   position: absolute; left: 0; right: 0; bottom: 0;
   padding: 0 10px calc(env(safe-area-inset-bottom) + 12px);
+  pointer-events: none;
 }
+.upgrades .buy-amount, .upgrades .card { pointer-events: auto; }
+.side, .right-actions { pointer-events: none; }
+.side-btn, .right-actions button { pointer-events: auto; }
 .upgrades-head { display: flex; justify-content: center; margin-bottom: 8px; }
 .buy-amount {
   display: flex; gap: 2px; background: var(--ink); border-radius: 999px; padding: 3px;

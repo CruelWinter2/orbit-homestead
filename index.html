@@ -94,7 +94,8 @@
 
     <div class="right-actions">
       <button id="challenge" class="challenge" type="button" hidden>Challenge<br>Giant</button>
-      <button id="fire" class="fire" type="button" aria-label="Fire an extra shot"><svg aria-hidden="true"><use href="#i-bolt"/></svg><span aria-hidden="true">Fire</span></button>
+      <!-- Sighted players tap the scene; this stays for screen reader users. -->
+      <button id="fire" class="sr-only" type="button">Fire an extra shot</button>
     </div>
 
     <section class="upgrades" aria-labelledby="upgrades-heading">

@@ -62,6 +62,7 @@ export class Game {
   s: SaveData;
   asteroid: Asteroid | null = null;
   respawnIn = 0;
+  arriveLeft = 0;
   bossLeft = 0;
   private fireIn = 0;
   private bossWarned = false;
@@ -110,13 +111,13 @@ export class Game {
   incomePerSecond(): number {
     const hp = asteroidHp(this.s.sector, false);
     const shots = Math.ceil(hp / this.damage());
-    const seconds = shots / this.rate() + BALANCE.respawnSeconds;
+    const seconds = shots / this.rate() + BALANCE.respawnSeconds + BALANCE.arriveSeconds;
     return (asteroidReward(this.s.sector, false) * this.cargoMult()) / seconds;
   }
 
   // ---- simulation
   update(dt: number) {
-    if (this.inBoss()) {
+    if (this.inBoss() && this.arriveLeft <= 0) {
       this.bossLeft -= dt;
       if (!this.bossWarned && this.bossLeft <= 10) {
         this.bossWarned = true;
@@ -135,6 +136,11 @@ export class Game {
     if (!this.asteroid) {
       this.respawnIn -= dt;
       if (this.respawnIn <= 0) this.spawn(this.shouldStartBoss());
+      return;
+    }
+
+    if (this.arriveLeft > 0) {
+      this.arriveLeft -= dt;
       return;
     }
 
@@ -178,6 +184,8 @@ export class Game {
       type: typeForSector(this.s.sector),
       seed: Math.floor(Math.random() * 1e9),
     };
+    this.arriveLeft = BALANCE.arriveSeconds;
+    this.fireIn = 0;
     if (boss) {
       this.bossLeft = BALANCE.bossSeconds;
       this.bossWarned = false;
