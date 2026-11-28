@@ -712,186 +712,77 @@ export function makeShipPreview(skinId: string, pilotId: string, size: number, d
   return s.canvas;
 }
 
-// ---------------------------------------------------------------- weapons
-// Each of the eight weapon families has its own silhouette, pointing right. Glowing parts
-// take the weapon's rarity colour; higher marks get more glow.
-export function drawWeapon(g: Ctx, family: number, x: number, y: number, s: number, glow: string, mark: number) {
-  g.save();
-  g.translate(x, y);
-  g.scale(s / 30, s / 30);
-  g.lineJoin = 'round';
-  g.lineCap = 'round';
-  const metal = (x0: number, y0: number, w: number, h: number, r = 3) => {
-    const mg = g.createLinearGradient(0, y0, 0, y0 + h);
-    mg.addColorStop(0, '#c3cbd8');
-    mg.addColorStop(0.5, '#8d97a8');
-    mg.addColorStop(1, '#4e5865');
-    g.fillStyle = mg;
+// ---------------------------------------------------------------- weapon rarity stars
+// Weapons show their rarity as a star badge: 1 grey star for Common, 2 blue for Rare,
+// 3 purple for Epic, and 4 gold for Legendary, arranged like the ship (one big star with
+// one above it and one at each lower corner).
+function star(g: Ctx, x: number, y: number, r: number, light: string, mid: string, deep: string, glow: string | null) {
+  const path = () => {
     g.beginPath();
-    g.roundRect(x0, y0, w, h, r);
-    g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 2;
-    g.stroke();
-  };
-  const lit = (draw: () => void) => {
-    g.save();
-    g.shadowColor = glow;
-    g.shadowBlur = 4 + mark * 2;
-    g.fillStyle = glow;
-    draw();
-    g.restore();
-  };
-  // grip shared by most weapons
-  const grip = () => {
-    g.fillStyle = '#3a3150';
-    g.beginPath();
-    g.moveTo(-18, 2);
-    g.lineTo(-10, 2);
-    g.lineTo(-13, 14);
-    g.lineTo(-20, 14);
-    g.closePath();
-    g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 2;
-    g.stroke();
-  };
-  switch (family) {
-    case 0: // Pulse Laser: a compact blaster
-      grip();
-      metal(-22, -7, 30, 12, 5);
-      metal(6, -4, 14, 6, 2);
-      lit(() => { g.beginPath(); g.arc(22, -1, 3.5, 0, Math.PI * 2); g.fill(); });
-      lit(() => g.fillRect(-14, -3, 12, 3));
-      break;
-    case 1: // Ion Beam: a barrel wrapped in glowing coils
-      grip();
-      metal(-22, -7, 24, 12, 5);
-      metal(0, -4, 24, 6, 2);
-      for (const cx of [4, 10, 16]) lit(() => { g.beginPath(); g.roundRect(cx - 1.8, -7, 3.6, 12, 1.5); g.fill(); });
-      lit(() => { g.beginPath(); g.arc(25, -1, 3, 0, Math.PI * 2); g.fill(); });
-      break;
-    case 2: // Plasma Cutter: a flared nozzle with a plasma flame
-      grip();
-      metal(-22, -8, 22, 14, 5);
-      g.fillStyle = '#6b7685';
-      g.beginPath();
-      g.moveTo(0, -5);
-      g.lineTo(14, -9);
-      g.lineTo(14, 7);
-      g.lineTo(0, 3);
-      g.closePath();
-      g.fill();
-      g.strokeStyle = INK;
-      g.lineWidth = 2;
-      g.stroke();
-      lit(() => { g.beginPath(); g.moveTo(14, -6); g.quadraticCurveTo(28, -1, 14, 4); g.closePath(); g.fill(); });
-      g.fillStyle = 'rgba(255,255,255,0.8)';
-      g.beginPath();
-      g.moveTo(14, -3);
-      g.quadraticCurveTo(21, -1, 14, 1);
-      g.fill();
-      break;
-    case 3: // Railgun: long twin rails with energy between them
-      grip();
-      metal(-22, -7, 18, 12, 4);
-      metal(-4, -8, 30, 4, 1.5);
-      metal(-4, 2, 30, 4, 1.5);
-      lit(() => g.fillRect(-2, -3.2, 27, 4.4));
-      g.fillStyle = 'rgba(255,255,255,0.7)';
-      g.fillRect(0, -1.6, 24, 1.2);
-      break;
-    case 4: // Graviton Lance: a long lance tipped with a ringed orb
-      grip();
-      metal(-22, -6, 16, 10, 4);
-      metal(-6, -3, 24, 4, 2);
-      lit(() => { g.beginPath(); g.arc(22, -1, 5, 0, Math.PI * 2); g.fill(); });
-      g.strokeStyle = INK;
-      g.lineWidth = 1.6;
-      g.beginPath();
-      g.arc(22, -1, 5, 0, Math.PI * 2);
-      g.stroke();
-      g.save();
-      g.strokeStyle = glow;
-      g.lineWidth = 1.6;
-      g.beginPath();
-      g.ellipse(22, -1, 9, 3, -0.4, 0, Math.PI * 2);
-      g.stroke();
-      g.restore();
-      break;
-    case 5: // Nova Cannon: a big barrel with a star at the muzzle
-      grip();
-      metal(-22, -9, 22, 16, 6);
-      metal(0, -7, 18, 12, 5);
-      g.fillStyle = INK;
-      g.beginPath();
-      g.ellipse(18, -1, 3, 6, 0, 0, Math.PI * 2);
-      g.fill();
-      lit(() => {
-        g.beginPath();
-        for (let i = 0; i < 8; i++) {
-          const rr = i % 2 ? 2.5 : 7;
-          const a = (i / 8) * Math.PI * 2;
-          const px = 24 + Math.cos(a) * rr;
-          const py = -1 + Math.sin(a) * rr;
-          if (i) g.lineTo(px, py);
-          else g.moveTo(px, py);
-        }
-        g.closePath();
-        g.fill();
-      });
-      break;
-    case 6: // Quasar Driver: a body with a spinning energy disc and twin barrels
-      grip();
-      metal(-22, -7, 22, 12, 5);
-      metal(2, -7, 20, 4, 1.5);
-      metal(2, 1, 20, 4, 1.5);
-      lit(() => { g.beginPath(); g.ellipse(-6, -1, 4, 9, 0, 0, Math.PI * 2); g.fill(); });
-      g.strokeStyle = INK;
-      g.lineWidth = 1.6;
-      g.beginPath();
-      g.ellipse(-6, -1, 4, 9, 0, 0, Math.PI * 2);
-      g.stroke();
-      lit(() => g.fillRect(20, -4, 6, 6));
-      break;
-    default: { // Singularity Projector: a dark orb in a cradle with an accretion ring
-      grip();
-      metal(-22, -6, 18, 10, 4);
-      g.fillStyle = '#6b7685';
-      g.beginPath();
-      g.moveTo(-4, -10);
-      g.quadraticCurveTo(10, -14, 14, -1);
-      g.quadraticCurveTo(10, 12, -4, 8);
-      g.closePath();
-      g.fill();
-      g.strokeStyle = INK;
-      g.lineWidth = 2;
-      g.stroke();
-      g.save();
-      g.shadowColor = glow;
-      g.shadowBlur = 10 + mark * 2;
-      g.fillStyle = '#0d0c20';
-      g.beginPath();
-      g.arc(16, -1, 7, 0, Math.PI * 2);
-      g.fill();
-      g.restore();
-      g.strokeStyle = glow;
-      g.lineWidth = 2;
-      g.beginPath();
-      g.ellipse(16, -1, 12, 3.5, -0.3, 0, Math.PI * 2);
-      g.stroke();
-      g.strokeStyle = INK;
-      g.lineWidth = 1.5;
-      g.beginPath();
-      g.arc(16, -1, 7, 0, Math.PI * 2);
-      g.stroke();
+    for (let i = 0; i < 10; i++) {
+      const rad = i % 2 ? r * 0.45 : r;
+      const a = -Math.PI / 2 + (i / 10) * Math.PI * 2;
+      const px = x + Math.cos(a) * rad;
+      const py = y + Math.sin(a) * rad;
+      if (i) g.lineTo(px, py);
+      else g.moveTo(px, py);
     }
+    g.closePath();
+  };
+  g.save();
+  if (glow) {
+    g.shadowColor = glow;
+    g.shadowBlur = r * 0.7;
   }
+  path();
+  const gr = g.createRadialGradient(x - r * 0.25, y - r * 0.35, r * 0.05, x, y, r);
+  gr.addColorStop(0, light);
+  gr.addColorStop(0.55, mid);
+  gr.addColorStop(1, deep);
+  g.fillStyle = gr;
+  g.fill();
   g.restore();
+  path();
+  g.strokeStyle = INK;
+  g.lineWidth = Math.max(1.5, r * 0.16);
+  g.lineJoin = 'round';
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  g.beginPath();
+  g.ellipse(x - r * 0.22, y - r * 0.3, r * 0.18, r * 0.1, -0.6, 0, Math.PI * 2);
+  g.fill();
 }
 
-export function makeWeaponIcon(tier: number, size: number, dpr: number, glow: string): HTMLCanvasElement {
-  const { c, g } = offscreen(size * 1.6, size, dpr);
-  drawWeapon(g, Math.floor(tier / 5), size * 0.8, size * 0.52, size * 0.95, glow, tier % 5);
+const STAR_COLORS: Record<string, [string, string, string, string | null]> = {
+  common: ['#ffffff', '#e4e7ef', '#9aa1b5', null],
+  rare: ['#d6ecff', '#4aa8ff', '#1f6fc9', null],
+  epic: ['#f0dcff', '#b36bff', '#7432c9', '#b36bff'],
+  legendary: ['#fff6c9', '#ffc93c', '#d98a12', '#ffc93c'],
+};
+
+export function makeTierEmblem(rarity: 'common' | 'rare' | 'epic' | 'legendary', size: number, dpr: number): HTMLCanvasElement {
+  const w = size * 1.6;
+  const h = size;
+  const { c, g } = offscreen(w, h, dpr);
+  const [l, m, d, glow] = STAR_COLORS[rarity];
+  const cx = w / 2;
+  const cy = h / 2;
+  const s = size;
+  const draw = (x: number, y: number, r: number) => star(g, x, y, r, l, m, d, glow);
+  if (rarity === 'common') draw(cx, cy + s * 0.02, s * 0.36);
+  else if (rarity === 'rare') {
+    draw(cx - s * 0.3, cy + s * 0.02, s * 0.3);
+    draw(cx + s * 0.3, cy + s * 0.02, s * 0.3);
+  } else if (rarity === 'epic') {
+    draw(cx - s * 0.46, cy + s * 0.1, s * 0.24);
+    draw(cx + s * 0.46, cy + s * 0.1, s * 0.24);
+    draw(cx, cy - s * 0.04, s * 0.32);
+  } else {
+    // like the ship: one above, one at each lower corner, and a big one in the middle
+    draw(cx, cy - s * 0.3, s * 0.17);
+    draw(cx - s * 0.44, cy + s * 0.28, s * 0.17);
+    draw(cx + s * 0.44, cy + s * 0.28, s * 0.17);
+    draw(cx, cy + s * 0.06, s * 0.3);
+  }
   return c;
 }

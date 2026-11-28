@@ -55,7 +55,7 @@ One screen with three tabs (the separate Skins menu is gone):
 - **Ship:** a big preview of your ship with its damage, fire rate and fire method; its equipped weapon; the ship skins; and the weapon storage.
 - **Drones:** the two drone slots (or their unlock buttons) with each drone's weapon; a field to rename the selected drone (up to 16 characters; blank goes back to "Drone 1" or "Drone 2"), its name used everywhere it appears; the drone skins; and the weapon storage, equipping onto the selected drone.
 - **Pilot:** your pilot, then every pilot.
-Every card is tinted and framed in its rarity colour. Weapons each have their own drawing (eight families), their mark shown as five pips, a big damage number and their rank out of 40, with "Equip ▲" when it's an upgrade and a "Merge" button when you have two.
+Every card is tinted and framed in its rarity colour. Weapons show their rarity as a star badge (1 grey star Common, 2 blue Rare, 3 purple Epic, 4 gold Legendary arranged like the ship), their mark as five pips, a big damage number and their rank out of 40, with "Equip ▲" when it's an upgrade and a "Merge" button when you have two.
 
 ### Skins and pilots
 Three kinds of cosmetics, each with its own job so they never overlap:

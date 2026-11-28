@@ -5,7 +5,7 @@ import {
   DRONE_SKINS, FIRE_METHODS, MARKS_PER_FAMILY, MAX_WEAPON_TIER, PILOTS, Price, RARITY, type Rarity,
   SHIP_SKINS, WEAPON_FAMILIES, weaponDamage, weaponName, weaponRarity,
 } from './balance';
-import { makeDrone, makePilotPortrait, makeShip, makeWeaponIcon } from './art';
+import { makeDrone, makePilotPortrait, makeShip, makeTierEmblem } from './art';
 import { fmt, say } from './format';
 import type { Game, SkinKind } from './game';
 
@@ -83,7 +83,8 @@ export function initMenus(d: MenuDeps) {
     if (cls) copy.className = cls;
     return copy;
   }
-  const weaponArt = (tier: number, size: number) => art(`w${tier}:${size}`, () => makeWeaponIcon(tier, size, dpr, RARITY[weaponRarity(tier)].color), 'w-art');
+  // Weapons show their rarity as a star badge (the mark is shown by the pips beside it).
+  const weaponArt = (tier: number, size: number) => art(`w${weaponRarity(tier)}:${size}`, () => makeTierEmblem(weaponRarity(tier), size, dpr), 'w-art');
   const shipArt = (id: string, scale = 0.62) => art(`s${id}:${game.s.pilot}:${scale}`, () => makeShip(id, game.s.pilot, scale, dpr).canvas);
   const droneArt = (id: string, scale = 1.1) => art(`d${id}:${scale}`, () => makeDrone(id, scale, dpr).canvas);
   const pilotArt = (id: string, size = 92) => art(`p${id}:${size}`, () => makePilotPortrait(id, size, dpr));
