@@ -1,7 +1,7 @@
 // The Colony: its own screen, away from the action. Switching to it hides the asteroid field
 // entirely (the fleet keeps mining in the background); "Back to the Belt" returns.
 import { COLONY } from './balance';
-import { ColonyScene } from './colonyScene';
+import { ColonyScene, DISTRICTS } from './colonyScene';
 import { fmt, say } from './format';
 import type { Game } from './game';
 
@@ -104,18 +104,61 @@ export function initColony(d: ColonyDeps) {
 
   function openOndra() {
     renderBubble();
+    // Ondra lives in the Town Centre; bring the camera there first.
+    if (scene.district() !== 1) scene.jumpTo(1);
     bubble.hidden = false;
-    const x = Math.max(12, Math.min(screen.clientWidth - bubble.offsetWidth - 12, scene.ondra.x - bubble.offsetWidth / 2));
+    const at = scene.ondraScreen();
+    const x = Math.max(12, Math.min(screen.clientWidth - bubble.offsetWidth - 12, at.x - bubble.offsetWidth / 2));
     bubble.style.left = `${x}px`;
-    bubble.style.top = `${Math.max(70, scene.ondra.y - 90 - bubble.offsetHeight)}px`;
+    bubble.style.top = `${Math.max(70, at.y - 120 - bubble.offsetHeight)}px`;
     (bubble.querySelector('button.mini') as HTMLElement)?.focus();
   }
 
-  canvas.addEventListener('pointerdown', (ev) => {
-    const r = canvas.getBoundingClientRect();
-    if (scene.hit(ev.clientX - r.left, ev.clientY - r.top) === 'ondra') openOndra();
-    else bubble.hidden = true;
-  });
+  // Taps in the scene (a drag pans instead).
+  scene.onTap = (hit) => {
+    if (hit === 'ondra') openOndra();
+    else if (hit === 'greenhouse') {
+      bubble.hidden = true;
+      d.toast('The garden opens soon');
+      d.speak('The greenhouse garden opens soon.');
+    } else if (hit === 'docks') {
+      bubble.hidden = true;
+      d.toast('The docks open later');
+      d.speak('The docks open later.');
+    } else bubble.hidden = true;
+  };
+  scene.onPan = () => {
+    if (!bubble.hidden) bubble.hidden = true;
+  };
+
+  // District arrows, dots and name.
+  const left = document.getElementById('colony-left') as HTMLButtonElement;
+  const right = document.getElementById('colony-right') as HTMLButtonElement;
+  const dots = document.getElementById('colony-dots') as HTMLElement;
+  const label = document.getElementById('colony-district') as HTMLElement;
+  dots.replaceChildren(...DISTRICTS.map((dd, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'dot';
+    b.setAttribute('aria-label', `Go to the ${dd.name}`);
+    b.onclick = () => scene.goTo(i);
+    return b;
+  }));
+  left.onclick = () => scene.goTo(scene.district() - 1);
+  right.onclick = () => scene.goTo(scene.district() + 1);
+  scene.onDistrict = (i) => {
+    const dd = DISTRICTS[i];
+    label.textContent = dd.name;
+    label.classList.remove('show');
+    void label.offsetWidth;
+    label.classList.add('show');
+    [...dots.children].forEach((b, k) => b.setAttribute('aria-current', String(k === i)));
+    left.hidden = i === 0;
+    right.hidden = i === DISTRICTS.length - 1;
+    if (i > 0) left.setAttribute('aria-label', `Go left to the ${DISTRICTS[i - 1].name}`);
+    if (i < DISTRICTS.length - 1) right.setAttribute('aria-label', `Go right to the ${DISTRICTS[i + 1].name}`);
+    if (active) d.speak(`${dd.name}. ${dd.about}`);
+  };
   ondraBtn.addEventListener('click', openOndra);
   document.getElementById('colony-back')!.addEventListener('click', () => leave());
 

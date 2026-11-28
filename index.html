@@ -144,15 +144,19 @@
           <p class="income"><span class="sr-only">Your fleet is mining: </span><span id="colony-income">+0/s</span></p>
         </div>
       </header>
+      <p id="colony-district" class="colony-district" aria-hidden="true"></p>
+      <button type="button" id="colony-left" class="colony-arrow left"><span aria-hidden="true">‹</span></button>
+      <button type="button" id="colony-right" class="colony-arrow right"><span aria-hidden="true">›</span></button>
       <nav class="sr-only" aria-label="Around the colony">
         <button type="button" id="colony-ondra">Ondra, quartermaster</button>
-        <p>Greenhouse: coming soon.</p>
+        <p>Greenhouse: the garden opens soon. Docks: open later.</p>
       </nav>
       <section class="sr-only" aria-label="What's happening">
         <ul id="colony-feed"></ul>
       </section>
       <div id="ondra-bubble" class="ondra-bubble" role="dialog" aria-label="Ondra" hidden></div>
       <div class="colony-bottom">
+        <div id="colony-dots" class="colony-dots" role="group" aria-label="Districts"></div>
         <button id="colony-back" type="button" class="primary back-belt">Back to the Belt</button>
       </div>
     </section>

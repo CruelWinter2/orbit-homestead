@@ -151,7 +151,11 @@ Tiers only replace ordinary asteroids, never the giant one, and they count towar
 
 **Its own screen.** The Colony button switches the whole view from the asteroid field to the colony scene (the belt is hidden, not covered) with a short transition; "Back to the Belt" returns. The fleet keeps mining in the background and the colony's top bar shows credits, Eon Crystals and the fleet's income. Mining sounds are muted while you're home.
 
-**The scene (first version).** A homestead under a glass dome on a small world, with the belt and a ringed planet in the sky: a greenhouse (coming soon), Ondra's Supply Depot, a Cantina with steam from its chimney, floating lanterns, lamp posts, benches and a parked rover. Residents (every pilot you own) walk the path, pause, wave and chat in speech bubbles. Screen readers get a list of people and places and a "What's happening" feed of what residents say and do.
+**A swipeable panorama.** The colony is three screens wide; swipe left and right (or use the edge arrows and the dots above "Back to the Belt") to move between districts. You arrive in the Town Centre. Each district's name appears as you reach it. The sky scrolls slower than the ground for depth.
+- **Greenhouse District:** the big greenhouse dome (tap to enter the garden, its own screen, coming next), a gardening shed, a lily pond and flower beds.
+- **Town Centre:** Ondra's Supply Depot, a notice board, the plaza with its fountain, benches and a parked rover.
+- **Leisure District:** the Cantina with steam from its chimney and outdoor tables, residents' homes, and at the far edge the docks (open later).
+Residents (every pilot you own) each have a home stretch of the colony, so different people are found in different districts. Screen readers get the arrows as "Go left/right to the ..." buttons, the district name and description on arrival, a list of people and places, and a "What's happening" feed of what residents nearby say.
 
 **Ondra's crystal ration.** Ondra, the colony's quartermaster, hands out 5 Eon Crystals every 12 hours of real time. A glowing marker appears over her when a ration is ready; tap her and a speech bubble opens in the scene with her line and the Claim button, or a countdown to the next ration. With Legendary asteroids starting at sector 25, this is the first steady source of Eon Crystals: 10 a day at most, so they stay precious. The Colony button shows a glowing dot when a ration is ready.
 
