@@ -26,6 +26,8 @@ export interface Settings {
   confirmCrystals: boolean;
   // show coin and crystal amounts in full (1,240,512) instead of compact (1.24M)
   exactAmounts: boolean;
+  // swipe-to-steer sensitivity in percent (100 = the ship moves exactly with the finger)
+  swipeSensitivity: number;
 }
 
 export type SkinKind = 'ship' | 'drone' | 'pilot';
@@ -109,7 +111,7 @@ export function freshSave(): SaveData {
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoMerge: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
-      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false,
+      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130,
     },
   };
 }

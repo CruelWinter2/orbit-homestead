@@ -89,7 +89,8 @@ export class Renderer {
   private time = 0;
   reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // player settings: screen shake, which damage numbers show, and how many chips fly
-  opts: { shake: boolean; numbers: 'all' | 'mine' | 'off'; effects: 'full' | 'reduced' } = { shake: true, numbers: 'all', effects: 'full' };
+  // swipe: how far the ship moves per pixel swiped (1.3 = 30% further than the finger)
+  opts: { shake: boolean; numbers: 'all' | 'mine' | 'off'; effects: 'full' | 'reduced'; swipe: number } = { shake: true, numbers: 'all', effects: 'full', swipe: 1.3 };
 
   constructor(private canvas: HTMLCanvasElement, private game: Game, private area: () => PlayArea) {
     this.c = canvas.getContext('2d')!;
@@ -157,8 +158,8 @@ export class Renderer {
 
   dragMove(x: number, y: number) {
     if (!this.dragFrom) return;
-    this.aimX = this.dragFrom.sx + (x - this.dragFrom.x);
-    this.aimY = this.dragFrom.sy + (y - this.dragFrom.y);
+    this.aimX = this.dragFrom.sx + (x - this.dragFrom.x) * this.opts.swipe;
+    this.aimY = this.dragFrom.sy + (y - this.dragFrom.y) * this.opts.swipe;
     this.clampShip();
   }
 

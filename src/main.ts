@@ -535,6 +535,7 @@ function applySettings() {
   renderer.opts.shake = s.shake && !reduce;
   renderer.opts.numbers = s.damageNumbers;
   renderer.opts.effects = s.effects;
+  renderer.opts.swipe = s.swipeSensitivity / 100;
   colony.setReduceMotion(reduce);
   document.documentElement.classList.toggle('reduce-motion', reduce);
 }
@@ -547,11 +548,25 @@ const checks: [string, keyof Settings][] = [
 const radios: [string, keyof Settings][] = [['dmgnum', 'damageNumbers'], ['effects', 'effects'], ['speech', 'speech']];
 const volume = $<HTMLInputElement>('set-volume');
 const motion = $<HTMLInputElement>('set-motion');
+const swipe = $<HTMLInputElement>('set-swipe');
+swipe.addEventListener('input', () => {
+  st().swipeSensitivity = Number(swipe.value);
+  applySettings();
+  setText($('set-swipe-value'), `${st().swipeSensitivity}%`);
+  swipe.setAttribute('aria-valuetext', `${st().swipeSensitivity} percent`);
+});
+swipe.addEventListener('change', () => {
+  log.event('setting', { key: 'swipeSensitivity', value: st().swipeSensitivity });
+  save();
+});
 
 function fillSettings() {
   const s = st();
   for (const [id, key] of checks) $<HTMLInputElement>(id).checked = s[key] as boolean;
   for (const [name, key] of radios) settingsDlg.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`).forEach((r) => (r.checked = r.value === s[key]));
+  swipe.value = String(s.swipeSensitivity);
+  setText($('set-swipe-value'), `${s.swipeSensitivity}%`);
+  swipe.setAttribute('aria-valuetext', `${s.swipeSensitivity} percent`);
   volume.value = String(s.volume);
   setText($('set-volume-value'), `${s.volume}%`);
   volume.setAttribute('aria-valuetext', `${s.volume} percent`);
@@ -739,4 +754,4 @@ refreshUpgrades(true);
 requestAnimationFrame(frame);
 
 // Exposed for testing in the browser console.
-(window as unknown as { orbit: unknown }).orbit = { game, save, sfx };
+(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer };

@@ -50,7 +50,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   overflow: hidden;
 }
 
-#space { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
+/* touch-action none: swipes steer the ship instead of being taken by the phone as a scroll */
+#space { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
 /* ---------- top HUD */
 .hud {
@@ -564,7 +565,8 @@ dialog.sheet[open] { display: flex; }
 .set-sec fieldset { margin-top: 6px; }
 .set-sec fieldset legend { font-family: var(--display); padding: 0 6px; }
 .slider { display: flex; justify-content: space-between; font-size: 1.05rem; margin-top: 4px; }
-#set-volume { width: 100%; height: 32px; accent-color: #ff9f2e; }
+#set-volume, #set-swipe { width: 100%; height: 32px; accent-color: #ff9f2e; }
+.set-hint { display: block; font-size: 0.85rem; color: #5b4f7a; margin: -2px 0 6px; }
 .set-group { border-left: 4px solid #ffd9a8; padding-left: 10px; margin-top: 4px; }
 .set-group.off { opacity: 0.45; }
 .confirming { background: #ffc93c !important; color: var(--ink) !important; font-family: var(--display); }
