@@ -3,6 +3,7 @@
 import { INK, offscreen, rng } from './sprites';
 import { DRONE_SKINS, FireMethod, SHIP_SKINS } from './balance';
 import { drawPilot } from './pilots';
+import { drawCockpitPilot } from './pilotCockpit';
 
 type Ctx = CanvasRenderingContext2D;
 type Pt = [number, number];
@@ -293,7 +294,7 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
   gl.addColorStop(1, a.glass);
   g.fillStyle = gl;
   g.fillRect(-14, -40, 28, 32);
-  drawPilot(g, pilotId, 0, -18, 8);
+  drawCockpitPilot(g, pilotId);
   g.fillStyle = 'rgba(255,255,255,0.55)';
   g.beginPath();
   g.ellipse(-5, -30, 3, 6, -0.4, 0, Math.PI * 2);
@@ -469,21 +470,7 @@ function patchAt(g: Ctx, x: number, y: number, s: number, color: string) {
 
 export { drawPilot };
 
-export function makePilotPortrait(id: string, size: number, dpr: number): HTMLCanvasElement {
-  const { c, g } = offscreen(size, size, dpr);
-  const bg = g.createRadialGradient(size / 2, size * 0.4, 0, size / 2, size / 2, size / 2);
-  bg.addColorStop(0, '#e8fbff');
-  bg.addColorStop(1, '#7fe3ff');
-  g.fillStyle = bg;
-  g.beginPath();
-  g.arc(size / 2, size / 2, size / 2 - 3, 0, Math.PI * 2);
-  g.fill();
-  g.strokeStyle = INK;
-  g.lineWidth = 3;
-  g.stroke();
-  drawPilot(g, id, size / 2, size * 0.55, size * 0.28);
-  return c;
-}
+export { makePilotPortrait } from './pilotPortrait';
 
 // ---------------------------------------------------------------- drones
 
