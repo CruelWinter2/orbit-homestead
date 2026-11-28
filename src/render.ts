@@ -3,11 +3,12 @@ import { DroneSprite, ShipSprite, makeDrone, makeShip } from './art';
 import { fmt } from './format';
 import type { Game } from './game';
 import {
-  ASTEROID_PALETTES, AsteroidSprite, INK, blob, makeAsteroid, makeCloud, makePlanet, makeSky, sparkle,
+  ASTEROID_PALETTES, AsteroidSprite, INK, blob, drawEonCrystal, makeAsteroid, makeCloud, makePlanet, makeSky, sparkle,
 } from './sprites';
 
 interface Twinkle { x: number; y: number; s: number; p: number }
 interface Bolt { x: number; y: number; ox: number; oy: number; tx: number; ty: number; t: number; dur: number; tap: boolean; damage: number; weak: boolean; drone: boolean }
+interface FlyingCrystal { x: number; y: number; vx: number; vy: number; t: number; fly: number; sx: number; sy: number; spin: number }
 interface Beam { until: number; acc: number; accT: number; weak: boolean }
 interface Wing { x: number; y: number; aim: number; recoil: number }
 interface Star { x: number; y: number; size: number; speed: number; alpha: number }
@@ -68,6 +69,10 @@ export class Renderer {
   private wings: Wing[] = [{ x: -1, y: -1, aim: 0, recoil: 0 }, { x: -1, y: -1, aim: 0, recoil: 0 }];
   private beams: Beam[] = [0, 1, 2].map(() => ({ until: 0, acc: 0, accT: 0, weak: false }));
   private weakPulse = 0;
+  private crystals: FlyingCrystal[] = [];
+  // Where dropped Eon Crystals fly to (the crystal counter), and what happens when one lands.
+  crystalTarget: () => { x: number; y: number } = () => ({ x: this.w - 40, y: 60 });
+  onCrystalLanded: () => void = () => {};
   private shake = 0;
   private hitFlash = 0;
   private wobble = 0;
@@ -283,6 +288,52 @@ export class Renderer {
     b.weak = weak;
   }
 
+  // Legendary asteroids burst out Eon Crystals that then fly into the crystal counter.
+  crystalDrop(n: number) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.5;
+      const sp = 160 + Math.random() * 120;
+      this.crystals.push({ x: this.ax, y: this.ay, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, t: -i * 0.06, fly: 0, sx: 0, sy: 0, spin: (Math.random() - 0.5) * 6 });
+    }
+  }
+
+  private drawCrystals(dt: number) {
+    const c = this.c;
+    const keep: FlyingCrystal[] = [];
+    const target = this.crystalTarget();
+    for (const k of this.crystals) {
+      k.t += dt;
+      if (k.t < 0) {
+        keep.push(k);
+        continue;
+      }
+      let rot = k.t * k.spin;
+      if (k.t < 0.45) {
+        // burst outwards, slowing down
+        k.x += k.vx * dt;
+        k.y += k.vy * dt;
+        k.vx *= 0.9;
+        k.vy *= 0.9;
+        k.sx = k.x;
+        k.sy = k.y;
+      } else {
+        // then sweep up into the counter
+        k.fly = Math.min(1, k.fly + dt / 0.55);
+        const e = k.fly * k.fly * (3 - 2 * k.fly);
+        const arc = Math.sin(e * Math.PI) * 60;
+        k.x = k.sx + (target.x - k.sx) * e - arc * 0.3;
+        k.y = k.sy + (target.y - k.sy) * e - arc;
+        rot *= 1 - e;
+      }
+      const size = 13 * (k.fly > 0 ? 1 - k.fly * 0.4 : 1);
+      drawEonCrystal(c, k.x, k.y, size, rot, true);
+      if (Math.random() < dt * 30) this.puffs.push({ x: k.x, y: k.y, r: 1.5, vr: 4, life: 0.35, max: 0.35, color: '#bfeaff' });
+      if (k.fly >= 1) this.onCrystalLanded();
+      else keep.push(k);
+    }
+    this.crystals = keep;
+  }
+
   broke(reward: number, boss: boolean, type: number) {
     const t = { x: this.ax, y: this.ay, r: this.ar / (boss ? BOSS_SCALE : 1) };
     const pal = ASTEROID_PALETTES[type % ASTEROID_PALETTES.length];
@@ -343,6 +394,7 @@ export class Renderer {
     this.drawBursts(dt);
     this.drawFloaters(dt);
     c.restore();
+    this.drawCrystals(dt);
   }
 
   // The fleet is always flying forward, so every background layer scrolls down at its own speed.

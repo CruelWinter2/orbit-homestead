@@ -67,6 +67,19 @@ const renderer = new Renderer($('space'), game, () => {
   return { top: hud.bottom - app.top + 30, bottom: cards.top - app.top };
 });
 const announcer = new Announcer($('announcer'));
+// Dropped Eon Crystals fly into the crystal counter, which pops and chimes as each lands.
+renderer.crystalTarget = () => {
+  const app = $('app').getBoundingClientRect();
+  const icon = $('crystals').parentElement!.querySelector('svg')!.getBoundingClientRect();
+  return { x: icon.left - app.left + icon.width / 2, y: icon.top - app.top + icon.height / 2 };
+};
+renderer.onCrystalLanded = () => {
+  const pill = $('crystals').parentElement!;
+  pill.classList.remove('gain');
+  void pill.offsetWidth;
+  pill.classList.add('gain');
+  sfx.sfxCrystal();
+};
 const log = new PlayLog(game);
 let bossStartedAt = 0;
 sfx.setSound(game.s.settings.sound);
@@ -272,7 +285,7 @@ game.on((e: GameEvent) => {
       buzz(e.boss ? [40, 40, 80] : e.tier ? [20, 30, 20] : 12);
       if (e.crystals) {
         announcer.say(`Legendary asteroid broken! Plus ${say(e.reward)} credits and ${e.crystals} Eon Crystals.`);
-        toast(`+${e.crystals} Eon Crystals!`);
+        renderer.crystalDrop(e.crystals);
       } else if (e.tier) announcer.say(`${TIERS[e.tier].name} asteroid broken, plus ${say(e.reward)} credits.`);
       else if (!e.boss) announcer.say(`Broken, plus ${say(e.reward)}.`, true);
       break;

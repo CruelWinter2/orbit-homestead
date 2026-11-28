@@ -687,6 +687,12 @@ function paintTier(g: Ctx, r: () => number, R: number, tier: number) {
     sheen.addColorStop(1, 'rgba(255,240,180,0.3)');
     g.fillStyle = sheen;
     g.fillRect(-R * 1.5, -R * 1.5, R * 3, R * 3);
+    // Eon Crystals grown into the rock: the reason legendary asteroids pay out crystals.
+    for (let i = 0; i < 4; i++) {
+      const a = r() * Math.PI * 2;
+      const d = R * (0.2 + r() * 0.45);
+      drawEonCrystal(g, Math.cos(a) * d, Math.sin(a) * d, R * (0.14 + r() * 0.06), (r() - 0.5) * 1.2, true);
+    }
   }
   for (let i = 0; i < tier * 3; i++) sparkle(g, (r() - 0.5) * R * 1.5, (r() - 0.5) * R * 1.5, R * 0.04, '#ffffff');
 }
@@ -730,4 +736,65 @@ function bigGem(g: Ctx, x: number, y: number, s: number, color: string) {
   g.lineTo(x - s * 0.2, y - s * 0.1);
   g.closePath();
   g.fill();
+}
+
+// The Eon Crystal on canvas (the same double-pointed star-core crystal as the currency icon).
+// (x, y) is its centre, s its half-height.
+export function drawEonCrystal(g: Ctx, x: number, y: number, s: number, rot = 0, glow = true) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
+  if (glow) {
+    const halo = g.createRadialGradient(0, 0, 0, 0, 0, s * 1.5);
+    halo.addColorStop(0, 'rgba(233,248,255,0.9)');
+    halo.addColorStop(0.5, 'rgba(143,216,255,0.4)');
+    halo.addColorStop(1, 'rgba(74,168,255,0)');
+    g.fillStyle = halo;
+    g.beginPath();
+    g.arc(0, 0, s * 1.5, 0, Math.PI * 2);
+    g.fill();
+  }
+  const w = s * 0.6;
+  const mid = -s * 0.3;
+  g.lineJoin = 'round';
+  g.beginPath();
+  g.moveTo(0, -s);
+  g.lineTo(w, mid);
+  g.lineTo(0, s);
+  g.lineTo(-w, mid);
+  g.closePath();
+  const dark = g.createLinearGradient(0, -s, 0, s);
+  dark.addColorStop(0, '#bfeaff');
+  dark.addColorStop(0.55, '#6fc3ff');
+  dark.addColorStop(1, '#3a8fe0');
+  g.fillStyle = dark;
+  g.fill();
+  g.beginPath();
+  g.moveTo(0, -s);
+  g.lineTo(-w, mid);
+  g.lineTo(0, s);
+  g.lineTo(-w * 0.35, mid);
+  g.closePath();
+  const light = g.createLinearGradient(0, -s, 0, s);
+  light.addColorStop(0, '#ffffff');
+  light.addColorStop(1, '#9fdcff');
+  g.fillStyle = light;
+  g.fill();
+  g.beginPath();
+  g.moveTo(0, -s);
+  g.lineTo(w, mid);
+  g.lineTo(0, s);
+  g.lineTo(-w, mid);
+  g.closePath();
+  g.strokeStyle = INK;
+  g.lineWidth = Math.max(1.5, s * 0.14);
+  g.stroke();
+  const core = g.createRadialGradient(0, mid * 0.6, 0, 0, mid * 0.6, s * 0.35);
+  core.addColorStop(0, 'rgba(255,255,255,1)');
+  core.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = core;
+  g.beginPath();
+  g.arc(0, mid * 0.6, s * 0.35, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
 }

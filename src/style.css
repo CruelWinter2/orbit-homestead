@@ -351,3 +351,8 @@ dialog.sheet[open] { display: flex; }
   .eon-glow, .eon-spark, .eon-spin, .eon-flare { animation: none; }
 }
 .pill svg { overflow: visible; }
+
+/* A counter pops when currency lands in it. */
+.pill.gain { animation: pill-gain 0.3s ease-out; }
+@keyframes pill-gain { 40% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .pill.gain { animation: none; } }

@@ -159,3 +159,10 @@ export function sfxDenied() {
 export function sfxCollect() {
   [784, 988, 1175, 1568].forEach((f, i) => tone('sine', f, f, 0.1, 0.25, i * 0.06));
 }
+
+// One Eon Crystal landing in the counter: a short glassy ping.
+export function sfxCrystal() {
+  const f = 1568 + Math.random() * 200;
+  tone('sine', f, f, 0.08, 0.25);
+  tone('triangle', f * 2, f * 2, 0.03, 0.18, 0.02);
+}
