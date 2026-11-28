@@ -159,7 +159,6 @@ export class Renderer {
     if (this.backdrop) c.drawImage(this.backdrop, 0, 0, this.w, this.h);
     this.drawTwinkles();
     this.drawDrifters(dt);
-    this.drawBossRing();
     this.drawAsteroid(dt);
     this.drawShards(dt);
     this.drawBolts(dt);
@@ -549,25 +548,4 @@ export class Renderer {
     c.stroke();
   }
 
-  private drawBossRing() {
-    if (!this.game.inBoss()) return;
-    const c = this.c;
-    const t = this.target();
-    const frac = Math.max(0, this.game.bossLeft) / BALANCE.bossSeconds;
-    const R = t.r * BOSS_SCALE * 1.3;
-    c.lineCap = 'round';
-    c.strokeStyle = INK;
-    c.lineWidth = 12;
-    c.beginPath();
-    c.arc(t.x, t.y, R, 0, Math.PI * 2);
-    c.stroke();
-    c.strokeStyle = '#3a2f5c';
-    c.lineWidth = 6;
-    c.stroke();
-    c.strokeStyle = frac < 0.34 ? '#ff5a5a' : '#ffb43c';
-    c.lineWidth = 6;
-    c.beginPath();
-    c.arc(t.x, t.y, R, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
-    c.stroke();
-  }
 }
