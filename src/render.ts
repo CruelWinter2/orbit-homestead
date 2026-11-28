@@ -25,6 +25,8 @@ interface Shard { a0: number; a1: number; x: number; y: number; vx: number; vy: 
 interface Drifter { sprite: AsteroidSprite; x: number; y: number; vx: number; vy: number; rot: number; vr: number; scale: number }
 
 const BOSS_SCALE = 1.2;
+// Bolt colours by shooter.
+const BOLT_COLORS = { ship: '#ff9f2e', drone: '#4bb8ff' };
 // Spacing (px) between multi-shot bolts at the ship and at the target.
 const MULTI_SHOT = { startGap: 22, endGap: 18 };
 
@@ -720,7 +722,8 @@ export class Renderer {
       const ang = Math.atan2(b.ty - b.y, b.tx - b.x);
       const len = b.tap ? 34 : b.drone ? 20 : 26;
       const wid = b.tap ? 9 : b.drone ? 6 : 7;
-      const col = b.weak ? '#ff8a3d' : b.tap ? '#ffb43c' : b.drone ? '#8dff8a' : '#4be3ff';
+      // One colour per shooter, wherever the bolt lands: the ship's are orange, drones' blue.
+      const col = b.drone ? BOLT_COLORS.drone : BOLT_COLORS.ship;
       c.save();
       c.translate(x, y);
       c.rotate(ang);
@@ -750,7 +753,7 @@ export class Renderer {
     this.hitFlash = Math.max(this.hitFlash, b.tap ? 1 : 0.5);
     this.wobble = Math.max(this.wobble, b.tap ? 1 : 0.5);
     if (!this.reduceMotion) this.shake = Math.max(this.shake, b.tap ? 4 : 2);
-    this.bursts.push({ x: b.tx, y: b.ty, life: 0.18, size: b.weak ? 30 : b.tap ? 30 : 22, color: b.weak ? '#ffb36b' : b.tap ? '#ffe08a' : '#c9f6ff' });
+    this.bursts.push({ x: b.tx, y: b.ty, life: 0.18, size: b.weak || b.tap ? 30 : 22, color: b.drone ? '#c9f6ff' : '#ffe08a' });
     const a = this.game.asteroid;
     const pal = ASTEROID_PALETTES[(a?.type ?? 0) % ASTEROID_PALETTES.length];
     for (let i = 0; i < (b.tap ? 5 : 3); i++) this.chip(b.tx, b.ty, i % 2 ? pal.light : pal.base, 140);
@@ -903,7 +906,7 @@ export class Renderer {
       const tx = this.ax + off.x;
       const ty = this.ay + off.y;
       const wob = this.reduceMotion ? 0 : Math.sin(this.time * 40) * 1.5;
-      const col = b.weak ? '#ff8a3d' : RARITY.legendary.color;
+      const col = RARITY.legendary.color;
       c.save();
       c.lineCap = 'round';
       c.shadowColor = col;
