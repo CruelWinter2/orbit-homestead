@@ -53,7 +53,7 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 ### Skins and pilots
 Three kinds of cosmetics, each with its own job so they never overlap:
 - **Ship skins** boost combat: damage and fire rate, and the top ones change how the ship fires.
-- **Drone skins** boost that drone's damage and fire rate.
+- **Drone skins** boost the drones' damage and fire rate. One drone skin is worn by every drone, including drones unlocked later.
 - **Pilots** (the character in the cockpit) boost credits.
 
 The first few of each cost credits; the rest cost Eon Crystals (plain numbers in the tables are Eon Crystals). Buying one keeps it forever; swap any time. Only the equipped skin or pilot counts.
@@ -94,7 +94,7 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 | Solar Crown | 6,000 | +75% | +25% | Triple Shot |
 | Void Monarch | 15,000 | +100% | +30% | **Eon Laser** |
 
-#### Drone skins (each drone wears its own)
+#### Drone skins (one skin for all drones)
 | Skin | Price | Damage | Fire rate |
 |---|---|---|---|
 | Scrap Drone | free | | |

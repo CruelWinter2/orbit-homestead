@@ -213,7 +213,6 @@ export function initMenus(d: MenuDeps) {
   const skins = document.getElementById('skins') as HTMLDialogElement;
   const sBody = skins.querySelector('.sheet-body') as HTMLElement;
   let tab: SkinKind = 'ship';
-  let droneSlot = 0;
   const previews = new Map<string, HTMLCanvasElement>();
 
   function preview(kind: SkinKind, id: string): HTMLCanvasElement {
@@ -251,28 +250,13 @@ export function initMenus(d: MenuDeps) {
 
     const about = {
       ship: 'Ship skins boost damage and fire rate. The best ones change how your ship fires.',
-      drone: 'Each drone wears its own skin, boosting that drone.',
+      drone: 'Drone skins apply to all your drones, including any you unlock later.',
       pilot: 'Your pilot sits in the cockpit and boosts the credits you earn.',
     }[tab];
     sBody.append(el('p', { cls: 'hint' }, about));
 
-    if (tab === 'drone') {
-      if (s.drones === 0) {
-        sBody.append(el('p', { cls: 'empty' }, 'Unlock a drone in the Hangar first.'));
-        return;
-      }
-      const pick = el('div', { cls: 'tabs small', role: 'radiogroup' });
-      pick.setAttribute('aria-label', 'Which drone');
-      for (let i = 0; i < s.drones; i++) {
-        const b = el('button', { type: 'button', cls: 'tab', role: 'radio' }, SLOT_NAMES[i + 1]);
-        b.setAttribute('aria-checked', String(droneSlot === i));
-        b.onclick = () => {
-          droneSlot = i;
-          renderSkins();
-        };
-        pick.append(b);
-      }
-      sBody.append(pick);
+    if (tab === 'drone' && s.drones === 0) {
+      sBody.append(el('p', { cls: 'empty' }, 'No drones yet. You can still pick a skin; your drones will wear it when you unlock them in the Hangar.'));
     }
 
     const grid = el('div', { cls: 'skin-grid' });
@@ -299,7 +283,7 @@ export function initMenus(d: MenuDeps) {
             spoken: (p.credits ? `plus ${p.credits} percent credits` : 'no bonus') + `. ${p.about}`,
           }));
 
-    const current = tab === 'ship' ? s.shipSkin : tab === 'pilot' ? s.pilot : s.droneSkins[droneSlot];
+    const current = tab === 'ship' ? s.shipSkin : tab === 'pilot' ? s.pilot : s.droneSkin;
     for (const r of rows) {
       const owned = s.owned[tab].includes(r.id);
       const on = current === r.id;
@@ -318,7 +302,7 @@ export function initMenus(d: MenuDeps) {
         btn.setAttribute('aria-disabled', 'true');
       } else if (owned) btn.textContent = 'Equip';
       else btn.innerHTML = `<svg aria-hidden="true"><use href="${priceIcon(r.price)}"/></svg>${priceText(r.price)}`;
-      const who = tab === 'drone' ? ` for ${SLOT_NAMES[droneSlot + 1]}` : '';
+      const who = tab === 'drone' ? ' for all drones' : '';
       btn.setAttribute('aria-label', `${r.name}${who}, ${RARITY[r.rarity].name}: ${r.spoken}${r.extra ? `, ${r.extra.replace(' · x', ', ').replace(/$/, ' times damage')}` : ''}. ${on ? 'Equipped.' : owned ? 'Owned. Equip.' : `Buy for ${priceText(r.price, true)}.${game.canAfford(r.price) ? '' : ' Not enough.'}`}`);
       btn.onclick = () => {
         if (on) return;
@@ -331,7 +315,7 @@ export function initMenus(d: MenuDeps) {
           d.speak(`${r.name} bought and equipped.`);
           d.log('skin-bought', { kind: tab, id: r.id });
         } else d.speak(`${r.name} equipped.`);
-        game.equipSkin(tab, r.id, droneSlot);
+        game.equipSkin(tab, r.id);
         d.sound.ok();
         d.save();
         previews.clear();

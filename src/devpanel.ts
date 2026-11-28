@@ -181,7 +181,7 @@ export function initDevPanel(d: DevDeps) {
         btn('Lock everything again', () => {
           s.owned = { ship: ['rustbucket'], drone: ['scrap'], pilot: ['zib'] };
           s.shipSkin = 'rustbucket';
-          s.droneSkins = ['scrap', 'scrap'];
+          s.droneSkin = 'scrap';
           s.pilot = 'zib';
           g().tidy();
           done('skins', 'Skins and pilots back to the free ones.');

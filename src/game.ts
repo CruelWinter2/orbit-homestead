@@ -34,7 +34,8 @@ export interface SaveData {
   cratesBought: number;
   owned: { ship: string[]; drone: string[]; pilot: string[] };
   shipSkin: string;
-  droneSkins: [string, string];
+  // One skin for all drones: it applies to every drone you have and to any you unlock later.
+  droneSkin: string;
   pilot: string;
   // When Ondra's crystal ration was last claimed (ms since 1970, 0 = never).
   rationClaimedAt: number;
@@ -84,7 +85,7 @@ export function freshSave(): SaveData {
     cratesBought: 0,
     owned: { ship: ['rustbucket'], drone: ['scrap'], pilot: ['zib'] },
     shipSkin: 'rustbucket',
-    droneSkins: ['scrap', 'scrap'],
+    droneSkin: 'scrap',
     pilot: 'zib',
     rationClaimedAt: 0,
     lastSeen: Date.now(),
@@ -95,9 +96,10 @@ export function freshSave(): SaveData {
 // Fills in anything an older save is missing.
 export function normalizeSave(data: Partial<SaveData>): SaveData {
   const base = freshSave();
+  const { droneSkins: _old, ...rest } = data as Partial<SaveData> & { droneSkins?: string[] };
   return {
     ...base,
-    ...data,
+    ...rest,
     levels: { ...base.levels, ...data.levels },
     settings: { ...base.settings, ...data.settings },
     owned: {
@@ -107,7 +109,7 @@ export function normalizeSave(data: Partial<SaveData>): SaveData {
     },
     weapons: { ...(data.weapons ?? {}) },
     slots: (data.slots ?? base.slots).slice(0, 3) as SaveData['slots'],
-    droneSkins: (data.droneSkins ?? base.droneSkins).slice(0, 2) as SaveData['droneSkins'],
+    droneSkin: data.droneSkin ?? bestOf(_old) ?? base.droneSkin,
   };
 }
 
@@ -178,8 +180,8 @@ export class Game {
     return SHIP_SKINS.find((k) => k.id === this.s.shipSkin) ?? SHIP_SKINS[0];
   }
 
-  droneSkinDef(i: number) {
-    return DRONE_SKINS.find((k) => k.id === this.s.droneSkins[i]) ?? DRONE_SKINS[0];
+  droneSkinDef() {
+    return DRONE_SKINS.find((k) => k.id === this.s.droneSkin) ?? DRONE_SKINS[0];
   }
 
   creditMult(cargoLevel = this.s.levels.cargo): number {
@@ -195,7 +197,7 @@ export class Game {
       if (i > 0 && i > this.s.drones) break;
       const weapon = this.s.slots[i];
       if (weapon === null) continue;
-      const skin = i === 0 ? this.shipSkinDef() : this.droneSkinDef(i - 1);
+      const skin = i === 0 ? this.shipSkinDef() : this.droneSkinDef();
       const m = FIRE_METHODS[skin.method];
       list.push({
         index: i,
@@ -598,11 +600,11 @@ export class Game {
     return true;
   }
 
-  equipSkin(kind: SkinKind, id: string, drone = 0) {
+  equipSkin(kind: SkinKind, id: string) {
     if (!this.s.owned[kind].includes(id)) return false;
     if (kind === 'ship') this.s.shipSkin = id;
     else if (kind === 'pilot') this.s.pilot = id;
-    else this.s.droneSkins[drone] = id;
+    else this.s.droneSkin = id;
     this.emit({ kind: 'loadout' });
     return true;
   }
@@ -672,4 +674,10 @@ function randomWeakAngle(previous: number): number {
     if (Math.abs(a - previous) > WEAK_SPOT.minShift) return a;
   }
   return -previous || WEAK_SPOT.minAngle;
+}
+
+// Older saves kept a skin per drone; carry over the better of the two.
+function bestOf(ids?: string[]): string | undefined {
+  if (!ids?.length) return undefined;
+  return ids.reduce((a, b) => (DRONE_SKINS.findIndex((k) => k.id === b) > DRONE_SKINS.findIndex((k) => k.id === a) ? b : a));
 }

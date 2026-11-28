@@ -11,7 +11,7 @@ type Db = {
 interface LogEvent { t: number; k: string; [key: string]: unknown }
 
 // Bumped with each published change so log entries can be matched to the rules they ran under.
-const BUILD = '2026-11-28.25';
+const BUILD = '2026-11-28.26';
 const FLUSH_SECONDS = 60;
 const MAX_EVENTS = 150;
 
@@ -71,7 +71,7 @@ export class PlayLog {
       drones: s.drones,
       storage: g.storageCount(),
       shipSkin: s.shipSkin,
-      droneSkins: [...s.droneSkins],
+      droneSkin: s.droneSkin,
       pilot: s.pilot,
       settings: { ...s.settings },
     };
