@@ -99,8 +99,18 @@ export function rateLevelCap(): number {
 
 // ---------------------------------------------------------------- asteroid tiers
 
+// One rarity colour scheme for the whole game: asteroid tiers, fire methods and anything
+// else ranked Common < Rare < Epic < Legendary uses these.
+export const RARITY = {
+  common: { name: 'Common', color: '#e4e7ef', deep: '#9aa1b5' },
+  rare: { name: 'Rare', color: '#4aa8ff', deep: '#1f6fc9' },
+  epic: { name: 'Epic', color: '#b36bff', deep: '#7432c9' },
+  legendary: { name: 'Legendary', color: '#ffc93c', deep: '#d98a12' },
+};
+export type Rarity = keyof typeof RARITY;
+
 export interface TierDef {
-  id: 'common' | 'rich' | 'rare' | 'legendary';
+  id: Rarity;
   name: string;
   chance: number; // percent, rolled for ordinary asteroids only
   hpMult: number;
@@ -110,8 +120,8 @@ export interface TierDef {
 
 export const TIERS: TierDef[] = [
   { id: 'common', name: 'Common', chance: 89, hpMult: 1, rewardMult: 1, crystals: 0 },
-  { id: 'rich', name: 'Rich', chance: 8, hpMult: 1.5, rewardMult: 3, crystals: 0 },
-  { id: 'rare', name: 'Rare', chance: 2.5, hpMult: 2, rewardMult: 10, crystals: 0 },
+  { id: 'rare', name: 'Rare', chance: 8, hpMult: 1.5, rewardMult: 3, crystals: 0 },
+  { id: 'epic', name: 'Epic', chance: 2.5, hpMult: 2, rewardMult: 10, crystals: 0 },
   { id: 'legendary', name: 'Legendary', chance: 0.5, hpMult: 3, rewardMult: 50, crystals: 5 },
 ];
 
@@ -133,6 +143,12 @@ export const WEAPON_FAMILIES = [
 export const MARKS_PER_FAMILY = 5;
 export const MAX_WEAPON_TIER = WEAPON_FAMILIES.length * MARKS_PER_FAMILY - 1;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+
+const FAMILY_RARITY: Rarity[] = ['common', 'common', 'rare', 'rare', 'epic', 'epic', 'legendary', 'legendary'];
+
+export function weaponRarity(tier: number): Rarity {
+  return FAMILY_RARITY[Math.floor(tier / MARKS_PER_FAMILY)] ?? 'legendary';
+}
 
 export function weaponName(tier: number): string {
   return `${WEAPON_FAMILIES[Math.floor(tier / MARKS_PER_FAMILY)]} Mk ${ROMAN[tier % MARKS_PER_FAMILY]}`;
@@ -160,54 +176,54 @@ export const DRONE_SLOT_COSTS = [100, 300];
 
 export type FireMethod = 'single' | 'twin' | 'triple' | 'laser';
 
-export const FIRE_METHODS: Record<FireMethod, { name: string; bolts: number; perBolt: number; about: string }> = {
-  single: { name: 'Single Shot', bolts: 1, perBolt: 1, about: 'one bolt per shot' },
-  twin: { name: 'Twin Shot', bolts: 2, perBolt: 0.6, about: 'two bolts per shot, 120% damage' },
-  triple: { name: 'Triple Shot', bolts: 3, perBolt: 0.5, about: 'three bolts in a fan, 150% damage' },
-  laser: { name: 'Steady Laser', bolts: 0, perBolt: 2, about: 'an unbroken beam, double damage, hits 20 times a second' },
+export const FIRE_METHODS: Record<FireMethod, { name: string; rarity: Rarity; bolts: number; perBolt: number; about: string }> = {
+  single: { name: 'Single Shot', rarity: 'common', bolts: 1, perBolt: 1, about: 'one bolt per shot' },
+  twin: { name: 'Twin Shot', rarity: 'rare', bolts: 2, perBolt: 0.6, about: 'two bolts per shot, 120% damage' },
+  triple: { name: 'Triple Shot', rarity: 'epic', bolts: 3, perBolt: 0.5, about: 'three bolts in a fan, 150% damage' },
+  laser: { name: 'Eon Laser', rarity: 'legendary', bolts: 0, perBolt: 2, about: 'an unbroken golden beam, double damage, hits 20 times a second' },
 };
 export const LASER_TICKS_PER_SECOND = 20;
 
 export interface Price { credits?: number; crystals?: number }
 
-export interface ShipSkinDef { id: string; name: string; price: Price; damage: number; rate: number; method: FireMethod }
-export interface DroneSkinDef { id: string; name: string; price: Price; damage: number; rate: number; method: FireMethod }
-export interface PilotDef { id: string; name: string; about: string; price: Price; credits: number }
+export interface ShipSkinDef { id: string; name: string; rarity: Rarity; price: Price; damage: number; rate: number; method: FireMethod }
+export interface DroneSkinDef { id: string; name: string; rarity: Rarity; price: Price; damage: number; rate: number; method: FireMethod }
+export interface PilotDef { id: string; name: string; rarity: Rarity; about: string; price: Price; credits: number }
 
 export const SHIP_SKINS: ShipSkinDef[] = [
-  { id: 'rustbucket', name: 'Rustbucket', price: {}, damage: 0, rate: 0, method: 'single' },
-  { id: 'patchwork', name: 'Patchwork', price: { credits: 5000 }, damage: 5, rate: 0, method: 'single' },
-  { id: 'hauler', name: 'Hauler', price: { credits: 50000 }, damage: 0, rate: 5, method: 'single' },
-  { id: 'redline', name: 'Redline', price: { credits: 500000 }, damage: 10, rate: 5, method: 'single' },
-  { id: 'prospector', name: 'Prospector', price: { crystals: 50 }, damage: 15, rate: 5, method: 'single' },
-  { id: 'ironclad', name: 'Ironclad', price: { crystals: 150 }, damage: 20, rate: 10, method: 'single' },
-  { id: 'comet', name: 'Comet', price: { crystals: 400 }, damage: 25, rate: 10, method: 'twin' },
-  { id: 'aurora', name: 'Aurora', price: { crystals: 1000 }, damage: 35, rate: 15, method: 'twin' },
-  { id: 'nebula', name: 'Nebula Runner', price: { crystals: 2500 }, damage: 50, rate: 20, method: 'triple' },
-  { id: 'solar', name: 'Solar Crown', price: { crystals: 6000 }, damage: 75, rate: 25, method: 'triple' },
-  { id: 'void', name: 'Void Monarch', price: { crystals: 15000 }, damage: 100, rate: 30, method: 'laser' },
+  { id: 'rustbucket', name: 'Rustbucket', rarity: 'common', price: {}, damage: 0, rate: 0, method: 'single' },
+  { id: 'patchwork', name: 'Patchwork', rarity: 'common', price: { credits: 5000 }, damage: 5, rate: 0, method: 'single' },
+  { id: 'hauler', name: 'Hauler', rarity: 'common', price: { credits: 50000 }, damage: 0, rate: 5, method: 'single' },
+  { id: 'redline', name: 'Redline', rarity: 'common', price: { credits: 500000 }, damage: 10, rate: 5, method: 'single' },
+  { id: 'prospector', name: 'Prospector', rarity: 'rare', price: { crystals: 50 }, damage: 15, rate: 5, method: 'single' },
+  { id: 'ironclad', name: 'Ironclad', rarity: 'rare', price: { crystals: 150 }, damage: 20, rate: 10, method: 'single' },
+  { id: 'comet', name: 'Comet', rarity: 'rare', price: { crystals: 400 }, damage: 25, rate: 10, method: 'twin' },
+  { id: 'aurora', name: 'Aurora', rarity: 'epic', price: { crystals: 1000 }, damage: 35, rate: 15, method: 'twin' },
+  { id: 'nebula', name: 'Nebula Runner', rarity: 'epic', price: { crystals: 2500 }, damage: 50, rate: 20, method: 'triple' },
+  { id: 'solar', name: 'Solar Crown', rarity: 'legendary', price: { crystals: 6000 }, damage: 75, rate: 25, method: 'triple' },
+  { id: 'void', name: 'Void Monarch', rarity: 'legendary', price: { crystals: 15000 }, damage: 100, rate: 30, method: 'laser' },
 ];
 
 export const DRONE_SKINS: DroneSkinDef[] = [
-  { id: 'scrap', name: 'Scrap Drone', price: {}, damage: 0, rate: 0, method: 'single' },
-  { id: 'tincan', name: 'Tin Can', price: { credits: 10000 }, damage: 5, rate: 0, method: 'single' },
-  { id: 'buzzer', name: 'Buzzer', price: { credits: 250000 }, damage: 5, rate: 5, method: 'single' },
-  { id: 'scout', name: 'Scout', price: { crystals: 30 }, damage: 15, rate: 5, method: 'single' },
-  { id: 'hornet', name: 'Hornet', price: { crystals: 100 }, damage: 25, rate: 10, method: 'single' },
-  { id: 'starling', name: 'Starling', price: { crystals: 300 }, damage: 50, rate: 15, method: 'single' },
-  { id: 'wraith', name: 'Wraith', price: { crystals: 800 }, damage: 100, rate: 20, method: 'single' },
-  { id: 'seraph', name: 'Seraph', price: { crystals: 2000 }, damage: 150, rate: 25, method: 'twin' },
+  { id: 'scrap', name: 'Scrap Drone', rarity: 'common', price: {}, damage: 0, rate: 0, method: 'single' },
+  { id: 'tincan', name: 'Tin Can', rarity: 'common', price: { credits: 10000 }, damage: 5, rate: 0, method: 'single' },
+  { id: 'buzzer', name: 'Buzzer', rarity: 'common', price: { credits: 250000 }, damage: 5, rate: 5, method: 'single' },
+  { id: 'scout', name: 'Scout', rarity: 'rare', price: { crystals: 30 }, damage: 15, rate: 5, method: 'single' },
+  { id: 'hornet', name: 'Hornet', rarity: 'rare', price: { crystals: 100 }, damage: 25, rate: 10, method: 'single' },
+  { id: 'starling', name: 'Starling', rarity: 'epic', price: { crystals: 300 }, damage: 50, rate: 15, method: 'single' },
+  { id: 'wraith', name: 'Wraith', rarity: 'epic', price: { crystals: 800 }, damage: 100, rate: 20, method: 'single' },
+  { id: 'seraph', name: 'Seraph', rarity: 'legendary', price: { crystals: 2000 }, damage: 150, rate: 25, method: 'twin' },
 ];
 
 export const PILOTS: PilotDef[] = [
-  { id: 'zib', name: 'Zib', about: 'a cheerful green alien', price: {}, credits: 0 },
-  { id: 'pip', name: 'Pip-9', about: 'a small repair robot', price: { credits: 20000 }, credits: 5 },
-  { id: 'mora', name: 'Mora', about: 'a grizzled human captain', price: { credits: 400000 }, credits: 10 },
-  { id: 'quill', name: 'Quill', about: 'a squid-like navigator', price: { crystals: 75 }, credits: 15 },
-  { id: 'grizz', name: 'Grizz', about: 'a space bear in goggles', price: { crystals: 250 }, credits: 25 },
-  { id: 'lumi', name: 'Lumi', about: 'a glowing star spirit', price: { crystals: 700 }, credits: 40 },
-  { id: 'vex', name: 'Vex', about: 'a hotshot ace pilot', price: { crystals: 2000 }, credits: 60 },
-  { id: 'navigator', name: 'The Navigator', about: 'an ancient, hooded being', price: { crystals: 6000 }, credits: 100 },
+  { id: 'zib', name: 'Zib', rarity: 'common', about: 'a cheerful green alien', price: {}, credits: 0 },
+  { id: 'pip', name: 'Pip-9', rarity: 'common', about: 'a small repair robot', price: { credits: 20000 }, credits: 5 },
+  { id: 'mora', name: 'Mora', rarity: 'common', about: 'a grizzled human captain', price: { credits: 400000 }, credits: 10 },
+  { id: 'quill', name: 'Quill', rarity: 'rare', about: 'a squid-like navigator', price: { crystals: 75 }, credits: 15 },
+  { id: 'grizz', name: 'Grizz', rarity: 'rare', about: 'a space bear in goggles', price: { crystals: 250 }, credits: 25 },
+  { id: 'lumi', name: 'Lumi', rarity: 'epic', about: 'a glowing star spirit', price: { crystals: 700 }, credits: 40 },
+  { id: 'vex', name: 'Vex', rarity: 'epic', about: 'a hotshot ace pilot', price: { crystals: 2000 }, credits: 60 },
+  { id: 'navigator', name: 'The Navigator', rarity: 'legendary', about: 'an ancient, hooded being', price: { crystals: 6000 }, credits: 100 },
 ];
 
 // ---------------------------------------------------------------- weak spots

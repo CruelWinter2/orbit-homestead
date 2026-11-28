@@ -1,7 +1,7 @@
 // The Hangar (weapons, crates, merging, drones) and the Skins menu (ship, drone and pilot looks).
 import {
-  DRONE_SKINS, FIRE_METHODS, MARKS_PER_FAMILY, MAX_WEAPON_TIER, PILOTS, Price, SHIP_SKINS, WEAPON_FAMILIES,
-  weaponDamage, weaponName,
+  DRONE_SKINS, FIRE_METHODS, RARITY, Rarity, MARKS_PER_FAMILY, MAX_WEAPON_TIER, PILOTS, Price, SHIP_SKINS, WEAPON_FAMILIES,
+  weaponDamage, weaponName, weaponRarity,
 } from './balance';
 import { makeDrone, makePilotPortrait, makeShip } from './art';
 import { fmt, say } from './format';
@@ -16,7 +16,6 @@ export interface MenuDeps {
   log: (k: string, data?: Record<string, unknown>) => void;
 }
 
-const FAMILY_COLORS = ['#4be3ff', '#8dff8a', '#ff9f43', '#c49bff', '#ff7ac6', '#ffd23c', '#7fe3ff', '#ff5a5a'];
 const SLOT_NAMES = ['Ship', 'Drone 1', 'Drone 2'];
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { cls?: string } = {}, ...kids: (Node | string)[]) {
@@ -38,10 +37,16 @@ function priceIcon(p: Price): string {
   return p.crystals ? '#i-crystal' : '#i-coin';
 }
 
+function rarityTag(r: Rarity) {
+  const t = el('span', { cls: 'rarity' }, RARITY[r].name);
+  t.style.background = RARITY[r].deep;
+  return t;
+}
+
+// Weapon badges are coloured by rarity and show the mark number.
 function weaponChip(tier: number) {
-  const fam = Math.floor(tier / MARKS_PER_FAMILY);
   const chip = el('span', { cls: 'w-chip' });
-  chip.style.setProperty('--w', FAMILY_COLORS[fam % FAMILY_COLORS.length]);
+  chip.style.setProperty('--w', RARITY[weaponRarity(tier)].color);
   chip.setAttribute('aria-hidden', 'true');
   chip.textContent = String((tier % MARKS_PER_FAMILY) + 1);
   return chip;
@@ -98,7 +103,7 @@ export function initMenus(d: MenuDeps) {
           b.append(weaponChip(tier), el('span', { cls: 's-weapon' }, weaponName(tier)), el('span', { cls: 's-dmg' }, `${fmt(weaponDamage(tier))} dmg`));
         } else b.append(el('span', { cls: 's-weapon' }, 'Empty'));
         b.setAttribute('aria-pressed', String(selected === i));
-        b.setAttribute('aria-label', `${SLOT_NAMES[i]}: ${tier !== null ? `${weaponName(tier)}, ${say(weaponDamage(tier))} base damage` : 'empty'}.`);
+        b.setAttribute('aria-label', `${SLOT_NAMES[i]}: ${tier !== null ? `${weaponName(tier)}, ${RARITY[weaponRarity(tier)].name}, ${say(weaponDamage(tier))} base damage` : 'empty'}.`);
         b.onclick = () => {
           selected = i;
           d.speak(`${SLOT_NAMES[i]} selected. Equip buttons now go to the ${SLOT_NAMES[i].toLowerCase()}.`);
@@ -173,7 +178,8 @@ export function initMenus(d: MenuDeps) {
     for (const t of tiers) {
       const n = s.weapons[t];
       const li = el('li', { cls: 'w-row' });
-      li.append(weaponChip(t), el('span', { cls: 'w-info' }, el('b', {}, `${weaponName(t)}  x${n}`), el('small', {}, `${fmt(weaponDamage(t))} base damage`)));
+      li.append(weaponChip(t), el('span', { cls: 'w-info' }, el('b', {}, `${weaponName(t)}  x${n}`), el('small', {}, `${RARITY[weaponRarity(t)].name} · ${fmt(weaponDamage(t))} base damage`)));
+      li.style.borderColor = RARITY[weaponRarity(t)].deep;
       const eq = el('button', { type: 'button', cls: 'mini' }, 'Equip');
       eq.setAttribute('aria-label', `Equip ${weaponName(t)} on the ${SLOT_NAMES[selected].toLowerCase()}`);
       eq.onclick = () => {
@@ -196,7 +202,7 @@ export function initMenus(d: MenuDeps) {
         };
         li.append(mg);
       }
-      li.setAttribute('aria-label', `${weaponName(t)}, ${n} in storage, ${say(weaponDamage(t))} base damage`);
+      li.setAttribute('aria-label', `${weaponName(t)}, ${RARITY[weaponRarity(t)].name}, ${n} in storage, ${say(weaponDamage(t))} base damage`);
       list.append(li);
     }
     body.append(list);
@@ -270,23 +276,25 @@ export function initMenus(d: MenuDeps) {
     }
 
     const grid = el('div', { cls: 'skin-grid' });
-    const rows: { id: string; name: string; price: Price; buff: string; spoken: string; extra?: string }[] =
+    const rows: { id: string; name: string; rarity: Rarity; price: Price; buff: string; spoken: string; extra?: string; extraColor?: string }[] =
       tab === 'ship'
         ? SHIP_SKINS.map((k) => ({
-          id: k.id, name: k.name, price: k.price,
+          id: k.id, name: k.name, rarity: k.rarity, price: k.price,
           buff: [k.damage && `+${k.damage}% dmg`, k.rate && `+${k.rate}% rate`].filter(Boolean).join(' · ') || 'No bonus',
           spoken: [k.damage && `plus ${k.damage} percent damage`, k.rate && `plus ${k.rate} percent fire rate`].filter(Boolean).join(', ') || 'no bonus',
           extra: k.method !== 'single' ? FIRE_METHODS[k.method].name : undefined,
+          extraColor: RARITY[FIRE_METHODS[k.method].rarity].deep,
         }))
         : tab === 'drone'
           ? DRONE_SKINS.map((k) => ({
-            id: k.id, name: k.name, price: k.price,
+            id: k.id, name: k.name, rarity: k.rarity, price: k.price,
             buff: [k.damage && `+${k.damage}% dmg`, k.rate && `+${k.rate}% rate`].filter(Boolean).join(' · ') || 'No bonus',
             spoken: [k.damage && `plus ${k.damage} percent damage`, k.rate && `plus ${k.rate} percent fire rate`].filter(Boolean).join(', ') || 'no bonus',
             extra: k.method !== 'single' ? FIRE_METHODS[k.method].name : undefined,
+          extraColor: RARITY[FIRE_METHODS[k.method].rarity].deep,
           }))
           : PILOTS.map((p) => ({
-            id: p.id, name: p.name, price: p.price,
+            id: p.id, name: p.name, rarity: p.rarity, price: p.price,
             buff: p.credits ? `+${p.credits}% credits` : 'No bonus',
             spoken: (p.credits ? `plus ${p.credits} percent credits` : 'no bonus') + `. ${p.about}`,
           }));
@@ -296,8 +304,14 @@ export function initMenus(d: MenuDeps) {
       const owned = s.owned[tab].includes(r.id);
       const on = current === r.id;
       const card = el('div', { cls: 'skin' + (on ? ' on' : '') });
-      card.append(preview(tab, r.id), el('b', {}, r.name), el('span', { cls: 'buff' }, r.buff));
-      if (r.extra) card.append(el('span', { cls: 'method' }, r.extra));
+      card.style.setProperty('--rar', RARITY[r.rarity].color);
+      card.style.setProperty('--rar-deep', RARITY[r.rarity].deep);
+      card.append(rarityTag(r.rarity), preview(tab, r.id), el('b', {}, r.name), el('span', { cls: 'buff' }, r.buff));
+      if (r.extra) {
+        const m = el('span', { cls: 'method' }, r.extra);
+        if (r.extraColor) m.style.background = r.extraColor;
+        card.append(m);
+      }
       const btn = el('button', { type: 'button', cls: 'mini' + (owned ? '' : ' buy') });
       if (on) {
         btn.textContent = 'Equipped';
@@ -305,7 +319,7 @@ export function initMenus(d: MenuDeps) {
       } else if (owned) btn.textContent = 'Equip';
       else btn.innerHTML = `<svg aria-hidden="true"><use href="${priceIcon(r.price)}"/></svg>${priceText(r.price)}`;
       const who = tab === 'drone' ? ` for ${SLOT_NAMES[droneSlot + 1]}` : '';
-      btn.setAttribute('aria-label', `${r.name}${who}: ${r.spoken}${r.extra ? `, ${r.extra}` : ''}. ${on ? 'Equipped.' : owned ? 'Owned. Equip.' : `Buy for ${priceText(r.price, true)}.${game.canAfford(r.price) ? '' : ' Not enough.'}`}`);
+      btn.setAttribute('aria-label', `${r.name}${who}, ${RARITY[r.rarity].name}: ${r.spoken}${r.extra ? `, ${r.extra}` : ''}. ${on ? 'Equipped.' : owned ? 'Owned. Equip.' : `Buy for ${priceText(r.price, true)}.${game.canAfford(r.price) ? '' : ' Not enough.'}`}`);
       btn.onclick = () => {
         if (on) return;
         if (!owned) {

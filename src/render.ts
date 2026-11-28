@@ -1,4 +1,4 @@
-import { BALANCE, TIERS, WEAK_SPOT } from './balance';
+import { BALANCE, RARITY, TIERS, WEAK_SPOT } from './balance';
 import { DroneSprite, ShipSprite, makeDrone, makeShip } from './art';
 import { fmt } from './format';
 import type { Game } from './game';
@@ -273,7 +273,7 @@ export class Renderer {
     else this.wings[shooter - 1].recoil = 1;
   }
 
-  // Steady Laser ticks: keep the beam drawn and roll the damage up into one number every quarter second.
+  // Eon Laser ticks: keep the beam drawn and roll the damage up into one number every quarter second.
   beam(shooter: number, damage: number, weak: boolean) {
     const b = this.beams[shooter];
     b.until = this.time + 0.12;
@@ -440,7 +440,7 @@ export class Renderer {
     this.wobble = Math.max(0, this.wobble - dt * 8);
 
     const c = this.c;
-    if (a.tier >= 2) this.drawAura(R, a.tier);
+    if (a.tier >= 1) this.drawAura(R, a.tier);
     c.save();
     c.translate(this.ax, this.ay);
     c.rotate(this.reduceMotion ? 0 : Math.sin(this.time * 0.4) * 0.12);
@@ -511,38 +511,29 @@ export class Renderer {
       c.strokeStyle = INK;
       c.lineWidth = 6;
       c.strokeText(label, this.ax, by - 6);
-      if (a.tier === 3) {
-        const gr = c.createLinearGradient(this.ax - 60, 0, this.ax + 60, 0);
-        const shift = (this.time * 0.5) % 1;
-        ['#ff7ac6', '#ffd23c', '#7fe3ff', '#c49bff', '#ff7ac6'].forEach((col, i) => gr.addColorStop((i / 4 + shift) % 1, col));
-        c.fillStyle = gr;
-      } else c.fillStyle = a.tier === 2 ? '#7fe3ff' : '#ffd23c';
+      c.fillStyle = RARITY[TIERS[a.tier].id].color;
       c.fillText(label, this.ax, by - 6);
     }
   }
 
   // Rare asteroids glow; legendary ones pulse with a shifting rainbow halo and shed sparkles.
+  // Rare, epic and legendary asteroids glow in their rarity colour; legendary ones pulse harder and shed sparkles.
   private drawAura(R: number, tier: number) {
     const c = this.c;
-    const pulse = this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.time * 3);
-    const rad = R * (1.25 + pulse * 0.12);
+    const col = RARITY[TIERS[tier].id].color;
+    const pulse = this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.time * (tier >= 3 ? 4 : 3));
+    const rad = R * (1.2 + pulse * (tier >= 3 ? 0.18 : 0.1));
     const g = c.createRadialGradient(this.ax, this.ay, R * 0.8, this.ax, this.ay, rad * 1.3);
-    if (tier >= 3) {
-      const hue = (this.time * 60) % 360;
-      g.addColorStop(0, `hsla(${hue},100%,70%,0.55)`);
-      g.addColorStop(0.5, `hsla(${(hue + 90) % 360},100%,70%,0.3)`);
-    } else {
-      g.addColorStop(0, 'rgba(127,227,255,0.45)');
-      g.addColorStop(0.5, 'rgba(127,227,255,0.18)');
-    }
-    g.addColorStop(1, 'rgba(0,0,0,0)');
+    g.addColorStop(0, hexA(col, tier >= 3 ? 0.65 : 0.5));
+    g.addColorStop(0.5, hexA(col, tier >= 3 ? 0.3 : 0.2));
+    g.addColorStop(1, hexA(col, 0));
     c.fillStyle = g;
     c.beginPath();
     c.arc(this.ax, this.ay, rad * 1.3, 0, Math.PI * 2);
     c.fill();
     if (tier >= 3 && Math.random() < 0.5) {
       const ang = Math.random() * Math.PI * 2;
-      this.puffs.push({ x: this.ax + Math.cos(ang) * R, y: this.ay + Math.sin(ang) * R, r: 2, vr: 6, life: 0.6, max: 0.6, color: ['#ff7ac6', '#ffd23c', '#7fe3ff'][Math.floor(Math.random() * 3)] });
+      this.puffs.push({ x: this.ax + Math.cos(ang) * R, y: this.ay + Math.sin(ang) * R, r: 2, vr: 6, life: 0.6, max: 0.6, color: Math.random() < 0.5 ? col : '#fff3b0' });
     }
   }
 
@@ -835,7 +826,7 @@ export class Renderer {
       const tx = this.ax + off.x;
       const ty = this.ay + off.y;
       const wob = this.reduceMotion ? 0 : Math.sin(this.time * 40) * 1.5;
-      const col = b.weak ? '#ff8a3d' : '#b98cff';
+      const col = b.weak ? '#ff8a3d' : RARITY.legendary.color;
       c.save();
       c.lineCap = 'round';
       c.shadowColor = col;
@@ -990,4 +981,9 @@ export class Renderer {
     c.stroke();
   }
 
+}
+
+function hexA(hex: string, a: number) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }

@@ -57,13 +57,22 @@ Three kinds of cosmetics, each with its own job so they never overlap:
 
 The first few of each cost credits; the rest cost Eon Crystals (plain numbers in the tables are Eon Crystals). Buying one keeps it forever; swap any time. Only the equipped skin or pilot counts.
 
+#### Rarity colours
+One colour scheme ranks everything in the game: **Common** grey-white, **Rare** blue, **Epic** purple, **Legendary** gold. Asteroid tiers use it, and so do fire methods: Twin Shot is Rare, Triple Shot is Epic, the Eon Laser is Legendary.
+
+Everything you can buy or collect carries a rarity, shown as a coloured frame and label:
+- Ship skins: Rustbucket, Patchwork, Hauler, Redline Common; Prospector, Ironclad, Comet Rare; Aurora, Nebula Runner Epic; Solar Crown, Void Monarch Legendary.
+- Drone skins: Scrap Drone, Tin Can, Buzzer Common; Scout, Hornet Rare; Starling, Wraith Epic; Seraph Legendary.
+- Pilots: Zib, Pip-9, Mora Common; Quill, Grizz Rare; Lumi, Vex Epic; The Navigator Legendary.
+- Weapons: Pulse Laser, Ion Beam Common; Plasma Cutter, Railgun Rare; Graviton Lance, Nova Cannon Epic; Quasar Driver, Singularity Projector Legendary.
+
 #### Fire methods
 | Method | How it fires |
 |---|---|
 | Single Shot | one bolt per shot (every ship starts here) |
 | Twin Shot | two bolts per shot, 60% damage each (120% total) |
 | Triple Shot | three bolts in a fan, 50% damage each (150% total) |
-| Steady Laser | an unbroken beam that hits 20 times a second; total damage is double what the ship's bolts would do. The fastest damage in the game, top-tier premium only. |
+| Eon Laser | an unbroken golden beam that hits 20 times a second; total damage is double what the ship's bolts would do. The fastest damage in the game, top-tier premium only. |
 
 Fire-rate bonuses from skins stack on top of the Fire Rate upgrade cap.
 
@@ -80,7 +89,7 @@ Fire-rate bonuses from skins stack on top of the Fire Rate upgrade cap.
 | Aurora | 1,000 | +35% | +15% | Twin Shot |
 | Nebula Runner | 2,500 | +50% | +20% | **Triple Shot** |
 | Solar Crown | 6,000 | +75% | +25% | Triple Shot |
-| Void Monarch | 15,000 | +100% | +30% | **Steady Laser** |
+| Void Monarch | 15,000 | +100% | +30% | **Eon Laser** |
 
 #### Drone skins (each drone wears its own)
 | Skin | Price | Damage | Fire rate |
@@ -111,14 +120,14 @@ The pilot sits in the cockpit, visible on screen, and reacts to the game (cheers
 Every skin and pilot is reachable with free Eon Crystals from side modes and daily logins; buying Eon Crystals only gets there sooner.
 
 ### Asteroid tiers
-Most asteroids are ordinary, but now and then a richer one drifts in, so mining never feels like the same rock forever. Rarer tiers are tougher and pay far more, and each has its own look and arrival sound. Screen readers announce them ("A rare asteroid is drifting in!").
+Most asteroids are ordinary, but now and then a richer one drifts in, so mining never feels like the same rock forever. Rarer tiers are tougher and pay far more, and each has its own look and arrival sound. Screen readers announce them ("An epic asteroid is drifting in!").
 
 | Tier | Chance | Health | Credits | Look |
 |---|---|---|---|---|
 | Common | about 89% | normal | normal | plain |
-| Rich | 8% | x1.5 | x3 | gold veins |
-| Rare | 2.5% | x2 | x10 | sparkling gems, soft glow |
-| Legendary | 0.5% | x3 | x50, plus 5 Eon Crystals | glowing aura, trailing sparkles |
+| Rare | 8% | x1.5 | x3 | blue veins and gems, blue glow |
+| Epic | 2.5% | x2 | x10 | purple veins and gems, purple glow |
+| Legendary | 0.5% | x3 | x50, plus 5 Eon Crystals | gold veins, nuggets and sheen, pulsing gold aura, trailing sparkles |
 
 Tiers only replace ordinary asteroids, never the giant one, and they count toward the sector's 10 like any other.
 

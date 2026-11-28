@@ -308,7 +308,7 @@ dialog.sheet[open] { display: flex; }
   border: 3px solid var(--ink); border-radius: 14px;
 }
 .w-info { flex: 1; display: grid; min-width: 0; }
-.w-info b { font-weight: 700; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.w-info b { font-weight: 700; line-height: 1.2; }
 .w-info small { color: #5b4f7a; font-variant-numeric: tabular-nums; }
 
 .tabs { display: flex; gap: 6px; }
@@ -321,8 +321,14 @@ dialog.sheet[open] { display: flex; }
 
 .skin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .skin {
-  display: grid; justify-items: center; gap: 4px; padding: 10px 6px; text-align: center;
-  background: #fff; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink);
+  position: relative; display: grid; justify-items: center; gap: 4px; padding: 14px 6px 10px; text-align: center;
+  background: linear-gradient(color-mix(in srgb, var(--rar, #fff) 28%, #fff), #fff 55%);
+  border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent);
+}
+.rarity {
+  font-family: var(--display); font-size: 0.75rem; letter-spacing: 0.04em; color: #fff;
+  border: 2px solid var(--ink); border-radius: 999px; padding: 0 8px;
+  -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill;
 }
 .skin.on { background: #ffe9a8; }
 .skin canvas { width: 96px; height: 96px; }

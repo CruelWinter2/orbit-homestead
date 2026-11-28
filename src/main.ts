@@ -280,7 +280,7 @@ game.on((e: GameEvent) => {
       renderer.spawned();
       if (e.tier) {
         sfx.sfxTier(e.tier);
-        announcer.say(`A ${TIERS[e.tier].name.toLowerCase()} asteroid is drifting in!`);
+        announcer.say(`${/^[aeiou]/i.test(TIERS[e.tier].name) ? 'An' : 'A'} ${TIERS[e.tier].name.toLowerCase()} asteroid is drifting in!`);
       }
       break;
     case 'weapon':

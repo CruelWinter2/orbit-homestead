@@ -642,56 +642,53 @@ function planet(g: Ctx, x: number, y: number, R: number, base: string, dark: str
   g.restore();
 }
 
-// Rich, rare and legendary asteroids carry visible treasure on top of their type's surface.
+// Rare, epic and legendary asteroids carry visible treasure in their rarity colour.
+const TIER_ART = [
+  null,
+  { vein: '#4aa8ff', glow: '#7fc8ff', gems: ['#4aa8ff', '#9fd8ff'] },
+  { vein: '#b36bff', glow: '#d3a6ff', gems: ['#b36bff', '#e0c2ff', '#8a4ae0'] },
+  { vein: '#ffc93c', glow: '#ffe08a', gems: ['#ffc93c', '#fff3b0', '#ffb43c'] },
+];
+
 function paintTier(g: Ctx, r: () => number, R: number, tier: number) {
-  if (tier >= 1) {
-    // gold veins
-    g.save();
-    g.shadowColor = '#ffd23c';
-    g.shadowBlur = tier >= 2 ? 10 : 4;
-    for (let i = 0; i < 4 + tier; i++) {
-      let x = (r() - 0.5) * R * 1.2;
-      let y = (r() - 0.5) * R * 1.2;
-      g.beginPath();
-      g.moveTo(x, y);
-      for (let k = 0; k < 4; k++) {
-        x += (r() - 0.5) * R * 0.45;
-        y += (r() - 0.5) * R * 0.45;
-        g.lineTo(x, y);
-      }
-      g.strokeStyle = INK;
-      g.lineWidth = 5;
-      g.stroke();
-      g.strokeStyle = '#ffd23c';
-      g.lineWidth = 2.5;
-      g.stroke();
+  const art = TIER_ART[tier];
+  if (!art) return;
+  g.save();
+  g.shadowColor = art.glow;
+  g.shadowBlur = 4 + tier * 4;
+  for (let i = 0; i < 3 + tier * 2; i++) {
+    let x = (r() - 0.5) * R * 1.2;
+    let y = (r() - 0.5) * R * 1.2;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let k = 0; k < 4; k++) {
+      x += (r() - 0.5) * R * 0.45;
+      y += (r() - 0.5) * R * 0.45;
+      g.lineTo(x, y);
     }
-    g.restore();
-    for (let i = 0; i < 5; i++) {
-      const a = r() * Math.PI * 2;
-      const d = r() * R * 0.7;
-      nugget(g, Math.cos(a) * d, Math.sin(a) * d, R * (0.05 + r() * 0.04));
-    }
+    g.strokeStyle = INK;
+    g.lineWidth = 5;
+    g.stroke();
+    g.strokeStyle = art.vein;
+    g.lineWidth = 2.5;
+    g.stroke();
   }
-  if (tier >= 2) {
-    const colors = ['#ff5a8a', '#5ae0ff', '#8dff8a', '#c77dff'];
-    for (let i = 0; i < 6; i++) {
-      const a = r() * Math.PI * 2;
-      const d = r() * R * 0.65;
-      bigGem(g, Math.cos(a) * d, Math.sin(a) * d, R * (0.08 + r() * 0.05), colors[i % colors.length]);
-    }
+  g.restore();
+  for (let i = 0; i < 2 + tier * 2; i++) {
+    const a = r() * Math.PI * 2;
+    const d = r() * R * 0.68;
+    if (tier === 3 && i % 2) nugget(g, Math.cos(a) * d, Math.sin(a) * d, R * (0.06 + r() * 0.04));
+    else bigGem(g, Math.cos(a) * d, Math.sin(a) * d, R * (0.06 + r() * 0.03 + tier * 0.01), art.gems[i % art.gems.length]);
   }
-  if (tier >= 3) {
-    // iridescent sheen
+  if (tier === 3) {
     const sheen = g.createLinearGradient(-R, -R, R, R);
-    sheen.addColorStop(0, 'rgba(255,90,200,0.28)');
-    sheen.addColorStop(0.35, 'rgba(90,220,255,0.22)');
-    sheen.addColorStop(0.7, 'rgba(255,230,90,0.28)');
-    sheen.addColorStop(1, 'rgba(160,110,255,0.25)');
+    sheen.addColorStop(0, 'rgba(255,225,120,0.35)');
+    sheen.addColorStop(0.5, 'rgba(255,201,60,0.12)');
+    sheen.addColorStop(1, 'rgba(255,240,180,0.3)');
     g.fillStyle = sheen;
     g.fillRect(-R * 1.5, -R * 1.5, R * 3, R * 3);
-    for (let i = 0; i < 8; i++) sparkle(g, (r() - 0.5) * R * 1.5, (r() - 0.5) * R * 1.5, R * 0.05, '#ffffff');
   }
+  for (let i = 0; i < tier * 3; i++) sparkle(g, (r() - 0.5) * R * 1.5, (r() - 0.5) * R * 1.5, R * 0.04, '#ffffff');
 }
 
 function nugget(g: Ctx, x: number, y: number, s: number) {
