@@ -15,7 +15,7 @@ export const DISTRICTS: District[] = [
   { id: 'trade', name: 'Trade District', about: "Ondra's Supply Depot, the notice board and, at the far edge, the docks." },
 ];
 
-export type Hit = 'ondra' | 'greenhouse' | 'depot' | 'cantina' | 'docks' | null;
+export type Hit = 'ondra' | 'greenhouse' | 'depot' | 'cantina' | 'docks' | 'shuttle' | null;
 
 interface Resident {
   id: string; name: string; suit: string; x: number; dir: number; speed: number;
@@ -126,6 +126,7 @@ export class ColonyScene {
     if (!r.width || !r.height) return;
     this.band = null;
     this.parts.clear();
+    this.shuttle.seen = false;
     const district = this.w ? this.district() : 1;
     this.w = r.width;
     this.h = r.height;
@@ -234,6 +235,8 @@ export class ColonyScene {
       if (Math.abs(x - this.w * b.x) < bw / 2 + 6 && y > gy + 4 - bw * 0.62 - 30 && y < gy + 30) return id;
     }
     const dk = this.spots.docks;
+    // while Ondra's shipment waits, the shuttle on the pad collects it
+    if (this.rationReady && this.shuttle.state !== 'away' && Math.abs(x - dk.x) < this.w * 0.13 && y > dk.y - 80 && y < dk.y + 45) return 'shuttle';
     if (Math.abs(x - dk.x) < this.w * 0.16 && y > dk.y - 60 && y < dk.y + 50) return 'docks';
     return null;
   }
@@ -836,11 +839,11 @@ export class ColonyScene {
     g.setLineDash([]);
     const mast = dk.x - sw * 0.085;
     g.fillStyle = '#5f6878';
-    g.fillRect(mast, gy - 40, 6, 58);
+    // a tall mast: the dock sign hangs on it above the pad, the beacon sits on top
+    g.fillRect(mast, gy - 78, 6, 96);
     g.strokeStyle = INK;
     g.lineWidth = 2;
-    g.strokeRect(mast, gy - 40, 6, 58);
-    sign(g, dk.x + 4, gy - 14, 'DOCKS SOON', '#ffd166');
+    g.strokeRect(mast, gy - 78, 6, 96);
     bench(g, sw * 2.62, py + 62);
   }
 
@@ -878,6 +881,7 @@ export class ColonyScene {
     this.drawFountain(dt);
     this.drawLanterns();
     this.drawBeacon();
+    this.drawDock(dt);
     this.drawOndra();
     this.drawResidents(dt);
     this.drawPuffs(dt);
@@ -1076,6 +1080,143 @@ export class ColonyScene {
     }
   }
 
+  // Ondra's supply shuttle: it lands on the dock pad when a crystal ration is ready, sits there
+  // until it's collected (tap it), then lifts off. The dock sign says which.
+  private shuttle: { state: 'away' | 'landing' | 'parked' | 'leaving'; y: number; seen: boolean } = { state: 'away', y: 0, seen: false };
+  private drawDock(dt: number) {
+    const dk = this.spots.docks;
+    const sh = this.shuttle;
+    const c = this.c;
+    const gy = this.groundY();
+    const padY = gy + 14;
+    // first frame after opening the colony: a waiting shipment is already on the pad
+    if (!sh.seen) {
+      sh.seen = true;
+      if (this.rationReady) Object.assign(sh, { state: 'parked', y: 0 });
+    }
+    if (this.rationReady && (sh.state === 'away' || sh.state === 'leaving')) Object.assign(sh, { state: 'landing', y: sh.state === 'away' ? -340 : sh.y });
+    if (!this.rationReady && (sh.state === 'parked' || sh.state === 'landing')) sh.state = 'leaving';
+    if (sh.state === 'landing') {
+      sh.y = this.reduceMotion ? 0 : Math.min(0, sh.y + Math.max(30, -sh.y * 2.2) * dt);
+      if (sh.y >= 0) Object.assign(sh, { state: 'parked', y: 0 });
+    } else if (sh.state === 'leaving') {
+      sh.y = this.reduceMotion ? -400 : sh.y - Math.max(40, -sh.y * 2.5) * dt;
+      if (sh.y < -380) Object.assign(sh, { state: 'away', y: 0 });
+    }
+    const arrived = this.rationReady && (sh.state === 'parked' || sh.state === 'landing');
+    if (this.visible(dk.x, 120)) {
+      const label = arrived ? this.signImg('ARRIVED!', '#8dff8a') : this.signImg('DOCKS SOON', '#ffd166');
+      const mastX = dk.x - this.w * 0.085 + 3;
+      c.drawImage(label, Math.min(mastX + 30, this.worldW - 86) - 80, gy - 58 - 16, 160, 32);
+    }
+    if (sh.state === 'away' || !this.visible(dk.x, 120)) return;
+    const flying = sh.state !== 'parked';
+    const bob = sh.state === 'parked' && !this.reduceMotion ? Math.sin(this.time * 2) * 1.5 : 0;
+    const x = dk.x;
+    const y = padY - 22 + sh.y + bob;
+    // engine flame while landing or lifting off
+    if (flying) {
+      const fl = 14 + Math.sin(this.time * 30) * 3;
+      c.drawImage(this.glow('rgba(255,200,90,0.8)', 'rgba(255,120,40,0)'), x - 16, y + 12, 32, fl + 14);
+    }
+    // soft shadow on the pad grows as it lands
+    const near = Math.max(0, 1 + sh.y / 200);
+    c.globalAlpha = 0.35 * near;
+    c.fillStyle = '#1d1433';
+    c.beginPath();
+    c.ellipse(x, padY, 30 * near + 4, 5 * near + 1, 0, 0, Math.PI * 2);
+    c.fill();
+    c.globalAlpha = 1;
+    c.drawImage(this.shuttleImg(), x - 40, y - 30, 80, 56);
+    // landing lights blink while it waits
+    if (sh.state === 'parked' && (this.reduceMotion || Math.sin(this.time * 5) > 0)) {
+      for (const lx of [x - 25, x + 25]) c.drawImage(this.glow('rgba(141,255,138,0.9)', 'rgba(141,255,138,0)'), lx - 7, y + 10, 14, 14);
+    }
+  }
+
+  private signImg(text: string, color: string) {
+    return this.part('sign:' + text, 160, 32, (g) => sign(g, 0, 0, text, color));
+  }
+
+  // A small cargo shuttle: rounded hull, cockpit glass, a crystal crate in its hold and legs.
+  private shuttleImg() {
+    return this.part('shuttle', 80, 56, (g) => {
+      g.lineJoin = 'round';
+      // legs
+      g.strokeStyle = INK;
+      g.lineWidth = 2.5;
+      for (const sd of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(sd * 18, 8);
+        g.lineTo(sd * 26, 22);
+        g.lineTo(sd * 31, 22);
+        g.stroke();
+      }
+      // hull
+      g.beginPath();
+      g.moveTo(-34, 6);
+      g.quadraticCurveTo(-34, -14, -12, -16);
+      g.lineTo(16, -16);
+      g.quadraticCurveTo(36, -14, 36, 2);
+      g.quadraticCurveTo(36, 12, 22, 12);
+      g.lineTo(-24, 12);
+      g.quadraticCurveTo(-34, 12, -34, 6);
+      g.closePath();
+      const hg = g.createLinearGradient(0, -16, 0, 12);
+      hg.addColorStop(0, '#f4f1ea');
+      hg.addColorStop(1, '#a9b3c4');
+      g.fillStyle = hg;
+      g.fill();
+      g.lineWidth = 2.5;
+      g.stroke();
+      // stripe and cockpit
+      g.fillStyle = '#4ecdc4';
+      g.fillRect(-32, 0, 66, 4);
+      g.beginPath();
+      g.moveTo(18, -13);
+      g.quadraticCurveTo(32, -12, 33, -1);
+      g.lineTo(18, -1);
+      g.closePath();
+      g.fillStyle = '#7fe3ff';
+      g.fill();
+      g.lineWidth = 1.8;
+      g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.7)';
+      g.fillRect(21, -10, 3, 6);
+      // open hold with a crate of Eon Crystals
+      g.beginPath();
+      g.roundRect(-24, -12, 30, 12, 3);
+      g.fillStyle = '#3a3150';
+      g.fill();
+      g.lineWidth = 1.6;
+      g.stroke();
+      g.beginPath();
+      g.roundRect(-20, -9, 22, 8, 2);
+      g.fillStyle = '#c98a4a';
+      g.fill();
+      g.stroke();
+      for (const [cx, cy, col] of [[-14, -11, '#5ae0ff'], [-8, -13, '#b36bff'], [-3, -11, '#7fe3ff']] as [number, number, string][]) {
+        g.beginPath();
+        g.moveTo(cx, cy - 4);
+        g.lineTo(cx + 2.4, cy);
+        g.lineTo(cx, cy + 3);
+        g.lineTo(cx - 2.4, cy);
+        g.closePath();
+        g.fillStyle = col;
+        g.fill();
+        g.lineWidth = 1;
+        g.stroke();
+      }
+      // engine nozzle
+      g.beginPath();
+      g.roundRect(-8, 12, 16, 5, 2);
+      g.fillStyle = '#5f6878';
+      g.fill();
+      g.lineWidth = 1.6;
+      g.stroke();
+    });
+  }
+
   private drawBeacon() {
     const dk = this.spots.docks;
     const x = dk.x - this.w * 0.085 + 3;
@@ -1084,13 +1225,13 @@ export class ColonyScene {
     const c = this.c;
     c.fillStyle = on ? '#ff5a5a' : '#6b2a2a';
     c.beginPath();
-    c.arc(x, this.groundY() - 44, 6, 0, Math.PI * 2);
+    c.arc(x, this.groundY() - 84, 6, 0, Math.PI * 2);
     c.fill();
     c.strokeStyle = INK;
     c.lineWidth = 2;
     c.stroke();
     if (on) {
-      c.drawImage(this.glow('rgba(255,90,90,0.5)', 'rgba(255,90,90,0)'), x - 24, this.groundY() - 68, 48, 48);
+      c.drawImage(this.glow('rgba(255,90,90,0.5)', 'rgba(255,90,90,0)'), x - 24, this.groundY() - 108, 48, 48);
     }
   }
 

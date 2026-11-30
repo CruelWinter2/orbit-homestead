@@ -2,6 +2,7 @@
 // entirely (the fleet keeps mining in the background); "Back to Orbit" returns.
 import { ColonyScene, DISTRICTS } from './colonyScene';
 import { say, money } from './format';
+import { COLONY } from './balance';
 import type { Game } from './game';
 import type { Station } from './stations';
 import { warp } from './warp';
@@ -46,8 +47,28 @@ export function initColony(d: ColonyDeps) {
   };
 
   // Taps in the scene (a drag pans instead): each station opens its own screen.
+  // Ondra's shipment: tap the shuttle on the dock pad to collect the crystal ration.
+  const shuttleBtn = document.getElementById('colony-shuttle') as HTMLButtonElement;
+  function collectShipment() {
+    const g = d.game;
+    if (!g.claimRation()) {
+      d.sound.no();
+      d.speak(`The next shipment docks in ${wait(g.rationReadyIn())}.`);
+      return;
+    }
+    d.sound.claim();
+    d.log('ration', { crystals: COLONY.rationCrystals, from: 'shuttle' });
+    d.save();
+    d.speak(`Collected Ondra's shipment: ${COLONY.rationCrystals} Eon Crystals. The next one docks in ${COLONY.rationHours} hours.`);
+    d.toast(`+${COLONY.rationCrystals} Eon Crystals!`);
+    scene.onFeed(`You collected ${COLONY.rationCrystals} Eon Crystals from the supply shuttle.`);
+    refresh();
+  }
+  shuttleBtn.addEventListener('click', collectShipment);
+
   scene.onTap = (hit) => {
-    if (hit === 'ondra') d.openStation('depot', 'rewards');
+    if (hit === 'shuttle') collectShipment();
+    else if (hit === 'ondra') d.openStation('depot', 'rewards');
     else if (hit === 'greenhouse' || hit === 'depot' || hit === 'cantina') d.openStation(hit);
     else if (hit === 'docks') {
       d.toast('The docks open later');
@@ -93,6 +114,7 @@ export function initColony(d: ColonyDeps) {
     const g = d.game;
     const ready = g.rationReadyIn() === 0;
     scene.rationReady = ready;
+    if (shuttleBtn.hidden === ready) shuttleBtn.hidden = !ready;
     scene.setResidents(g.s.owned.pilot);
     const put = (id: string, text: string) => {
       const el = document.getElementById(id) as HTMLElement;
