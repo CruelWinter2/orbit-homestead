@@ -45,6 +45,11 @@ function ropeY(py: number, t: number) {
   return py - 103 + ROPE_SAG * 4 * t * (1 - t);
 }
 
+// Per-face head sizing on a resident's body (Mason's face is drawn smaller than the others).
+const HEAD_FIT: Record<string, { size: number; dy: number }> = {
+  mora: { size: 1.2, dy: -1 },
+};
+
 const SUITS = ['#ff9f43', '#4ecdc4', '#c49bff', '#ff7ac6', '#ffd166', '#7fd6ff', '#8ee07a', '#ff6b6b'];
 
 export class ColonyScene {
@@ -1300,13 +1305,13 @@ export class ColonyScene {
     return this.part('face:' + faceId, 72, 72, (g) => drawPilot(g, faceId, 0, 0, 11));
   }
 
-  // A resident, feet at (x, y): boots, legs from the hips, a tapered torso, arms from the
-  // shoulders that swing opposite the legs, and the head resting on the collar.
+  // A resident, feet at (x, y), facing you: boots, legs from the hips, a tapered torso, an
+  // arm at each side swinging opposite the other as they walk, and the head on the collar.
+  // The Navigator wears a starry robe instead of a suit (see robe()).
   private body(x: number, y: number, suit: string, step: number, wave: number, faceId: string, moving: boolean) {
     const c = this.c;
     const pant = shade(suit, -55);
     const sleeve = shade(suit, -12);
-    const farSleeve = shade(suit, -30);
     const swing = moving ? Math.sin(step) : 0;
     const breathe = moving ? 0 : Math.sin(this.time * 2.2 + x) * 0.02;
     const hip = y - 15;
@@ -1316,41 +1321,145 @@ export class ColonyScene {
     c.beginPath();
     c.ellipse(x, y + 0.5, 12, 3.2, 0, 0, Math.PI * 2);
     c.fill();
-    // far arm swings behind the body
-    const fx0 = x - 11 - swing * 5;
-    const fy0 = y - 19;
-    this.limb(x - 8.5, shoulder, fx0, fy0, 5, farSleeve);
-    this.glove(fx0, fy0);
-    // legs and boots
-    for (const side of [-1, 1]) {
-      const fx = x + side * 4.3 + side * swing * 3.5;
-      const lift = moving ? Math.max(0, Math.sin(step + (side > 0 ? Math.PI : 0))) * 2.2 : 0;
-      this.limb(x + side * 4.3, hip, fx, y - 4 - lift, 6, pant);
-      this.boot(fx, y - lift);
+    const robed = faceId === 'navigator';
+    if (robed) this.robe(x, y, swing, wave);
+    else {
+      // legs and boots
+      for (const side of [-1, 1]) {
+        const fx = x + side * 4.3 + side * swing * 1.5;
+        const lift = moving ? Math.max(0, Math.sin(step + (side > 0 ? Math.PI : 0))) * 2.2 : 0;
+        this.limb(x + side * 4.3, hip, fx, y - 4 - lift, 6, pant);
+        this.boot(fx, y - lift);
+      }
+      // torso (hips anchored, breathing lifts the shoulders)
+      c.save();
+      c.translate(x, hip);
+      c.scale(1, 1 + breathe);
+      c.drawImage(this.torso(suit), -15, -28.5, 30, 34);
+      c.restore();
+      // arms at both sides: as one swings forward (up a little) the other swings back
+      for (const side of [-1, 1]) {
+        const waving = side > 0 && wave > 0;
+        const hx = waving ? x + 18 : x + side * 12.5;
+        const hy = waving ? y - 54 - Math.sin(this.time * 12) * 3 : y - 19 + side * swing * 2.5;
+        this.limb(x + side * 9.5, shoulder, hx, hy, 5.2, sleeve);
+        this.glove(hx, hy);
+        c.fillStyle = sleeve;
+        c.strokeStyle = INK;
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.arc(x + side * 9.5, shoulder + 0.5, 3.5, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
     }
-    // torso (hips anchored, breathing lifts the shoulders)
-    c.save();
-    c.translate(x, hip);
-    c.scale(1, 1 + breathe);
-    c.drawImage(this.torso(suit), -15, -28.5, 30, 34);
-    c.restore();
-    // near arm: waving, or swinging opposite the far one
-    const up = wave > 0;
-    const hx = up ? x + 17 : x + 11 + swing * 5;
-    const hy = up ? y - 52 - Math.sin(this.time * 12) * 3 : y - 19;
-    this.limb(x + 8.5, shoulder, hx, hy, 5, sleeve);
-    this.glove(hx, hy);
-    // shoulder caps over the sleeve tops
+    const fit = HEAD_FIT[faceId] ?? { size: 1, dy: 0 };
+    const hs = 72 * fit.size;
+    c.drawImage(this.head(faceId), x - hs / 2, y - 50 + fit.dy - hs / 2 - breathe * 30, hs, hs);
+    if (robed) this.mantle(x, y);
+  }
+
+  // The Navigator's robe: dark starry cloth flaring to the hem, gold trim, wide sleeves.
+  private robe(x: number, y: number, swing: number, wave: number) {
+    const c = this.c;
+    for (const side of [-1, 1]) this.boot(x + side * 5 + side * swing * 1.5, y);
+    c.drawImage(this.part('robe', 40, 48, (g) => {
+      g.translate(0, 4);
+      g.beginPath();
+      g.moveTo(-10, -20);
+      g.quadraticCurveTo(0, -23, 10, -20);
+      g.quadraticCurveTo(13, -2, 16, 15);
+      g.quadraticCurveTo(0, 19, -16, 15);
+      g.quadraticCurveTo(-13, -2, -10, -20);
+      g.closePath();
+      const rg = g.createLinearGradient(-16, 0, 16, 0);
+      rg.addColorStop(0, '#5753a3');
+      rg.addColorStop(0.5, '#2e2b57');
+      rg.addColorStop(1, '#16142e');
+      g.fillStyle = rg;
+      g.fill();
+      g.save();
+      g.clip();
+      g.fillStyle = 'rgba(220,230,255,0.85)';
+      for (const [sx, sy, sr] of [[-6, -6, 0.6], [5, -2, 0.5], [-3, 8, 0.6], [8, 9, 0.5], [1, -12, 0.45], [-9, 4, 0.45]]) {
+        g.beginPath();
+        g.arc(sx, sy, sr, 0, Math.PI * 2);
+        g.fill();
+      }
+      // gold hem and the seam down the front
+      g.strokeStyle = '#ffd166';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(-16, 14.5);
+      g.quadraticCurveTo(0, 18.5, 16, 14.5);
+      g.stroke();
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(0, -18);
+      g.lineTo(0, 17);
+      g.stroke();
+      g.restore();
+      g.strokeStyle = INK;
+      g.lineWidth = 2.4;
+      g.beginPath();
+      g.moveTo(-10, -20);
+      g.quadraticCurveTo(0, -23, 10, -20);
+      g.quadraticCurveTo(13, -2, 16, 15);
+      g.quadraticCurveTo(0, 19, -16, 15);
+      g.quadraticCurveTo(-13, -2, -10, -20);
+      g.closePath();
+      g.stroke();
+    }), x - 20, y - 46, 40, 48);
+    // wide sleeves with glowing hands
     for (const side of [-1, 1]) {
-      c.fillStyle = side < 0 ? farSleeve : sleeve;
+      const waving = side > 0 && wave > 0;
+      const hx = waving ? x + 19 : x + side * 14;
+      const hy = waving ? y - 54 - Math.sin(this.time * 12) * 3 : y - 20 + side * swing * 2.5;
+      this.limb(x + side * 9.5, y - 35, hx, hy, 7, side < 0 ? '#3e3a7a' : '#2e2b57');
+      c.fillStyle = '#c9faff';
       c.strokeStyle = INK;
       c.lineWidth = 1.5;
       c.beginPath();
-      c.arc(x + side * 8.5, shoulder + 0.5, 3.4, 0, Math.PI * 2);
+      c.arc(hx, hy, 2.8, 0, Math.PI * 2);
       c.fill();
       c.stroke();
     }
-    c.drawImage(this.head(faceId), x - 36, y - 50 - 36 - breathe * 30, 72, 72);
+  }
+
+  // A cape collar over the shoulders that the Navigator's hood flows into, hiding the hood's
+  // flat lower edge.
+  private mantle(x: number, y: number) {
+    this.c.drawImage(this.part('mantle', 40, 20, (g) => {
+      g.beginPath();
+      g.moveTo(-15, -4);
+      g.quadraticCurveTo(0, -1, 15, -4);
+      g.quadraticCurveTo(17, 3, 12, 7);
+      g.quadraticCurveTo(0, 10, -12, 7);
+      g.quadraticCurveTo(-17, 3, -15, -4);
+      g.closePath();
+      const mg = g.createLinearGradient(-15, 0, 15, 0);
+      mg.addColorStop(0, '#5753a3');
+      mg.addColorStop(0.5, '#2e2b57');
+      mg.addColorStop(1, '#16142e');
+      g.fillStyle = mg;
+      g.fill();
+      // outline only below, so the hood above runs straight into it
+      g.strokeStyle = INK;
+      g.lineWidth = 2.2;
+      g.beginPath();
+      g.moveTo(-15, -4);
+      g.quadraticCurveTo(-17, 3, -12, 7);
+      g.quadraticCurveTo(0, 10, 12, 7);
+      g.quadraticCurveTo(17, 3, 15, -4);
+      g.stroke();
+      g.fillStyle = '#ffd166';
+      g.strokeStyle = INK;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.arc(0, 5, 2.2, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }), x - 20, y - 46, 40, 20);
   }
 
   private person(x: number, y: number, suit: string, step: number, wave: number, faceId: string, scale: number, flip = false) {
