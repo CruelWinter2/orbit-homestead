@@ -1516,63 +1516,72 @@ export class ColonyScene {
     if (robed) this.mantle(x, y);
   }
 
-  // The Navigator's robe: dark starry cloth flaring to the hem, gold trim, wide sleeves.
+  // The Navigator's robe: dark starry cloth with rounded shoulders as wide as the hood,
+  // flaring to the hem, gold trim, wide sleeves.
   private robe(x: number, y: number, swing: number, wave: number) {
     const c = this.c;
     for (const side of [-1, 1]) this.boot(x + side * 5 + side * swing * 1.5, y);
+    const shape = (g: CanvasRenderingContext2D) => {
+      g.beginPath();
+      g.moveTo(-11, -19);
+      g.quadraticCurveTo(0, -21, 11, -19);
+      g.quadraticCurveTo(15.5, -18, 15.5, -12);
+      g.quadraticCurveTo(16, 2, 17, 15);
+      g.quadraticCurveTo(0, 19, -17, 15);
+      g.quadraticCurveTo(-16, 2, -15.5, -12);
+      g.quadraticCurveTo(-15.5, -18, -11, -19);
+      g.closePath();
+    };
     c.drawImage(this.part('robe', 40, 48, (g) => {
       g.translate(0, 4);
-      g.beginPath();
-      g.moveTo(-10, -20);
-      g.quadraticCurveTo(0, -23, 10, -20);
-      g.quadraticCurveTo(13, -2, 16, 15);
-      g.quadraticCurveTo(0, 19, -16, 15);
-      g.quadraticCurveTo(-13, -2, -10, -20);
-      g.closePath();
-      const rg = g.createLinearGradient(-16, 0, 16, 0);
-      rg.addColorStop(0, '#5753a3');
-      rg.addColorStop(0.5, '#2e2b57');
+      shape(g);
+      const rg = g.createLinearGradient(-17, 0, 17, 0);
+      rg.addColorStop(0, '#4a4690');
+      rg.addColorStop(0.45, '#2a2750');
       rg.addColorStop(1, '#16142e');
       g.fillStyle = rg;
       g.fill();
       g.save();
       g.clip();
       g.fillStyle = 'rgba(220,230,255,0.85)';
-      for (const [sx, sy, sr] of [[-6, -6, 0.6], [5, -2, 0.5], [-3, 8, 0.6], [8, 9, 0.5], [1, -12, 0.45], [-9, 4, 0.45]]) {
+      for (const [sx, sy, sr] of [[-6, -4, 0.6], [5, -1, 0.5], [-3, 8, 0.6], [8, 9, 0.5], [11, -8, 0.45], [-10, 4, 0.45]]) {
         g.beginPath();
         g.arc(sx, sy, sr, 0, Math.PI * 2);
         g.fill();
+      }
+      // soft folds falling from the shoulders
+      g.strokeStyle = 'rgba(10,8,30,0.45)';
+      g.lineWidth = 0.9;
+      for (const sd of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(sd * 9, -6);
+        g.quadraticCurveTo(sd * 10.5, 4, sd * 12, 15);
+        g.stroke();
       }
       // gold hem and the seam down the front
       g.strokeStyle = '#ffd166';
       g.lineWidth = 2;
       g.beginPath();
-      g.moveTo(-16, 14.5);
-      g.quadraticCurveTo(0, 18.5, 16, 14.5);
+      g.moveTo(-17, 14.5);
+      g.quadraticCurveTo(0, 18.5, 17, 14.5);
       g.stroke();
       g.lineWidth = 1.2;
       g.beginPath();
-      g.moveTo(0, -18);
+      g.moveTo(0, -12);
       g.lineTo(0, 17);
       g.stroke();
       g.restore();
       g.strokeStyle = INK;
-      g.lineWidth = 2.4;
-      g.beginPath();
-      g.moveTo(-10, -20);
-      g.quadraticCurveTo(0, -23, 10, -20);
-      g.quadraticCurveTo(13, -2, 16, 15);
-      g.quadraticCurveTo(0, 19, -16, 15);
-      g.quadraticCurveTo(-13, -2, -10, -20);
-      g.closePath();
+      g.lineWidth = 2.2;
+      shape(g);
       g.stroke();
     }), x - 20, y - 46, 40, 48);
     // wide sleeves with glowing hands
     for (const side of [-1, 1]) {
       const waving = side > 0 && wave > 0;
-      const hx = waving ? x + 19 : x + side * 14;
+      const hx = waving ? x + 19 : x + side * 15;
       const hy = waving ? y - 54 - Math.sin(this.time * 12) * 3 : y - 20 + side * swing * 2.5;
-      this.limb(x + side * 9.5, y - 35, hx, hy, 7, side < 0 ? '#3e3a7a' : '#2e2b57');
+      this.limb(x + side * 11.5, y - 33, hx, hy, 7, side < 0 ? '#3a3672' : '#221f45');
       c.fillStyle = '#c9faff';
       c.strokeStyle = INK;
       c.lineWidth = 1.5;
@@ -1583,40 +1592,47 @@ export class ColonyScene {
     }
   }
 
-  // A cape collar over the shoulders that the Navigator's hood flows into, hiding the hood's
-  // flat lower edge.
+  // A short drape where the hood meets the shoulders: as wide as the hood, in the hood's own
+  // dark shades, outlined only at the sides and the hem so the hood's outline runs on into it.
   private mantle(x: number, y: number) {
-    this.c.drawImage(this.part('mantle', 40, 20, (g) => {
+    this.c.drawImage(this.part('mantle', 40, 26, (g) => {
+      const edge = (g: CanvasRenderingContext2D) => {
+        g.moveTo(-15, -3);
+        g.quadraticCurveTo(-17.5, 1.5, -15.5, 6);
+        g.quadraticCurveTo(-8, 5.5, 0, 8.5);
+        g.quadraticCurveTo(8, 5.5, 15.5, 6);
+        g.quadraticCurveTo(17.5, 1.5, 15, -3);
+      };
       g.beginPath();
-      g.moveTo(-15, -4);
-      g.quadraticCurveTo(0, -1, 15, -4);
-      g.quadraticCurveTo(17, 3, 12, 7);
-      g.quadraticCurveTo(0, 10, -12, 7);
-      g.quadraticCurveTo(-17, 3, -15, -4);
+      edge(g);
       g.closePath();
-      const mg = g.createLinearGradient(-15, 0, 15, 0);
-      mg.addColorStop(0, '#5753a3');
-      mg.addColorStop(0.5, '#2e2b57');
+      const mg = g.createLinearGradient(-15, -3, 15, 6);
+      mg.addColorStop(0, '#3a3672');
+      mg.addColorStop(0.5, '#2a2750');
       mg.addColorStop(1, '#16142e');
       g.fillStyle = mg;
       g.fill();
-      // outline only below, so the hood above runs straight into it
+      // two gentle folds
+      g.strokeStyle = 'rgba(120,112,200,0.35)';
+      g.lineWidth = 0.8;
+      for (const sd of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(sd * 6, -1);
+        g.quadraticCurveTo(sd * 7.5, 3, sd * 9, 5.5);
+        g.stroke();
+      }
       g.strokeStyle = INK;
-      g.lineWidth = 2.2;
+      g.lineWidth = 1.7;
       g.beginPath();
-      g.moveTo(-15, -4);
-      g.quadraticCurveTo(-17, 3, -12, 7);
-      g.quadraticCurveTo(0, 10, 12, 7);
-      g.quadraticCurveTo(17, 3, 15, -4);
+      edge(g);
       g.stroke();
       g.fillStyle = '#ffd166';
-      g.strokeStyle = INK;
       g.lineWidth = 1;
       g.beginPath();
-      g.arc(0, 5, 2.2, 0, Math.PI * 2);
+      g.arc(0, 6.5, 1.8, 0, Math.PI * 2);
       g.fill();
       g.stroke();
-    }), x - 20, y - 46, 40, 20);
+    }), x - 20, y - 48, 40, 26);
   }
 
   private person(x: number, y: number, suit: string, step: number, wave: number, faceId: string, scale: number, flip = false) {
