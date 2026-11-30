@@ -20,7 +20,7 @@ export const BALANCE = {
   hpBase: 20,
   // Matched to weapon growth: a weapon at the usual tier for its sector breaks asteroids as fast at every sector.
   hpGrowth: 1.34,
-  rewardBase: 3,
+  rewardBase: 3.75,
   rewardGrowth: 1.18,
   respawnSeconds: 0.3,
   // How long a new asteroid takes to drift into place.
