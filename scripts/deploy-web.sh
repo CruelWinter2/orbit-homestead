@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Builds the game and publishes it to https://cruelwinter.org/orbit/ (the cruelwinter_site
+# container serves /var/www/html; real folders there bypass the site's page routing).
+# Files are written by the container's web user so ownership stays right.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+npx tsc --noEmit -p .
+npx vite build
+docker exec -u www-data cruelwinter_site mkdir -p /var/www/html/orbit
+# replace the old build: clear the folder's contents, then unpack the new one
+docker exec -u www-data cruelwinter_site find /var/www/html/orbit -mindepth 1 -delete
+tar -C dist -cf - . | docker exec -i -u www-data cruelwinter_site tar -C /var/www/html/orbit --no-same-owner -xf -
+echo "Published to https://cruelwinter.org/orbit/"
