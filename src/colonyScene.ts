@@ -45,10 +45,8 @@ function ropeY(py: number, t: number) {
   return py - 103 + ROPE_SAG * 4 * t * (1 - t);
 }
 
-// Per-face head sizing on a resident's body (Mason's face is drawn smaller than the others).
-const HEAD_FIT: Record<string, { size: number; dy: number }> = {
-  mora: { size: 1.2, dy: -1 },
-};
+// Per-face head sizing on a resident's body, for any face drawn at an unusual size.
+const HEAD_FIT: Record<string, { size: number; dy: number }> = {};
 
 const SUITS = ['#ff9f43', '#4ecdc4', '#c49bff', '#ff7ac6', '#ffd166', '#7fd6ff', '#8ee07a', '#ff6b6b'];
 

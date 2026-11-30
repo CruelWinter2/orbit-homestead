@@ -202,80 +202,125 @@ const FACES: Record<string, (g: Ctx) => void> = {
     shine(g, -5, -6.6, 2.2, 0.8, 0, 0.6);
   },
 
-  // Mason: a weathered captain with a peaked cap, badge, bushy grey beard, eyebrows and a scar.
+  // Mason: a grizzled captain. Fuller face, salt-and-pepper sideburns, a short trimmed beard
+  // along the jaw with a mustache (his smile shows), thick grey brows, a cheek scar and a
+  // peaked cap with a gold badge.
   mora(g) {
-    g.beginPath();
-    g.ellipse(0, 0.5, 7.6, 8, 0, 0, Math.PI * 2);
-    g.fillStyle = radial(g, '#ffe0c4', '#f2c19a', '#c98f66');
-    g.fill();
-    stroke(g, 1.6);
-    // beard with a little curl texture
-    g.beginPath();
-    g.moveTo(-7.5, 0);
-    g.quadraticCurveTo(-8, 8, 0, 9.6);
-    g.quadraticCurveTo(8, 8, 7.5, 0);
-    g.quadraticCurveTo(4, 3.4, 0, 2.6);
-    g.quadraticCurveTo(-4, 3.4, -7.5, 0);
-    g.fillStyle = radial(g, '#f4f1ff', '#d9d4ec', '#9f97c0', 9, 0, 2);
-    g.fill();
-    stroke(g, 1.3);
-    g.strokeStyle = 'rgba(120,110,160,0.6)';
-    g.lineWidth = 0.6;
-    for (const [cx, cy] of [[-4.5, 4], [-2, 6.5], [1.5, 5], [4, 6.5], [0, 8.2], [-5.5, 6.8], [5.2, 3.8]]) {
-      g.beginPath();
-      g.arc(cx, cy, 0.9, 0.2, Math.PI * 1.4);
-      g.stroke();
-    }
-    g.beginPath();
-    g.moveTo(-3, 3.1);
-    g.quadraticCurveTo(0, 4.4, 3, 3.1);
-    stroke(g, 1);
-    // nose, eyes and brows
-    g.beginPath();
-    g.ellipse(0, 1.2, 1.4, 1.1, 0, 0, Math.PI * 2);
-    g.fillStyle = '#e8a07a';
-    g.fill();
-    stroke(g, 0.8);
-    eye(g, -2.8, -1.4, 1.5, 1.4, '#5a8fd6');
-    eye(g, 2.8, -1.4, 1.5, 1.4, '#5a8fd6');
-    g.fillStyle = '#d9d4ec';
+    // ears
     for (const s of [-1, 1]) {
       g.beginPath();
-      g.ellipse(s * 3, -3.6, 2.2, 0.8, s * 0.2, 0, Math.PI * 2);
+      g.ellipse(s * 8.6, 1, 1.6, 2.3, 0, 0, Math.PI * 2);
+      g.fillStyle = '#e8a985';
+      g.fill();
+      stroke(g, 1.2);
+    }
+    const face = () => {
+      g.beginPath();
+      g.ellipse(0, 0.8, 8.4, 8.9, 0, 0, Math.PI * 2);
+    };
+    face();
+    g.fillStyle = radial(g, '#ffe0c4', '#f2c19a', '#c98f66', 9);
+    g.fill();
+    g.save();
+    face();
+    g.clip();
+    // sideburns and a short beard hugging the jaw, leaving the mouth and cheeks clear
+    g.beginPath();
+    g.moveTo(-9, -2.4);
+    g.lineTo(-7.5, -2.4);
+    g.quadraticCurveTo(-7.2, 4, -3.8, 6.9);
+    g.quadraticCurveTo(0, 8.2, 3.8, 6.9);
+    g.quadraticCurveTo(7.2, 4, 7.5, -2.4);
+    g.lineTo(9, -2.4);
+    g.lineTo(9, 11);
+    g.lineTo(-9, 11);
+    g.closePath();
+    g.fillStyle = radial(g, '#b3a9a2', '#958a83', '#6b625d', 9, 0, 4);
+    g.fill();
+    // stubble flecks
+    g.fillStyle = 'rgba(70,64,84,0.55)';
+    for (const [fx, fy] of [[-6.2, 4.6], [-3.6, 7.8], [-1, 8.8], [1.6, 8.7], [4.2, 7.4], [6.4, 4.2], [-7.8, 1], [7.8, 1.1], [0.2, 9.4]]) {
+      g.beginPath();
+      g.arc(fx, fy, 0.35, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+    face();
+    stroke(g, 1.6);
+    // beard's inner edge
+    g.beginPath();
+    g.moveTo(-7.5, -2.4);
+    g.quadraticCurveTo(-7.2, 4, -3.8, 6.9);
+    g.quadraticCurveTo(0, 8.2, 3.8, 6.9);
+    g.quadraticCurveTo(7.2, 4, 7.5, -2.4);
+    stroke(g, 0.8, 'rgba(70,58,54,0.7)');
+    // smile
+    g.beginPath();
+    g.moveTo(-1.8, 5);
+    g.quadraticCurveTo(0, 6, 1.8, 5);
+    stroke(g, 0.8);
+    // mustache: two neat rounded lobes under the nose
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(0, 3.1);
+      g.quadraticCurveTo(s * 2.6, 2.3, s * 3.6, 4.1);
+      g.quadraticCurveTo(s * 2, 4.5, 0, 4);
+      g.closePath();
+      g.fillStyle = '#857a74';
       g.fill();
       stroke(g, 0.7);
     }
+    // nose, eyes and thick brows
     g.beginPath();
-    g.moveTo(4.6, -0.4);
-    g.lineTo(5.8, 2.2);
+    g.ellipse(0, 1.5, 1.5, 1.2, 0, 0, Math.PI * 2);
+    g.fillStyle = '#e8a07a';
+    g.fill();
+    stroke(g, 0.8);
+    eye(g, -3, -1.2, 1.5, 1.5, '#5a8fd6');
+    eye(g, 3, -1.2, 1.5, 1.5, '#5a8fd6');
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(s * 1.3, -3.4);
+      g.quadraticCurveTo(s * 3, -4.6, s * 4.9, -3.9);
+      g.lineTo(s * 4.7, -3.1);
+      g.quadraticCurveTo(s * 3, -3.7, s * 1.4, -2.7);
+      g.closePath();
+      g.fillStyle = '#8a8696';
+      g.fill();
+      stroke(g, 0.6);
+    }
+    // a small scar across the left cheek
+    g.beginPath();
+    g.moveTo(5, -0.2);
+    g.lineTo(6.1, 2.2);
     stroke(g, 0.7, 'rgba(160,70,60,0.7)');
-    // cap: crown, peak, band and gold badge
+    // cap: crown, band, peak and gold badge
     g.beginPath();
-    g.moveTo(-8.4, -4.4);
-    g.quadraticCurveTo(-9, -10.5, 0, -11.2);
-    g.quadraticCurveTo(9, -10.5, 8.4, -4.4);
+    g.moveTo(-9, -4.2);
+    g.quadraticCurveTo(-9.6, -10.8, 0, -11.6);
+    g.quadraticCurveTo(9.6, -10.8, 9, -4.2);
     g.closePath();
     g.fillStyle = radial(g, '#4a5a9c', '#2a3a6b', '#16204a', 10, -2, -10);
     g.fill();
     stroke(g, 1.5);
     g.beginPath();
-    g.roundRect(-8.6, -6, 17.2, 2.4, 1);
+    g.roundRect(-9.2, -6, 18.4, 2.4, 1);
     g.fillStyle = '#16204a';
     g.fill();
     stroke(g, 1.1);
     g.beginPath();
-    g.moveTo(-8, -4.3);
-    g.quadraticCurveTo(0, -1.6, 8, -4.3);
-    g.quadraticCurveTo(0, -3, -8, -4.3);
+    g.moveTo(-8.4, -4.1);
+    g.quadraticCurveTo(0, -1.6, 8.4, -4.1);
+    g.quadraticCurveTo(0, -2.9, -8.4, -4.1);
     g.fillStyle = '#10163a';
     g.fill();
     stroke(g, 1);
     g.beginPath();
-    g.arc(0, -8, 1.7, 0, Math.PI * 2);
+    g.arc(0, -8.2, 1.7, 0, Math.PI * 2);
     g.fillStyle = radial(g, '#fff3b0', '#ffc93c', '#c98a12', 1.7, -0.5, -0.5);
     g.fill();
     stroke(g, 0.7);
-    shine(g, -4.5, -9.2, 1.8, 0.7, -0.3, 0.35);
+    shine(g, -4.8, -9.4, 1.8, 0.7, -0.3, 0.35);
   },
 
   // Quill: a squid navigator with a spotted mantle, curling tentacles with suckers and a monocle.
@@ -446,16 +491,8 @@ const FACES: Record<string, (g: Ctx) => void> = {
     }
   },
 
-  // Vex: a hotshot ace in a racing helmet with stripes, a mirrored visor and a swept fin.
+  // Vex: a hotshot ace in a racing helmet with a centre stripe and a mirrored visor.
   vex(g) {
-    g.beginPath();
-    g.moveTo(3, -7);
-    g.quadraticCurveTo(10, -12, 13, -10.5);
-    g.quadraticCurveTo(9, -6.5, 7, -3.5);
-    g.closePath();
-    g.fillStyle = radial(g, '#fff3b0', '#ffd166', '#d98a12', 6, 8, -9);
-    g.fill();
-    stroke(g, 1.2);
     g.beginPath();
     g.ellipse(0, 0, 8.6, 8.2, 0, 0, Math.PI * 2);
     g.fillStyle = radial(g, '#ffd3a8', '#ff9f43', '#c9611a');
@@ -479,17 +516,11 @@ const FACES: Record<string, (g: Ctx) => void> = {
     g.fillStyle = visor;
     g.fill();
     stroke(g, 1.3);
+    // one soft glare across the top of the visor
     g.beginPath();
-    g.moveTo(-5.6, -1.4);
-    g.lineTo(-2, -1.4);
-    g.lineTo(-3.5, 1.2);
-    g.closePath();
-    g.fillStyle = 'rgba(160,240,255,0.7)';
+    g.roundRect(-5.6, -1.8, 9, 1.3, 0.65);
+    g.fillStyle = 'rgba(200,230,255,0.45)';
     g.fill();
-    g.beginPath();
-    g.moveTo(1, 2.6);
-    g.lineTo(5.8, 2.6);
-    stroke(g, 0.6, 'rgba(255,180,120,0.8)');
     g.beginPath();
     g.roundRect(-3, 5, 6, 2, 1);
     g.fillStyle = '#3a3150';
