@@ -61,7 +61,7 @@ export class Renderer {
   private aimX = -1;
   private aimY = -1;
   private aim = 0;
-  private dragFrom: { x: number; y: number; sx: number; sy: number } | null = null;
+  private dragFrom: { x: number; y: number; sx: number; sy: number; id: number } | null = null;
   private twinkles: Twinkle[] = [];
   private bolts: Bolt[] = [];
   private chips: Chip[] = [];
@@ -296,19 +296,29 @@ export class Renderer {
   }
 
   // ---- player steering (optional; the fleet aims on its own)
-  dragStart(x: number, y: number) {
-    this.dragFrom = { x, y, sx: this.aimX, sy: this.aimY };
+  // Steering starts only from a touch on the ship itself (a round area a little bigger than
+  // the ship), and follows only that finger, so taps elsewhere never move it.
+  shipGrabRadius() {
+    return 62 * this.shipScale() + 26;
   }
 
-  dragMove(x: number, y: number) {
-    if (!this.dragFrom) return;
+  dragStart(x: number, y: number, id = 0): boolean {
+    if (this.dragFrom) return false;
+    if (Math.hypot(x - this.shipX, y - this.shipY) > this.shipGrabRadius()) return false;
+    this.dragFrom = { x, y, sx: this.aimX, sy: this.aimY, id };
+    return true;
+  }
+
+  dragMove(x: number, y: number, id = 0) {
+    if (!this.dragFrom || this.dragFrom.id !== id) return;
     this.aimX = this.dragFrom.sx + (x - this.dragFrom.x) * this.opts.swipe;
     this.aimY = this.dragFrom.sy + (y - this.dragFrom.y) * this.opts.swipe;
     this.clampShip();
   }
 
   // Returns true when the pointer actually moved the ship (a steer, not just a tap).
-  dragEnd(): boolean {
+  dragEnd(id = 0): boolean {
+    if (!this.dragFrom || this.dragFrom.id !== id) return false;
     const moved = !!this.dragFrom && (Math.abs(this.aimX - this.dragFrom.sx) > 12 || Math.abs(this.aimY - this.dragFrom.sy) > 12);
     this.dragFrom = null;
     return moved;

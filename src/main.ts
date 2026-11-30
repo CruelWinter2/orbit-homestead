@@ -384,25 +384,29 @@ const local = (ev: PointerEvent) => {
   const r = canvas.getBoundingClientRect();
   return [ev.clientX - r.left, ev.clientY - r.top] as const;
 };
+// Fingers on the scene right now: the Eon Laser stays boosted until the last one lifts.
+const touching = new Set<number>();
 canvas.addEventListener('pointerdown', (ev) => {
   ev.preventDefault();
   sfx.unlockAudio();
+  touching.add(ev.pointerId);
   // Ships with the Eon Laser are held down to boost the beam; everything else fires on tap.
   if (!game.shipFiresLaser()) game.tap(performance.now());
   if (game.fleetHasLaser()) setHold(true);
   log.count('sceneTouches');
   canvas.setPointerCapture(ev.pointerId);
-  renderer.dragStart(...local(ev));
+  renderer.dragStart(...local(ev), ev.pointerId);
 });
-canvas.addEventListener('pointermove', (ev) => renderer.dragMove(...local(ev)));
-canvas.addEventListener('pointerup', () => {
-  setHold(false);
-  if (renderer.dragEnd()) log.count('steers');
+canvas.addEventListener('pointermove', (ev) => renderer.dragMove(...local(ev), ev.pointerId));
+const lift = (ev: PointerEvent) => {
+  touching.delete(ev.pointerId);
+  if (!touching.size) setHold(false);
+  return renderer.dragEnd(ev.pointerId);
+};
+canvas.addEventListener('pointerup', (ev) => {
+  if (lift(ev)) log.count('steers');
 });
-canvas.addEventListener('pointercancel', () => {
-  setHold(false);
-  renderer.dragEnd();
-});
+canvas.addEventListener('pointercancel', lift);
 document.addEventListener('keydown', (ev) => {
   if (document.querySelector('dialog[open]')) return;
   const step = 28;
