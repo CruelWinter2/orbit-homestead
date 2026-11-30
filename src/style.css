@@ -719,3 +719,5 @@ dialog.station.closing::backdrop { animation: backdrop-in 0.3s ease-in reverse f
 .eco-btn[aria-pressed="true"] { border-color: #7ee8a0; color: #c8ffd8; box-shadow: 0 0 10px rgba(126,232,160,0.5); }
 .eco-btn[aria-pressed="true"] svg { opacity: 1; filter: none; }
 .skin .buff { display: grid; justify-items: center; gap: 0; line-height: 1.25; }
+.income { display: inline-flex; align-items: center; gap: 3px; }
+.income svg { width: 17px; height: 17px; flex: none; }

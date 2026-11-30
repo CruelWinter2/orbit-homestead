@@ -3,7 +3,7 @@
 // rebuild only when something changes state; countdowns tick in place so a screen reader's
 // focus is never thrown around.
 import { BOOSTS, COLONY, CROPS, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, type BoostKind, type Rarity } from './balance';
-import { drawPart, partName } from './partArt';
+import { partName } from './partArt';
 import { drawCropIcon, drawPlot } from './cropArt';
 import { money, sayMoney } from './format';
 import type { Game } from './game';
@@ -316,13 +316,8 @@ export function initStations(d: StationDeps) {
     rewards.append(ondra);
     // Kip the scout finds a crafting part every few hours. Claiming on days in a row makes rarer parts likelier.
     const scout = el('div', { cls: 'reward' });
-    const cog = el('canvas', { cls: 'part-icon' });
-    cog.width = cog.height = 56 * dpr;
-    cog.style.width = cog.style.height = '56px';
+    const cog = makePilotPortrait('kip', 56, dpr);
     cog.setAttribute('aria-hidden', 'true');
-    const cg = cog.getContext('2d')!;
-    cg.scale(dpr, dpr);
-    drawPart(cg, 'epic', 28, 28, 22);
     const sLeft = game.scoutReadyIn(now);
     const streak = game.nextStreak(now);
     const odds = game.scoutOdds(now);

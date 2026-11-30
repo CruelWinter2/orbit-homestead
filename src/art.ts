@@ -688,32 +688,32 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
     outline(2.5);
   }
 
-  // body
-  g.beginPath();
-  if (a.style === 'can') g.roundRect(-14, -15, 28, 30, 7);
+  // body: kept as its own shape so the outline below traces the body, not the last detail drawn
+  const body = new Path2D();
+  if (a.style === 'can') body.roundRect(-14, -15, 28, 30, 7);
   else if (a.style === 'warden') {
     for (let i = 0; i < 6; i++) {
       const t = (i / 6) * Math.PI * 2 + Math.PI / 6;
       const x = Math.cos(t) * 17;
       const y = Math.sin(t) * 17;
-      if (i) g.lineTo(x, y);
-      else g.moveTo(x, y);
+      if (i) body.lineTo(x, y);
+      else body.moveTo(x, y);
     }
-    g.closePath();
+    body.closePath();
   } else if (a.style === 'sleek' || a.style === 'hornet' || a.style === 'valkyrie') {
-    g.moveTo(0, -20);
-    g.quadraticCurveTo(17, -8, 14, 14);
-    g.quadraticCurveTo(0, 20, -14, 14);
-    g.quadraticCurveTo(-17, -8, 0, -20);
-  } else g.arc(0, 0, 16, 0, Math.PI * 2);
+    body.moveTo(0, -20);
+    body.quadraticCurveTo(17, -8, 14, 14);
+    body.quadraticCurveTo(0, 20, -14, 14);
+    body.quadraticCurveTo(-17, -8, 0, -20);
+  } else body.arc(0, 0, 16, 0, Math.PI * 2);
   const bg = g.createRadialGradient(-5, -6, 2, 0, 0, 18);
   bg.addColorStop(0, a.light);
   bg.addColorStop(0.6, a.body);
   bg.addColorStop(1, a.dark);
   g.fillStyle = bg;
-  g.fill();
+  g.fill(body);
   g.save();
-  g.clip();
+  g.clip(body);
   if (a.style === 'bee' || a.style === 'hornet') {
     g.fillStyle = a.accent;
     for (const y of [2, 10]) g.fillRect(-20, y, 40, 4);
@@ -745,13 +745,6 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
     g.moveTo(0, 4);
     g.lineTo(0, 17);
     g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.45)';
-    g.beginPath();
-    g.moveTo(-8, -14);
-    g.lineTo(-2, -14);
-    g.lineTo(-12, 0);
-    g.closePath();
-    g.fill();
   } else if (a.style === 'wraith') {
     const r = rng(7);
     for (let i = 0; i < 12; i++) {
@@ -765,7 +758,9 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
     g.fillRect(-20, 8, 40, 3);
   }
   g.restore();
-  outline(3);
+  g.strokeStyle = INK;
+  g.lineWidth = 3;
+  g.stroke(body);
 
   // eye / sensor
   g.save();

@@ -1,5 +1,5 @@
 // The colony: a wide panorama under a glass dome that the player swipes along. It is three
-// districts wide (greenhouse, town centre, leisure). The world is painted once; the sky
+// districts wide (leisure, greenhouse, trade). The world is painted once; the sky
 // scrolls slower than the ground for depth; residents, lights, steam and water animate on top.
 import { drawPilot } from './art';
 import { INK, offscreen, rng, sparkle } from './sprites';
@@ -8,10 +8,11 @@ type Ctx = CanvasRenderingContext2D;
 
 export interface District { id: string; name: string; about: string }
 
+// Left to right. You arrive in the middle, at the greenhouse.
 export const DISTRICTS: District[] = [
+  { id: 'leisure', name: 'Leisure District', about: 'The Cantina, residents’ homes and the plaza fountain.' },
   { id: 'garden', name: 'Greenhouse District', about: 'The greenhouse dome, a gardening shed and the pond.' },
-  { id: 'centre', name: 'Town Centre', about: "Ondra's Supply Depot, the plaza and its fountain." },
-  { id: 'leisure', name: 'Leisure District', about: 'The Cantina, residents’ homes and, at the far edge, the docks.' },
+  { id: 'trade', name: 'Trade District', about: "Ondra's Supply Depot, the notice board and, at the far edge, the docks." },
 ];
 
 export type Hit = 'ondra' | 'greenhouse' | 'depot' | 'cantina' | 'docks' | null;
@@ -37,8 +38,8 @@ const NAMES: Record<string, string> = {
   zib: 'Zib', pip: 'Pip-9', mora: 'Mason', quill: 'Quill', grizz: 'Barry', lumi: 'Lumi', vex: 'Vex', navigator: 'The Navigator',
 };
 // Where the Cantina stands (in screen widths from the colony's left edge) and how wide it is.
-const CANTINA = { x: 2.24, w: 0.4 };
-const DEPOT = { x: 1.52, w: 0.44 };
+const CANTINA = { x: 0.4, w: 0.4 };
+const DEPOT = { x: 2.36, w: 0.4 };
 // The lantern string between two lamp posts: attached at the lamp tops, sagging in the middle.
 const ROPE_SAG = 16;
 function ropeY(py: number, t: number) {
@@ -158,9 +159,9 @@ export class ColonyScene {
   private layout() {
     const w = this.w;
     const gy = this.groundY();
-    this.spots.greenhouse = { x: w * 0.42, y: gy, r: w * 0.3 };
-    this.spots.ondra = { x: w * 1.36, y: gy + 40 };
-    this.spots.fountain = { x: w * 1.74, y: this.pathY() + 70 };
+    this.spots.greenhouse = { x: w * 1.42, y: gy, r: w * 0.3 };
+    this.spots.ondra = { x: w * 2.24, y: gy + 40 };
+    this.spots.fountain = { x: w * 0.7, y: this.pathY() + 70 };
     this.spots.docks = { x: w * 2.86, y: gy };
     // the Cantina's chimney top (see paintLeisure)
     const cw = w * CANTINA.w;
@@ -607,9 +608,9 @@ export class ColonyScene {
     sign(g, gh.x, gy - gh.r * 0.95 - 6, 'GREENHOUSE', '#8dff8a');
 
     // gardening shed
-    house(g, sw * 0.84, gy + 2, sw * 0.13, '#c98a4a', '#e0c09a', false);
+    house(g, sw * 1.84, gy + 2, sw * 0.13, '#c98a4a', '#e0c09a', false);
     // pond with lily pads
-    const px = sw * 0.24;
+    const px = sw * 1.24;
     const pyy = py + 70;
     g.fillStyle = '#5ab8e0';
     g.beginPath();
@@ -675,7 +676,7 @@ export class ColonyScene {
       }
     }
     // flower beds
-    for (const fx of [sw * 0.72, sw * 0.58]) {
+    for (const fx of [sw * 1.72, sw * 1.58]) {
       g.fillStyle = '#8a5a3a';
       g.beginPath();
       g.roundRect(fx - 26, py + 46, 52, 14, 5);
@@ -711,7 +712,7 @@ export class ColonyScene {
       g.stroke();
     }
     // notice board
-    const nx = sw * 1.08;
+    const nx = sw * 2.02;
     g.fillStyle = '#8a5a3a';
     g.fillRect(nx - 3, gy - 30, 6, 44);
     g.fillRect(nx + 37, gy - 30, 6, 44);
@@ -798,8 +799,8 @@ export class ColonyScene {
     g.fill();
     g.stroke();
     // benches and a parked rover
-    bench(g, sw * 1.44, py + 62);
-    rover(g, sw * 1.2, py + 70);
+    bench(g, sw * 0.24, py + 62);
+    rover(g, sw * 2.3, py + 70);
   }
 
   private paintLeisure(g: Ctx, sw: number, gy: number, py: number) {
@@ -812,8 +813,8 @@ export class ColonyScene {
     for (const wx of [cx - cw * 0.3, cx + cw * 0.3]) awning(g, wx, base - hgt * 0.55 - 12, 32);
     for (const tx of [cx - cw * 0.36, cx + cw * 0.38]) cafeTable(g, tx, gy + 26);
     // residents' homes: round pods with porthole windows
-    house(g, sw * 2.53, gy + 2, sw * 0.13, '#c49bff', '#f0e0ff', true);
-    house(g, sw * 2.67, gy + 2, sw * 0.12, '#7fd6ff', '#e0f6ff', true);
+    house(g, sw * 0.74, gy + 2, sw * 0.13, '#c49bff', '#f0e0ff', true);
+    house(g, sw * 0.88, gy + 2, sw * 0.12, '#7fd6ff', '#e0f6ff', true);
     // the docks at the far edge: a landing pad, a beacon mast and the sign
     const dk = this.spots.docks;
     const pg = g.createRadialGradient(dk.x - 10, gy + 16, 2, dk.x, gy + 20, sw * 0.09);
@@ -840,7 +841,7 @@ export class ColonyScene {
     g.lineWidth = 2;
     g.strokeRect(mast, gy - 40, 6, 58);
     sign(g, dk.x + 4, gy - 14, 'DOCKS SOON', '#ffd166');
-    bench(g, sw * 2.45, py + 62);
+    bench(g, sw * 2.62, py + 62);
   }
 
   // ------------------------------------------------------------ frame

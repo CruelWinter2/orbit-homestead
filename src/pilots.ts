@@ -592,6 +592,87 @@ const FACES: Record<string, (g: Ctx) => void> = {
     g.restore();
   },
 
+  // Kip: the Supply Depot's young parts scout. Leather flight cap with ear flaps, brass
+  // goggles pushed up, a tuft of orange hair, freckles and a big grin.
+  kip(g) {
+    // ear flaps hang below the cap on both sides
+    for (const sd of [-1, 1]) {
+      g.beginPath();
+      g.roundRect(sd > 0 ? 6.2 : -9.6, -3, 3.4, 8.6, 1.6);
+      g.fillStyle = radial(g, '#c08a5a', '#8a5a3a', '#5e3a22', 6, sd * 6, 0);
+      g.fill();
+      stroke(g, 1.2);
+    }
+    // face
+    g.beginPath();
+    g.ellipse(0, 1, 7.6, 8, 0, 0, Math.PI * 2);
+    g.fillStyle = radial(g, '#ffe2c4', '#f7c9a0', '#d49a6e');
+    g.fill();
+    stroke(g, 1.6);
+    // orange tuft under the cap
+    g.beginPath();
+    g.moveTo(-4, -4.4);
+    g.quadraticCurveTo(-2.4, -1.6, -0.6, -3.6);
+    g.quadraticCurveTo(0.6, -1.4, 2.6, -3.8);
+    g.quadraticCurveTo(3.6, -2.4, 4.6, -4.2);
+    g.lineTo(4.6, -5);
+    g.lineTo(-4, -5);
+    g.closePath();
+    g.fillStyle = '#ff9f43';
+    g.fill();
+    stroke(g, 0.9);
+    // cap crown and band
+    g.beginPath();
+    g.moveTo(-8.6, -3.4);
+    g.quadraticCurveTo(-9.4, -11.6, 0, -12);
+    g.quadraticCurveTo(9.4, -11.6, 8.6, -3.4);
+    g.quadraticCurveTo(0, -5.6, -8.6, -3.4);
+    g.closePath();
+    g.fillStyle = radial(g, '#c08a5a', '#8a5a3a', '#5e3a22', 10, -2, -9);
+    g.fill();
+    stroke(g, 1.5);
+    g.strokeStyle = 'rgba(60,30,15,0.5)';
+    g.lineWidth = 0.7;
+    g.beginPath();
+    g.moveTo(0, -11.6);
+    g.lineTo(0, -5.2);
+    g.stroke();
+    // goggles pushed up on the cap: brass rims, blue lenses, a strap
+    g.strokeStyle = '#3a2f48';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.moveTo(-8.4, -7);
+    g.lineTo(8.4, -7);
+    g.stroke();
+    for (const gx of [-3.3, 3.3]) {
+      g.beginPath();
+      g.arc(gx, -7.4, 2.9, 0, Math.PI * 2);
+      g.fillStyle = '#d9a632';
+      g.fill();
+      stroke(g, 1);
+      g.beginPath();
+      g.arc(gx, -7.4, 1.9, 0, Math.PI * 2);
+      g.fillStyle = radial(g, '#e8fbff', '#7fd6ff', '#2a8fc0', 2, -0.6, -0.6);
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.85)';
+      g.beginPath();
+      g.arc(gx - 0.7, -8.1, 0.55, 0, Math.PI * 2);
+      g.fill();
+    }
+    // eyes, freckles, cheeks and a grin
+    eye(g, -2.8, 0.4, 1.6, 1.7, '#3a2f48');
+    eye(g, 2.8, 0.4, 1.6, 1.7, '#3a2f48');
+    g.fillStyle = 'rgba(170,90,50,0.6)';
+    for (const [fx, fy] of [[-4.6, 3], [-3.6, 3.7], [-5.2, 3.9], [4.6, 3], [3.6, 3.7], [5.2, 3.9]]) {
+      g.beginPath();
+      g.arc(fx, fy, 0.35, 0, Math.PI * 2);
+      g.fill();
+    }
+    blush(g, -4.6, 3.2);
+    blush(g, 4.6, 3.2);
+    smile(g, 4.4, 2.6, true);
+  },
+
   // Ondra: the quartermaster. Curly hair in a bun, warm brown skin, a headset with a mic, freckles.
   ondra(g) {
     g.beginPath();
