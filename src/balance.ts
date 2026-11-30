@@ -18,14 +18,16 @@ export const BALANCE = {
 
   asteroidsPerSector: 10,
   hpBase: 20,
-  hpGrowth: 1.4,
+  // Matched to weapon growth: a weapon at the usual tier for its sector breaks asteroids as fast at every sector.
+  hpGrowth: 1.34,
   rewardBase: 3,
   rewardGrowth: 1.18,
   respawnSeconds: 0.3,
   // How long a new asteroid takes to drift into place.
-  arriveSeconds: 1.5,
-  // The fleet opens fire this long after an asteroid appears, once it has drifted onto the screen.
-  openFireSeconds: 0.15,
+  arriveSeconds: 1.2,
+  // The fleet (and taps) open fire this long after an asteroid appears, when it is about three
+  // quarters of the way in, so even a very strong fleet lets each asteroid arrive before it breaks.
+  openFireSeconds: 0.6,
 
   bossHpMult: 5,
   bossRewardMult: 5,
@@ -154,7 +156,8 @@ export const MARKS_PER_FAMILY = 5;
 export const MAX_WEAPON_TIER = WEAPON_FAMILIES.length * MARKS_PER_FAMILY - 1;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
-const FAMILY_RARITY: Rarity[] = ['common', 'common', 'rare', 'rare', 'epic', 'epic', 'legendary', 'legendary'];
+// Rarity follows damage: Common up to about 350, Rare to about 3.6K, Epic to about 400K, Legendary beyond.
+const FAMILY_RARITY: Rarity[] = ['common', 'common', 'rare', 'epic', 'epic', 'legendary', 'legendary', 'legendary'];
 
 export function weaponRarity(tier: number): Rarity {
   return FAMILY_RARITY[Math.floor(tier / MARKS_PER_FAMILY)] ?? 'legendary';
@@ -164,17 +167,20 @@ export function weaponName(tier: number): string {
   return `${WEAPON_FAMILIES[Math.floor(tier / MARKS_PER_FAMILY)]} Mk ${ROMAN[tier % MARKS_PER_FAMILY]}`;
 }
 
-// Every tier doubles damage; tier 0 matches the ship's starting damage.
+// Each tier is 1.6x the one below (so a merge is +60%); tier 0 matches the ship's starting damage.
+export const WEAPON_STEP = 1.6;
 export function weaponDamage(tier: number): number {
-  return BALANCE.shipBaseDamage * Math.pow(2, tier);
+  return BALANCE.shipBaseDamage * Math.pow(WEAPON_STEP, tier);
 }
 
 export const CRATES = {
   // Price follows what an asteroid in your best sector pays, and creeps up with each crate bought.
   rewardsPerCrate: 20,
   priceGrowth: 1.03,
-  // Crates hand out weapons around (best sector / sectorsPerTier), with a chance of one or two better.
+  // Crates hand out weapons around (best sector / sectorsPerTier), with a chance of one or two better,
+  // but never more than aheadOfBest tiers past the best weapon you own, so a find is a boost, not a skip.
   sectorsPerTier: 5,
+  aheadOfBest: 1,
   bonusTierChances: [70, 25, 5],
   // Chance an ordinary broken asteroid drops a free weapon.
   dropChance: 2,

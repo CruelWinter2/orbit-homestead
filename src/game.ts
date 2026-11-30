@@ -352,6 +352,7 @@ export class Game {
   tap(now: number): boolean {
     this.tapTimes = this.tapTimes.filter((t) => now - t < 1000);
     if (this.tapTimes.length >= BALANCE.maxTapsPerSecond || !this.asteroid) return false;
+    if (this.arriveLeft > 0 && BALANCE.arriveSeconds - this.arriveLeft < BALANCE.openFireSeconds) return false;
     this.tapTimes.push(now);
     // A tap fires one extra volley the way the ship's skin fires, from every barrel.
     const ship = this.shooters().find((x) => x.index === 0);
@@ -498,8 +499,17 @@ export class Game {
     return Math.ceil(base * Math.pow(CRATES.priceGrowth, this.s.cratesBought));
   }
 
+  // The best weapon owned, in storage or equipped (-1 when there are none).
+  bestWeaponTier(): number {
+    let best = -1;
+    for (const [t, n] of Object.entries(this.s.weapons)) if (n > 0) best = Math.max(best, Number(t));
+    for (const t of this.s.slots) if (t !== null) best = Math.max(best, t);
+    return best;
+  }
+
   crateBaseTier(): number {
-    return Math.min(MAX_WEAPON_TIER, Math.floor((this.s.bestSector - 1) / CRATES.sectorsPerTier));
+    const bySector = Math.floor((this.s.bestSector - 1) / CRATES.sectorsPerTier);
+    return Math.min(MAX_WEAPON_TIER, bySector, this.bestWeaponTier() + CRATES.aheadOfBest);
   }
 
   private rollCrateTier(): number {

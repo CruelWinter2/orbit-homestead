@@ -253,7 +253,7 @@ export function initMenus(d: MenuDeps) {
       grid.append(card);
     }
     wrap.append(grid);
-    wrap.append(el('p', { cls: 'hint' }, `Each step up doubles damage. ${WEAPON_FAMILIES.length} weapons, ${MARKS_PER_FAMILY} marks each, ${MAX_WEAPON_TIER + 1} ranks in all.`));
+    wrap.append(el('p', { cls: 'hint' }, `Each step up is 1.6 times the damage. ${WEAPON_FAMILIES.length} weapons, ${MARKS_PER_FAMILY} marks each, ${MAX_WEAPON_TIER + 1} ranks in all.`));
     return wrap;
   }
 

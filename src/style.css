@@ -169,9 +169,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .buy-amount button[aria-checked="true"] { background: var(--gold); color: var(--ink); }
 
-.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .card {
-  position: relative; display: grid; justify-items: center; gap: 2px;
+  position: relative; display: grid; justify-items: center; gap: 2px; min-width: 0;
   padding: 22px 4px 8px; margin-top: 14px;
   background: linear-gradient(#a6f5dc, var(--mint)); border: 3px solid var(--ink); border-radius: 16px;
   box-shadow: 0 5px 0 var(--ink), inset 0 -6px 0 rgba(58,168,137,0.45);
@@ -184,17 +184,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .card .c-icon svg { width: 26px; height: 26px; }
 .card .c-name { font-family: var(--display); font-size: 0.95rem; color: var(--ink); }
 .card .c-lvl {
-  position: absolute; top: 2px; right: 6px; font-family: var(--display); font-size: 0.8rem; color: var(--ink); opacity: 0.75;
+  position: absolute; top: 2px; right: 5px; font-family: var(--display); font-size: 0.74rem; color: var(--ink); opacity: 0.75;
 }
 .card .c-val {
-  font-family: var(--display); font-size: 1.7rem; line-height: 1; color: #fff;
+  font-family: var(--display); font-size: 1.7rem; line-height: 1; color: #fff; white-space: nowrap;
   -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; font-variant-numeric: tabular-nums;
 }
 .card .c-next { font-size: 0.72rem; color: #1f5f50; font-weight: 700; min-height: 1em; }
 .card .c-cost {
   display: flex; align-items: center; gap: 4px; margin-top: 4px;
   background: var(--ink); color: #fff; border-radius: 999px; padding: 3px 10px 3px 4px;
-  font-family: var(--display); font-size: 1rem;
+  font-family: var(--display); font-size: 1rem; white-space: nowrap;
 }
 .card .c-cost svg { width: 22px; height: 22px; }
 .card[aria-disabled="true"] { background: linear-gradient(#cfe3dd, var(--mint-dim)); box-shadow: 0 5px 0 var(--ink); }
@@ -429,7 +429,7 @@ dialog.sheet[open] { display: flex; }
 /* Swiping along the colony: edge arrows, district dots and the district's name. */
 .colony-screen > canvas { touch-action: pan-y; }
 .colony-arrow {
-  position: absolute; top: 46%; width: 44px; height: 64px; border: 3px solid var(--ink); border-radius: 14px;
+  position: absolute; bottom: calc(env(safe-area-inset-bottom) + 88px); width: 44px; height: 52px; border: 3px solid var(--ink); border-radius: 14px;
   background: rgba(255,246,224,0.9); color: var(--ink); font-family: var(--display); font-size: 2rem; line-height: 1;
   box-shadow: 0 4px 0 var(--ink); z-index: 2;
 }

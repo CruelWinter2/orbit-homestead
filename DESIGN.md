@@ -14,7 +14,7 @@ Status: design for the owner to approve. Nothing built yet.
 
 ### Core loop
 - The fleet is always flying forward: the space background scrolls past in layers.
-- Each asteroid drifts slowly in from the top, settles in front of the fleet and sways side to side. The fleet (bolts, drones and the Eon Laser alike) opens fire as soon as it is on screen, while it is still drifting in. The weak spot appears once it has settled.
+- Each asteroid drifts slowly in from the top, settles in front of the fleet and sways side to side. The fleet (bolts, drones and the Eon Laser alike) opens fire once it is about three quarters of the way in, so even a very strong fleet lets each asteroid arrive before breaking it. Taps wait for that moment too. The weak spot appears once it has settled.
 - Your ship fires automatically and always turns to aim at the asteroid. Tapping empty space fires an extra volley the way the ship fires (every barrel for Twin and Triple Shot). The Eon Laser is held instead: while you hold, the beam runs extra thick and adds 5 extra volleys of damage a second; let go and the beam pauses for 0.2 seconds before its idle beam resumes. The Eon Laser sound is the "Plasma Hum" (placeholder, to be reworked): a low, warm energy-blade hum. The passive beam plays it quiet and muffled; holding plays it full, with a pitch rise as it charges and a downward glide on release. It is one continuous sound: holding glides it up to full intensity and letting go glides it back down, without restarting. The hum stops only when no beam is firing: between asteroids and whenever no asteroid is in range. Letting go never stops it; it eases back to the passive level, through the short pause too. The beam itself does the same visually: it swells to full thickness when held and shrinks smoothly back to the thin passive beam on release, staying visible through the pause. Dragging steers the ship. Neither is ever required.
 - Screen reader players get a hidden "Fire an extra shot" button instead of tapping the scene.
 - Shot colours say who fired: the ship's bolts are always orange (tapped ones a little longer and thicker), drones' bolts always blue, the Eon Laser always gold. Damage numbers: ship yellow-orange, drones white, and any weak-spot hit light red and a size bigger. A weak-spot hit never changes a shot's colour; it also shows a lock ring and plays a higher ping.
@@ -44,9 +44,10 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 ### The Hangar
 - Three ship slots: your ship, plus two drones unlocked with Eon Crystals (100 and 300).
 - Each ship equips one weapon.
-- One weapon ladder: 8 weapons x 5 marks = 40 tiers. Pulse Laser, Ion Beam, Plasma Cutter, Railgun, Graviton Lance, then three more. Each tier doubles damage.
+- One weapon ladder: 8 weapons x 5 marks = 40 tiers. Pulse Laser, Ion Beam, Plasma Cutter, Railgun, Graviton Lance, then three more. Each tier is 1.6x the damage of the one below, so a merge is +60%.
 - Two identical weapons merge into the next tier. "Merge" on one weapon, "Merge all" for everything. Dragging one weapon onto another also works.
-- Weapons come from supply crates (credits, price rises a little each time, contents scale with sector) and rare asteroid drops.
+- Weapons come from supply crates (credits, price rises a little each time, contents scale with sector) and rare asteroid drops. A crate or drop is at most 1 to 3 tiers past the best weapon you own, so a lucky find is a boost, never a skip of many sectors.
+- Asteroid health grows 1.34x per sector, matched to weapon growth (1.6x every 5 sectors), so a weapon at its usual tier breaks asteroids as fast at every sector.
 - Switches "Auto-merge" and "Auto-equip best" let players ignore the Hangar entirely.
 - Upgrades multiply every ship; the weapon sets each ship's base damage.
 
@@ -72,7 +73,7 @@ Everything you can buy or collect carries a rarity, shown as a coloured frame an
 - Ship skins: Hauler, Patchwork, Prospector Common; Redline, Ironclad, Comet Rare; Aurora, Nebula Runner Epic; Solar Crown, Void Monarch Legendary.
 - Drone skins: Scrap Drone, Tin Can, Buzzer Common; Scout, Hornet Rare; Starling, Wraith Epic; Seraph, Eon Sentinel Legendary.
 - Pilots: Zib, Pip-9, Mason Common; Quill, Barry Rare; Lumi, Vex Epic; The Navigator Legendary.
-- Weapons: Pulse Laser, Ion Beam Common; Plasma Cutter, Railgun Rare; Graviton Lance, Nova Cannon Epic; Quasar Driver, Singularity Projector Legendary.
+- Weapons, ranked by damage: Pulse Laser, Ion Beam Common (up to about 350); Plasma Cutter Rare (up to about 3.6K); Railgun, Graviton Lance Epic (up to about 400K); Nova Cannon, Quasar Driver, Singularity Projector Legendary.
 
 #### Fire methods
 | Method | How it fires |
@@ -158,13 +159,22 @@ Tiers only replace ordinary asteroids, never the giant one, and they count towar
 
 **Its own screen.** The Colony button switches the whole view from the asteroid field to the colony scene (the belt is hidden, not covered) with a short transition; "Back to the Belt" returns. The fleet keeps mining in the background and the colony's top bar shows credits, Eon Crystals and the fleet's income. Mining sounds are muted while you're home.
 
-**A swipeable panorama.** The colony is three screens wide; swipe left and right (or use the edge arrows and the dots above "Back to the Belt") to move between districts. You arrive in the Town Centre. Each district's name appears as you reach it. The sky scrolls slower than the ground for depth.
+**A swipeable panorama.** The colony is three screens wide; swipe left and right (or use the arrows either side of the district name, and the dots above "Back to the Belt") to move between districts. You arrive in the Town Centre. Each district's name appears as you reach it. The sky scrolls slower than the ground for depth.
 - **Greenhouse District:** the big greenhouse dome (tap to enter the garden, its own screen, coming next), a gardening shed, a lily pond and flower beds.
 - **Town Centre:** Ondra's Supply Depot, a notice board, the plaza with its fountain, benches and a parked rover.
 - **Leisure District:** the Cantina with steam from its chimney and outdoor tables, residents' homes, and at the far edge the docks (open later).
 Residents (every pilot you own) each have a home stretch of the colony, so different people are found in different districts. Screen readers get the arrows as "Go left/right to the ..." buttons, the district name and description on arrival, a list of people and places, and a "What's happening" feed of what residents nearby say.
 
 **Ondra's crystal ration.** Ondra, the colony's quartermaster, hands out 5 Eon Crystals every 12 hours of real time. A glowing marker appears over her when a ration is ready; tap her and a speech bubble opens in the scene with her line and the Claim button, or a countdown to the next ration. Epic asteroids (from sector 10) drop 2 Eon Crystals and Legendary ones (from sector 25) drop 5; this ration is the first steady source of Eon Crystals: 10 a day at most, so they stay precious. The Colony button shows a glowing dot when a ration is ready.
+
+### Stations
+Tapping a station opens its own screen.
+- **Greenhouse:** the garden (see Greenhouse below).
+- **Supply Depot:** a trading post where harvested plants sell for credits, Eon Crystals or weapons, at prices that change every few hours, and a Rewards section with Ondra's crystal ration.
+- **Cantina:** residents sit at tables. Each one has a request (bring some crops) that pays a reward and raises friendship, and the cook turns crops into meals that give the fleet a timed boost.
+
+### Parts (planned, not built yet)
+Weapons and ships will be crafted from random **parts** instead of being found outright. A Common item takes 2 parts, Rare 3, Epic 4, Legendary 5. An NPC in the Supply Depot's Rewards section finds a random part from time to time.
 
 ### Feel
 A busy little space village. Residents walk between buildings, chat in pairs, eat at the cantina, tend plants, fix things and wave at you. Small events: a cargo ship docks, a kid chases a floating space jellyfish, sparks fly at the workshop. Soft ambient music. Nothing to fail. A small counter shows credits coming in from the fleet.

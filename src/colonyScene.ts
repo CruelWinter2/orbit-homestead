@@ -36,6 +36,14 @@ const LINES: Record<string, string[]> = {
 const NAMES: Record<string, string> = {
   zib: 'Zib', pip: 'Pip-9', mora: 'Mason', quill: 'Quill', grizz: 'Barry', lumi: 'Lumi', vex: 'Vex', navigator: 'The Navigator',
 };
+// Where the Cantina stands (in screen widths from the colony's left edge) and how wide it is.
+const CANTINA = { x: 2.24, w: 0.4 };
+// The lantern string between two lamp posts: attached at the lamp tops, sagging in the middle.
+const ROPE_SAG = 16;
+function ropeY(py: number, t: number) {
+  return py - 103 + ROPE_SAG * 4 * t * (1 - t);
+}
+
 const SUITS = ['#ff9f43', '#4ecdc4', '#c49bff', '#ff7ac6', '#ffd166', '#7fd6ff', '#8ee07a', '#ff6b6b'];
 
 export class ColonyScene {
@@ -62,7 +70,9 @@ export class ColonyScene {
   private drag: { x: number; cam: number; t: number; moved: boolean } | null = null;
 
   // World positions of things the page needs to know about.
-  private spots = { ondra: { x: 0, y: 0 }, greenhouse: { x: 0, y: 0, r: 0 }, docks: { x: 0, y: 0 }, fountain: { x: 0, y: 0 } };
+  private spots = { ondra: { x: 0, y: 0 }, greenhouse: { x: 0, y: 0, r: 0 }, docks: { x: 0, y: 0 }, fountain: { x: 0, y: 0 }, steam: { x: 0, y: 0 } };
+  // Street lamps along the path; strings of lanterns hang between them.
+  private posts: number[] = [];
   rationReady = false;
   onFeed: (line: string) => void = () => {};
   onDistrict: (i: number) => void = () => {};
@@ -108,6 +118,7 @@ export class ColonyScene {
     const r = this.canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
     this.band = null;
+    this.parts.clear();
     const district = this.w ? this.district() : 1;
     this.w = r.width;
     this.h = r.height;
@@ -141,14 +152,25 @@ export class ColonyScene {
   private layout() {
     const w = this.w;
     const gy = this.groundY();
-    this.spots.greenhouse = { x: w * 0.5, y: gy, r: w * 0.36 };
-    this.spots.ondra = { x: w * 1.3, y: gy + 40 };
+    this.spots.greenhouse = { x: w * 0.42, y: gy, r: w * 0.3 };
+    this.spots.ondra = { x: w * 1.36, y: gy + 40 };
     this.spots.fountain = { x: w * 1.74, y: this.pathY() + 70 };
     this.spots.docks = { x: w * 2.86, y: gy };
-    this.lanterns = Array.from({ length: 18 }, (_, i) => ({
-      x: w * (0.06 + i * 0.165), y: gy - 70 - (i % 3) * 24, phase: i * 1.3, speed: 0.6 + (i % 3) * 0.2,
-      hue: ['#ffd166', '#ff9f6b', '#9ff0ff'][i % 3],
-    }));
+    // the Cantina's chimney top (see paintLeisure)
+    const cw = w * CANTINA.w;
+    this.spots.steam = { x: w * CANTINA.x + cw * 0.26, y: gy + 4 - cw * 0.62 - 36 };
+    const py = this.pathY();
+    this.posts = Array.from({ length: 9 }, (_, i) => w * (0.12 + i * 0.33));
+    this.lanterns = [];
+    for (let i = 0; i + 1 < this.posts.length; i++) {
+      for (const t of [0.25, 0.5, 0.75]) {
+        const n = this.lanterns.length;
+        this.lanterns.push({
+          x: this.posts[i] + (this.posts[i + 1] - this.posts[i]) * t, y: ropeY(py, t),
+          phase: n * 1.3, speed: 0.6 + (n % 3) * 0.2, hue: ['#ffd166', '#ff9f6b', '#9ff0ff'][n % 3],
+        });
+      }
+    }
   }
 
   // ------------------------------------------------------------ input
@@ -249,6 +271,18 @@ export class ColonyScene {
       g.arc(r() * w, r() * gy * 0.8, 0.5 + r() * 1.1, 0, Math.PI * 2);
       g.fill();
     }
+    // drifting nebula wisps
+    for (let i = 0; i < 9; i++) {
+      const x = r() * w;
+      const y = r() * gy * 0.6;
+      const rad = 60 + r() * 120;
+      const ng = g.createRadialGradient(x, y, 0, x, y, rad);
+      ng.addColorStop(0, ['rgba(255,122,198,0.16)', 'rgba(127,214,255,0.14)', 'rgba(196,155,255,0.16)'][i % 3]);
+      ng.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = ng;
+      g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    for (let i = 0; i < 12; i++) sparkle(g, r() * w, r() * gy * 0.55, 1.4 + r() * 1.6, '#fff8e0');
     g.globalAlpha = 0.55;
     for (let i = 0; i < 140; i++) {
       const x = r() * w;
@@ -287,42 +321,109 @@ export class ColonyScene {
     gg.addColorStop(0, '#7ec97a');
     gg.addColorStop(0.5, '#5aa86a');
     gg.addColorStop(1, '#3f7f5a');
+    const meadow = () => {
+      g.beginPath();
+      g.moveTo(0, gy + 6);
+      for (let i = 0; i < DISTRICTS.length * 2; i++) {
+        const x0 = (i / (DISTRICTS.length * 2)) * w;
+        const x1 = ((i + 1) / (DISTRICTS.length * 2)) * w;
+        g.quadraticCurveTo((x0 + x1) / 2, gy - 10 - (i % 2) * 8, x1, gy + 6);
+      }
+      g.lineTo(w, h);
+      g.lineTo(0, h);
+      g.closePath();
+    };
     g.fillStyle = gg;
-    g.beginPath();
-    g.moveTo(0, gy + 6);
-    for (let i = 0; i < DISTRICTS.length * 2; i++) {
-      const x0 = (i / (DISTRICTS.length * 2)) * w;
-      const x1 = ((i + 1) / (DISTRICTS.length * 2)) * w;
-      g.quadraticCurveTo((x0 + x1) / 2, gy - 10 - (i % 2) * 8, x1, gy + 6);
-    }
-    g.lineTo(w, h);
-    g.lineTo(0, h);
-    g.closePath();
+    meadow();
     g.fill();
+    g.save();
+    g.clip();
+    // soft light and dark patches, then a carpet of short blades
+    for (let i = 0; i < w / 40; i++) {
+      const x = r() * w;
+      const y = gy + r() * (h - gy);
+      const rad = 30 + r() * 70;
+      const pg = g.createRadialGradient(x, y, 0, x, y, rad);
+      pg.addColorStop(0, i % 2 ? 'rgba(190,240,150,0.18)' : 'rgba(30,80,50,0.16)');
+      pg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = pg;
+      g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    g.lineWidth = 1;
+    const blades = ['rgba(40,100,55,0.45)', 'rgba(150,215,120,0.5)', 'rgba(70,140,80,0.5)'];
+    for (let i = 0; i < w * 3; i++) {
+      const x = r() * w;
+      const y = gy + 6 + r() * (h - gy);
+      const len = 3 + r() * 4;
+      g.strokeStyle = blades[i % 3];
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + (r() - 0.5) * 3, y - len);
+      g.stroke();
+    }
+    g.restore();
     g.strokeStyle = INK;
     g.lineWidth = 3;
+    meadow();
     g.stroke();
 
     // the winding path that runs the whole colony
     g.fillStyle = '#e8d3a8';
+    const trail = () => {
+      g.beginPath();
+      g.moveTo(0, py - 14);
+      for (let i = 0; i < DISTRICTS.length * 2; i++) {
+        const x0 = (i / (DISTRICTS.length * 2)) * w;
+        const x1 = ((i + 1) / (DISTRICTS.length * 2)) * w;
+        g.quadraticCurveTo((x0 + x1) / 2, py - 14 + (i % 2 ? 12 : -12), x1, py - 14);
+      }
+      g.lineTo(w, py + 16);
+      for (let i = DISTRICTS.length * 2; i > 0; i--) {
+        const x0 = (i / (DISTRICTS.length * 2)) * w;
+        const x1 = ((i - 1) / (DISTRICTS.length * 2)) * w;
+        g.quadraticCurveTo((x0 + x1) / 2, py + 16 + (i % 2 ? -12 : 12), x1, py + 16);
+      }
+      g.closePath();
+    };
+    trail();
+    g.fill();
+    g.save();
+    g.clip();
+    const pathTop = py - 26;
+    speckle(g, 0, pathTop, w, 54, w * 1.2, ['rgba(140,105,70,0.35)', 'rgba(255,250,235,0.6)', 'rgba(170,140,100,0.4)'], r, 1.8);
+    // worn centre line where feet go
+    g.strokeStyle = 'rgba(255,245,220,0.35)';
+    g.lineWidth = 8;
     g.beginPath();
-    g.moveTo(0, py - 14);
+    g.moveTo(0, py);
     for (let i = 0; i < DISTRICTS.length * 2; i++) {
       const x0 = (i / (DISTRICTS.length * 2)) * w;
       const x1 = ((i + 1) / (DISTRICTS.length * 2)) * w;
-      g.quadraticCurveTo((x0 + x1) / 2, py - 14 + (i % 2 ? 12 : -12), x1, py - 14);
+      g.quadraticCurveTo((x0 + x1) / 2, py + (i % 2 ? 2 : -2), x1, py);
     }
-    g.lineTo(w, py + 16);
-    for (let i = DISTRICTS.length * 2; i > 0; i--) {
-      const x0 = (i / (DISTRICTS.length * 2)) * w;
-      const x1 = ((i - 1) / (DISTRICTS.length * 2)) * w;
-      g.quadraticCurveTo((x0 + x1) / 2, py + 16 + (i % 2 ? -12 : 12), x1, py + 16);
-    }
-    g.closePath();
-    g.fill();
+    g.stroke();
+    g.restore();
     g.strokeStyle = 'rgba(29,20,51,0.45)';
     g.lineWidth = 2;
+    trail();
     g.stroke();
+    // edge stones along the lower border
+    for (let x = 6; x < w; x += 14 + r() * 10) {
+      const t = (x / w) * DISTRICTS.length * 2;
+      const k = t - Math.floor(t);
+      const bump = (Math.floor(t) % 2 ? -12 : 12) * 4 * k * (1 - k) * 0.5;
+      const ey = py + 16 + bump;
+      const eg = g.createLinearGradient(0, ey - 3, 0, ey + 3);
+      eg.addColorStop(0, '#e9e4da');
+      eg.addColorStop(1, '#9a9488');
+      g.fillStyle = eg;
+      g.beginPath();
+      g.ellipse(x, ey, 4 + r() * 2, 2.6, 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = 'rgba(29,20,51,0.45)';
+      g.lineWidth = 1;
+      g.stroke();
+    }
 
     // grass tufts and flowers
     for (let i = 0; i < 220; i++) {
@@ -349,7 +450,18 @@ export class ColonyScene {
     this.paintGarden(g, sw, gy, py, r);
     this.paintCentre(g, sw, gy, py);
     this.paintLeisure(g, sw, gy, py);
-    for (let i = 0; i < 9; i++) lampPost(g, sw * (0.12 + i * 0.33), py - 22);
+    for (const x of this.posts) lampPost(g, x, py - 22);
+    // lantern strings between the lamps
+    g.strokeStyle = 'rgba(29,20,51,0.7)';
+    g.lineWidth = 1.3;
+    for (let i = 0; i + 1 < this.posts.length; i++) {
+      const x0 = this.posts[i];
+      const x1 = this.posts[i + 1];
+      g.beginPath();
+      g.moveTo(x0, ropeY(py, 0));
+      g.quadraticCurveTo((x0 + x1) / 2, ropeY(py, 0) + ROPE_SAG * 2, x1, ropeY(py, 1));
+      g.stroke();
+    }
     this.windows = windows.slice();
     return cv;
   }
@@ -374,19 +486,50 @@ export class ColonyScene {
     g.fillStyle = glass;
     g.fill();
     g.clip();
+    // misty glass interior, then rows of leafy plants
+    const mist = g.createLinearGradient(0, gy - gh.r, 0, gy);
+    mist.addColorStop(0, 'rgba(255,255,255,0)');
+    mist.addColorStop(1, 'rgba(220,255,240,0.35)');
+    g.fillStyle = mist;
+    g.fillRect(gh.x - gh.r, gy - gh.r, gh.r * 2, gh.r);
     for (let i = 0; i < 14; i++) {
       const lx = gh.x - gh.r * 0.85 + (i / 13) * gh.r * 1.7;
       const tall = 18 + (i % 4) * 10;
-      g.fillStyle = ['#3f8f5a', '#5aa86a', '#2f7a4a'][i % 3];
+      const col = ['#3f8f5a', '#5aa86a', '#2f7a4a'][i % 3];
+      g.strokeStyle = shade(col, -30);
+      g.lineWidth = 2;
       g.beginPath();
-      g.ellipse(lx, gy - 10 - tall / 2, 9, tall, (i - 7) * 0.06, 0, Math.PI * 2);
-      g.fill();
+      g.moveTo(lx, gy - 8);
+      g.quadraticCurveTo(lx + (i % 2 ? 3 : -3), gy - 8 - tall * 0.6, lx, gy - 10 - tall);
+      g.stroke();
+      for (let k = 0; k < 5; k++) {
+        const ly = gy - 10 - tall * (0.25 + k * 0.17);
+        const sd = k % 2 ? 1 : -1;
+        leaf(g, lx, ly, 9 + (4 - k) * 1.6, 3.6, sd > 0 ? -0.5 - r() * 0.4 : Math.PI + 0.5 + r() * 0.4, col);
+      }
       if (i % 3 === 0) {
-        g.fillStyle = ['#ff7ac6', '#ffd166', '#c49bff'][i % 3 === 0 ? (i / 3) % 3 : 0];
+        const fc = ['#ff7ac6', '#ffd166', '#c49bff'][(i / 3) % 3];
+        for (let p2 = 0; p2 < 5; p2++) {
+          const a = (p2 / 5) * Math.PI * 2;
+          g.fillStyle = fc;
+          g.beginPath();
+          g.ellipse(lx + Math.cos(a) * 3.5, gy - 12 - tall + Math.sin(a) * 3.5, 3, 2, a, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.fillStyle = '#fff3b0';
         g.beginPath();
-        g.arc(lx, gy - 14 - tall, 5, 0, Math.PI * 2);
+        g.arc(lx, gy - 12 - tall, 1.8, 0, Math.PI * 2);
         g.fill();
       }
+    }
+    // reflections on the glass panes
+    g.strokeStyle = 'rgba(255,255,255,0.35)';
+    g.lineWidth = 3;
+    for (const k of [-0.6, -0.2, 0.25, 0.6]) {
+      g.beginPath();
+      g.moveTo(gh.x + gh.r * k - 6, gy - gh.r * 0.2);
+      g.lineTo(gh.x + gh.r * k + 8, gy - gh.r * 0.55);
+      g.stroke();
     }
     g.fillStyle = 'rgba(255,255,255,0.3)';
     g.beginPath();
@@ -452,8 +595,7 @@ export class ColonyScene {
     sign(g, gh.x, gy - gh.r * 0.95 - 6, 'GREENHOUSE', '#8dff8a');
 
     // gardening shed
-    const sx = sw * 0.9;
-    house(g, sx, gy + 2, sw * 0.16, '#c98a4a', '#e0c09a', false);
+    house(g, sw * 0.84, gy + 2, sw * 0.13, '#c98a4a', '#e0c09a', false);
     // pond with lily pads
     const px = sw * 0.24;
     const pyy = py + 70;
@@ -483,11 +625,42 @@ export class ColonyScene {
       g.stroke();
     }
     for (let i = 0; i < 4; i++) {
-      g.fillStyle = '#5aa86a';
+      const lx = px - sw * 0.08 + i * sw * 0.05;
+      const ly = pyy + (i % 2 ? 4 : -4);
+      const lg = g.createRadialGradient(lx - 2, ly - 1, 0, lx, ly, 6);
+      lg.addColorStop(0, '#9ee07a');
+      lg.addColorStop(1, '#3f8f5a');
+      g.fillStyle = lg;
       g.beginPath();
-      g.arc(px - sw * 0.08 + i * sw * 0.05, pyy + (i % 2 ? 4 : -4), 5, 0.3, Math.PI * 2);
-      g.lineTo(px - sw * 0.08 + i * sw * 0.05, pyy + (i % 2 ? 4 : -4));
+      g.ellipse(lx, ly, 6.5, 3.6, 0, 0.35, Math.PI * 2);
+      g.lineTo(lx, ly);
+      g.closePath();
       g.fill();
+      g.strokeStyle = 'rgba(29,20,51,0.5)';
+      g.lineWidth = 0.9;
+      g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.3)';
+      g.lineWidth = 0.6;
+      for (let v = 0; v < 4; v++) {
+        const a = 0.9 + v * 1.3;
+        g.beginPath();
+        g.moveTo(lx, ly);
+        g.lineTo(lx + Math.cos(a) * 5.5, ly + Math.sin(a) * 3);
+        g.stroke();
+      }
+      if (i === 1) {
+        g.fillStyle = '#ffc2e0';
+        for (let p2 = 0; p2 < 6; p2++) {
+          const a = (p2 / 6) * Math.PI * 2;
+          g.beginPath();
+          g.ellipse(lx + Math.cos(a) * 2, ly - 3 + Math.sin(a) * 1, 2.4, 1.4, a, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.fillStyle = '#ffd166';
+        g.beginPath();
+        g.arc(lx, ly - 3, 1.2, 0, Math.PI * 2);
+        g.fill();
+      }
     }
     // flower beds
     for (const fx of [sw * 0.72, sw * 0.58]) {
@@ -509,10 +682,12 @@ export class ColonyScene {
 
   private paintCentre(g: Ctx, sw: number, gy: number, py: number) {
     // Ondra's Supply Depot
-    const dx = sw * 1.48;
-    const dw = sw * 0.5;
+    const dx = sw * 1.52;
+    const dw = sw * 0.44;
     building(g, dx, gy + 4, dw, '#f2e3c6', '#4ecdc4', 'SUPPLY DEPOT', '#9ff0ff');
-    for (const [cx, cy, s] of [[dx + dw * 0.4, gy - 8, 18], [dx + dw * 0.52, gy - 8, 15], [dx + dw * 0.46, gy - 24, 14]] as [number, number, number][]) {
+    // crates stacked on the ground beside the depot
+    const kx = dx + dw / 2 + 16;
+    for (const [cx, cy, s] of [[kx, gy - 5, 18], [kx + 17, gy - 3.5, 15], [kx + 8, gy - 21, 14]] as [number, number, number][]) {
       g.fillStyle = '#c98a4a';
       g.fillRect(cx - s / 2, cy - s / 2, s, s);
       g.strokeStyle = INK;
@@ -546,7 +721,7 @@ export class ColonyScene {
     const f = this.spots.fountain;
     g.fillStyle = '#d9cdb8';
     g.beginPath();
-    g.ellipse(f.x, f.y + 4, sw * 0.24, 26, 0, 0, Math.PI * 2);
+    g.ellipse(f.x, f.y + 4, sw * 0.2, 26, 0, 0, Math.PI * 2);
     g.fill();
     g.strokeStyle = 'rgba(29,20,51,0.4)';
     g.lineWidth = 2;
@@ -611,59 +786,48 @@ export class ColonyScene {
     g.fill();
     g.stroke();
     // benches and a parked rover
-    bench(g, sw * 1.48, py + 62);
-    bench(g, sw * 1.98, py + 62);
+    bench(g, sw * 1.44, py + 62);
     rover(g, sw * 1.2, py + 70);
   }
 
   private paintLeisure(g: Ctx, sw: number, gy: number, py: number) {
-    // Cantina
-    const cx = sw * 2.3;
-    const cw = sw * 0.46;
-    building(g, cx, gy + 4, cw, '#ffe1b0', '#ff7a5a', 'CANTINA', '#ffd166');
-    g.fillStyle = '#ff7a5a';
-    const ay = gy + 4 - cw * 0.62 * 0.55;
-    g.beginPath();
-    g.moveTo(cx - cw / 2 - 4, ay);
-    for (let i = 0; i <= 7; i++) g.quadraticCurveTo(cx - cw / 2 - 4 + (i + 0.5) * (cw + 8) / 8, ay + 12, cx - cw / 2 - 4 + (i + 1) * (cw + 8) / 8, ay);
-    g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 2;
-    g.stroke();
-    // outdoor tables
-    for (const tx of [cx - cw * 0.35, cx + cw * 0.38]) {
-      g.fillStyle = '#c98a4a';
-      g.beginPath();
-      g.ellipse(tx, gy + 22, 16, 5, 0, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = INK;
-      g.lineWidth = 2;
-      g.stroke();
-      g.fillRect(tx - 2, gy + 22, 4, 12);
-    }
+    // Cantina, with a striped awning over each window and tables out front
+    const cx = sw * CANTINA.x;
+    const cw = sw * CANTINA.w;
+    const base = gy + 4;
+    const hgt = cw * 0.62;
+    building(g, cx, base, cw, '#ffe1b0', '#ff7a5a', 'CANTINA', '#ffd166');
+    for (const wx of [cx - cw * 0.3, cx + cw * 0.3]) awning(g, wx, base - hgt * 0.55 - 12, 32);
+    for (const tx of [cx - cw * 0.36, cx + cw * 0.38]) cafeTable(g, tx, gy + 26);
     // residents' homes: round pods with porthole windows
-    house(g, sw * 2.62, gy + 2, sw * 0.17, '#c49bff', '#f0e0ff', true);
-    house(g, sw * 2.8, gy + 2, sw * 0.15, '#7fd6ff', '#e0f6ff', true);
-    // the docks at the far edge: a landing pad with a beacon
+    house(g, sw * 2.53, gy + 2, sw * 0.13, '#c49bff', '#f0e0ff', true);
+    house(g, sw * 2.67, gy + 2, sw * 0.12, '#7fd6ff', '#e0f6ff', true);
+    // the docks at the far edge: a landing pad, a beacon mast and the sign
     const dk = this.spots.docks;
-    g.fillStyle = '#6b7685';
+    const pg = g.createRadialGradient(dk.x - 10, gy + 16, 2, dk.x, gy + 20, sw * 0.09);
+    pg.addColorStop(0, '#8d97a8');
+    pg.addColorStop(1, '#4f5868');
+    g.fillStyle = pg;
     g.beginPath();
-    g.ellipse(dk.x + sw * 0.05, gy + 20, sw * 0.1, 12, 0, 0, Math.PI * 2);
+    g.ellipse(dk.x, gy + 20, sw * 0.09, 11, 0, 0, Math.PI * 2);
     g.fill();
     g.strokeStyle = INK;
     g.lineWidth = 3;
     g.stroke();
     g.strokeStyle = '#ffd166';
     g.lineWidth = 2;
+    g.setLineDash([6, 4]);
     g.beginPath();
-    g.ellipse(dk.x + sw * 0.05, gy + 20, sw * 0.06, 7, 0, 0, Math.PI * 2);
+    g.ellipse(dk.x, gy + 20, sw * 0.055, 6.5, 0, 0, Math.PI * 2);
     g.stroke();
+    g.setLineDash([]);
+    const mast = dk.x - sw * 0.085;
     g.fillStyle = '#5f6878';
-    g.fillRect(dk.x - sw * 0.07, gy - 40, 6, 58);
+    g.fillRect(mast, gy - 40, 6, 58);
     g.strokeStyle = INK;
     g.lineWidth = 2;
-    g.strokeRect(dk.x - sw * 0.07, gy - 40, 6, 58);
-    sign(g, dk.x + sw * 0.03, gy - 18, 'DOCKS SOON', '#ffd166');
+    g.strokeRect(mast, gy - 40, 6, 58);
+    sign(g, dk.x + 4, gy - 14, 'DOCKS SOON', '#ffd166');
     bench(g, sw * 2.45, py + 62);
   }
 
@@ -824,7 +988,6 @@ export class ColonyScene {
 
   private drawWindows() {
     const c = this.c;
-    const gy = this.groundY();
     for (const [wx, wy] of this.windows) {
       if (!this.visible(wx)) continue;
       const flick = this.reduceMotion ? 1 : 0.85 + 0.15 * Math.sin(this.time * 3 + wx);
@@ -839,8 +1002,8 @@ export class ColonyScene {
       c.fill();
     }
     // cantina chimney steam
-    const sx = this.w * 2.3 + this.w * 0.12;
-    const sy = gy + 4 - this.w * 0.46 * 0.62 - 14;
+    const sx = this.spots.steam.x;
+    const sy = this.spots.steam.y;
     if (this.visible(sx) && !this.reduceMotion && Math.random() < 1 / 25) {
       this.puffs.push({ x: sx, y: sy, r: 4, life: 2.4, max: 2.4, vy: -16, vx: 3, color: '#ffffff' });
     }
@@ -859,27 +1022,38 @@ export class ColonyScene {
     const c = this.c;
     for (const l of this.lanterns) {
       if (!this.visible(l.x)) continue;
-      const y = l.y + (this.reduceMotion ? 0 : Math.sin(this.time * l.speed + l.phase) * 6);
-      const glow = c.createRadialGradient(l.x, y, 0, l.x, y, 20);
+      const sway = this.reduceMotion ? 0 : Math.sin(this.time * l.speed + l.phase) * 0.14;
+      c.save();
+      c.translate(l.x, l.y);
+      c.rotate(sway);
+      const glow = c.createRadialGradient(0, 14, 0, 0, 14, 20);
       glow.addColorStop(0, l.hue);
       glow.addColorStop(1, 'rgba(0,0,0,0)');
       c.globalAlpha = 0.45;
       c.fillStyle = glow;
-      c.fillRect(l.x - 20, y - 20, 40, 40);
+      c.fillRect(-20, -6, 40, 40);
       c.globalAlpha = 1;
+      c.strokeStyle = INK;
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(0, 7);
+      c.stroke();
       c.fillStyle = l.hue;
       c.beginPath();
-      c.roundRect(l.x - 5, y - 7, 10, 13, 4);
+      c.roundRect(-5, 7, 10, 13, 4);
       c.fill();
-      c.strokeStyle = INK;
       c.lineWidth = 2;
       c.stroke();
+      c.fillStyle = 'rgba(255,255,255,0.5)';
+      c.fillRect(-3, 9, 2, 8);
+      c.restore();
     }
   }
 
   private drawBeacon() {
     const dk = this.spots.docks;
-    const x = dk.x - this.w * 0.07 + 3;
+    const x = dk.x - this.w * 0.085 + 3;
     if (!this.visible(x)) return;
     const on = this.reduceMotion || Math.sin(this.time * 4) > 0;
     const c = this.c;
@@ -917,29 +1091,234 @@ export class ColonyScene {
     this.puffs = this.puffs.filter((p) => p.life > 0);
   }
 
-  private body(x: number, y: number, suit: string, step: number, wave: number, faceId: string) {
+  // Static parts of a resident (face, torso) drawn once at high resolution and reused, so the
+  // detail costs nothing per frame. Drawn in person space: 1 unit = 1 px at scale 1.
+  private parts = new Map<string, HTMLCanvasElement>();
+  private part(key: string, w: number, h: number, draw: (g: Ctx) => void) {
+    let img = this.parts.get(key);
+    if (!img) {
+      const k = this.dpr * 1.5;
+      img = document.createElement('canvas');
+      img.width = Math.ceil(w * k);
+      img.height = Math.ceil(h * k);
+      const g = img.getContext('2d')!;
+      g.scale(k, k);
+      g.translate(w / 2, h / 2);
+      g.lineJoin = 'round';
+      g.lineCap = 'round';
+      draw(g);
+      this.parts.set(key, img);
+    }
+    return img;
+  }
+
+  // A limb: an inked tube in the suit's shade, ending in a glove or a boot.
+  private limb(x0: number, y0: number, x1: number, y1: number, width: number, color: string) {
     const c = this.c;
-    c.strokeStyle = INK;
-    c.lineWidth = 4;
     c.lineCap = 'round';
+    c.strokeStyle = INK;
+    c.lineWidth = width + 2.5;
     c.beginPath();
-    c.moveTo(x - 4, y - 10);
-    c.lineTo(x - 4 + Math.sin(step) * 3, y);
-    c.moveTo(x + 4, y - 10);
-    c.lineTo(x + 4 - Math.sin(step) * 3, y);
+    c.moveTo(x0, y0);
+    c.lineTo(x1, y1);
     c.stroke();
-    c.fillStyle = suit;
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.stroke();
+  }
+
+  private glove(x: number, y: number) {
+    const c = this.c;
+    c.fillStyle = '#f4f1ea';
+    c.strokeStyle = INK;
+    c.lineWidth = 1.6;
     c.beginPath();
-    c.roundRect(x - 9, y - 30, 18, 22, 8);
+    c.arc(x, y, 2.7, 0, Math.PI * 2);
     c.fill();
-    c.lineWidth = 2.5;
     c.stroke();
-    c.lineWidth = 3.5;
+  }
+
+  private boot(x: number, y: number) {
+    const c = this.c;
+    c.fillStyle = '#4a3328';
+    c.strokeStyle = INK;
+    c.lineWidth = 1.6;
     c.beginPath();
-    c.moveTo(x + 8, y - 24);
-    c.lineTo(x + 15, y - 24 - (wave > 0 ? 10 + Math.sin(this.time * 12) * 3 : -6));
+    c.ellipse(x + 1.2, y - 1.8, 4.4, 2.8, 0, 0, Math.PI * 2);
+    c.fill();
     c.stroke();
-    drawPilot(c, faceId, x, y - 40, 11);
+    c.fillStyle = 'rgba(255,255,255,0.35)';
+    c.beginPath();
+    c.ellipse(x + 0.2, y - 3, 2, 0.8, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+
+  // Suit torso: shaded fabric, collar, zip, belt with buckle and a colony badge.
+  private torso(suit: string) {
+    return this.part('torso:' + suit, 26, 30, (g) => {
+      g.translate(0, 4);
+      const body = () => {
+        g.beginPath();
+        g.roundRect(-9, -15, 18, 22, 8);
+      };
+      body();
+      const sg = g.createLinearGradient(-9, 0, 9, 0);
+      sg.addColorStop(0, shade(suit, 30));
+      sg.addColorStop(0.45, suit);
+      sg.addColorStop(1, shade(suit, -45));
+      g.fillStyle = sg;
+      g.fill();
+      g.save();
+      g.clip();
+      // fabric folds and a soft shadow under the arms
+      g.strokeStyle = shade(suit, -40);
+      g.globalAlpha = 0.5;
+      g.lineWidth = 0.8;
+      for (const fx of [-5.5, 5]) {
+        g.beginPath();
+        g.moveTo(fx, -9);
+        g.quadraticCurveTo(fx + 1, -2, fx - 0.5, 4);
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+      // belt and buckle
+      g.fillStyle = '#3a2f48';
+      g.fillRect(-9, 1, 18, 3.2);
+      g.fillStyle = '#ffd166';
+      g.fillRect(-1.8, 0.6, 3.6, 4);
+      g.strokeStyle = INK;
+      g.lineWidth = 0.7;
+      g.strokeRect(-1.8, 0.6, 3.6, 4);
+      // zip
+      g.strokeStyle = 'rgba(255,255,255,0.55)';
+      g.lineWidth = 0.9;
+      g.beginPath();
+      g.moveTo(0, -12);
+      g.lineTo(0, 0.5);
+      g.stroke();
+      g.restore();
+      // collar
+      g.fillStyle = '#f4f1ea';
+      g.beginPath();
+      g.moveTo(-5.5, -15);
+      g.lineTo(0, -10);
+      g.lineTo(5.5, -15);
+      g.lineTo(3, -15.5);
+      g.lineTo(0, -12.5);
+      g.lineTo(-3, -15.5);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = INK;
+      g.lineWidth = 1;
+      g.stroke();
+      // badge
+      g.fillStyle = '#ffd166';
+      g.beginPath();
+      g.arc(-4.5, -7.5, 1.8, 0, Math.PI * 2);
+      g.fill();
+      g.lineWidth = 0.8;
+      g.stroke();
+      body();
+      g.strokeStyle = INK;
+      g.lineWidth = 2.4;
+      g.stroke();
+    });
+  }
+
+  // Ondra's counter: planked front, a lighter top board and a jar of Eon Crystals.
+  private stall() {
+    return this.part('stall', 80, 44, (g) => {
+      g.translate(0, 18);
+      const front = g.createLinearGradient(0, -22, 0, 4);
+      front.addColorStop(0, '#c49a6c');
+      front.addColorStop(1, '#8a6440');
+      g.fillStyle = front;
+      g.beginPath();
+      g.roundRect(-34, -20, 68, 24, 4);
+      g.fill();
+      g.strokeStyle = 'rgba(70,40,20,0.45)';
+      g.lineWidth = 1;
+      for (const px of [-17, 0, 17]) {
+        g.beginPath();
+        g.moveTo(px, -18);
+        g.lineTo(px, 3);
+        g.stroke();
+      }
+      g.fillStyle = 'rgba(255,255,255,0.15)';
+      g.fillRect(-32, -18, 64, 3);
+      g.strokeStyle = INK;
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.roundRect(-34, -20, 68, 24, 4);
+      g.stroke();
+      // top board overhanging the front
+      g.fillStyle = '#e0b884';
+      g.beginPath();
+      g.roundRect(-38, -25, 76, 7, 3);
+      g.fill();
+      g.stroke();
+      // crystal jar
+      g.fillStyle = 'rgba(200,240,255,0.55)';
+      g.beginPath();
+      g.roundRect(18, -38, 12, 14, 3);
+      g.fill();
+      g.lineWidth = 1.6;
+      g.stroke();
+      for (const [jx, jy, col] of [[21, -29, '#5ae0ff'], [26, -31, '#b36bff'], [23, -34, '#7fe3ff']] as [number, number, string][]) {
+        g.fillStyle = col;
+        g.beginPath();
+        g.moveTo(jx, jy - 3);
+        g.lineTo(jx + 2, jy);
+        g.lineTo(jx, jy + 3);
+        g.lineTo(jx - 2, jy);
+        g.closePath();
+        g.fill();
+      }
+      g.fillStyle = '#8a6440';
+      g.fillRect(17, -40, 14, 3);
+    });
+  }
+
+  private head(faceId: string) {
+    return this.part('face:' + faceId, 72, 72, (g) => drawPilot(g, faceId, 0, 0, 11));
+  }
+
+  private body(x: number, y: number, suit: string, step: number, wave: number, faceId: string, moving: boolean) {
+    const c = this.c;
+    const pant = shade(suit, -55);
+    const sleeve = shade(suit, -15);
+    const swing = moving ? Math.sin(step) : 0;
+    const breathe = moving ? 0 : Math.sin(this.time * 2.2 + x) * 0.025;
+    // contact shadow
+    c.fillStyle = 'rgba(20,40,30,0.25)';
+    c.beginPath();
+    c.ellipse(x, y + 0.5, 11, 3, 0, 0, Math.PI * 2);
+    c.fill();
+    // far arm swings behind the body
+    const armL = { x: x - 8 - swing * 4, y: y - 13 };
+    this.limb(x - 7, y - 25, armL.x, armL.y, 4.5, shade(sleeve, -15));
+    this.glove(armL.x, armL.y);
+    // legs and boots
+    for (const side of [-1, 1]) {
+      const fx = x + side * 4 + side * swing * 3;
+      const lift = moving ? Math.max(0, Math.sin(step + (side > 0 ? Math.PI : 0))) * 2 : 0;
+      this.limb(x + side * 4, y - 10, fx, y - 3 - lift, 5.5, pant);
+      this.boot(fx, y - lift);
+    }
+    // torso
+    const t = this.torso(suit);
+    c.save();
+    c.translate(x, y - 8);
+    c.scale(1, 1 + breathe);
+    c.drawImage(t, -13, -26, 26, 30);
+    c.restore();
+    // near arm: waving, or swinging opposite the far one
+    const up = wave > 0;
+    const hx = up ? x + 15 : x + 8 + swing * 4;
+    const hy = up ? y - 36 - Math.sin(this.time * 12) * 3 : y - 13;
+    this.limb(x + 7, y - 25, hx, hy, 4.5, sleeve);
+    this.glove(hx, hy);
+    c.drawImage(this.head(faceId), x - 36, y - 76 + breathe * 40, 72, 72);
   }
 
   private person(x: number, y: number, suit: string, step: number, wave: number, faceId: string, scale: number, flip = false) {
@@ -947,7 +1326,7 @@ export class ColonyScene {
     c.save();
     c.translate(x, y);
     c.scale(flip ? -scale : scale, scale);
-    this.body(0, 0, suit, step, wave, faceId);
+    this.body(0, 0, suit, step, wave, faceId, step !== 0);
     c.restore();
   }
 
@@ -956,24 +1335,19 @@ export class ColonyScene {
     if (!this.visible(x)) return;
     const c = this.c;
     this.person(x, y, '#2a9d8f', 0, 0, 'ondra', 1.3);
-    c.fillStyle = '#a3865f';
-    c.beginPath();
-    c.roundRect(x - 34, y - 24, 68, 24, 5);
-    c.fill();
-    c.strokeStyle = INK;
-    c.lineWidth = 2.5;
-    c.stroke();
+    c.drawImage(this.stall(), x - 40, y - 40, 80, 44);
     if (this.rationReady) {
       const bob = this.reduceMotion ? 0 : Math.sin(this.time * 4) * 3;
       const by = y - 92 + bob;
-      c.save();
-      c.shadowColor = '#5ae0ff';
-      c.shadowBlur = 14;
+      const halo = c.createRadialGradient(x, by, 8, x, by, 24);
+      halo.addColorStop(0, 'rgba(90,224,255,0.7)');
+      halo.addColorStop(1, 'rgba(90,224,255,0)');
+      c.fillStyle = halo;
+      c.fillRect(x - 24, by - 24, 48, 48);
       c.fillStyle = '#5ae0ff';
       c.beginPath();
       c.arc(x, by, 11, 0, Math.PI * 2);
       c.fill();
-      c.restore();
       c.strokeStyle = INK;
       c.lineWidth = 2.5;
       c.beginPath();
@@ -1134,14 +1508,44 @@ function windowFrame(g: Ctx, x: number, y: number, w: number, h: number, box = t
   g.beginPath();
   g.roundRect(x - w / 2 - 3, y - h / 2 - 3, w + 6, h + 6, 5);
   g.fill();
-  g.fillStyle = '#ffe3a0';
+  const glass = g.createLinearGradient(0, y - h / 2, 0, y + h / 2);
+  glass.addColorStop(0, '#fff3c4');
+  glass.addColorStop(1, '#ffc96a');
+  g.fillStyle = glass;
   g.beginPath();
   g.roundRect(x - w / 2, y - h / 2, w, h, 3);
+  g.fill();
+  // curtains tied back at the sides
+  g.fillStyle = 'rgba(200,90,110,0.75)';
+  for (const sd of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(x + sd * w / 2, y - h / 2);
+    g.quadraticCurveTo(x + sd * w * 0.18, y - h * 0.05, x + sd * w / 2, y + h / 2);
+    g.closePath();
+    g.fill();
+  }
+  // a diagonal glint
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  g.beginPath();
+  g.moveTo(x - w * 0.3, y - h / 2);
+  g.lineTo(x - w * 0.05, y - h / 2);
+  g.lineTo(x - w * 0.35, y + h / 2);
+  g.lineTo(x - w * 0.5, y + h / 2);
+  g.lineTo(x - w * 0.5, y + h * 0.2);
+  g.closePath();
   g.fill();
   g.strokeStyle = INK;
   g.lineWidth = 2;
   g.beginPath();
   g.roundRect(x - w / 2 - 3, y - h / 2 - 3, w + 6, h + 6, 5);
+  g.stroke();
+  g.strokeStyle = '#3a3150';
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(x, y - h / 2);
+  g.lineTo(x, y + h / 2);
+  g.moveTo(x - w / 2, y);
+  g.lineTo(x + w / 2, y);
   g.stroke();
   g.fillStyle = '#d9cdb8';
   g.fillRect(x - w / 2 - 5, y + h / 2 + 2, w + 10, 3);
@@ -1193,8 +1597,25 @@ function building(g: Ctx, cx: number, base: number, w: number, wall: string, roo
   g.beginPath();
   g.roundRect(x, base - hgt, w, hgt, 12);
   g.fill();
+  g.save();
+  g.clip();
+  const rr = rng(Math.round(cx * 7));
+  // plaster: faint horizontal courses, flecks and wear
+  g.strokeStyle = 'rgba(29,20,51,0.07)';
+  g.lineWidth = 1;
+  for (let yy = base - hgt + 8; yy < base; yy += 9) {
+    g.beginPath();
+    g.moveTo(x, yy + rr() * 2);
+    g.lineTo(x + w, yy + rr() * 2);
+    g.stroke();
+  }
+  speckle(g, x, base - hgt, w, hgt, Math.round(w * hgt / 40), ['rgba(29,20,51,0.12)', 'rgba(255,255,255,0.35)', 'rgba(120,80,50,0.12)'], rr);
+  weather(g, x, base - hgt, w, base);
+  g.restore();
   g.strokeStyle = INK;
   g.lineWidth = 3;
+  g.beginPath();
+  g.roundRect(x, base - hgt, w, hgt, 12);
   g.stroke();
   // panels with rivets
   g.strokeStyle = 'rgba(29,20,51,0.2)';
@@ -1206,22 +1627,29 @@ function building(g: Ctx, cx: number, base: number, w: number, wall: string, roo
     g.stroke();
     rivets(g, [x + (w * k) / 4 - 4, x + (w * k) / 4 + 4], base - hgt + 30);
   }
-  // stone footing
-  g.fillStyle = '#9aa1b5';
+  // stone footing: separate cut stones, each lit from above
+  g.fillStyle = '#6f7789';
   g.beginPath();
   g.roundRect(x - 3, base - 12, w + 6, 12, 4);
   g.fill();
+  const sr = rng(Math.round(cx * 13));
+  for (let sx = x - 2; sx < x + w + 2; ) {
+    const sw2 = Math.min(x + w + 2 - sx, 11 + sr() * 9);
+    const stg = g.createLinearGradient(0, base - 11, 0, base - 1);
+    const tone = 150 + Math.floor(sr() * 30);
+    stg.addColorStop(0, `rgb(${tone + 25},${tone + 30},${tone + 45})`);
+    stg.addColorStop(1, `rgb(${tone - 30},${tone - 25},${tone - 10})`);
+    g.fillStyle = stg;
+    g.beginPath();
+    g.roundRect(sx + 0.8, base - 11, sw2 - 1.6, 10, 2.5);
+    g.fill();
+    sx += sw2;
+  }
   g.strokeStyle = INK;
   g.lineWidth = 2.5;
+  g.beginPath();
+  g.roundRect(x - 3, base - 12, w + 6, 12, 4);
   g.stroke();
-  g.strokeStyle = 'rgba(29,20,51,0.35)';
-  g.lineWidth = 1;
-  for (let sx = x + 8; sx < x + w; sx += 16) {
-    g.beginPath();
-    g.moveTo(sx, base - 12);
-    g.lineTo(sx, base);
-    g.stroke();
-  }
   // roof with scalloped tiles
   const ry = base - hgt - 16;
   g.fillStyle = roof;
@@ -1235,12 +1663,20 @@ function building(g: Ctx, cx: number, base: number, w: number, wall: string, roo
   g.beginPath();
   g.roundRect(x - 10, ry, w + 20, 22, 10);
   g.clip();
-  g.strokeStyle = shade(roof, -35);
-  g.lineWidth = 1.4;
   for (let row = 0; row < 2; row++) {
     for (let tx = x - 10 + (row % 2) * 7; tx < x + w + 10; tx += 14) {
+      // each tile: a darker underside, a lit upper edge
+      g.fillStyle = shade(roof, -18);
       g.beginPath();
       g.arc(tx + 7, ry + 6 + row * 9, 7, 0, Math.PI);
+      g.fill();
+      g.strokeStyle = shade(roof, -45);
+      g.lineWidth = 1.4;
+      g.stroke();
+      g.strokeStyle = shade(roof, 40);
+      g.lineWidth = 1;
+      g.beginPath();
+      g.arc(tx + 7, ry + 6 + row * 9, 5, Math.PI * 0.15, Math.PI * 0.55);
       g.stroke();
     }
   }
@@ -1280,6 +1716,16 @@ function building(g: Ctx, cx: number, base: number, w: number, wall: string, roo
   g.roundRect(cx - 13, base - 42, 26, 42, [11, 11, 0, 0]);
   g.fill();
   g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.12)';
+  g.lineWidth = 1;
+  for (const px of [cx - 6.5, cx, cx + 6.5]) {
+    g.beginPath();
+    g.moveTo(px, base - 38);
+    g.lineTo(px, base - 1);
+    g.stroke();
+  }
+  g.fillStyle = '#8d97a8';
+  for (const hy of [base - 34, base - 10]) g.fillRect(cx - 13, hy, 5, 2.5);
   g.fillStyle = '#ffe3a0';
   g.beginPath();
   g.arc(cx, base - 30, 5, 0, Math.PI * 2);
@@ -1520,6 +1966,74 @@ function lampPost(g: Ctx, x: number, y: number) {
   g.fillRect(x - 8, y - 60, 16, 3);
 }
 
+// A scalloped red-and-cream striped awning over a window.
+function awning(g: Ctx, x: number, y: number, w: number) {
+  const n = 4;
+  const sw = w / n;
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = i % 2 ? '#fff1d6' : '#ff7a5a';
+    g.beginPath();
+    g.moveTo(x - w / 2 + i * sw, y);
+    g.lineTo(x - w / 2 + (i + 1) * sw, y);
+    g.lineTo(x - w / 2 + (i + 1) * sw, y + 7);
+    g.quadraticCurveTo(x - w / 2 + (i + 0.5) * sw, y + 12, x - w / 2 + i * sw, y + 7);
+    g.closePath();
+    g.fill();
+  }
+  g.strokeStyle = INK;
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(x - w / 2, y);
+  g.lineTo(x + w / 2, y);
+  g.lineTo(x + w / 2, y + 7);
+  for (let i = n - 1; i >= 0; i--) g.quadraticCurveTo(x - w / 2 + (i + 0.5) * sw, y + 12, x - w / 2 + i * sw, y + 7);
+  g.closePath();
+  g.stroke();
+}
+
+// An outdoor cafe table on a pedestal with two stools and a little lamp.
+function cafeTable(g: Ctx, x: number, y: number) {
+  shadow(g, x, y + 14, 26, 5);
+  for (const sx of [x - 20, x + 20]) {
+    g.fillStyle = '#8a5a3a';
+    g.fillRect(sx - 1.5, y + 4, 3, 10);
+    g.fillStyle = '#ff7a5a';
+    g.beginPath();
+    g.ellipse(sx, y + 4, 7, 3, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.5;
+    g.stroke();
+  }
+  g.fillStyle = '#6b4a35';
+  g.beginPath();
+  g.roundRect(x - 2.5, y, 5, 14, 2);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.5;
+  g.stroke();
+  g.beginPath();
+  g.ellipse(x, y + 14, 7, 2.5, 0, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  const tg = g.createLinearGradient(0, y - 5, 0, y + 3);
+  tg.addColorStop(0, '#e0a868');
+  tg.addColorStop(1, '#a8683a');
+  g.fillStyle = tg;
+  g.beginPath();
+  g.ellipse(x, y, 16, 5, 0, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 2;
+  g.stroke();
+  g.fillStyle = '#fff1a8';
+  g.beginPath();
+  g.roundRect(x - 2.5, y - 9, 5, 7, 2);
+  g.fill();
+  g.lineWidth = 1.2;
+  g.stroke();
+}
+
 // A park bench with wood grain on its planks and curled iron legs.
 function bench(g: Ctx, x: number, y: number) {
   shadow(g, x, y + 12, 30, 5);
@@ -1618,6 +2132,54 @@ function rover(g: Ctx, x: number, y: number) {
     g.lineWidth = 1.5;
     g.stroke();
   }
+}
+
+// Tiny dots of grit or fleck scattered over a rectangle (clip first to keep them inside a shape).
+function speckle(g: Ctx, x: number, y: number, w: number, h: number, n: number, colors: string[], r: () => number, big = 1.4) {
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = colors[Math.floor(r() * colors.length)];
+    const sz = 0.4 + r() * big;
+    g.beginPath();
+    g.ellipse(x + r() * w, y + r() * h, sz, sz * (0.6 + r() * 0.4), r() * 3, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
+// Weathering: darker towards the ground, a shadow band under the roof line.
+function weather(g: Ctx, x: number, top: number, w: number, bottom: number) {
+  const gr = g.createLinearGradient(0, top, 0, bottom);
+  gr.addColorStop(0, 'rgba(29,20,51,0.28)');
+  gr.addColorStop(0.12, 'rgba(29,20,51,0)');
+  gr.addColorStop(0.75, 'rgba(60,40,30,0)');
+  gr.addColorStop(1, 'rgba(60,40,30,0.22)');
+  g.fillStyle = gr;
+  g.fillRect(x, top, w, bottom - top);
+}
+
+// A leaf: a pointed bezier blade with a light-to-dark fill and a midrib.
+function leaf(g: Ctx, x: number, y: number, len: number, wid: number, ang: number, col: string) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(ang);
+  const lg = g.createLinearGradient(0, -wid, 0, wid);
+  lg.addColorStop(0, shade(col, 35));
+  lg.addColorStop(1, shade(col, -30));
+  g.fillStyle = lg;
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.quadraticCurveTo(len * 0.45, -wid, len, 0);
+  g.quadraticCurveTo(len * 0.45, wid, 0, 0);
+  g.fill();
+  g.strokeStyle = 'rgba(29,20,51,0.55)';
+  g.lineWidth = 0.9;
+  g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.35)';
+  g.lineWidth = 0.6;
+  g.beginPath();
+  g.moveTo(len * 0.1, 0);
+  g.lineTo(len * 0.85, 0);
+  g.stroke();
+  g.restore();
 }
 
 // Lightens (+) or darkens (-) a #rrggbb colour by an amount.

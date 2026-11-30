@@ -116,7 +116,11 @@ const CARD_NAME: Record<UpgradeId, string> = { power: 'Laser', rate: 'Fire Rate'
 const cardValue: Record<UpgradeId, (lvl: number) => string> = {
   power: (lvl) => fmt(game.shipVolley({ power: lvl })),
   rate: (lvl) => game.shipRate({ rate: lvl }).toFixed(2).replace(/\.?0+$/, '') + '/s',
-  cargo: (lvl) => 'x' + (Math.round(Math.pow(game.def('cargo').effect, lvl) * 100) / 100).toString(),
+  // x1.15 while small, then x1.27B: the same short form as every other big number
+  cargo: (lvl) => {
+    const m = Math.pow(game.def('cargo').effect, lvl);
+    return 'x' + (m < 1000 ? (Math.round(m * 100) / 100).toString() : fmt(m));
+  },
 };
 
 const upgradeButtons = new Map<UpgradeId, HTMLButtonElement>();

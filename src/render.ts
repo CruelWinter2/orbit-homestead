@@ -1111,7 +1111,8 @@ export class Renderer {
       c.lineCap = 'round';
       const target = b.burstUntil > this.time ? 1.8 : 1;
       b.fat += (target - b.fat) * Math.min(1, dt * (this.reduceMotion ? 30 : target > b.fat ? 10 : 7));
-      const fat = b.fat;
+      // drones' beams are a quarter thinner than the ship's
+      const fat = b.fat * (i === 0 ? 1 : 0.75);
       // the glow is two wide, faint strokes under the beam
       c.strokeStyle = col;
       for (const [w, a] of [[(40 + wob) * fat, 0.12], [(26 + wob) * fat, 0.22]]) {
