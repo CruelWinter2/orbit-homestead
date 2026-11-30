@@ -1,6 +1,6 @@
 // Developer panel (prototype only): everything needed to try any part of the game quickly.
 // Opened from Settings. Remove before store release.
-import { CROPS, DRONE_SKINS, MAX_WEAPON_TIER, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName } from './balance';
+import { CROPS, NAMED_PARTS, DRONE_SKINS, MAX_WEAPON_TIER, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName } from './balance';
 import { fmt, say } from './format';
 import type { Game } from './game';
 import { normalizeSave } from './game';
@@ -208,6 +208,14 @@ export function initDevPanel(d: DevDeps) {
         btn('Ripen every plant', () => {
           for (const p of g().s.home.plots) if (p.crop) Object.assign(p, { at: 0, water: 2 });
           done('ripen', 'Every planted plot is ripe.');
+        }),
+        btn('Give 10 of each part', () => {
+          for (const id of ['common', 'rare', 'epic', ...NAMED_PARTS.map((p) => p.id)]) g().s.parts[id] = (g().s.parts[id] ?? 0) + 10;
+          done('parts', 'Added 10 of every part.');
+        }),
+        btn('Scout ready now', () => {
+          g().s.scout.claimedAt = 0;
+          done('scout', 'Kip has a part ready.');
         }),
         btn('Give 10 of each crop', () => {
           for (const c of CROPS) g().s.home.crops[c.id] = (g().s.home.crops[c.id] ?? 0) + 10;

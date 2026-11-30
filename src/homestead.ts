@@ -2,7 +2,7 @@
 // Supply Depot's trading post (crops for credits, crystals or a weapon) and the Cantina
 // (residents' requests and meals that boost the fleet). All state lives in save.home.
 import {
-  BOOSTS, CROPS, CRYSTAL_TRADES, CropDef, HOMESTEAD, MAX_WEAPON_TIER, MEALS, MealDef, PILOTS, WEAPON_TRADES,
+  BOOSTS, CROPS, CRYSTAL_TRADES, CropDef, HOMESTEAD, MEALS, MealDef, PARTS, PILOTS, RARITY, Rarity, WEAPON_TRADES,
   asteroidReward,
 } from './balance';
 import type { Game, Plot } from './game';
@@ -145,13 +145,14 @@ export class Homestead {
     const wId = wCan.length ? wCan[Math.floor(r() * wCan.length)].id : null;
     return {
       crystal: { crop: cId, ...CRYSTAL_TRADES[cId], done: m.crystalDone },
-      weapon: wId ? { crop: wId, need: WEAPON_TRADES[wId], tier: this.weaponTier(), done: m.weaponDone } : null,
+      parts: wId ? { crop: wId, need: WEAPON_TRADES[wId], part: this.tradePart(), n: PARTS.tradeCount, done: m.weaponDone } : null,
     };
   }
 
-  // The weapon trade is one rank better than a supply crate's usual pick.
-  weaponTier(): number {
-    return Math.min(MAX_WEAPON_TIER, this.game.crateBaseTier() + 1);
+  // The parts trade pays parts one rarity better than your crates usually hold (Epic at most).
+  tradePart(): Rarity {
+    const order = Object.keys(RARITY) as Rarity[];
+    return order[Math.min(2, order.indexOf(this.game.partRarity()) + 1)];
   }
 
   tradeCrystals(now = Date.now()): number {
@@ -162,12 +163,13 @@ export class Homestead {
     return sp.crystals;
   }
 
-  tradeWeapon(now = Date.now()): number | null {
-    const sp = this.specials(now).weapon;
+  // (market.weaponDone records whether this window's parts offer was taken)
+  tradeParts(now = Date.now()): { id: string; n: number } | null {
+    const sp = this.specials(now).parts;
     if (!sp || sp.done || !this.take({ [sp.crop]: sp.need })) return null;
     this.h.market.weaponDone = true;
-    this.game.addWeapon(sp.tier, 'crate');
-    return sp.tier;
+    this.game.addPart(sp.part, sp.n, 'trade');
+    return { id: sp.part, n: sp.n };
   }
 
   // ---------------------------------------------------------------- cantina: residents

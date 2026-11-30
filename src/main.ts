@@ -3,7 +3,7 @@ import '@fontsource/lilita-one/latin.css';
 import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
-import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, RARITY, TIERS, UPGRADES, UpgradeId, WEAK_SPOT, weaponName, weaponRarity } from './balance';
+import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, RARITY, TIERS, UPGRADES, UpgradeId, WEAK_SPOT } from './balance';
 import { fmt, say, sayDuration, money, setExactMoney } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
@@ -13,6 +13,7 @@ import { initColony } from './colony';
 import { Homestead } from './homestead';
 import { initStations } from './stations';
 import { warp } from './warp';
+import { partName, partRarity } from './partArt';
 import { Renderer } from './render';
 import * as sfx from './audio';
 
@@ -246,8 +247,9 @@ function refreshHud() {
   const colBtn = $('open-colony');
   const open = game.colonyOpen();
   colBtn.classList.toggle('locked', !open);
-  colBtn.setAttribute('aria-label', open ? (game.rationReadyIn() > 0 ? 'Colony' : 'Colony, crystal ration ready') : `Colony, opens at sector ${COLONY.unlockSector}`);
-  colBtn.classList.toggle('ready', open && game.rationReadyIn() === 0);
+  const gifts = [game.rationReadyIn() === 0 && 'crystal ration ready', game.scoutReadyIn() === 0 && 'a part from the scout'].filter(Boolean).join(' and ');
+  colBtn.setAttribute('aria-label', open ? (gifts ? `Colony, ${gifts}` : 'Colony') : `Colony, opens at sector ${COLONY.unlockSector}`);
+  colBtn.classList.toggle('ready', open && !!gifts);
   // Running meal boosts, with the time left.
   const now = Date.now();
   const on = (Object.keys(BOOSTS) as BoostKind[]).filter((k) => game.s.home.boosts[k] > now);
@@ -294,6 +296,9 @@ game.on((e: GameEvent) => {
     case 'weapon':
       log.event('weapon', { tier: e.tier, source: e.source });
       break;
+    case 'part':
+      log.event('part', { id: e.id, n: e.n, source: e.source });
+      break;
     case 'merge':
       log.event('merge', { tier: e.tier, count: e.count });
       break;
@@ -327,10 +332,13 @@ game.on((e: GameEvent) => {
       }
       break;
     case 'weapon':
+      menus.refresh();
+      break;
+    case 'part':
       if (e.source === 'drop') {
         sfx.sfxCrate();
-        toast(['Found ', { text: weaponName(e.tier), color: RARITY[weaponRarity(e.tier)].color }, '!']);
-        announcer.say(`The asteroid dropped a ${weaponName(e.tier)}.`);
+        toast(['Found ', { text: partName(e.id), color: RARITY[partRarity(e.id)].color }, '!']);
+        announcer.say(`The asteroid dropped ${/^[AEIOU]/.test(partName(e.id)) ? 'an' : 'a'} ${partName(e.id)}.`);
       }
       menus.refresh();
       break;

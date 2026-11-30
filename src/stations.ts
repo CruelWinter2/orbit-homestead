@@ -2,7 +2,8 @@
 // rewards) and Cantina (residents and kitchen). Each is a sheet like the Hangar. Screens
 // rebuild only when something changes state; countdowns tick in place so a screen reader's
 // focus is never thrown around.
-import { BOOSTS, COLONY, CROPS, HOMESTEAD, MEALS, PILOTS, RARITY, weaponName, weaponRarity, type BoostKind } from './balance';
+import { BOOSTS, COLONY, CROPS, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, type BoostKind, type Rarity } from './balance';
+import { drawPart, partName } from './partArt';
 import { drawCropIcon, drawPlot } from './cropArt';
 import { money, sayMoney } from './format';
 import type { Game } from './game';
@@ -271,20 +272,20 @@ export function initStations(d: StationDeps) {
         after(`Traded for ${got} Eon Crystals.`, `+${got} Eon Crystals`);
       }));
     offers.append(cCard);
-    if (sp.weapon) {
-      const w = sp.weapon;
+    if (sp.parts) {
+      const w = sp.parts;
       const wHave = home.have(w.crop);
       const wCard = el('div', { cls: 'offer' + (w.done ? ' done' : '') });
-      const name = weaponName(w.tier);
-      wCard.style.setProperty('--rar', RARITY[weaponRarity(w.tier)].color);
-      wCard.append(icon(w.crop), el('span', { cls: 'seed-text' }, el('b', {}, `${w.need} ${plural(w.crop, w.need)}`), el('small', {}, `for a ${name} · you have ${wHave}`)));
-      wCard.append(button('trade-weapon', w.done ? 'Traded' : 'Trade',
-        w.done ? 'Already traded. New offers soon.' : `Trade ${w.need} ${plural(w.crop, w.need)} for a ${name}, ${RARITY[weaponRarity(w.tier)].name}. You have ${wHave}.`,
+      const name = `${w.n} ${partName(w.part, w.n)}`;
+      wCard.style.setProperty('--rar', RARITY[w.part].color);
+      wCard.append(icon(w.crop), el('span', { cls: 'seed-text' }, el('b', {}, `${w.need} ${plural(w.crop, w.need)}`), el('small', {}, `for ${name} · you have ${wHave}`)));
+      wCard.append(button('trade-parts', w.done ? 'Traded' : 'Trade',
+        w.done ? 'Already traded. New offers soon.' : `Trade ${w.need} ${plural(w.crop, w.need)} for ${name}, for crafting. You have ${wHave}.`,
         !w.done && wHave >= w.need, () => {
-          const t = home.tradeWeapon()!;
-          d.log('trade-weapon', { tier: t });
+          const t = home.tradeParts()!;
+          d.log('trade-parts', { part: t.id, n: t.n });
           d.sound.crate();
-          after(`Traded for a ${weaponName(t)}. It’s in your Hangar.`, `${weaponName(t)}!`);
+          after(`Traded for ${t.n} ${partName(t.id, t.n)}. Craft with them in the Hangar.`, `+${t.n} ${partName(t.id, t.n)}`);
         }));
       offers.append(wCard);
     }
@@ -313,8 +314,35 @@ export function initStations(d: StationDeps) {
         after(`Claimed ${COLONY.rationCrystals} Eon Crystals. The next ration is in ${COLONY.rationHours} hours.`, `+${COLONY.rationCrystals} Eon Crystals!`);
       }));
     rewards.append(ondra);
-    const scout = el('div', { cls: 'reward soon' });
-    scout.append(el('span', { cls: 'seed-text' }, el('b', {}, 'Parts scout'), el('small', {}, 'Coming soon: a scout who finds ship and weapon parts for crafting.')));
+    // Kip the scout finds a crafting part every few hours. Claiming on days in a row makes rarer parts likelier.
+    const scout = el('div', { cls: 'reward' });
+    const cog = el('canvas', { cls: 'part-icon' });
+    cog.width = cog.height = 56 * dpr;
+    cog.style.width = cog.style.height = '56px';
+    cog.setAttribute('aria-hidden', 'true');
+    const cg = cog.getContext('2d')!;
+    cg.scale(dpr, dpr);
+    drawPart(cg, 'epic', 28, 28, 22);
+    const sLeft = game.scoutReadyIn(now);
+    const streak = game.nextStreak(now);
+    const odds = game.scoutOdds(now);
+    const oddsText = (['common', 'rare', 'epic', 'legendary'] as Rarity[]).map((r) => `${RARITY[r].name} ${Math.round(odds[r])}%`).join(' · ');
+    const sStatus = el('small', {});
+    const sText = () => (game.scoutReadyIn() > 0 ? `Back with a part in ${wait(game.scoutReadyIn()).short}` : 'Kip found a part for you!');
+    sStatus.textContent = sText();
+    timers.push({ node: sStatus, text: sText });
+    const streakLine = `Streak ${streak} day${streak === 1 ? '' : 's'}${streak >= PARTS.streakMaxDays ? ' (best odds)' : ''}`;
+    scout.append(cog, el('span', { cls: 'seed-text' }, el('b', {}, 'Kip, the parts scout'), sStatus, el('small', {}, `${streakLine} · ${oddsText}`)));
+    scout.append(button('scout', 'Claim', sLeft > 0
+      ? `Kip is out scouting. Back with a part in ${wait(sLeft).spoken}. ${streakLine}. Next part odds: ${oddsText}.`
+      : `Claim a crafting part from Kip. ${streakLine}, claiming on days in a row makes rarer parts likelier. Odds: ${oddsText}.`,
+      sLeft === 0, () => {
+        const id = game.claimScout();
+        if (!id) return;
+        d.log('scout', { part: id, streak: game.s.scout.streak });
+        d.sound.claim();
+        after(`Kip found ${/^[AEIOU]/.test(partName(id)) ? 'an' : 'a'} ${partName(id)}! Streak ${game.s.scout.streak} day${game.s.scout.streak === 1 ? '' : 's'}.`, `+1 ${partName(id)}`);
+      }));
     rewards.append(scout);
     body.append(rewards);
   }
@@ -396,7 +424,7 @@ export function initStations(d: StationDeps) {
     return [
       open,
       h.plots.map((p) => `${p.crop}:${home.phase(p, now)}:${Math.floor(home.progress(p, now) * 8)}`).join(','),
-      JSON.stringify(h.crops), home.window(now), h.market.crystalDone, h.market.weaponDone, game.rationReadyIn(now) > 0,
+      JSON.stringify(h.crops), home.window(now), h.market.crystalDone, h.market.weaponDone, game.rationReadyIn(now) > 0, game.scoutReadyIn(now) > 0,
       home.residents().map((id) => home.request(id, now).waitMs > 0).join(','),
       (Object.keys(BOOSTS) as BoostKind[]).map((k) => home.boostLeft(k, now) > 0).join(','),
       // what's affordable

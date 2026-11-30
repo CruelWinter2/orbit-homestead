@@ -2,6 +2,7 @@ import {
   BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_HOLD, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, HOMESTEAD, BOOSTS, BoostKind,
+  MARKS_PER_FAMILY, NAMED_PARTS, PART_COST, PARTS, RARITY, Rarity, weaponRarity,
 } from './balance';
 
 export interface Settings {
@@ -58,6 +59,10 @@ export interface SaveData {
   // When Ondra's crystal ration was last claimed (ms since 1970, 0 = never).
   rationClaimedAt: number;
   home: HomeData;
+  // Crafting parts on hand: 'common', 'rare', 'epic', or a Legendary item's named part id.
+  parts: Record<string, number>;
+  // The Supply Depot scout: last claim time, the day (local) it was on, and the run of days in a row.
+  scout: { claimedAt: number; day: number; streak: number };
   lastSeen: number;
   settings: Settings;
 }
@@ -107,7 +112,8 @@ export type GameEvent =
   | { kind: 'bossFail' }
   | { kind: 'sector'; sector: number; newType: boolean; typeIndex: number }
   | { kind: 'upgrade'; id: UpgradeId; count: number; level: number }
-  | { kind: 'weapon'; tier: number; source: 'crate' | 'drop' }
+  | { kind: 'weapon'; tier: number; source: 'crate' | 'drop' | 'craft' }
+  | { kind: 'part'; id: string; n: number; source: 'crate' | 'drop' | 'scout' | 'trade' }
   | { kind: 'merge'; tier: number; count: number }
   | { kind: 'loadout' };
 
@@ -133,6 +139,8 @@ export function freshSave(): SaveData {
     pilot: 'zib',
     rationClaimedAt: 0,
     home: freshHome(),
+    parts: {},
+    scout: { claimedAt: 0, day: 0, streak: 0 },
     lastSeen: Date.now(),
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoMerge: true, autoEquip: true,
@@ -163,6 +171,8 @@ export function normalizeSave(data: Partial<SaveData>): SaveData {
     droneSkin: data.droneSkin ?? bestOf(_old) ?? base.droneSkin,
     droneNames: [data.droneNames?.[0] ?? '', data.droneNames?.[1] ?? ''],
     home: normalizeHome(data.home),
+    parts: { ...data.parts },
+    scout: { ...base.scout, ...data.scout },
   };
 }
 
@@ -513,7 +523,7 @@ export class Game {
       this.s.kills = 0;
       this.s.bossFailed = false;
     }
-    if (Math.random() * 100 < CRATES.dropChance) this.addWeapon(this.rollCrateTier(), 'drop');
+    if (Math.random() * 100 < CRATES.dropChance) this.addPart(this.rollPart(), 1, 'drop');
   }
 
   // ---- upgrades
@@ -556,27 +566,140 @@ export class Game {
     return Math.min(MAX_WEAPON_TIER, bySector, this.bestWeaponTier() + CRATES.aheadOfBest);
   }
 
-  private rollCrateTier(): number {
+  // ---- parts and crafting
+  // The rarity your progress has reached: that of the weapon a crate would usually hold.
+  partRarity(): Rarity {
+    return weaponRarity(this.crateBaseTier());
+  }
+
+  // One part from a crate or a drop: your progress's rarity, sometimes one or two better.
+  rollPart(): string {
     let roll = Math.random() * 100;
     let bonus = 0;
     for (let i = 0; i < CRATES.bonusTierChances.length; i++) {
       roll -= CRATES.bonusTierChances[i];
       if (roll < 0) { bonus = i; break; }
     }
-    return Math.min(MAX_WEAPON_TIER, this.crateBaseTier() + bonus);
+    const order = Object.keys(RARITY) as Rarity[];
+    const r = order[Math.min(order.length - 1, order.indexOf(this.partRarity()) + bonus)];
+    return r === 'legendary' ? this.namedPart() : r;
   }
 
-  buyCrate(): number | null {
+  // A Legendary item's named part, for something you don't already own.
+  namedPart(): string {
+    const useful = NAMED_PARTS.filter((p) => !p.skin || !this.s.owned[p.kind as 'ship' | 'drone'].includes(p.skin));
+    const list = useful.length ? useful : NAMED_PARTS;
+    return list[Math.floor(Math.random() * list.length)].id;
+  }
+
+  addPart(id: string, n: number, source: 'crate' | 'drop' | 'scout' | 'trade') {
+    this.s.parts[id] = (this.s.parts[id] ?? 0) + n;
+    this.emit({ kind: 'part', id, n, source });
+  }
+
+  parts(id: string): number {
+    return this.s.parts[id] ?? 0;
+  }
+
+  // What crafting an item takes: generic parts of its rarity, or a Legendary item's own part.
+  recipe(rarity: Rarity, named?: string): { id: string; n: number } {
+    return { id: rarity === 'legendary' ? named ?? '' : rarity, n: PART_COST[rarity] };
+  }
+
+  weaponRecipe(family: number) {
+    const named = NAMED_PARTS.find((p) => p.family === family)?.id;
+    return this.recipe(weaponRarity(family * MARKS_PER_FAMILY), named);
+  }
+
+  skinRecipe(id: string, rarity: Rarity) {
+    return this.recipe(rarity, NAMED_PARTS.find((p) => p.skin === id)?.id);
+  }
+
+  // A crafted weapon comes out at the best mark your progress allows (the same limit as
+  // crates), or null when that weapon is still out of reach.
+  craftTier(family: number): number | null {
+    const cap = this.crateBaseTier();
+    const first = family * MARKS_PER_FAMILY;
+    if (cap < first) return null;
+    return Math.min(first + MARKS_PER_FAMILY - 1, cap);
+  }
+
+  craftWeapon(family: number): number | null {
+    const tier = this.craftTier(family);
+    const r = this.weaponRecipe(family);
+    if (tier === null || this.parts(r.id) < r.n) return null;
+    this.s.parts[r.id] -= r.n;
+    this.addWeapon(tier, 'craft');
+    return tier;
+  }
+
+  craftSkin(kind: 'ship' | 'drone', id: string, rarity: Rarity): boolean {
+    const r = this.skinRecipe(id, rarity);
+    if (this.s.owned[kind].includes(id) || this.parts(r.id) < r.n) return false;
+    this.s.parts[r.id] -= r.n;
+    this.s.owned[kind].push(id);
+    return true;
+  }
+
+  // ---- the Depot scout
+  private dayOf(t: number): number {
+    return Math.floor((t - new Date(t).getTimezoneOffset() * 60e3) / 86400e3);
+  }
+
+  scoutReadyIn(now = Date.now()): number {
+    return Math.max(0, this.s.scout.claimedAt + PARTS.scoutHours * 3600e3 - now);
+  }
+
+  // The streak the next claim would count: one more if you claimed yesterday (or already today).
+  nextStreak(now = Date.now()): number {
+    const sc = this.s.scout;
+    const day = this.dayOf(now);
+    if (sc.day === day) return sc.streak;
+    if (sc.day === day - 1) return sc.streak + 1;
+    return 1;
+  }
+
+  // The scout's odds for the next claim, after the streak's shift.
+  scoutOdds(now = Date.now()): Record<Rarity, number> {
+    const bonus = Math.min(PARTS.streakMaxDays, this.nextStreak(now)) - 1;
+    const out = {} as Record<Rarity, number>;
+    for (const r of Object.keys(PARTS.scoutOdds) as Rarity[]) out[r] = PARTS.scoutOdds[r] + PARTS.streakShift[r] * bonus;
+    return out;
+  }
+
+  claimScout(now = Date.now()): string | null {
+    if (!this.colonyOpen() || this.scoutReadyIn(now) > 0) return null;
+    const odds = this.scoutOdds(now);
+    let roll = Math.random() * 100;
+    let pick: Rarity = 'common';
+    for (const r of ['legendary', 'epic', 'rare', 'common'] as Rarity[]) {
+      roll -= odds[r];
+      if (roll < 0) { pick = r; break; }
+    }
+    this.s.scout = { claimedAt: now, day: this.dayOf(now), streak: this.nextStreak(now) };
+    const id = pick === 'legendary' ? this.namedPart() : pick;
+    this.addPart(id, 1, 'scout');
+    return id;
+  }
+
+  // A supply crate holds a few parts; returns what was inside.
+  buyCrate(): { id: string; n: number }[] | null {
     const price = this.cratePrice();
     if (this.s.credits < price) return null;
     this.s.credits -= price;
     this.s.cratesBought++;
-    const tier = this.rollCrateTier();
-    this.addWeapon(tier, 'crate');
-    return tier;
+    const [lo, hi] = PARTS.perCrate;
+    const n = lo + Math.floor(Math.random() * (hi - lo + 1));
+    const got = new Map<string, number>();
+    for (let i = 0; i < n; i++) {
+      const id = this.rollPart();
+      got.set(id, (got.get(id) ?? 0) + 1);
+    }
+    for (const [id, k] of got) this.addPart(id, k, 'crate');
+    return [...got].map(([id, k]) => ({ id, n: k }));
   }
 
-  addWeapon(tier: number, source: 'crate' | 'drop') {
+  addWeapon(tier: number, source: 'crate' | 'drop' | 'craft') {
     this.s.weapons[tier] = (this.s.weapons[tier] ?? 0) + 1;
     this.emit({ kind: 'weapon', tier, source });
     this.tidy();

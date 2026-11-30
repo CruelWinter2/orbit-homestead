@@ -3,10 +3,11 @@
 // its rarity colour so strength reads at a glance.
 import {
   DRONE_SKINS, FIRE_METHODS, MARKS_PER_FAMILY, MAX_WEAPON_TIER, PILOTS, Price, RARITY, type Rarity,
-  SHIP_SKINS, WEAPON_FAMILIES, weaponDamage, weaponName, weaponRarity,
+  SHIP_SKINS, WEAPON_FAMILIES, weaponDamage, weaponName, weaponRarity, PARTS,
 } from './balance';
 import { makeDrone, makePilotPortrait, makeShip, makeTierEmblem } from './art';
 import { fmt, say, money, sayMoney } from './format';
+import { drawPart, partName, partRarity } from './partArt';
 import type { Game, SkinKind } from './game';
 
 export interface MenuDeps {
@@ -157,17 +158,18 @@ export function initMenus(d: MenuDeps) {
     wrap.append(sw);
 
     const price = game.cratePrice();
-    const base = game.crateBaseTier();
+    const pr0 = game.partRarity();
+    const [plo, phi] = PARTS.perCrate;
     const crate = el('button', { type: 'button', cls: 'crate' });
-    tint(crate, weaponRarity(base));
+    tint(crate, pr0);
     crate.append(
       el('span', { cls: 'crate-box' }),
-      el('span', { cls: 'crate-text' }, el('b', {}, 'Supply Crate'), el('small', {}, `${weaponName(base)} or better`)),
+      el('span', { cls: 'crate-text' }, el('b', {}, 'Supply Crate'), el('small', {}, `${plo} to ${phi} parts, mostly ${RARITY[pr0].name}`)),
     );
     const pr = el('span', { cls: 'price' });
     pr.innerHTML = `<svg aria-hidden="true"><use href="#i-coin"/></svg>${money(price)}`;
     crate.append(pr);
-    crate.setAttribute('aria-label', `Buy a supply crate for ${say(price)} credits. Holds ${weaponName(base)} or better.${s.credits < price ? ' Not enough credits.' : ''}`);
+    crate.setAttribute('aria-label', `Buy a supply crate for ${say(price)} credits. Holds ${plo} to ${phi} crafting parts, mostly ${RARITY[pr0].name}, sometimes rarer.${s.credits < price ? ' Not enough credits.' : ''}`);
     if (s.credits < price) crate.setAttribute('aria-disabled', 'true');
     crate.onclick = () => {
       const t = game.buyCrate();
@@ -177,13 +179,15 @@ export function initMenus(d: MenuDeps) {
         return;
       }
       d.sound.crate();
-      d.log('crate', { tier: t, price });
-      d.speak(`The crate held a ${weaponName(t)}, ${RARITY[weaponRarity(t)].name}.`);
-      d.toast([{ text: weaponName(t), color: RARITY[weaponRarity(t)].color }, '!']);
+      d.log('crate', { parts: t.map((x) => `${x.n} ${x.id}`).join(', '), price });
+      const said = t.map((x) => `${x.n} ${partName(x.id, x.n)}`).join(' and ');
+      d.speak(`The crate held ${said}.`);
+      d.toast(t.flatMap((x, i) => [i ? ' + ' : '', { text: `${x.n} ${partName(x.id, x.n)}`, color: RARITY[partRarity(x.id)].color }]));
       d.save();
       render();
     };
     wrap.append(crate);
+    wrap.append(crafting());
 
     // storage, strongest first
     const tiers = Object.keys(s.weapons).map(Number).sort((a, b) => b - a);
@@ -289,6 +293,72 @@ export function initMenus(d: MenuDeps) {
     return wrap;
   }
 
+  // A part's icon, for chips and buttons.
+  function partIcon(id: string, size = 22) {
+    const c = el('canvas', { cls: 'part-icon' });
+    c.width = c.height = size * dpr;
+    c.style.width = c.style.height = `${size}px`;
+    c.setAttribute('aria-hidden', 'true');
+    const g = c.getContext('2d')!;
+    g.scale(dpr, dpr);
+    drawPart(g, id, size / 2, size / 2, size * 0.42);
+    return c;
+  }
+
+  // ------------------------------------------------------------ crafting
+  // Parts on hand, and every weapon you can craft from them. A crafted weapon comes out at the
+  // best mark your progress allows.
+  function crafting() {
+    const s = game.s;
+    const box = el('div', { cls: 'craft' });
+    box.append(el('h4', {}, 'Craft a weapon'));
+    const have = Object.entries(s.parts).filter(([, n]) => n > 0);
+    const chips = el('div', { cls: 'chips' });
+    if (!have.length) chips.append(el('p', { cls: 'empty' }, 'No parts yet. They come from crates, asteroid drops and the scout at the Supply Depot.'));
+    for (const [id, n] of have) {
+      const chip = el('span', { cls: 'chip' }, partIcon(id), el('b', {}, `${n}`), el('small', {}, partName(id, n)));
+      tint(chip, partRarity(id));
+      chips.append(chip);
+    }
+    box.append(chips);
+    const list = el('div', { cls: 'craft-list' });
+    WEAPON_FAMILIES.forEach((name, f) => {
+      const r = weaponRarity(f * MARKS_PER_FAMILY);
+      const rec = game.weaponRecipe(f);
+      const tier = game.craftTier(f);
+      const n = game.parts(rec.id);
+      const row = el('div', { cls: 'craft-row' });
+      tint(row, r);
+      const what = tier === null ? 'Out of reach for now: own a stronger weapon or reach a further sector' : `Makes ${weaponName(tier)} · ${fmt(weaponDamage(tier))} dmg`;
+      row.append(
+        partIcon(rec.id, 26),
+        el('span', { cls: 'craft-text' }, el('b', {}, name), el('small', {}, `${rec.n} ${partName(rec.id, rec.n)} · you have ${n}`), el('small', {}, what)),
+      );
+      const ok = tier !== null && n >= rec.n;
+      const b = el('button', { type: 'button', cls: 'mini' + (ok ? ' hot' : '') }, 'Craft');
+      b.setAttribute('aria-label', `Craft ${name}, ${RARITY[r].name}, from ${rec.n} ${partName(rec.id, rec.n)}. You have ${n}. ${tier === null ? 'Out of reach for now.' : `It would be a ${weaponName(tier)}, ${say(weaponDamage(tier))} damage.`}`);
+      if (!ok) b.setAttribute('aria-disabled', 'true');
+      b.onclick = () => {
+        const t = game.craftWeapon(f);
+        if (t === null) {
+          d.sound.no();
+          d.speak(tier === null ? `${name} is out of reach for now.` : `You need ${rec.n - n} more ${partName(rec.id, rec.n - n)}.`);
+          return;
+        }
+        d.sound.merge();
+        d.log('craft', { weapon: t });
+        d.speak(`Crafted a ${weaponName(t)}.`);
+        d.toast(['Crafted ', { text: weaponName(t), color: RARITY[weaponRarity(t)].color }, '!']);
+        d.save();
+        render();
+      };
+      row.append(b);
+      list.append(row);
+    });
+    box.append(list);
+    return box;
+  }
+
   // ------------------------------------------------------------ skin / pilot grid
   function skinGrid(kind: SkinKind) {
     const s = game.s;
@@ -350,6 +420,29 @@ export function initMenus(d: MenuDeps) {
         render();
       };
       card.append(btn);
+      // ships and drones can also be crafted from parts
+      if (!owned && kind !== 'pilot') {
+        const rec = game.skinRecipe(r.id, r.rarity);
+        const n = game.parts(rec.id);
+        const cb = el('button', { type: 'button', cls: 'mini craft-btn' + (n >= rec.n ? ' hot' : '') }, partIcon(rec.id, 20), `${n}/${rec.n}`);
+        cb.setAttribute('aria-label', `Craft ${r.name} from ${rec.n} ${partName(rec.id, rec.n)}. You have ${n}.`);
+        if (n < rec.n) cb.setAttribute('aria-disabled', 'true');
+        cb.onclick = () => {
+          if (!game.craftSkin(kind, r.id, r.rarity)) {
+            d.sound.no();
+            d.speak(`You need ${rec.n - n} more ${partName(rec.id, rec.n - n)} for ${r.name}.`);
+            return;
+          }
+          game.equipSkin(kind, r.id);
+          d.sound.merge();
+          d.log('skin-crafted', { kind, id: r.id });
+          d.speak(`${r.name} crafted and equipped.`);
+          d.save();
+          cache.clear();
+          render();
+        };
+        card.append(cb);
+      }
       grid.append(card);
     }
     return grid;

@@ -10,7 +10,11 @@ interface Twinkle { x: number; y: number; s: number; p: number }
 interface Bolt { x: number; y: number; ox: number; oy: number; tx: number; ty: number; t: number; dur: number; tap: boolean; damage: number; weak: boolean; drone: boolean }
 interface FlyingCrystal { x: number; y: number; vx: number; vy: number; t: number; fly: number; sx: number; sy: number; spin: number }
 // `fat` is the beam's current thickness, easing towards 1.8 while held and back to 1 after.
-interface Beam { until: number; acc: number; accT: number; weak: boolean; burstUntil: number; fat: number }
+// `from` is when the beam last switched on: it shoots out of the barrel and reaches the rock over BEAM_REACH seconds.
+interface Beam { until: number; acc: number; accT: number; weak: boolean; burstUntil: number; fat: number; from: number }
+const BEAM_REACH = 0.07;
+// A beam stays on this long after the rock it was cutting breaks, so even an instant kill shows the shot.
+const BEAM_LINGER = 0.2;
 interface Wing { x: number; y: number; aim: number; recoil: number }
 interface Star { x: number; y: number; size: number; speed: number; alpha: number }
 interface Cloud { img: HTMLCanvasElement; x: number; y: number; size: number; speed: number }
@@ -78,7 +82,7 @@ export class Renderer {
   private droneSprites: (DroneSprite | null)[] = [null, null];
   private droneKeys = ['', ''];
   private wings: Wing[] = [{ x: -1, y: -1, aim: 0, recoil: 0 }, { x: -1, y: -1, aim: 0, recoil: 0 }];
-  private beams: Beam[] = [0, 1, 2].map(() => ({ until: 0, acc: 0, accT: 0, weak: false, burstUntil: 0, fat: 1 }));
+  private beams: Beam[] = [0, 1, 2].map(() => ({ until: 0, acc: 0, accT: 0, weak: false, burstUntil: 0, fat: 1, from: 0 }));
   private weakPulse = 0;
   // Developer panel switch: draws the weak spot's hit area and where the ship's shots land.
   debug = { hitArea: false };
@@ -289,7 +293,7 @@ export class Renderer {
     this.shards = [];
     this.crystals = [];
     this.shake = this.hitFlash = this.wobble = this.recoil = 0;
-    for (const b of this.beams) Object.assign(b, { until: 0, acc: 0, accT: 0, burstUntil: 0, fat: 1 });
+    for (const b of this.beams) Object.assign(b, { until: 0, acc: 0, accT: 0, burstUntil: 0, fat: 1, from: 0 });
     // nobody is steering while away, so no weak-spot bonus
     this.game.weakAligned = false;
     this.weakDistance = Infinity;
@@ -478,6 +482,7 @@ export class Renderer {
   beam(shooter: number, damage: number, weak: boolean, tap = false) {
     if (!this.shown) return;
     const b = this.beams[shooter];
+    if (b.until < this.time) b.from = this.time;
     // A tapped burst keeps the beam on a little longer and draws it extra thick.
     b.until = Math.max(b.until, this.time + (tap ? 0.22 : 0.12));
     if (tap) {
@@ -567,6 +572,7 @@ export class Renderer {
     this.bursts.push({ x: t.x, y: t.y, life: 0.25, size: t.r * (boss ? 1.4 : 0.9), color: '#fff6c9' });
     this.floaters.push({ x: t.x, y: t.y - t.r * 0.2, vy: -70, text: '+' + money(reward), life: 1.3, kind: boss ? 'boss' : 'cash' });
     if (this.opts.shake) this.shake = boss ? 16 : 7;
+    for (const b of this.beams) if (b.until >= this.time) b.until = Math.max(b.until, this.time + BEAM_LINGER);
     this.sprite = null;
     this.spriteKey = '';
   }
@@ -1106,7 +1112,7 @@ export class Renderer {
     const c = this.c;
     for (let i = 0; i < 3; i++) {
       const b = this.beams[i];
-      if (b.until < this.time || !this.game.asteroid) {
+      if (b.until < this.time) {
         b.acc = 0;
         b.accT = 0;
         b.fat = 1;
@@ -1114,8 +1120,10 @@ export class Renderer {
       }
       const m = this.muzzle(i);
       const off = this.impactOffset(m.x, m.y, b.weak, 0);
-      const tx = this.ax + off.x;
-      const ty = this.ay + off.y;
+      // the tip travels from the barrel to the rock when the beam switches on
+      const reach = this.reduceMotion ? 1 : Math.min(1, (this.time - b.from) / BEAM_REACH);
+      const tx = m.x + (this.ax + off.x - m.x) * reach;
+      const ty = m.y + (this.ay + off.y - m.y) * reach;
       const wob = this.reduceMotion ? 0 : Math.sin(this.time * 40) * 1.5;
       // The ship's Eon Laser is gold; drones' beams keep the drones' blue.
       const col = i === 0 ? RARITY.legendary.color : '#6fc8ff';
@@ -1145,10 +1153,12 @@ export class Renderer {
         c.stroke();
       }
       c.restore();
-      // a soft glow where the beam meets the rock
-      c.drawImage(this.glow(col), tx - 9 * fat, ty - 9 * fat, 18 * fat, 18 * fat);
-      if (Math.random() < dt * 20) this.chip(tx, ty, '#ffffff', 120);
-      this.hitFlash = Math.max(this.hitFlash, 0.25);
+      // a soft glow where the beam meets the rock (once it has reached it)
+      if (reach >= 1) {
+        c.drawImage(this.glow(col), tx - 9 * fat, ty - 9 * fat, 18 * fat, 18 * fat);
+        if (this.game.asteroid && Math.random() < dt * 20) this.chip(tx, ty, '#ffffff', 120);
+        if (this.game.asteroid) this.hitFlash = Math.max(this.hitFlash, 0.25);
+      }
       b.accT += dt;
       if (b.accT >= 0.25) {
         if (this.showNumber(i !== 0)) this.floaters.push({ x: tx + (Math.random() - 0.5) * 20, y: ty - 14, vy: -60, text: fmt(b.acc), life: 0.8, kind: i === 0 ? 'ship' : 'drone', weak: b.weak });

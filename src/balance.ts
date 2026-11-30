@@ -303,7 +303,7 @@ export const CROPS: CropDef[] = [
   { id: 'emberfern', name: 'Ember Fern', plural: 'Ember Ferns', growMinutes: 30, seedPays: 10, sellPays: 6, fromSector: 10, about: 'Warm to the touch. Cooks into Ember Stew.' },
   { id: 'moonmelon', name: 'Moonmelon', plural: 'Moonmelons', growMinutes: 60, seedPays: 20, sellPays: 12, fromSector: 20, about: 'A pale melon that glows faintly at night.' },
   { id: 'glowcap', name: 'Glowcap', plural: 'Glowcaps', growMinutes: 180, seedPays: 40, sellPays: 30, fromSector: 35, about: 'A shining mushroom traders love.' },
-  { id: 'voidorchid', name: 'Void Orchid', plural: 'Void Orchids', growMinutes: 360, seedPays: 80, sellPays: 70, fromSector: 50, about: 'Rare and dark. Weapon traders ask for it.' },
+  { id: 'voidorchid', name: 'Void Orchid', plural: 'Void Orchids', growMinutes: 360, seedPays: 80, sellPays: 70, fromSector: 50, about: 'Rare and dark. Parts traders ask for it.' },
 ];
 
 export const HOMESTEAD = {
@@ -350,3 +350,37 @@ export const MEALS: MealDef[] = [
   { id: 'melonpie', name: 'Moonmelon Pie', needs: { moonmelon: 3, starbloom: 1 }, boost: 'damage', minutes: 30, about: 'Hearty. Every shot hits harder.' },
   { id: 'glowsoup', name: 'Glowcap Soup', needs: { glowcap: 2, emberfern: 2 }, boost: 'credits', minutes: 30, about: 'Lucky. Asteroids pay double.' },
 ];
+
+// ---------------------------------------------------------------- parts and crafting
+
+// Common, Rare and Epic items are crafted from generic parts of their rarity; each Legendary
+// item has its own named part. A craft takes this many parts.
+export const PART_COST: Record<Rarity, number> = { common: 2, rare: 3, epic: 4, legendary: 5 };
+
+export interface NamedPart { id: string; name: string; kind: 'weapon' | 'ship' | 'drone'; family?: number; skin?: string }
+export const NAMED_PARTS: NamedPart[] = [
+  { id: 'nova-core', name: 'Nova Cannon Core', kind: 'weapon', family: 5 },
+  { id: 'quasar-coil', name: 'Quasar Driver Coil', kind: 'weapon', family: 6 },
+  { id: 'singularity-lens', name: 'Singularity Projector Lens', kind: 'weapon', family: 7 },
+  { id: 'solar-plating', name: 'Solar Crown Plating', kind: 'ship', skin: 'solar' },
+  { id: 'void-engine', name: 'Void Monarch Engine', kind: 'ship', skin: 'void' },
+  { id: 'celestine-wing', name: 'Celestine Wing', kind: 'ship', skin: 'celestine' },
+  { id: 'seraph-halo', name: 'Seraph Halo', kind: 'drone', skin: 'seraph' },
+  { id: 'sentinel-ring', name: 'Eon Sentinel Ring', kind: 'drone', skin: 'sentinel' },
+  { id: 'warden-shard', name: 'Halo Warden Shard', kind: 'drone', skin: 'warden' },
+];
+
+export const PARTS = {
+  // A supply crate holds this many parts (inclusive), of the rarity your progress has reached,
+  // sometimes one or two rarities better (CRATES.bonusTierChances).
+  perCrate: [2, 3] as [number, number],
+  // The Supply Depot's scout finds one part this often.
+  scoutHours: 8,
+  // Odds (percent) of each rarity from the scout, and how far each day of a claiming streak
+  // moves them towards the rarer ones, up to streakMaxDays.
+  scoutOdds: { common: 60, rare: 28, epic: 10, legendary: 2 } as Record<Rarity, number>,
+  streakShift: { common: -4, rare: 2, epic: 1.5, legendary: 0.5 } as Record<Rarity, number>,
+  streakMaxDays: 7,
+  // The trading post's parts offer: this many parts for some crops.
+  tradeCount: 3,
+};

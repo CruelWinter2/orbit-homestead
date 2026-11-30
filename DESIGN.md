@@ -46,7 +46,7 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 - Each ship equips one weapon.
 - One weapon ladder: 8 weapons x 5 marks = 40 tiers. Pulse Laser, Ion Beam, Plasma Cutter, Railgun, Graviton Lance, then three more. Each tier is 1.6x the damage of the one below, so a merge is +60%.
 - Two identical weapons merge into the next tier. "Merge" on one weapon, "Merge all" for everything. Dragging one weapon onto another also works.
-- Weapons come from supply crates (credits, price rises a little each time, contents scale with sector) and rare asteroid drops. A crate or drop is at most 1 to 3 tiers past the best weapon you own, so a lucky find is a boost, never a skip of many sectors.
+- Weapons are crafted from parts (see Parts and crafting). Supply crates (credits, price rises a little each time) and rare asteroid drops give parts. A crafted weapon is at most one tier past the best weapon you own, so a lucky find is a boost, never a skip of many sectors.
 - Asteroid health grows 1.34x per sector, matched to weapon growth (1.6x every 5 sectors), so a weapon at its usual tier breaks asteroids as fast at every sector.
 - Switches "Auto-merge" and "Auto-equip best" let players ignore the Hangar entirely.
 - Upgrades multiply every ship; the weapon sets each ship's base damage.
@@ -180,8 +180,14 @@ Tapping a station opens its own screen.
 - **Supply Depot:** a trading post where harvested plants sell for credits, Eon Crystals or weapons, at prices that change every few hours, and a Rewards section with Ondra's crystal ration.
 - **Cantina:** residents sit at tables. Each one has a request (bring some crops) that pays a reward and raises friendship, and the cook turns crops into meals that give the fleet a timed boost.
 
-### Parts (planned, not built yet)
-Weapons and ships will be crafted from random **parts** instead of being found outright. A Common item takes 2 parts, Rare 3, Epic 4, Legendary 5. An NPC in the Supply Depot's Rewards section finds a random part from time to time.
+### Parts and crafting
+Weapons, ships and drones are crafted from **parts** instead of being found outright.
+- Common, Rare and Epic items use generic parts of their rarity: Common Parts, Rare Parts, Epic Parts. Each Legendary item has its own named part: Nova Cannon Core, Quasar Driver Coil, Singularity Projector Lens; Solar Crown Plating, Void Monarch Engine, Celestine Wing; Seraph Halo, Eon Sentinel Ring, Halo Warden Shard.
+- A craft takes 2 parts (Common), 3 (Rare), 4 (Epic) or 5 named parts (Legendary).
+- A crafted weapon comes out at the best mark your progress allows, the same limit as supply crates (never more than one tier past your best weapon or your sector's usual tier); a weapon past that shows as out of reach. Merging still powers weapons up.
+- Ships and drones can be crafted from parts in the Hangar, or bought with crystals as before.
+- Parts come from supply crates (2 to 3 parts of the rarity your progress has reached, sometimes one or two rarities better; a Legendary roll gives a named part for something you don't own yet), asteroid drops (one part), the trading post's parts offer (3 parts one rarity better than crates, Epic at most) and Kip the scout.
+- **Kip, the parts scout** (Supply Depot, Rewards) finds one part every 8 hours. Base odds: Common 60%, Rare 28%, Epic 10%, Legendary 2%. Each day in a row you claim moves them towards the rarer parts (Common -4, Rare +2, Epic +1.5, Legendary +0.5 points a day), up to a 7-day streak: Common 36%, Rare 40%, Epic 19%, Legendary 5%. Missing a day starts the streak again. The Colony button glows when Kip or Ondra has something ready.
 
 ### Feel
 A busy little space village. Residents walk between buildings, chat in pairs, eat at the cantina, tend plants, fix things and wave at you. Small events: a cargo ship docks, a kid chases a floating space jellyfish, sparks fly at the workshop. Soft ambient music. Nothing to fail. A small counter shows credits coming in from the fleet.
@@ -217,7 +223,7 @@ Built now:
 - A plant is thirsty when planted and again halfway. Each watering takes 10% off its growing time and adds a crop: 2 crops unwatered, up to 4. Neglect never kills it. "Water all" and "Harvest all".
 - Plants grow in real time, including while the app is closed.
 
-Supply Depot trading post: every crop sells for credits at a price that swings between x0.7 and x1.4 every 4 hours (marked good, usual or low). Two special offers per 4 hours, each once: some crops for 1 to 3 Eon Crystals, and some crops for a weapon one rank better than a supply crate's usual pick.
+Supply Depot trading post: every crop sells for credits at a price that swings between x0.7 and x1.4 every 4 hours (marked good, usual or low). Two special offers per 4 hours, each once: some crops for 1 to 3 Eon Crystals, and some crops for 3 crafting parts one rarity better than a supply crate's usual (Epic at most).
 
 Cantina: each resident (every pilot you own) asks for 3 to 6 of one crop and pays 2.5 times its trading price. Filling a request adds a heart (up to 5) and the resident asks again 30 minutes later; reaching 5 hearts gives a one-time gift of 5 Eon Crystals. The kitchen cooks meals from crops: Ember Stew (+25% fire rate), Moonmelon Pie (+50% damage), Glowcap Soup (+100% credits), 30 minutes each, stacking up to 2 hours. Running boosts show under the income on the Belt. Offline earnings don't count boosts.
 
