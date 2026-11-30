@@ -11,10 +11,14 @@ interface Bolt { x: number; y: number; ox: number; oy: number; tx: number; ty: n
 interface FlyingCrystal { x: number; y: number; vx: number; vy: number; t: number; fly: number; sx: number; sy: number; spin: number }
 // `fat` is the beam's current thickness, easing towards 1.8 while held and back to 1 after.
 // `from` is when the beam last switched on: it shoots out of the barrel and reaches the rock over BEAM_REACH seconds.
-interface Beam { until: number; acc: number; accT: number; weak: boolean; burstUntil: number; fat: number; from: number }
+// ox, oy: where the beam lands, relative to the asteroid's centre (eased towards its target)
+interface Beam { until: number; acc: number; accT: number; weak: boolean; burstUntil: number; fat: number; from: number; ox: number; oy: number; on: boolean }
 const BEAM_REACH = 0.07;
 // A beam stays on this long after the rock it was cutting breaks, so even an instant kill shows the shot.
 const BEAM_LINGER = 0.2;
+// On the weak spot, drone beams land this far (radians around the rock) either side of the
+// ship's, still inside the glowing spot.
+const BEAM_SPREAD = 0.12;
 interface Wing { x: number; y: number; aim: number; recoil: number }
 interface Star { x: number; y: number; size: number; speed: number; alpha: number }
 interface Cloud { img: HTMLCanvasElement; x: number; y: number; size: number; speed: number }
@@ -91,7 +95,7 @@ export class Renderer {
   private droneSprites: (DroneSprite | null)[] = [null, null];
   private droneKeys = ['', ''];
   private wings: Wing[] = [{ x: -1, y: -1, aim: 0, recoil: 0 }, { x: -1, y: -1, aim: 0, recoil: 0 }];
-  private beams: Beam[] = [0, 1, 2].map(() => ({ until: 0, acc: 0, accT: 0, weak: false, burstUntil: 0, fat: 1, from: 0 }));
+  private beams: Beam[] = [0, 1, 2].map(() => ({ until: 0, acc: 0, accT: 0, weak: false, burstUntil: 0, fat: 1, from: 0, ox: 0, oy: 0, on: false }));
   private weakPulse = 0;
   // Developer panel switch: draws the weak spot's hit area and where the ship's shots land.
   debug = { hitArea: false };
@@ -457,6 +461,17 @@ export class Renderer {
 
   private shipImpact() {
     return this.edgePoint(this.shipX, this.shipY);
+  }
+
+  // Where a beam lands. On the weak spot each drone takes its own side of the spot (the drone
+  // on the left the left side, and so on) so the beams never cross; the ship's goes in the middle.
+  private beamTarget(i: number, fromX: number, fromY: number, weak: boolean) {
+    if (!weak) return this.edgePoint(fromX, fromY);
+    const R = this.ar || this.target().r;
+    const a = Math.atan2(this.shipX - this.ax, this.shipY - this.ay);
+    const side = i === 0 ? 0 : Math.sign(fromX - this.shipX) || (i === 1 ? -1 : 1);
+    const at = a + side * BEAM_SPREAD;
+    return { x: Math.sin(at) * R * WEAK_SPOT.edgeRadius, y: Math.cos(at) * R * WEAK_SPOT.edgeRadius };
   }
 
   private weakSpotPoint(angle: number) {
@@ -1240,10 +1255,17 @@ export class Renderer {
         b.acc = 0;
         b.accT = 0;
         b.fat = 1;
+        b.on = false;
         continue;
       }
       const m = this.muzzle(i);
-      const off = this.impactOffset(m.x, m.y, b.weak, 0);
+      const goal = this.beamTarget(i, m.x, m.y, b.weak);
+      // a new beam starts on its target; after that it glides when the target changes
+      const k = !b.on || this.reduceMotion ? 1 : Math.min(1, dt * 14);
+      b.ox += (goal.x - b.ox) * k;
+      b.oy += (goal.y - b.oy) * k;
+      b.on = true;
+      const off = { x: b.ox, y: b.oy };
       // the tip travels from the barrel to the rock when the beam switches on
       const reach = this.reduceMotion ? 1 : Math.min(1, (this.time - b.from) / BEAM_REACH);
       const tx = m.x + (this.ax + off.x - m.x) * reach;
