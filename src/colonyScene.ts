@@ -1664,7 +1664,7 @@ export class ColonyScene {
       c.arc(x, by, 11, 0, Math.PI * 2);
       c.stroke();
       c.fillStyle = INK;
-      c.font = "15px 'Lilita One', sans-serif";
+      c.font = "15px 'Orbit Display', sans-serif";
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText('!', x, by + 1);
@@ -1760,7 +1760,7 @@ function ringedPlanet(g: Ctx, px: number, py: number, pr: number) {
 let windows: [number, number][] = [];
 
 function sign(g: Ctx, x: number, y: number, text: string, color: string) {
-  g.font = "12px 'Lilita One', sans-serif";
+  g.font = "12px 'Orbit Display', sans-serif";
   const tw = g.measureText(text).width + 18;
   // backing board with bolts and a soft glow from the lettering
   g.beginPath();

@@ -1,0 +1,10 @@
+/* The display font: Lilita One with the dots of i and j made smaller and raised (see
+   src/fonts/), so they read as lowercase at small sizes and under thick outlines. Licence in
+   src/fonts/OFL.txt. */
+@font-face {
+  font-family: 'Orbit Display';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/orbit-display.woff2') format('woff2');
+}

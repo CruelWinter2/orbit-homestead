@@ -936,7 +936,7 @@ export class Renderer {
     }
     if (a.tier > 0) {
       const label = TIERS[a.tier].name.toUpperCase();
-      c.font = `${a.tier === 3 ? 22 : 18}px 'Lilita One', 'Arial Rounded MT Bold', sans-serif`;
+      c.font = `${a.tier === 3 ? 22 : 18}px 'Orbit Display', 'Arial Rounded MT Bold', sans-serif`;
       c.textAlign = 'center';
       c.textBaseline = 'bottom';
       c.lineJoin = 'round';
@@ -1424,7 +1424,7 @@ export class Renderer {
     if (hit) return hit;
     const S = FLOAT_SIZE[kind] + (weak ? 4 : 0);
     const stroke = Math.max(4, S * 0.22);
-    const font = `${S}px 'Lilita One', 'Arial Rounded MT Bold', sans-serif`;
+    const font = `${S}px 'Orbit Display', 'Arial Rounded MT Bold', sans-serif`;
     const m = this.c;
     m.font = font;
     const tw = m.measureText(text).width;
