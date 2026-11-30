@@ -86,6 +86,8 @@ export function initMenus(d: MenuDeps) {
   // With "Confirm before spending Eon Crystals" on, a crystal purchase takes a second tap
   // within 4 seconds. Returns true when the purchase should go ahead.
   let armed: string | null = null;
+  // Weapons whose marks are shown in storage (by weapon family).
+  const openFamilies = new Set<number>();
   let armTimer = 0;
   const confirmSpend = (key: string, crystals: number, what: string) => {
     if (!crystals || !game.s.settings.confirmCrystals || armed === key) {
@@ -204,56 +206,86 @@ export function initMenus(d: MenuDeps) {
     head.append(all);
     wrap.append(head);
 
-    const grid = el('div', { cls: 'wgrid' });
-    if (!tiers.length) grid.append(el('p', { cls: 'empty' }, 'No spare weapons. Buy a crate, or break asteroids for the odd drop.'));
-    for (const t of tiers) {
-      const n = s.weapons[t];
-      const r = weaponRarity(t);
-      const card = el('div', { cls: 'wcard' });
-      tint(card, r);
-      card.append(
-        el('span', { cls: 'w-count' }, `x${n}`),
-        weaponArt(t, 44),
-        el('b', {}, familyName(t)),
-        el('span', { cls: 'mk' }, `Mk ${ROMAN[t % MARKS_PER_FAMILY]}`, pips(t)),
-        el('span', { cls: 'w-dmg small' }, el('b', {}, fmt(weaponDamage(t))), el('small', {}, 'dmg')),
+    // One row per weapon; tapping it opens the marks you own of that weapon.
+    const list = el('div', { cls: 'wfams' });
+    if (!tiers.length) list.append(el('p', { cls: 'empty' }, 'No spare weapons. Buy a crate, or break asteroids for the odd drop.'));
+    const families = [...new Set(tiers.map((t) => Math.floor(t / MARKS_PER_FAMILY)))];
+    const current = s.slots[target];
+    for (const f of families) {
+      const marks = tiers.filter((t) => Math.floor(t / MARKS_PER_FAMILY) === f);
+      const best = marks[0];
+      const r = weaponRarity(best);
+      const total = marks.reduce((sum, t) => sum + s.weapons[t], 0);
+      const mergeable = marks.some((t) => s.weapons[t] >= 2 && t < MAX_WEAPON_TIER);
+      const upgrade = current === null || best > current;
+      const isOpen = openFamilies.has(f);
+      const fam = el('div', { cls: 'wfam' + (isOpen ? ' open' : '') });
+      tint(fam, r);
+      const head = el('button', { type: 'button', cls: 'wfam-head' });
+      head.setAttribute('aria-expanded', String(isOpen));
+      const tags = el('span', { cls: 'wfam-tags' }, rarityTag(r));
+      if (upgrade) tags.append(el('span', { cls: 'tag up' }, 'Upgrade'));
+      if (mergeable) tags.append(el('span', { cls: 'tag merge' }, 'Merge ready'));
+      head.append(
+        weaponArt(best, 40),
+        el('span', { cls: 'wfam-text' }, el('b', {}, WEAPON_FAMILIES[f]), tags, el('small', {}, `Best ${fmt(weaponDamage(best))} dmg · ${total} owned`)),
+        el('span', { cls: 'chev', textContent: isOpen ? '▴' : '▾' }),
       );
-      const btns = el('div', { cls: 'w-btns' });
-      const current = s.slots[target];
-      const better = current === null || t > current;
-      const eq = el('button', { type: 'button', cls: 'mini' + (better ? ' buy' : '') }, better ? 'Equip ▲' : 'Equip');
-      eq.setAttribute('aria-label', `Equip ${weaponName(t)} on the ${targetName}${current !== null ? (t > current ? ', an upgrade' : t < current ? ', weaker than what it has' : '') : ''}`);
-      eq.onclick = () => {
-        if (!game.equip(target, t)) {
-          d.sound.no();
-          return;
-        }
-        d.sound.ok();
-        d.speak(`${weaponName(t)} equipped on the ${targetName}.`);
-        d.save();
+      head.setAttribute('aria-label', `${WEAPON_FAMILIES[f]}, ${RARITY[r].name}, ${total} owned, best ${say(weaponDamage(best))} damage${upgrade ? ', an upgrade for the ' + targetName : ''}${mergeable ? ', merge ready' : ''}. ${isOpen ? 'Close' : 'Open'} to see each mark.`);
+      head.onclick = () => {
+        if (openFamilies.has(f)) openFamilies.delete(f);
+        else openFamilies.add(f);
         render();
+        (body.querySelector(`[data-fam="${f}"]`) as HTMLElement | null)?.focus();
       };
-      btns.append(eq);
-      if (n >= 2 && t < MAX_WEAPON_TIER) {
-        const next = t + 1;
-        const mg = el('button', { type: 'button', cls: 'mini hot' }, `Merge → ${next % MARKS_PER_FAMILY === 0 ? familyName(next) : 'Mk ' + ROMAN[next % MARKS_PER_FAMILY]}`);
-        mg.setAttribute('aria-label', `Merge two ${weaponName(t)} into one ${weaponName(next)}`);
-        mg.onclick = () => {
-          game.merge(t);
-          d.sound.merge();
-          d.speak(`Merged into ${weaponName(next)}.`);
-          d.save();
-          render();
-        };
-        btns.append(mg);
+      head.dataset.fam = String(f);
+      fam.append(head);
+      if (isOpen) {
+        const rows = el('div', { cls: 'wmarks' });
+        for (const t of marks) {
+          const n = s.weapons[t];
+          const row = el('div', { cls: 'wmark' });
+          row.append(
+            el('span', { cls: 'mk' }, `Mk ${ROMAN[t % MARKS_PER_FAMILY]}`, pips(t)),
+            el('span', { cls: 'wmark-dmg' }, el('b', {}, fmt(weaponDamage(t))), ` x${n}`),
+          );
+          const btns = el('div', { cls: 'w-btns' });
+          const better = current === null || t > current;
+          const eq = el('button', { type: 'button', cls: 'mini' + (better ? ' buy' : '') }, better ? 'Equip ▲' : 'Equip');
+          eq.setAttribute('aria-label', `Equip ${weaponName(t)}, ${say(weaponDamage(t))} damage, on the ${targetName}${current !== null ? (t > current ? ', an upgrade' : t < current ? ', weaker than what it has' : '') : ''}. ${n} owned.`);
+          eq.onclick = () => {
+            if (!game.equip(target, t)) {
+              d.sound.no();
+              return;
+            }
+            d.sound.ok();
+            d.speak(`${weaponName(t)} equipped on the ${targetName}.`);
+            d.save();
+            render();
+          };
+          btns.append(eq);
+          if (n >= 2 && t < MAX_WEAPON_TIER) {
+            const next = t + 1;
+            const mg = el('button', { type: 'button', cls: 'mini hot' }, 'Merge');
+            mg.setAttribute('aria-label', `Merge two ${weaponName(t)} into one ${weaponName(next)}, ${say(weaponDamage(next))} damage`);
+            mg.onclick = () => {
+              game.merge(t);
+              d.sound.merge();
+              d.speak(`Merged into ${weaponName(next)}.`);
+              d.save();
+              render();
+            };
+            btns.append(mg);
+          }
+          row.append(btns);
+          rows.append(row);
+        }
+        fam.append(rows);
       }
-      card.append(btns);
-      card.setAttribute('role', 'group');
-      card.setAttribute('aria-label', `${weaponName(t)}, ${RARITY[r].name}, ${n} in storage, ${say(weaponDamage(t))} base damage`);
-      grid.append(card);
+      list.append(fam);
     }
-    wrap.append(grid);
-    wrap.append(el('p', { cls: 'hint' }, `Each step up is 1.6 times the damage. ${WEAPON_FAMILIES.length} weapons, ${MARKS_PER_FAMILY} marks each, ${MAX_WEAPON_TIER + 1} ranks in all.`));
+    wrap.append(list);
+    wrap.append(el('p', { cls: 'hint' }, `Tap a weapon to see its marks. Two of the same mark merge into the next one, 1.6 times the damage. ${WEAPON_FAMILIES.length} weapons with ${MARKS_PER_FAMILY} marks each.`));
     return wrap;
   }
 

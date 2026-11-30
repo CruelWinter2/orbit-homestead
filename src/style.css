@@ -483,18 +483,6 @@ dialog.sheet[open] { display: flex; }
 
 /* storage grid */
 .armory { display: grid; gap: 10px; }
-.wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-.wcard {
-  position: relative; display: grid; justify-items: center; gap: 4px; padding: 10px 6px; text-align: center;
-  border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent);
-  background: linear-gradient(color-mix(in srgb, var(--rar, #fff) 40%, #fff), #fff 65%);
-}
-.wcard .w-art { width: 90px; height: 56px; }
-.wcard b { font-family: var(--display); font-weight: 400; font-size: 1rem; }
-.w-count {
-  position: absolute; top: 6px; right: 8px; font-family: var(--display); color: #fff; background: var(--ink);
-  border-radius: 999px; padding: 0 7px; font-size: 0.85rem;
-}
 .w-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .w-btns .mini { padding: 4px 10px; min-height: 36px; font-size: 0.9rem; }
 .crate { background: linear-gradient(90deg, color-mix(in srgb, var(--rar, #7ee8c9) 45%, #a6f5dc), #7ee8c9); }
@@ -612,3 +600,30 @@ dialog.sheet[open] { display: flex; }
 .boosts-on { color: #1f8a4a; font-weight: 700; }
 .boosts { margin: 0; font-family: var(--display); font-size: 0.8rem; color: #ffd166; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-align: right; }
 .seed.meal { grid-template-columns: minmax(0, 1fr) auto; }
+
+/* weapon storage: one row per weapon, opening to its marks */
+.wfams { display: grid; gap: 8px; }
+.wfam {
+  border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rar, #fff) 35%, #fff), #fff 70%); overflow: hidden;
+}
+.wfam-head {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%;
+  padding: 8px 12px; border: 0; background: none; text-align: left; color: var(--ink); font-family: var(--body);
+}
+.wfam-head .w-art { width: 64px; height: 40px; }
+.wfam-text { display: grid; gap: 3px; min-width: 0; }
+.wfam-text b { font-family: var(--display); font-weight: 400; font-size: 1.1rem; }
+.wfam-text small { color: #5b4f7a; font-size: 0.85rem; }
+.wfam-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag { font-family: var(--display); font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; border: 2px solid var(--ink); }
+.tag.up { background: #7ee8c9; }
+.tag.merge { background: #ffc93c; }
+.chev { font-size: 1.3rem; color: var(--ink); }
+.wmarks { display: grid; gap: 6px; padding: 0 10px 10px; }
+.wmark {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  padding: 6px 8px; background: #fff; border: 2px solid var(--ink); border-radius: 12px;
+}
+.wmark-dmg { font-variant-numeric: tabular-nums; color: #5b4f7a; white-space: nowrap; }
+.wmark-dmg b { font-family: var(--display); font-weight: 400; color: var(--ink); font-size: 1.05rem; }
