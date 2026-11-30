@@ -366,6 +366,9 @@ dialog.sheet[open] { display: flex; }
 @media (prefers-reduced-motion: reduce) {
   .eon-glow, .eon-spark, .eon-spin, .eon-flare { animation: none; }
 }
+/* Eco mode stills the crystal icon's twinkle (animated SVG makes the page re-lay itself out every
+   frame). The class goes on the icon's own parts, so every copy of the icon follows. */
+.eon-glow.still, .eon-spark.still, .eon-spin.still, .eon-flare.still { animation: none; }
 .pill svg { overflow: visible; }
 
 /* A counter pops when currency lands in it. */
@@ -704,3 +707,15 @@ dialog.station.closing::backdrop { animation: backdrop-in 0.3s ease-in reverse f
 .shop-card .mini { min-width: 84px; }
 .shop-card .mini.confirming { font-size: 0.85rem; }
 .price.short { opacity: 0.5; filter: saturate(0.3); }
+
+/* Eco mode switch under the settings gear */
+.hud-left { display: grid; gap: 8px; justify-items: center; }
+.eco-btn {
+  display: inline-flex; align-items: center; gap: 3px; padding: 2px 9px 2px 5px; min-height: 30px; border-radius: 999px;
+  border: 2px solid rgba(127,227,255,0.55); background: rgba(20,16,58,0.85); color: #b6abe0;
+  font-family: var(--display); font-size: 0.85rem;
+}
+.eco-btn svg { width: 18px; height: 18px; opacity: 0.55; filter: saturate(0.3); }
+.eco-btn[aria-pressed="true"] { border-color: #7ee8a0; color: #c8ffd8; box-shadow: 0 0 10px rgba(126,232,160,0.5); }
+.eco-btn[aria-pressed="true"] svg { opacity: 1; filter: none; }
+.skin .buff { display: grid; justify-items: center; gap: 0; line-height: 1.25; }

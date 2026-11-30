@@ -38,6 +38,8 @@ const CHIP_SIZES = [4, 6, 8];
 const CHIP_CELL = 22;
 // How fast the background (stars, clouds, planets, streaks, drifting rocks) scrolls past.
 const BG_SPEED = 0.85;
+// Eco mode: background drift speed, and the most pixels per CSS pixel drawn.
+const ECO = { bg: 0.6, maxDpr: 1.5 };
 // Weak-spot damage numbers.
 const WEAK_TEXT = '#ff5c4d';
 // Number sizes (px) and colours by kind.
@@ -136,7 +138,7 @@ export class Renderer {
 
   private resize() {
     this.areaNow = null;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.eco ? ECO.maxDpr : 2);
     if (dpr !== this.dpr) {
       // pre-drawn images are made for one pixel density
       this.chipSheets.clear();
@@ -218,6 +220,7 @@ export class Renderer {
     this.cloudAnim?.cancel();
     // one screen height every 110 seconds at full background speed
     this.cloudAnim = this.cloudEl.animate([{ transform: `translateY(${-H}px)` }, { transform: 'translateY(0px)' }], { duration: 110000 / BG_SPEED, iterations: Infinity });
+    this.cloudAnim.playbackRate = this.eco ? ECO.bg : 1;
     if (this.reduceMotion) this.cloudAnim.pause();
   }
 
@@ -315,6 +318,18 @@ export class Renderer {
     // nobody is steering while away, so no weak-spot bonus
     this.game.weakAligned = false;
     this.weakDistance = Infinity;
+  }
+
+  // Eco mode (see Settings): calmer background, fewer chips, fewer pixels.
+  eco = false;
+  setEco(on: boolean) {
+    if (on === this.eco) return;
+    this.eco = on;
+    this.resize();
+  }
+
+  private bgSpeed() {
+    return BG_SPEED * (this.eco ? ECO.bg : 1);
   }
 
   // ---- player steering (optional; the fleet aims on its own)
@@ -690,7 +705,7 @@ export class Renderer {
   }
 
   private chip(x: number, y: number, color: string, speed: number) {
-    if (this.opts.effects === 'reduced' && Math.random() < 0.65) return;
+    if ((this.opts.effects === 'reduced' || this.eco) && Math.random() < 0.65) return;
     const a = Math.random() * Math.PI * 2;
     const sp = speed * (0.3 + Math.random() * 0.7);
     this.chips.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 12, life: 0.8, max: 0.8, color, size: 3 + Math.random() * 5 });
@@ -746,7 +761,7 @@ export class Renderer {
   // The fleet is always flying forward, so every background layer scrolls down at its own speed.
   private drawSpace(dt: number) {
     const c = this.c;
-    const m = this.reduceMotion ? 0 : dt * BG_SPEED;
+    const m = this.reduceMotion ? 0 : dt * this.bgSpeed();
     if (this.cloudAnim) {
       if (this.reduceMotion && this.cloudAnim.playState === 'running') this.cloudAnim.pause();
       else if (!this.reduceMotion && this.cloudAnim.playState === 'paused') this.cloudAnim.play();
@@ -785,7 +800,7 @@ export class Renderer {
     c.lineWidth = 1.5;
     c.lineCap = 'round';
     for (const sk of this.streaks) {
-      sk.y += sk.speed * dt * BG_SPEED;
+      sk.y += sk.speed * dt * this.bgSpeed();
       sk.life -= dt;
       c.beginPath();
       c.moveTo(sk.x, sk.y);
@@ -796,7 +811,7 @@ export class Renderer {
   }
 
   private drawTwinkles() {
-    const m = this.reduceMotion ? 0 : BG_SPEED / 60;
+    const m = this.reduceMotion ? 0 : this.bgSpeed() / 60;
     for (const t of this.twinkles) {
       t.y += 0.0004 * m * 60;
       if (t.y > 1) t.y -= 1;
@@ -809,7 +824,7 @@ export class Renderer {
 
   private drawDrifters(dt: number) {
     const c = this.c;
-    const m = this.reduceMotion ? 0 : dt * BG_SPEED;
+    const m = this.reduceMotion ? 0 : dt * this.bgSpeed();
     for (const d of this.drifters) {
       d.x += d.vx * m;
       d.y += d.vy * m;

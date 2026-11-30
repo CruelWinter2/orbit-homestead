@@ -71,7 +71,7 @@ The first few of each cost credits; the rest cost Eon Crystals (plain numbers in
 One colour scheme ranks everything in the game: **Common** grey-white, **Rare** blue, **Epic** purple, **Legendary** gold. Asteroid tiers use it, and so do fire methods: Twin Shot is Rare, Triple Shot is Epic, the Eon Laser is Legendary.
 
 Everything you can buy or collect carries a rarity, shown as a coloured frame and label:
-- Ship skins: Hauler, Patchwork, Prospector Common; Redline, Ironclad, Comet Rare; Aurora, Nebula Runner, Tempest Epic; Solar Crown, Void Monarch, Celestine Legendary.
+- Ships: Hauler, Patchwork, Prospector Common; Redline, Ironclad, Comet Rare; Aurora, Nebula Runner, Tempest Epic; Solar Crown, Void Monarch, Celestine Legendary.
 - Drone skins: Scrap Drone, Tin Can, Buzzer Common; Scout, Hornet, Firefly Rare; Starling, Wraith, Valkyrie Epic; Seraph, Eon Sentinel, Halo Warden Legendary.
 - Three skins of each rarity, for ships and drones alike. A skin's rarity sets how it fires: Common Single Shot, Rare Twin Shot, Epic Triple Shot, Legendary the Eon Laser.
 - Pilots: Zib, Pip-9, Mason Common; Quill, Barry Rare; Lumi, Vex Epic; The Navigator Legendary.
@@ -89,12 +89,12 @@ Fire-rate bonuses from skins stack on top of the Fire Rate upgrade cap.
 
 The guns on the ship's nose match the fire method: one cannon for Single Shot, two for Twin, three (middle one longest) for Triple, and a big gold-banded emitter with glowing coils and a gold lens for the Eon Laser. Bolts leave from the real barrels. Drones carry guns to match their fire method too: two for Twin Shot, three for Triple Shot, and a small gold emitter for the Eon Laser. Holding your finger down boosts every Eon Laser in the fleet, drones included; drones' beams are blue.
 
-#### Ship skins
+#### Ships
 | Skin | Price | Damage | Fire rate | Fire method |
 |---|---|---|---|---|
 | Hauler | free | | | Single Shot |
-| Patchwork | 5,000 credits | +5% | | Single Shot |
-| Prospector | 500,000 credits | +10% | +5% | Single Shot |
+| Patchwork | 100,000 credits | +5% | | Single Shot |
+| Prospector | 5,000,000 credits | +10% | +5% | Single Shot |
 | Redline | 15 | +15% | +5% | **Twin Shot** |
 | Ironclad | 50 | +20% | +10% | Twin Shot |
 | Comet | 150 | +25% | +10% | Twin Shot |
@@ -186,7 +186,7 @@ Tapping a station opens its own screen.
 ### Parts and crafting
 Weapons, ships and drones are crafted from **parts** instead of being found outright.
 - Items use parts of their rarity: Common Parts, Rare Parts, Epic Parts, Legendary Parts.
-- A weapon takes 10 parts (Common), 50 (Rare), 100 (Epic) or 200 (Legendary). A ship takes 50, 250, 500 or 1,000. A drone takes 2, 3, 4 or 5.
+- A weapon takes 10 parts (Common), 50 (Rare), 100 (Epic) or 200 (Legendary). A ship takes 50, 250, 500 or 1,000. A drone takes 25, 125, 250 or 500.
 - A crafted weapon comes out at the best mark your progress allows, the same limit as supply crates (never more than one tier past your best weapon or your sector's usual tier); a weapon past that shows as out of reach. Merging still powers weapons up.
 - Ships and drones can be crafted from parts in the Hangar, or bought with crystals as before.
 - Parts come from supply crates (2 to 3 parts of the rarity your progress has reached, sometimes one or two rarities better), asteroid drops, the trading post's parts offer (3 parts one rarity better than crates, Epic at most), Kip the scout and the Shop.
@@ -343,11 +343,15 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 7. **Store builds,** TestFlight and the Google Play closed test.
 8. **Launch.** Relocation follows in the first update.
 
+## Eco mode
+
+A leaf "Eco" switch sits under the settings gear (and in Settings, Visuals). It saves battery while still looking finished: the game draws 30 frames a second instead of the screen's full rate, at a slightly lower resolution on sharp screens; the background drifts more slowly; fewer rock chips fly; the crystal icon stops twinkling; and the fleet fires half as often with each shot worth double, so damage and income don't change. Taps and the Eon Laser hold work as normal.
+
 ## Settings
 
 The Settings sheet has four sections.
 - **Sound:** a master switch and volume slider, plus separate switches for ship sounds (shots, taps, Eon Laser), drone sounds, asteroid sounds (explosions, weak-spot pings, rare and giant asteroid alerts) and menu sounds (buttons, crates, merges, collecting).
-- **Visuals:** exact coin and crystal amounts (1,240,512 instead of 1.24M; damage numbers stay compact); screen shake; damage numbers (all, my ship only, off); effects (full, or reduced with fewer chips); reduce motion (also on when the phone asks for it).
+- **Visuals:** Eco mode; exact coin and crystal amounts (1,240,512 instead of 1.24M; damage numbers stay compact); screen shake; damage numbers (all, my ship only, off); effects (full, or reduced with fewer chips); reduce motion (also on when the phone asks for it).
 - **Gameplay:** swipe sensitivity (50% to 250%, default 130%: the ship moves 30% further than the finger), retry giants automatically, auto-merge, auto-equip, and confirm before spending Eon Crystals (a crystal purchase then takes a second tap within 4 seconds).
 - **Accessibility:** vibration and spoken updates.
 

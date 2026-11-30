@@ -374,14 +374,16 @@ export function initMenus(d: MenuDeps) {
       const on = current === r.id;
       const card = el('div', { cls: 'skin' + (on ? ' on' : '') });
       tint(card, r.rarity);
-      const buff = kind === 'pilot'
-        ? (r.credits ? `+${r.credits}% credits` : 'No bonus')
-        : [r.damage && `+${r.damage}% dmg`, r.rate && `+${r.rate}% rate`].filter(Boolean).join(' · ') || 'No bonus';
+      // each bonus on its own line
+      const perks = kind === 'pilot'
+        ? [r.credits ? `+${r.credits}% credits` : 'No bonus']
+        : [r.damage && `+${r.damage}% dmg`, r.rate && `+${r.rate}% fire rate`].filter((x): x is string => !!x);
+      if (!perks.length) perks.push('No bonus');
       const spoken = kind === 'pilot'
         ? `${r.credits ? `plus ${r.credits} percent credits` : 'no bonus'}. ${r.about}`
         : [r.damage && `plus ${r.damage} percent damage`, r.rate && `plus ${r.rate} percent fire rate`].filter(Boolean).join(', ') || 'no bonus';
       const preview = kind === 'ship' ? shipArt(r.id) : kind === 'drone' ? droneArt(r.id) : pilotArt(r.id);
-      card.append(rarityTag(r.rarity), preview, el('b', {}, r.name), el('span', { cls: 'buff' }, buff));
+      card.append(rarityTag(r.rarity), preview, el('b', {}, r.name), el('span', { cls: 'buff' }, ...perks.map((t) => el('span', {}, t))));
       let methodText = '';
       if (r.method !== 'single') {
         const fm = FIRE_METHODS[r.method];
@@ -390,7 +392,9 @@ export function initMenus(d: MenuDeps) {
         m.style.background = RARITY[fm.rarity].deep;
         card.append(m);
       }
-      const afford = owned || game.canAfford(r.price);
+      // drone skins stay locked until you have a drone to wear them
+      const locked = kind === 'drone' && s.drones === 0 && !owned;
+      const afford = owned || (!locked && game.canAfford(r.price));
       const btn = el('button', { type: 'button', cls: 'mini' + (owned || !afford ? '' : ' buy') });
       // a price you can't pay yet is dimmed, like Equipped
       if (!afford) btn.setAttribute('aria-disabled', 'true');
@@ -404,8 +408,17 @@ export function initMenus(d: MenuDeps) {
       } else btn.innerHTML = `<svg aria-hidden="true"><use href="${r.price.crystals ? '#i-crystal' : '#i-coin'}"/></svg>${priceText(r.price)}`;
       const who = kind === 'drone' ? ' for all drones' : '';
       btn.setAttribute('aria-label', `${r.name}${who}, ${RARITY[r.rarity].name}: ${spoken}${methodText ? `, ${methodText}` : ''}. ${on ? 'Equipped.' : owned ? 'Owned. Equip.' : `Buy for ${priceText(r.price, true)}.${game.canAfford(r.price) ? '' : ' Not enough.'}`}`);
+      if (locked) {
+        btn.innerHTML = `<svg aria-hidden="true"><use href="#i-lock"/></svg>${priceText(r.price)}`;
+        btn.setAttribute('aria-label', `${r.name}, ${RARITY[r.rarity].name}. Locked: unlock a drone first.`);
+      }
       btn.onclick = () => {
         if (on) return;
+        if (locked) {
+          d.sound.no();
+          d.speak('Unlock a drone first. The drone slots are above.');
+          return;
+        }
         if (!afford) {
           d.sound.no();
           const short = r.price.crystals ? `${sayMoney(r.price.crystals - s.crystals)} more Eon Crystals` : `${sayMoney((r.price.credits ?? 0) - s.credits)} more credits`;
@@ -435,8 +448,14 @@ export function initMenus(d: MenuDeps) {
         const n = game.parts(rec.id);
         const cb = el('button', { type: 'button', cls: 'mini craft-btn' + (n >= rec.n ? ' hot' : '') }, partIcon(rec.id, 20), `${n}/${rec.n}`);
         cb.setAttribute('aria-label', `Craft ${r.name} from ${rec.n} ${partName(rec.id, rec.n)}. You have ${n}.`);
-        if (n < rec.n) cb.setAttribute('aria-disabled', 'true');
+        if (n < rec.n || locked) cb.setAttribute('aria-disabled', 'true');
+        if (locked) cb.setAttribute('aria-label', `Craft ${r.name}: unlock a drone first.`);
         cb.onclick = () => {
+          if (locked) {
+            d.sound.no();
+            d.speak('Unlock a drone first. The drone slots are above.');
+            return;
+          }
           if (!game.craftSkin(kind, r.id, r.rarity)) {
             d.sound.no();
             d.speak(`You need ${rec.n - n} more ${partName(rec.id, rec.n - n)} for ${r.name}.`);
@@ -474,7 +493,7 @@ export function initMenus(d: MenuDeps) {
     return [
       hero,
       section('Ship weapon', slotWeapon(0)),
-      section('Ship skins', el('p', { cls: 'hint' }, 'Skins boost damage and fire rate. The best ones change how your ship fires.'), skinGrid('ship')),
+      section('Ships', el('p', { cls: 'hint' }, 'Ships boost damage and fire rate. The best ones change how you fire.'), skinGrid('ship')),
       section('Weapons', armory(0, 'ship')),
     ];
   }

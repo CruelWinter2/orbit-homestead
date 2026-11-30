@@ -2,7 +2,7 @@ import {
   BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_HOLD, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, HOMESTEAD, BOOSTS, BoostKind,
-  MARKS_PER_FAMILY, PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST, weaponRarity,
+  MARKS_PER_FAMILY, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST, weaponRarity,
 } from './balance';
 
 export interface Settings {
@@ -29,6 +29,9 @@ export interface Settings {
   exactAmounts: boolean;
   // swipe-to-steer sensitivity in percent (100 = the ship moves exactly with the finger)
   swipeSensitivity: number;
+  // Eco mode: 30 frames a second, a little lower resolution, calmer effects, and the fleet
+  // fires half as often for double damage (same damage per second).
+  eco: boolean;
 }
 
 export type SkinKind = 'ship' | 'drone' | 'pilot';
@@ -151,7 +154,7 @@ export function freshSave(): SaveData {
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoMerge: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
-      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130,
+      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false,
     },
   };
 }
@@ -397,9 +400,11 @@ export class Game {
           continue;
         }
         this.beamIn[sh.index] -= dt;
-        const tick = 1 / LASER_TICKS_PER_SECOND;
+        // the beam ticks at half the rate in eco mode, each tick worth two
+        const ticks = LASER_TICKS_PER_SECOND * (this.s.settings.eco ? 0.5 : 1);
+        const tick = 1 / ticks;
         const perSecond = sh.boltDamage * sh.rate + (held ? sh.boltDamage * LASER_HOLD.boostPerSecond : 0);
-        const dmg = perSecond / LASER_TICKS_PER_SECOND;
+        const dmg = perSecond / ticks;
         while (this.beamIn[sh.index] <= 0 && this.asteroid) {
           this.beamIn[sh.index] += tick;
           this.emit({ kind: 'beam', shooter: sh.index, damage: dmg * mult, weak, tap: held });
@@ -407,11 +412,13 @@ export class Game {
         }
         continue;
       }
+      // eco mode: half as many shots, each worth two
+      const every = this.s.settings.eco ? 2 : 1;
       this.fireIn[sh.index] -= dt;
       while (this.fireIn[sh.index] <= 0 && this.asteroid) {
-        this.fireIn[sh.index] += 1 / sh.rate;
-        this.emit({ kind: 'shot', shooter: sh.index, tap: false, damage: sh.boltDamage * mult, bolts: sh.bolts, weak });
-        this.damageAsteroid(sh.boltDamage * sh.bolts * mult);
+        this.fireIn[sh.index] += every / sh.rate;
+        this.emit({ kind: 'shot', shooter: sh.index, tap: false, damage: sh.boltDamage * mult * every, bolts: sh.bolts, weak });
+        this.damageAsteroid(sh.boltDamage * sh.bolts * mult * every);
       }
     }
     if (!this.asteroid) {
@@ -620,14 +627,14 @@ export class Game {
     return this.s.parts[id] ?? 0;
   }
 
-  // What crafting an item takes: parts of its rarity (weapons and ships take more than drones).
+  // What crafting an item takes: parts of its rarity (ships the most, drones half that, weapons a fifth).
   weaponRecipe(family: number): { id: string; n: number } {
     const r = weaponRarity(family * MARKS_PER_FAMILY);
     return { id: r, n: WEAPON_PART_COST[r] };
   }
 
   skinRecipe(kind: 'ship' | 'drone', rarity: Rarity): { id: string; n: number } {
-    return { id: rarity, n: (kind === 'ship' ? SHIP_PART_COST : PART_COST)[rarity] };
+    return { id: rarity, n: (kind === 'ship' ? SHIP_PART_COST : DRONE_PART_COST)[rarity] };
   }
 
   // A crafted weapon comes out at the best mark your progress allows (the same limit as

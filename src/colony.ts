@@ -127,6 +127,11 @@ export function initColony(d: ColonyDeps) {
 
   return {
     setReduceMotion: (on: boolean) => (scene.reduceMotion = on),
+    setEco: (on: boolean) => {
+      if (scene.eco === on) return;
+      scene.eco = on;
+      if (active) scene.resize();
+    },
     enter,
     leave,
     isActive: () => active,

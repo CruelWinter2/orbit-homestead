@@ -66,6 +66,8 @@ export class ColonyScene {
   private puffs: Puff[] = [];
   private windows: [number, number][] = [];
   reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Eco mode draws the colony at a slightly lower resolution.
+  eco = false;
 
   // Camera (left edge of the view, in world px) and its motion.
   cam = 0;
@@ -118,7 +120,7 @@ export class ColonyScene {
   }
 
   resize() {
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.eco ? 1.5 : 2);
     const r = this.canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
     this.band = null;

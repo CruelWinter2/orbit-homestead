@@ -611,12 +611,35 @@ function applySettings() {
   renderer.opts.swipe = s.swipeSensitivity / 100;
   colony.setReduceMotion(reduce);
   document.documentElement.classList.toggle('reduce-motion', reduce);
+  renderer.setEco(s.eco);
+  colony.setEco(s.eco);
+  document.documentElement.classList.toggle('eco', s.eco);
+  document.querySelectorAll('.eon-glow, .eon-spark, .eon-spin, .eon-flare').forEach((el) => el.classList.toggle('still', s.eco));
+  setAttr(ecoBtn, 'aria-pressed', String(s.eco));
+  setAttr(ecoBtn, 'aria-label', s.eco ? 'Eco mode, on' : 'Eco mode, off');
 }
+
+// The Eco switch under the settings gear (also in Settings).
+const ecoBtn = $<HTMLButtonElement>('eco-btn');
+ecoBtn.addEventListener('click', () => {
+  sfx.unlockAudio();
+  const s = st();
+  s.eco = !s.eco;
+  applySettings();
+  sfx.sfxUpgrade();
+  announcer.say(s.eco
+    ? 'Eco mode on. Saves battery: 30 frames a second, calmer effects, and your fleet fires half as often for double damage.'
+    : 'Eco mode off. Full speed and full effects.');
+  toast(s.eco ? 'Eco mode on' : 'Eco mode off');
+  log.event('setting', { key: 'eco', on: s.eco });
+  save();
+});
 
 const checks: [string, keyof Settings][] = [
   ['set-sound', 'sound'], ['set-snd-ship', 'soundShip'], ['set-snd-drone', 'soundDrone'], ['set-snd-asteroid', 'soundAsteroid'],
   ['set-snd-ui', 'soundUi'], ['set-shake', 'shake'], ['set-autoboss', 'autoBoss'], ['set-automerge', 'autoMerge'],
   ['set-autoequip', 'autoEquip'], ['set-confirm', 'confirmCrystals'], ['set-haptics', 'haptics'], ['set-exact', 'exactAmounts'],
+  ['set-eco', 'eco'],
 ];
 const radios: [string, keyof Settings][] = [['dmgnum', 'damageNumbers'], ['effects', 'effects'], ['speech', 'speech']];
 const volume = $<HTMLInputElement>('set-volume');
@@ -801,8 +824,16 @@ let frames = 0;
 let fpsFrom = performance.now();
 let fpsCount = 0;
 
+// Eco mode draws at 30 frames a second: frames that come sooner are skipped, and the next
+// one moves everything on by the full time since the last, so motion keeps its speed.
+const ECO_FRAME_MS = 1000 / 30;
+
 function frame(now: number) {
   if (!running) return;
+  if (game.s.settings.eco && now - last < ECO_FRAME_MS - 4) {
+    requestAnimationFrame(frame);
+    return;
+  }
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   // Developer speed-up runs the game in small steps so nothing is skipped.

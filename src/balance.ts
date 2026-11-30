@@ -211,8 +211,8 @@ export interface PilotDef { id: string; name: string; rarity: Rarity; about: str
 export const SHIP_SKINS: ShipSkinDef[] = [
   // The free starter ship. Its id stays 'rustbucket' so older saves keep it.
   { id: 'rustbucket', name: 'Hauler', rarity: 'common', price: {}, damage: 0, rate: 0, method: 'single' },
-  { id: 'patchwork', name: 'Patchwork', rarity: 'common', price: { credits: 5000 }, damage: 5, rate: 0, method: 'single' },
-  { id: 'prospector', name: 'Prospector', rarity: 'common', price: { credits: 500000 }, damage: 10, rate: 5, method: 'single' },
+  { id: 'patchwork', name: 'Patchwork', rarity: 'common', price: { credits: 100000 }, damage: 5, rate: 0, method: 'single' },
+  { id: 'prospector', name: 'Prospector', rarity: 'common', price: { credits: 5000000 }, damage: 10, rate: 5, method: 'single' },
   // Rare skins fire Twin Shot, Epic Triple Shot, Legendary the Eon Laser.
   { id: 'redline', name: 'Redline', rarity: 'rare', price: { crystals: 15 }, damage: 15, rate: 5, method: 'twin' },
   { id: 'ironclad', name: 'Ironclad', rarity: 'rare', price: { crystals: 50 }, damage: 20, rate: 10, method: 'twin' },
@@ -353,9 +353,10 @@ export const MEALS: MealDef[] = [
 
 // Items are crafted from parts of their rarity: Common, Rare, Epic or Legendary Parts.
 // A craft takes this many parts. (Nothing costs more than 10,000 Eon Crystals.)
-export const PART_COST: Record<Rarity, number> = { common: 2, rare: 3, epic: 4, legendary: 5 };
 export const WEAPON_PART_COST: Record<Rarity, number> = { common: 10, rare: 50, epic: 100, legendary: 200 };
 export const SHIP_PART_COST: Record<Rarity, number> = { common: 50, rare: 250, epic: 500, legendary: 1000 };
+// drones take half a ship's parts, weapons a fifth
+export const DRONE_PART_COST: Record<Rarity, number> = { common: 25, rare: 125, epic: 250, legendary: 500 };
 
 
 export const PARTS = {
