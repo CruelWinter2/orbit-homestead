@@ -1,9 +1,10 @@
 // The Colony: its own screen, away from the action. Switching to it hides the asteroid field
-// entirely (the fleet keeps mining in the background); "Back to the Belt" returns.
+// entirely (the fleet keeps mining in the background); "Back to Orbit" returns.
 import { ColonyScene, DISTRICTS } from './colonyScene';
 import { say, money } from './format';
 import type { Game } from './game';
 import type { Station } from './stations';
+import { warp } from './warp';
 
 export interface ColonyDeps {
   game: Game;
@@ -85,7 +86,8 @@ export function initColony(d: ColonyDeps) {
   document.getElementById('colony-greenhouse')!.addEventListener('click', () => d.openStation('greenhouse'));
   depotBtn.addEventListener('click', () => d.openStation('depot'));
   document.getElementById('colony-cantina')!.addEventListener('click', () => d.openStation('cantina'));
-  document.getElementById('colony-back')!.addEventListener('click', () => leave());
+  const backBtn = document.getElementById('colony-back') as HTMLButtonElement;
+  backBtn.addEventListener('click', () => warp(backBtn, 'Back to orbit', 'i-hangar', scene.reduceMotion, leave));
 
   function refresh() {
     const g = d.game;
@@ -115,7 +117,7 @@ export function initColony(d: ColonyDeps) {
     active = false;
     screen.hidden = true;
     d.onLeave();
-    d.speak('Back to the Belt.');
+    d.speak('Back in orbit.');
   }
 
   return {

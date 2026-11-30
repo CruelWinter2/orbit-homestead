@@ -28,6 +28,8 @@ interface Shard { a0: number; a1: number; x: number; y: number; vx: number; vy: 
 interface Drifter { sprite: AsteroidSprite; x: number; y: number; vx: number; vy: number; rot: number; vr: number; scale: number }
 
 const BOSS_SCALE = 1.2;
+// How fast the background (stars, clouds, planets, streaks, drifting rocks) scrolls past.
+const BG_SPEED = 0.85;
 // Weak-spot damage numbers.
 const WEAK_TEXT = '#ff5c4d';
 // Bolt colours by shooter.
@@ -196,8 +198,8 @@ export class Renderer {
       for (const off of [-H, 0, H, 2 * H]) g.drawImage(cl.img, cl.x, y + off, cl.size, cl.size);
     }
     this.cloudAnim?.cancel();
-    // one screen height every 110 seconds, about the clouds' old drift speed
-    this.cloudAnim = this.cloudEl.animate([{ transform: `translateY(${-H}px)` }, { transform: 'translateY(0px)' }], { duration: 110000, iterations: Infinity });
+    // one screen height every 110 seconds at full background speed
+    this.cloudAnim = this.cloudEl.animate([{ transform: `translateY(${-H}px)` }, { transform: 'translateY(0px)' }], { duration: 110000 / BG_SPEED, iterations: Infinity });
     if (this.reduceMotion) this.cloudAnim.pause();
   }
 
@@ -619,7 +621,7 @@ export class Renderer {
   // The fleet is always flying forward, so every background layer scrolls down at its own speed.
   private drawSpace(dt: number) {
     const c = this.c;
-    const m = this.reduceMotion ? 0 : dt;
+    const m = this.reduceMotion ? 0 : dt * BG_SPEED;
     if (this.cloudAnim) {
       if (this.reduceMotion && this.cloudAnim.playState === 'running') this.cloudAnim.pause();
       else if (!this.reduceMotion && this.cloudAnim.playState === 'paused') this.cloudAnim.play();
@@ -658,7 +660,7 @@ export class Renderer {
     c.lineWidth = 1.5;
     c.lineCap = 'round';
     for (const sk of this.streaks) {
-      sk.y += sk.speed * dt;
+      sk.y += sk.speed * dt * BG_SPEED;
       sk.life -= dt;
       c.beginPath();
       c.moveTo(sk.x, sk.y);
@@ -669,7 +671,7 @@ export class Renderer {
   }
 
   private drawTwinkles() {
-    const m = this.reduceMotion ? 0 : 1 / 60;
+    const m = this.reduceMotion ? 0 : BG_SPEED / 60;
     for (const t of this.twinkles) {
       t.y += 0.0004 * m * 60;
       if (t.y > 1) t.y -= 1;
@@ -682,7 +684,7 @@ export class Renderer {
 
   private drawDrifters(dt: number) {
     const c = this.c;
-    const m = this.reduceMotion ? 0 : dt;
+    const m = this.reduceMotion ? 0 : dt * BG_SPEED;
     for (const d of this.drifters) {
       d.x += d.vx * m;
       d.y += d.vy * m;

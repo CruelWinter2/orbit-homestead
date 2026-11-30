@@ -12,6 +12,7 @@ import { initDevPanel } from './devpanel';
 import { initColony } from './colony';
 import { Homestead } from './homestead';
 import { initStations } from './stations';
+import { warp } from './warp';
 import { Renderer } from './render';
 import * as sfx from './audio';
 
@@ -548,7 +549,7 @@ $('open-colony').addEventListener('click', () => {
     toast(`Reach sector ${COLONY.unlockSector} to open the colony`);
     return;
   }
-  colony.enter();
+  warp($('open-colony'), 'Heading home', 'i-colony', renderer.reduceMotion, () => colony.enter());
 });
 
 

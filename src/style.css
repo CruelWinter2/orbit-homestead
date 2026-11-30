@@ -402,8 +402,8 @@ dialog.sheet[open] { display: flex; }
 }
 
 /* The colony replaces the whole belt view. */
-#app.in-colony > :not(.colony-screen):not(#announcer):not(.toast) { visibility: hidden; }
-.colony-screen { position: absolute; inset: 0; z-index: 5; background: #1b1450; animation: colony-in 0.5s ease-out; }
+#app.in-colony > :not(.colony-screen):not(#announcer):not(.toast):not(.warp) { visibility: hidden; }
+.colony-screen { position: absolute; inset: 0; z-index: 5; background: #1b1450; }
 @keyframes colony-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
 .colony-screen > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .colony-hud {
@@ -437,7 +437,7 @@ dialog.sheet[open] { display: flex; }
 }
 .colony-district.show { animation: district-in 0.6s ease-out; }
 @keyframes district-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 0.85; transform: translate(-50%, 0); } }
-@media (prefers-reduced-motion: reduce) { .colony-screen, .colony-district.show { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .colony-district.show, dialog.station[open], dialog.station.closing { animation: none; } }
 
 /* Elements with their own display still honour the hidden attribute. */
 [hidden] { display: none !important; }
@@ -627,3 +627,43 @@ dialog.sheet[open] { display: flex; }
 }
 .wmark-dmg { font-variant-numeric: tabular-nums; color: #5b4f7a; white-space: nowrap; }
 .wmark-dmg b { font-family: var(--display); font-weight: 400; color: var(--ink); font-size: 1.05rem; }
+
+/* Station screens zoom and fade in, and back out when closed. */
+dialog.station[open] { animation: colony-in 0.45s ease-out; }
+dialog.station[open]::backdrop { animation: backdrop-in 0.45s ease-out; }
+dialog.station.closing { animation: station-out 0.3s ease-in forwards; }
+dialog.station.closing::backdrop { animation: backdrop-in 0.3s ease-in reverse forwards; }
+@keyframes station-out { to { opacity: 0; transform: scale(1.04); } }
+@keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* The warp between orbit and the colony. */
+.warp {
+  position: absolute; inset: 0; z-index: 50; overflow: hidden; pointer-events: auto;
+  background: radial-gradient(circle at 50% 45%, #4a3a9a, #1b1450 55%, #0b0824);
+  clip-path: circle(0px at var(--wx) var(--wy)); transition: clip-path 0.52s cubic-bezier(0.6, 0, 0.35, 1);
+}
+.warp.in { clip-path: circle(150% at var(--wx) var(--wy)); }
+.warp.out { clip-path: circle(0px at 50% 50%); transition-duration: 0.48s; }
+.warp-stars {
+  position: absolute; inset: -60%;
+  background-image:
+    radial-gradient(1.6px 7px at 12% 18%, #fff, transparent), radial-gradient(1.4px 6px at 72% 34%, #cfe8ff, transparent),
+    radial-gradient(1.8px 8px at 38% 72%, #fff, transparent), radial-gradient(1.2px 5px at 86% 82%, #ffd9f2, transparent),
+    radial-gradient(1.5px 6px at 55% 8%, #fff, transparent), radial-gradient(1.3px 5px at 24% 52%, #bfeaff, transparent);
+  background-size: 180px 180px; animation: warp-rush 1.4s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.warp-stars.far { background-size: 110px 110px; opacity: 0.6; animation-duration: 1.8s; }
+@keyframes warp-rush { from { transform: scale(0.5); opacity: 0.2; } 30% { opacity: 1; } to { transform: scale(3); opacity: 0.9; } }
+.warp-card {
+  position: absolute; left: 50%; top: 45%; margin: 0; display: grid; justify-items: center; gap: 8px;
+  transform: translate(-50%, -50%) scale(0.85); opacity: 0; transition: opacity 0.3s 0.2s, transform 0.4s 0.2s;
+  font-family: var(--display); font-size: 1.6rem; color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; white-space: nowrap;
+}
+.warp-card svg { width: 64px; height: 64px; filter: drop-shadow(0 0 12px rgba(160, 200, 255, 0.8)); }
+.warp.in .warp-card { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.warp.out .warp-card { opacity: 0; transition-delay: 0s; transition-duration: 0.2s; }
+.warp.calm { clip-path: none; opacity: 0; transition: opacity 0.18s; }
+.warp.calm.in { opacity: 1; }
+.warp.calm.out { opacity: 0; }
+.warp.calm .warp-stars { animation: none; }
+.warp.calm .warp-card { transition: none; }

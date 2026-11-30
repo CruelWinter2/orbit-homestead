@@ -158,9 +158,9 @@ Tiers only replace ordinary asteroids, never the giant one, and they count towar
 
 **Unlocks at sector 10.** Until then the Colony button shows a lock and "Sector 10"; reaching sector 10 announces that the colony is open.
 
-**Its own screen.** The Colony button switches the whole view from the asteroid field to the colony scene (the belt is hidden, not covered) with a short transition; "Back to the Belt" returns. The fleet keeps mining in the background and the colony's top bar shows credits, Eon Crystals and the fleet's income. Mining sounds are muted while you're home.
+**Its own screen.** The Colony button switches the whole view from the asteroid field to the colony scene (the belt is hidden, not covered) with a warp: a starfield opens out of the button, rushes past with "Heading home" (or "Back to orbit"), and closes onto the other screen. "Back to Orbit" returns. Opening a colony building zooms and fades its screen in, and closing it plays that backwards. The fleet keeps mining in the background and the colony's top bar shows credits, Eon Crystals and the fleet's income. Mining sounds are muted while you're home.
 
-**A swipeable panorama.** The colony is three screens wide; swipe left and right (or use the arrows either side of the district name, and the dots above "Back to the Belt") to move between districts. You arrive in the Town Centre. Each district's name appears as you reach it. The sky scrolls slower than the ground for depth.
+**A swipeable panorama.** The colony is three screens wide; swipe left and right (or use the arrows either side of the district name, and the dots above "Back to Orbit") to move between districts. You arrive in the Town Centre. Each district's name appears as you reach it. The sky scrolls slower than the ground for depth.
 - **Greenhouse District:** the big greenhouse dome (tap to enter the garden, its own screen, coming next), a gardening shed, a lily pond and flower beds.
 - **Town Centre:** Ondra's Supply Depot, a notice board, the plaza with its fountain, benches and a parked rover.
 - **Leisure District:** the Cantina with steam from its chimney and outdoor tables, residents' homes, and at the far edge the docks (open later).
