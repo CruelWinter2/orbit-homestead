@@ -3,13 +3,15 @@ import '@fontsource/lilita-one/latin.css';
 import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
-import { ASTEROID_TYPES, BALANCE, COLONY, RARITY, TIERS, UPGRADES, UpgradeId, WEAK_SPOT, weaponName, weaponRarity } from './balance';
+import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, RARITY, TIERS, UPGRADES, UpgradeId, WEAK_SPOT, weaponName, weaponRarity } from './balance';
 import { fmt, say, sayDuration, money, setExactMoney } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
 import { PlayLog } from './playlog';
 import { initDevPanel } from './devpanel';
 import { initColony } from './colony';
+import { Homestead } from './homestead';
+import { initStations } from './stations';
 import { Renderer } from './render';
 import * as sfx from './audio';
 
@@ -201,6 +203,7 @@ for (let i = 0; i < BALANCE.asteroidsPerSector; i++) track.appendChild(Object.as
 track.appendChild(Object.assign(document.createElement('span'), { className: 'boss' }));
 const segs = [...track.children] as HTMLElement[];
 const bossTimer = $('boss-timer');
+const boostsEl = $('boosts');
 const challengeBtn = $<HTMLButtonElement>('challenge');
 
 function setText(el: HTMLElement, text: string) {
@@ -244,6 +247,11 @@ function refreshHud() {
   colBtn.classList.toggle('locked', !open);
   colBtn.setAttribute('aria-label', open ? (game.rationReadyIn() > 0 ? 'Colony' : 'Colony, crystal ration ready') : `Colony, opens at sector ${COLONY.unlockSector}`);
   colBtn.classList.toggle('ready', open && game.rationReadyIn() === 0);
+  // Running meal boosts, with the time left.
+  const now = Date.now();
+  const on = (Object.keys(BOOSTS) as BoostKind[]).filter((k) => game.s.home.boosts[k] > now);
+  boostsEl.hidden = !on.length;
+  setText(boostsEl, on.map((k) => `${BOOSTS[k].label} ${Math.ceil((game.s.home.boosts[k] - now) / 60000)}m`).join(' · '));
 }
 
 // ---------- events
@@ -494,8 +502,27 @@ $('open-hangar').addEventListener('click', () => {
   log.event('open-hangar');
   menus.openHangar();
 });
+const home = new Homestead(game);
+const stations = initStations({
+  game,
+  home,
+  speak: (t) => announcer.say(t),
+  toast,
+  sound: { ok: sfx.sfxUpgrade, no: sfx.sfxDenied, claim: sfx.sfxCollect, crate: sfx.sfxCrate },
+  save,
+  log: (k, data) => log.event(k, data),
+  changed: () => {
+    refreshHud();
+    colony.refresh();
+    menus.refresh();
+  },
+});
 const colony = initColony({
   game,
+  openStation: (which, section) => {
+    sfx.unlockAudio();
+    stations.open(which, section);
+  },
   speak: (t) => announcer.say(t),
   toast,
   sound: { claim: sfx.sfxCollect, no: sfx.sfxDenied, open: sfx.sfxCollect },

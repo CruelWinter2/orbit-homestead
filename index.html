@@ -101,6 +101,7 @@
         <p class="pill"><svg aria-hidden="true"><use href="#i-coin"/></svg><span id="credits" class="num">0</span><span id="credits-sr" class="sr-only"></span></p>
         <p class="pill"><svg aria-hidden="true"><use href="#i-crystal"/></svg><span id="crystals" class="num">0</span><span class="sr-only"> Eon Crystals</span></p>
         <p class="income"><span id="income">+0</span>/s</p>
+        <p id="boosts" class="boosts" hidden></p>
       </div>
     </header>
 
@@ -147,13 +148,14 @@
       <button type="button" id="colony-left" class="colony-arrow left"><span aria-hidden="true">‹</span></button>
       <button type="button" id="colony-right" class="colony-arrow right"><span aria-hidden="true">›</span></button>
       <nav class="sr-only" aria-label="Around the colony">
-        <button type="button" id="colony-ondra">Ondra, quartermaster</button>
-        <p>Greenhouse: the garden opens soon. Docks: open later.</p>
+        <button type="button" id="colony-greenhouse">Greenhouse</button>
+        <button type="button" id="colony-depot">Supply Depot, trading post and rewards</button>
+        <button type="button" id="colony-cantina">Cantina, residents and kitchen</button>
+        <p>Docks: open later.</p>
       </nav>
       <section class="sr-only" aria-label="What's happening">
         <ul id="colony-feed"></ul>
       </section>
-      <div id="ondra-bubble" class="ondra-bubble" role="dialog" aria-label="Ondra" hidden></div>
       <div class="colony-bottom">
         <div id="colony-dots" class="colony-dots" role="group" aria-label="Districts"></div>
         <button id="colony-back" type="button" class="primary back-belt">Back to the Belt</button>
@@ -234,6 +236,19 @@
 
   <dialog id="dev" class="sheet" aria-labelledby="dev-title">
     <div class="sheet-head"><h2 id="dev-title">Developer</h2><button type="button" class="sheet-close">Close</button></div>
+    <div class="sheet-body"></div>
+  </dialog>
+
+  <dialog id="greenhouse" class="sheet station st-green" aria-labelledby="greenhouse-title">
+    <div class="sheet-head"><h2 id="greenhouse-title">Greenhouse</h2><button type="button" class="sheet-close">Close</button></div>
+    <div class="sheet-body"></div>
+  </dialog>
+  <dialog id="depot" class="sheet station st-depot" aria-labelledby="depot-title">
+    <div class="sheet-head"><h2 id="depot-title">Supply Depot</h2><button type="button" class="sheet-close">Close</button></div>
+    <div class="sheet-body"></div>
+  </dialog>
+  <dialog id="cantina" class="sheet station st-cantina" aria-labelledby="cantina-title">
+    <div class="sheet-head"><h2 id="cantina-title">Cantina</h2><button type="button" class="sheet-close">Close</button></div>
     <div class="sheet-body"></div>
   </dialog>
 

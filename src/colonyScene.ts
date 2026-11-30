@@ -14,7 +14,7 @@ export const DISTRICTS: District[] = [
   { id: 'leisure', name: 'Leisure District', about: 'The Cantina, residents’ homes and, at the far edge, the docks.' },
 ];
 
-export type Hit = 'ondra' | 'greenhouse' | 'docks' | null;
+export type Hit = 'ondra' | 'greenhouse' | 'depot' | 'cantina' | 'docks' | null;
 
 interface Resident {
   id: string; name: string; suit: string; x: number; dir: number; speed: number;
@@ -38,6 +38,7 @@ const NAMES: Record<string, string> = {
 };
 // Where the Cantina stands (in screen widths from the colony's left edge) and how wide it is.
 const CANTINA = { x: 2.24, w: 0.4 };
+const DEPOT = { x: 1.52, w: 0.44 };
 // The lantern string between two lamp posts: attached at the lamp tops, sagging in the middle.
 const ROPE_SAG = 16;
 function ropeY(py: number, t: number) {
@@ -220,6 +221,12 @@ export class ColonyScene {
     if (Math.abs(x - o.x) < 42 && y > o.y - 110 && y < o.y + 20) return 'ondra';
     const g = this.spots.greenhouse;
     if (Math.abs(x - g.x) < g.r && y > g.y - g.r * 1.1 && y < g.y + 20) return 'greenhouse';
+    // a building: its walls, roof and the ground just in front
+    const gy = this.groundY();
+    for (const [id, b] of [['depot', DEPOT], ['cantina', CANTINA]] as const) {
+      const bw = this.w * b.w;
+      if (Math.abs(x - this.w * b.x) < bw / 2 + 6 && y > gy + 4 - bw * 0.62 - 30 && y < gy + 30) return id;
+    }
     const dk = this.spots.docks;
     if (Math.abs(x - dk.x) < this.w * 0.16 && y > dk.y - 60 && y < dk.y + 50) return 'docks';
     return null;
@@ -682,8 +689,8 @@ export class ColonyScene {
 
   private paintCentre(g: Ctx, sw: number, gy: number, py: number) {
     // Ondra's Supply Depot
-    const dx = sw * 1.52;
-    const dw = sw * 0.44;
+    const dx = sw * DEPOT.x;
+    const dw = sw * DEPOT.w;
     building(g, dx, gy + 4, dw, '#f2e3c6', '#4ecdc4', 'SUPPLY DEPOT', '#9ff0ff');
     // crates stacked on the ground beside the depot
     const kx = dx + dw / 2 + 16;

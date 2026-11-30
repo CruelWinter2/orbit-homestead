@@ -165,7 +165,7 @@ Tiers only replace ordinary asteroids, never the giant one, and they count towar
 - **Leisure District:** the Cantina with steam from its chimney and outdoor tables, residents' homes, and at the far edge the docks (open later).
 Residents (every pilot you own) each have a home stretch of the colony, so different people are found in different districts. Screen readers get the arrows as "Go left/right to the ..." buttons, the district name and description on arrival, a list of people and places, and a "What's happening" feed of what residents nearby say.
 
-**Ondra's crystal ration.** Ondra, the colony's quartermaster, hands out 5 Eon Crystals every 12 hours of real time. A glowing marker appears over her when a ration is ready; tap her and a speech bubble opens in the scene with her line and the Claim button, or a countdown to the next ration. Epic asteroids (from sector 10) drop 2 Eon Crystals and Legendary ones (from sector 25) drop 5; this ration is the first steady source of Eon Crystals: 10 a day at most, so they stay precious. The Colony button shows a glowing dot when a ration is ready.
+**Ondra's crystal ration.** Ondra, the colony's quartermaster, hands out 5 Eon Crystals every 12 hours of real time. A glowing marker appears over her when a ration is ready; tapping her opens the Supply Depot at its Rewards section, with the Claim button or a countdown to the next ration. Epic asteroids (from sector 10) drop 2 Eon Crystals and Legendary ones (from sector 25) drop 5; this ration is the first steady source of Eon Crystals: 10 a day at most, so they stay precious. The Colony button shows a glowing dot when a ration is ready.
 
 ### Stations
 Tapping a station opens its own screen.
@@ -204,6 +204,17 @@ Every prompt can be accepted, declined or saved for later. Ignoring one costs no
 Helping a resident raises their friendship level, unlocking more of their story and a small permanent bonus at the top level (for example, Pip at max gives +5% fire rate).
 
 ### Greenhouse
+Built now:
+- 4 plots. Seeds cost credits (priced in "asteroid pays": what one ordinary asteroid in your best sector pays, so crops are worth growing at every stage).
+- Crops: Starbloom (10 minutes, from sector 10), Ember Fern (30 minutes, sector 10), Moonmelon (1 hour, sector 20), Glowcap (3 hours, sector 35), Void Orchid (6 hours, sector 50).
+- A plant is thirsty when planted and again halfway. Each watering takes 10% off its growing time and adds a crop: 2 crops unwatered, up to 4. Neglect never kills it. "Water all" and "Harvest all".
+- Plants grow in real time, including while the app is closed.
+
+Supply Depot trading post: every crop sells for credits at a price that swings between x0.7 and x1.4 every 4 hours (marked good, usual or low). Two special offers per 4 hours, each once: some crops for 1 to 3 Eon Crystals, and some crops for a weapon one rank better than a supply crate's usual pick.
+
+Cantina: each resident (every pilot you own) asks for 3 to 6 of one crop and pays 2.5 times its trading price. Filling a request adds a heart (up to 5) and the resident asks again 30 minutes later; reaching 5 hearts gives a one-time gift of 5 Eon Crystals. The kitchen cooks meals from crops: Ember Stew (+25% fire rate), Moonmelon Pie (+50% damage), Glowcap Soup (+100% credits), 30 minutes each, stacking up to 2 hours. Running boosts show under the income on the Belt. Offline earnings don't count boosts.
+
+Planned:
 - 4 plots, expandable to 12.
 - Alien seeds grow in real time, 10 minutes to 12 hours.
 - Plants sometimes want water, mist or light. Care speeds growth and improves the harvest. Neglect never kills a plant; it just grows slower.

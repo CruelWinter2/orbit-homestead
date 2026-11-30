@@ -1,7 +1,7 @@
 import {
   BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_HOLD, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier, tierChance,
-  typeForSector, weaponDamage, WEAK_SPOT, COLONY,
+  typeForSector, weaponDamage, WEAK_SPOT, COLONY, HOMESTEAD, BOOSTS, BoostKind,
 } from './balance';
 
 export interface Settings {
@@ -57,8 +57,33 @@ export interface SaveData {
   pilot: string;
   // When Ondra's crystal ration was last claimed (ms since 1970, 0 = never).
   rationClaimedAt: number;
+  home: HomeData;
   lastSeen: number;
   settings: Settings;
+}
+
+// The colony's greenhouse, trading post and cantina. Times are ms since 1970.
+export interface Plot { crop: string | null; at: number; water: number }
+export interface HomeData {
+  plots: Plot[];
+  // Harvested crops on hand, by crop id.
+  crops: Record<string, number>;
+  // Every crop ever harvested (the collection book).
+  grown: Record<string, number>;
+  // Which market window the special offers below belong to, and whether they were taken.
+  market: { window: number; crystalDone: boolean; weaponDone: boolean };
+  requests: Record<string, { crop: string; n: number; readyAt: number }>;
+  friends: Record<string, number>;
+  // Meal boosts: when each one runs out.
+  boosts: Record<BoostKind, number>;
+}
+
+export function freshHome(): HomeData {
+  return {
+    plots: Array.from({ length: HOMESTEAD.plots }, () => ({ crop: null, at: 0, water: 0 })),
+    crops: {}, grown: {}, market: { window: 0, crystalDone: false, weaponDone: false },
+    requests: {}, friends: {}, boosts: { rate: 0, damage: 0, credits: 0 },
+  };
 }
 
 export interface Asteroid {
@@ -107,6 +132,7 @@ export function freshSave(): SaveData {
     droneNames: ['', ''],
     pilot: 'zib',
     rationClaimedAt: 0,
+    home: freshHome(),
     lastSeen: Date.now(),
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoMerge: true, autoEquip: true,
@@ -136,6 +162,18 @@ export function normalizeSave(data: Partial<SaveData>): SaveData {
     slots: (data.slots ?? base.slots).slice(0, 3) as SaveData['slots'],
     droneSkin: data.droneSkin ?? bestOf(_old) ?? base.droneSkin,
     droneNames: [data.droneNames?.[0] ?? '', data.droneNames?.[1] ?? ''],
+    home: normalizeHome(data.home),
+  };
+}
+
+function normalizeHome(h?: Partial<HomeData>): HomeData {
+  const base = freshHome();
+  if (!h) return base;
+  const plots = base.plots.map((p, i) => ({ ...p, ...(h.plots?.[i] ?? {}) }));
+  return {
+    ...base, ...h, plots,
+    crops: { ...h.crops }, grown: { ...h.grown }, requests: { ...h.requests }, friends: { ...h.friends },
+    market: { ...base.market, ...h.market }, boosts: { ...base.boosts, ...h.boosts },
   };
 }
 
@@ -210,14 +248,20 @@ export class Game {
     return DRONE_SKINS.find((k) => k.id === this.s.droneSkin) ?? DRONE_SKINS[0];
   }
 
+  // A meal boost's multiplier right now (1 when none is running).
+  boost(kind: BoostKind, now = Date.now()): number {
+    return this.s.home.boosts[kind] > now ? 1 + BOOSTS[kind].bonus : 1;
+  }
+
   creditMult(cargoLevel = this.s.levels.cargo): number {
     return this.cargoMult(cargoLevel) * (1 + this.pilotDef().credits / 100);
   }
 
   // Everything that fires: the ship, then each unlocked drone with a weapon.
-  shooters(levels: Partial<Record<UpgradeId, number>> = {}): Shooter[] {
-    const power = this.powerMult(levels.power);
-    const rate = this.upgradeRate(levels.rate);
+  // `boosted` includes running meal boosts; offline earnings leave them out.
+  shooters(levels: Partial<Record<UpgradeId, number>> = {}, boosted = true): Shooter[] {
+    const power = this.powerMult(levels.power) * (boosted ? this.boost('damage') : 1);
+    const rate = this.upgradeRate(levels.rate) * (boosted ? this.boost('rate') : 1);
     const list: Shooter[] = [];
     for (let i = 0; i < 3; i++) {
       if (i > 0 && i > this.s.drones) break;
@@ -237,8 +281,8 @@ export class Game {
     return list;
   }
 
-  dps(levels: Partial<Record<UpgradeId, number>> = {}): number {
-    return this.shooters(levels).reduce((sum, sh) => sum + sh.boltDamage * Math.max(1, sh.bolts) * sh.rate, 0);
+  dps(levels: Partial<Record<UpgradeId, number>> = {}, boosted = true): number {
+    return this.shooters(levels, boosted).reduce((sum, sh) => sum + sh.boltDamage * Math.max(1, sh.bolts) * sh.rate, 0);
   }
 
   // Damage one ship volley does (what the Laser card shows).
@@ -260,11 +304,11 @@ export class Game {
   }
 
   // Average credits per second against the current sector, counting rarer tiers by their odds.
-  incomePerSecond(): number {
-    const dps = this.dps();
+  incomePerSecond(boosted = true): number {
+    const dps = this.dps({}, boosted);
     if (dps <= 0) return 0;
     const hp = asteroidHp(this.s.sector, false);
-    const reward = asteroidReward(this.s.sector, false) * this.creditMult();
+    const reward = asteroidReward(this.s.sector, false) * this.creditMult() * (boosted ? this.boost('credits') : 1);
     let time = 0;
     let pay = 0;
     for (let i = 0; i < TIERS.length; i++) {
@@ -444,7 +488,7 @@ export class Game {
     if (a.hp > 0) return;
 
     const t = TIERS[a.tier];
-    const reward = asteroidReward(this.s.sector, a.boss) * this.creditMult() * t.rewardMult;
+    const reward = asteroidReward(this.s.sector, a.boss) * this.creditMult() * t.rewardMult * this.boost('credits');
     this.s.credits += reward;
     this.s.totalEarned += reward;
     this.s.crystals += t.crystals;
@@ -662,7 +706,7 @@ export class Game {
   offlineEarnings(seconds: number): { credits: number; seconds: number } {
     const capped = Math.min(seconds, BALANCE.offlineMaxHours * 3600);
     if (capped < BALANCE.offlineMinSeconds) return { credits: 0, seconds: 0 };
-    return { credits: this.incomePerSecond() * capped, seconds: capped };
+    return { credits: this.incomePerSecond(false) * capped, seconds: capped };
   }
 
   // ---- drone names

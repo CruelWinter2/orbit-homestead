@@ -275,3 +275,72 @@ export const COLONY = {
   rationCrystals: 5,
   rationHours: 12,
 };
+
+// ---------------------------------------------------------------- homestead (greenhouse, depot, cantina)
+
+// Crop prices are counted in "asteroid pays": what one ordinary asteroid in your best sector
+// pays you, so crops stay worth growing at every point in the game.
+export interface CropDef {
+  id: string;
+  name: string;
+  plural: string;
+  // Real minutes from planting to harvest.
+  growMinutes: number;
+  seedPays: number;
+  sellPays: number;
+  fromSector: number;
+  about: string;
+}
+
+export const CROPS: CropDef[] = [
+  { id: 'starbloom', name: 'Starbloom', plural: 'Starblooms', growMinutes: 10, seedPays: 4, sellPays: 3, fromSector: 10, about: 'A quick little star-shaped flower.' },
+  { id: 'emberfern', name: 'Ember Fern', plural: 'Ember Ferns', growMinutes: 30, seedPays: 10, sellPays: 6, fromSector: 10, about: 'Warm to the touch. Cooks into Ember Stew.' },
+  { id: 'moonmelon', name: 'Moonmelon', plural: 'Moonmelons', growMinutes: 60, seedPays: 20, sellPays: 12, fromSector: 20, about: 'A pale melon that glows faintly at night.' },
+  { id: 'glowcap', name: 'Glowcap', plural: 'Glowcaps', growMinutes: 180, seedPays: 40, sellPays: 30, fromSector: 35, about: 'A shining mushroom traders love.' },
+  { id: 'voidorchid', name: 'Void Orchid', plural: 'Void Orchids', growMinutes: 360, seedPays: 80, sellPays: 70, fromSector: 50, about: 'Rare and dark. Weapon traders ask for it.' },
+];
+
+export const HOMESTEAD = {
+  plots: 4,
+  // Each plant is thirsty when planted and again halfway; each watering takes 10% off its
+  // total growing time and adds one to the harvest (2 crops unwatered, up to 4).
+  baseYield: 2,
+  waterSpeedup: 0.1,
+  // Trading post prices and special offers change this often.
+  marketHours: 4,
+  // Day-to-day price swing at the trading post (x0.7 to x1.4).
+  priceSwing: [0.7, 1.4] as [number, number],
+  // A resident asks again this long after a request is filled.
+  requestCooldownMinutes: 30,
+  // Requests pay this many times the trading post's base price.
+  requestPayMult: 2.5,
+  friendshipMax: 5,
+  // A one-time gift of Eon Crystals when a resident reaches full friendship.
+  friendGiftCrystals: 5,
+  // Meals can stack up to this long.
+  boostMaxMinutes: 120,
+};
+
+// Special trades: once per market window, the trading post swaps crops for crystals or a weapon.
+export const CRYSTAL_TRADES: Record<string, { need: number; crystals: number }> = {
+  starbloom: { need: 12, crystals: 1 },
+  emberfern: { need: 8, crystals: 1 },
+  moonmelon: { need: 6, crystals: 2 },
+  glowcap: { need: 4, crystals: 3 },
+  voidorchid: { need: 2, crystals: 3 },
+};
+export const WEAPON_TRADES: Record<string, number> = { emberfern: 15, moonmelon: 8, glowcap: 5, voidorchid: 3 };
+
+export type BoostKind = 'rate' | 'damage' | 'credits';
+export const BOOSTS: Record<BoostKind, { name: string; bonus: number; label: string }> = {
+  rate: { name: 'Fire rate', bonus: 0.25, label: '+25% fire rate' },
+  damage: { name: 'Damage', bonus: 0.5, label: '+50% damage' },
+  credits: { name: 'Credits', bonus: 1, label: '+100% credits' },
+};
+
+export interface MealDef { id: string; name: string; needs: Record<string, number>; boost: BoostKind; minutes: number; about: string }
+export const MEALS: MealDef[] = [
+  { id: 'emberstew', name: 'Ember Stew', needs: { emberfern: 3, starbloom: 2 }, boost: 'rate', minutes: 30, about: 'Spicy. The crews fire faster.' },
+  { id: 'melonpie', name: 'Moonmelon Pie', needs: { moonmelon: 3, starbloom: 1 }, boost: 'damage', minutes: 30, about: 'Hearty. Every shot hits harder.' },
+  { id: 'glowsoup', name: 'Glowcap Soup', needs: { glowcap: 2, emberfern: 2 }, boost: 'credits', minutes: 30, about: 'Lucky. Asteroids pay double.' },
+];

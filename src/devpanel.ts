@@ -1,6 +1,6 @@
 // Developer panel (prototype only): everything needed to try any part of the game quickly.
 // Opened from Settings. Remove before store release.
-import { DRONE_SKINS, MAX_WEAPON_TIER, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName } from './balance';
+import { CROPS, DRONE_SKINS, MAX_WEAPON_TIER, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName } from './balance';
 import { fmt, say } from './format';
 import type { Game } from './game';
 import { normalizeSave } from './game';
@@ -203,6 +203,20 @@ export function initDevPanel(d: DevDeps) {
         btn('Pretend I was away 1 hour', () => { dlg.close(); d.log('dev', { what: 'away', h: 1 }); d.applyAway(3600); }),
         btn('Away 24 hours', () => { dlg.close(); d.log('dev', { what: 'away', h: 24 }); d.applyAway(24 * 3600); }),
         btn('Away 12 hours', () => { dlg.close(); d.log('dev', { what: 'away', h: 12 }); d.applyAway(12 * 3600); }),
+      ),
+      row(
+        btn('Ripen every plant', () => {
+          for (const p of g().s.home.plots) if (p.crop) Object.assign(p, { at: 0, water: 2 });
+          done('ripen', 'Every planted plot is ripe.');
+        }),
+        btn('Give 10 of each crop', () => {
+          for (const c of CROPS) g().s.home.crops[c.id] = (g().s.home.crops[c.id] ?? 0) + 10;
+          done('crops', 'Added 10 of each crop.');
+        }),
+        btn('Reset resident requests', () => {
+          g().s.home.requests = {};
+          done('requests', 'Residents have new requests.');
+        }),
       ),
     ));
 
