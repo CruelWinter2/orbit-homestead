@@ -18,6 +18,7 @@ export interface DevDeps {
   flushLog: () => void;
   speed: { get: () => number; set: (n: number) => void };
   overlay: { get: () => boolean; set: (on: boolean) => void };
+  comet: () => void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { cls?: string } = {}, ...kids: (Node | string)[]) {
@@ -208,6 +209,11 @@ export function initDevPanel(d: DevDeps) {
         btn('Ripen every plant', () => {
           for (const p of g().s.home.plots) if (p.crop) Object.assign(p, { at: 0, water: 2 });
           done('ripen', 'Every planted plot is ripe.');
+        }),
+        btn('Send a gem comet', () => {
+          dlg.close();
+          d.comet();
+          d.log('dev', { what: 'comet' });
         }),
         btn('Give 10 of each part', () => {
           for (const id of ['common', 'rare', 'epic', ...NAMED_PARTS.map((p) => p.id)]) g().s.parts[id] = (g().s.parts[id] ?? 0) + 10;

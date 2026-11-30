@@ -1160,74 +1160,84 @@ export class ColonyScene {
     c.fill();
   }
 
-  // Suit torso: shaded fabric, collar, zip, belt with buckle and a colony badge.
+  // Suit torso: broad rounded shoulders tapering to the hips, shaded fabric, a collar ring,
+  // zip, belt with buckle and a colony badge. Drawn once per suit colour.
   private torso(suit: string) {
-    return this.part('torso:' + suit, 26, 30, (g) => {
-      g.translate(0, 4);
+    return this.part('torso2:' + suit, 30, 34, (g) => {
       const body = () => {
         g.beginPath();
-        g.roundRect(-9, -15, 18, 22, 8);
+        g.moveTo(-6, -13);
+        g.lineTo(6, -13);
+        g.quadraticCurveTo(10.5, -13, 10.5, -8);
+        g.lineTo(8.5, 9);
+        g.quadraticCurveTo(8.5, 11.5, 6, 11.5);
+        g.lineTo(-6, 11.5);
+        g.quadraticCurveTo(-8.5, 11.5, -8.5, 9);
+        g.lineTo(-10.5, -8);
+        g.quadraticCurveTo(-10.5, -13, -6, -13);
+        g.closePath();
       };
       body();
-      const sg = g.createLinearGradient(-9, 0, 9, 0);
-      sg.addColorStop(0, shade(suit, 30));
+      const sg = g.createLinearGradient(-10, 0, 10, 0);
+      sg.addColorStop(0, shade(suit, 35));
       sg.addColorStop(0.45, suit);
       sg.addColorStop(1, shade(suit, -45));
       g.fillStyle = sg;
       g.fill();
       g.save();
       g.clip();
-      // fabric folds and a soft shadow under the arms
+      // chest panel, fabric folds and a shadow under the collar
+      g.fillStyle = 'rgba(255,255,255,0.14)';
+      g.beginPath();
+      g.roundRect(-7, -9, 14, 10, 4);
+      g.fill();
       g.strokeStyle = shade(suit, -40);
-      g.globalAlpha = 0.5;
+      g.globalAlpha = 0.55;
       g.lineWidth = 0.8;
-      for (const fx of [-5.5, 5]) {
+      for (const fx of [-6, 5.5]) {
         g.beginPath();
-        g.moveTo(fx, -9);
-        g.quadraticCurveTo(fx + 1, -2, fx - 0.5, 4);
+        g.moveTo(fx, -4);
+        g.quadraticCurveTo(fx + 1, 2, fx - 0.5, 6);
         g.stroke();
       }
       g.globalAlpha = 1;
+      g.fillStyle = 'rgba(29,20,51,0.25)';
+      g.beginPath();
+      g.ellipse(0, -12, 7, 3, 0, 0, Math.PI * 2);
+      g.fill();
       // belt and buckle
       g.fillStyle = '#3a2f48';
-      g.fillRect(-9, 1, 18, 3.2);
+      g.fillRect(-10, 6, 20, 3.4);
       g.fillStyle = '#ffd166';
-      g.fillRect(-1.8, 0.6, 3.6, 4);
+      g.fillRect(-2, 5.6, 4, 4.2);
       g.strokeStyle = INK;
       g.lineWidth = 0.7;
-      g.strokeRect(-1.8, 0.6, 3.6, 4);
+      g.strokeRect(-2, 5.6, 4, 4.2);
       // zip
-      g.strokeStyle = 'rgba(255,255,255,0.55)';
+      g.strokeStyle = 'rgba(255,255,255,0.6)';
       g.lineWidth = 0.9;
       g.beginPath();
-      g.moveTo(0, -12);
-      g.lineTo(0, 0.5);
+      g.moveTo(0, -10);
+      g.lineTo(0, 5.5);
       g.stroke();
       g.restore();
-      // collar
-      g.fillStyle = '#f4f1ea';
-      g.beginPath();
-      g.moveTo(-5.5, -15);
-      g.lineTo(0, -10);
-      g.lineTo(5.5, -15);
-      g.lineTo(3, -15.5);
-      g.lineTo(0, -12.5);
-      g.lineTo(-3, -15.5);
-      g.closePath();
-      g.fill();
-      g.strokeStyle = INK;
-      g.lineWidth = 1;
-      g.stroke();
       // badge
       g.fillStyle = '#ffd166';
+      g.strokeStyle = INK;
       g.beginPath();
-      g.arc(-4.5, -7.5, 1.8, 0, Math.PI * 2);
+      g.arc(-5, -5, 1.9, 0, Math.PI * 2);
       g.fill();
       g.lineWidth = 0.8;
       g.stroke();
       body();
-      g.strokeStyle = INK;
       g.lineWidth = 2.4;
+      g.stroke();
+      // collar ring the head sits in
+      g.beginPath();
+      g.ellipse(0, -13, 5.5, 2.2, 0, 0, Math.PI * 2);
+      g.fillStyle = '#f4f1ea';
+      g.fill();
+      g.lineWidth = 1.3;
       g.stroke();
     });
   }
@@ -1290,42 +1300,57 @@ export class ColonyScene {
     return this.part('face:' + faceId, 72, 72, (g) => drawPilot(g, faceId, 0, 0, 11));
   }
 
+  // A resident, feet at (x, y): boots, legs from the hips, a tapered torso, arms from the
+  // shoulders that swing opposite the legs, and the head resting on the collar.
   private body(x: number, y: number, suit: string, step: number, wave: number, faceId: string, moving: boolean) {
     const c = this.c;
     const pant = shade(suit, -55);
-    const sleeve = shade(suit, -15);
+    const sleeve = shade(suit, -12);
+    const farSleeve = shade(suit, -30);
     const swing = moving ? Math.sin(step) : 0;
-    const breathe = moving ? 0 : Math.sin(this.time * 2.2 + x) * 0.025;
+    const breathe = moving ? 0 : Math.sin(this.time * 2.2 + x) * 0.02;
+    const hip = y - 15;
+    const shoulder = y - 35;
     // contact shadow
     c.fillStyle = 'rgba(20,40,30,0.25)';
     c.beginPath();
-    c.ellipse(x, y + 0.5, 11, 3, 0, 0, Math.PI * 2);
+    c.ellipse(x, y + 0.5, 12, 3.2, 0, 0, Math.PI * 2);
     c.fill();
     // far arm swings behind the body
-    const armL = { x: x - 8 - swing * 4, y: y - 13 };
-    this.limb(x - 7, y - 25, armL.x, armL.y, 4.5, shade(sleeve, -15));
-    this.glove(armL.x, armL.y);
+    const fx0 = x - 11 - swing * 5;
+    const fy0 = y - 19;
+    this.limb(x - 8.5, shoulder, fx0, fy0, 5, farSleeve);
+    this.glove(fx0, fy0);
     // legs and boots
     for (const side of [-1, 1]) {
-      const fx = x + side * 4 + side * swing * 3;
-      const lift = moving ? Math.max(0, Math.sin(step + (side > 0 ? Math.PI : 0))) * 2 : 0;
-      this.limb(x + side * 4, y - 10, fx, y - 3 - lift, 5.5, pant);
+      const fx = x + side * 4.3 + side * swing * 3.5;
+      const lift = moving ? Math.max(0, Math.sin(step + (side > 0 ? Math.PI : 0))) * 2.2 : 0;
+      this.limb(x + side * 4.3, hip, fx, y - 4 - lift, 6, pant);
       this.boot(fx, y - lift);
     }
-    // torso
-    const t = this.torso(suit);
+    // torso (hips anchored, breathing lifts the shoulders)
     c.save();
-    c.translate(x, y - 8);
+    c.translate(x, hip);
     c.scale(1, 1 + breathe);
-    c.drawImage(t, -13, -26, 26, 30);
+    c.drawImage(this.torso(suit), -15, -28.5, 30, 34);
     c.restore();
     // near arm: waving, or swinging opposite the far one
     const up = wave > 0;
-    const hx = up ? x + 15 : x + 8 + swing * 4;
-    const hy = up ? y - 36 - Math.sin(this.time * 12) * 3 : y - 13;
-    this.limb(x + 7, y - 25, hx, hy, 4.5, sleeve);
+    const hx = up ? x + 17 : x + 11 + swing * 5;
+    const hy = up ? y - 52 - Math.sin(this.time * 12) * 3 : y - 19;
+    this.limb(x + 8.5, shoulder, hx, hy, 5, sleeve);
     this.glove(hx, hy);
-    c.drawImage(this.head(faceId), x - 36, y - 76 + breathe * 40, 72, 72);
+    // shoulder caps over the sleeve tops
+    for (const side of [-1, 1]) {
+      c.fillStyle = side < 0 ? farSleeve : sleeve;
+      c.strokeStyle = INK;
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.arc(x + side * 8.5, shoulder + 0.5, 3.4, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+    }
+    c.drawImage(this.head(faceId), x - 36, y - 50 - 36 - breathe * 30, 72, 72);
   }
 
   private person(x: number, y: number, suit: string, step: number, wave: number, faceId: string, scale: number, flip = false) {
@@ -1345,7 +1370,7 @@ export class ColonyScene {
     c.drawImage(this.stall(), x - 40, y - 40, 80, 44);
     if (this.rationReady) {
       const bob = this.reduceMotion ? 0 : Math.sin(this.time * 4) * 3;
-      const by = y - 92 + bob;
+      const by = y - 104 + bob;
       const halo = c.createRadialGradient(x, by, 8, x, by, 24);
       halo.addColorStop(0, 'rgba(90,224,255,0.7)');
       halo.addColorStop(1, 'rgba(90,224,255,0)');
@@ -1397,7 +1422,7 @@ export class ColonyScene {
       const yy = py + 8 + r.lane;
       const step = r.pause > 0 ? 0 : this.time * 9;
       this.person(r.x, yy - (r.pause > 0 ? 0 : Math.abs(Math.sin(step)) * 2), r.suit, step, r.wave, r.id, 1.35, r.dir < 0);
-      if (r.sayFor > 0) this.bubble(r.x, yy - 82, r.say);
+      if (r.sayFor > 0) this.bubble(r.x, yy - 100, r.say);
     }
   }
 
@@ -1827,18 +1852,24 @@ function house(g: Ctx, cx: number, base: number, w: number, roof: string, wall: 
     g.strokeRect(-9, -4, 18, 8);
     g.restore();
     // porthole
+    const px = cx + w * 0.24;
+    const py = base - hgt * 0.62;
     g.fillStyle = '#9aa1b5';
     g.beginPath();
-    g.arc(cx + w * 0.18, base - hgt * 0.55, 9, 0, Math.PI * 2);
+    g.arc(px, py, 7, 0, Math.PI * 2);
     g.fill();
     g.strokeStyle = INK;
     g.lineWidth = 2;
     g.stroke();
     g.fillStyle = '#ffe3a0';
     g.beginPath();
-    g.arc(cx + w * 0.18, base - hgt * 0.55, 6, 0, Math.PI * 2);
+    g.arc(px, py, 4.6, 0, Math.PI * 2);
     g.fill();
-    windows.push([cx + w * 0.18, base - hgt * 0.55]);
+    g.fillStyle = 'rgba(255,255,255,0.7)';
+    g.beginPath();
+    g.arc(px - 1.6, py - 1.6, 1.3, 0, Math.PI * 2);
+    g.fill();
+    windows.push([px, py]);
   } else {
     // cottage: plank walls and a gabled shingle roof
     const x = cx - w / 2;
@@ -1881,37 +1912,113 @@ function house(g: Ctx, cx: number, base: number, w: number, roof: string, wall: 
       g.stroke();
     }
     g.restore();
-    windowFrame(g, cx, base - hgt * 0.6, 14, 12, false);
-    // tools leaning by the wall
-    g.strokeStyle = '#8a5a3a';
-    g.lineWidth = 2.5;
-    g.beginPath();
-    g.moveTo(x + w + 4, base);
-    g.lineTo(x + w + 10, base - 30);
-    g.stroke();
-    g.fillStyle = '#9aa1b5';
-    g.beginPath();
-    g.moveTo(x + w + 7, base - 30);
-    g.lineTo(x + w + 15, base - 34);
-    g.lineTo(x + w + 12, base - 26);
-    g.closePath();
-    g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 1.5;
-    g.stroke();
+    windowFrame(g, cx + w * 0.26, base - hgt * 0.55, 11, 10, false);
+    // a shovel and a rake leaning on the wall, a watering can at their feet
+    gardenTools(g, x + w + 4, base);
   }
-  // door
-  g.fillStyle = '#3a3150';
+  // the door, set to one side so the window stays clear
+  const dx = cx - w * (pod ? 0.1 : 0.14);
+  g.fillStyle = shade(pod ? '#9aa1b5' : '#c98a4a', -25);
   g.beginPath();
-  g.roundRect(cx - 9, base - 24, 18, 24, [8, 8, 0, 0]);
+  g.roundRect(dx - 9, base - 24, 18, 24, [8, 8, 0, 0]);
   g.fill();
   g.strokeStyle = INK;
   g.lineWidth = 2;
   g.stroke();
+  const dg = g.createLinearGradient(dx - 7, 0, dx + 7, 0);
+  dg.addColorStop(0, '#4a3f6b');
+  dg.addColorStop(1, '#2a2148');
+  g.fillStyle = dg;
+  g.beginPath();
+  g.roundRect(dx - 6.5, base - 21, 13, 21, [6, 6, 0, 0]);
+  g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.14)';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(dx, base - 19);
+  g.lineTo(dx, base - 1);
+  g.stroke();
   g.fillStyle = '#ffd166';
   g.beginPath();
-  g.arc(cx + 5, base - 11, 1.5, 0, Math.PI * 2);
+  g.arc(dx + 3.8, base - 10, 1.4, 0, Math.PI * 2);
   g.fill();
+}
+
+// Garden tools: a spade and a rake with wooden handles leaning on a wall at (x, base), and a
+// watering can on the ground in front.
+function gardenTools(g: Ctx, x: number, base: number) {
+  const handle = (x0: number, y0: number, x1: number, y1: number) => {
+    for (const [lw, col] of [[4, INK], [2.2, '#b07a4a']] as [number, string][]) {
+      g.strokeStyle = col;
+      g.lineWidth = lw;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.lineTo(x1, y1);
+      g.stroke();
+    }
+  };
+  // rake: handle and a toothed head at the top
+  handle(x + 7, base - 1, x + 2, base - 34);
+  g.save();
+  g.translate(x + 2, base - 34);
+  g.rotate(-0.15);
+  g.fillStyle = '#8d97a8';
+  g.strokeStyle = INK;
+  g.lineWidth = 1.3;
+  g.beginPath();
+  g.roundRect(-6, -2, 12, 3, 1);
+  g.fill();
+  g.stroke();
+  for (let i = 0; i < 5; i++) {
+    g.beginPath();
+    g.moveTo(-5 + i * 2.5, -2);
+    g.lineTo(-5 + i * 2.5, -5.5);
+    g.stroke();
+  }
+  g.restore();
+  // spade: D grip, handle and a rounded metal blade at the bottom
+  handle(x + 2, base - 36, x + 9, base - 9);
+  g.strokeStyle = INK;
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.ellipse(x + 1.6, base - 38.5, 3, 2.2, 0.25, 0, Math.PI * 2);
+  g.stroke();
+  g.save();
+  g.translate(x + 9.5, base - 6);
+  g.rotate(-0.26);
+  const bl = g.createLinearGradient(-4, 0, 4, 0);
+  bl.addColorStop(0, '#e6ebf2');
+  bl.addColorStop(1, '#8d97a8');
+  g.fillStyle = bl;
+  g.beginPath();
+  g.moveTo(-4, -4);
+  g.lineTo(4, -4);
+  g.lineTo(4, 2);
+  g.quadraticCurveTo(0, 7, -4, 2);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.restore();
+  // watering can
+  const cx = x + 18;
+  const cy = base - 1;
+  g.fillStyle = '#4ecdc4';
+  g.strokeStyle = INK;
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.roundRect(cx - 5, cy - 9, 10, 9, 2);
+  g.fill();
+  g.stroke();
+  g.beginPath();
+  g.moveTo(cx + 4, cy - 6);
+  g.lineTo(cx + 10, cy - 11);
+  g.stroke();
+  g.beginPath();
+  g.arc(cx - 0.5, cy - 9, 3.4, Math.PI, 0);
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.45)';
+  g.fillRect(cx - 3.5, cy - 7.5, 1.6, 5);
 }
 
 // An ornate street lamp: footed base, fluted post, curled bracket and a glass lantern.
@@ -2189,9 +2296,13 @@ function leaf(g: Ctx, x: number, y: number, len: number, wid: number, ang: numbe
   g.restore();
 }
 
-// Lightens (+) or darkens (-) a #rrggbb colour by an amount.
-function shade(hex: string, amt: number) {
-  const n = parseInt(hex.slice(1), 16);
+// Lightens (+) or darkens (-) a colour by an amount. Takes #rrggbb or an rgb(...) colour, so a shaded colour can be shaded again.
+function shade(color: string, amt: number) {
+  let r: number, g: number, b: number;
+  if (color.startsWith('#')) {
+    const n = parseInt(color.slice(1), 16);
+    [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  } else [r, g, b] = (color.match(/\d+/g) ?? ['0', '0', '0']).map(Number);
   const f = (v: number) => Math.max(0, Math.min(255, v + amt));
-  return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
+  return `rgb(${f(r)},${f(g)},${f(b)})`;
 }

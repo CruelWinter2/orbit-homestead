@@ -306,6 +306,10 @@ export class Renderer {
     this.floaters = [];
     this.shards = [];
     this.crystals = [];
+    if (this.comet) {
+      this.comet = null;
+      this.onCometGone();
+    }
     this.shake = this.hitFlash = this.wobble = this.recoil = 0;
     for (const b of this.beams) Object.assign(b, { until: 0, acc: 0, accT: 0, burstUntil: 0, fat: 1, from: 0 });
     // nobody is steering while away, so no weak-spot bonus
@@ -507,15 +511,105 @@ export class Renderer {
     b.weak = weak;
   }
 
+  // ---- gem comets
+  // A small comet with an Eon Crystal for a head crosses the upper part of the field. It is
+  // caught by tapping it (cometAt / catchComet); onCometGone fires when it leaves or is caught.
+  private comet: { x: number; y: number; vx: number; vy: number; t: number; spin: number } | null = null;
+  onCometGone: () => void = () => {};
+
+  cometActive(): boolean {
+    return !!this.comet;
+  }
+
+  spawnComet(seconds: number) {
+    if (!this.shown || this.comet) return;
+    const a = this.area();
+    const fromLeft = Math.random() < 0.5;
+    const y0 = a.top + 10 + Math.random() * (a.bottom - a.top) * 0.25;
+    const y1 = y0 + 40 + Math.random() * (a.bottom - a.top) * 0.2;
+    const x0 = fromLeft ? -30 : this.w + 30;
+    const x1 = fromLeft ? this.w + 30 : -30;
+    this.comet = { x: x0, y: y0, vx: (x1 - x0) / seconds, vy: (y1 - y0) / seconds, t: 0, spin: 0 };
+  }
+
+  // The comet's position if (x, y) is on it (a generous circle for fingers), else null.
+  cometAt(x: number, y: number): { x: number; y: number } | null {
+    const k = this.comet;
+    if (!k || Math.hypot(x - k.x, y - k.y) > 46) return null;
+    return { x: k.x, y: k.y };
+  }
+
+  // Shatters the comet: a flash, a ring of crystal shards and sparkles, then its crystals fly
+  // to the counter.
+  catchComet(crystals: number) {
+    const k = this.comet;
+    if (!k) return;
+    this.comet = null;
+    this.bursts.push({ x: k.x, y: k.y, life: 0.3, size: 40, color: '#8ef0ff' });
+    for (let i = 0; i < 14; i++) this.chip(k.x, k.y, ['#8ef0ff', '#b36bff', '#ffffff'][i % 3], 260);
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      this.puffs.push({ x: k.x + Math.cos(ang) * 6, y: k.y + Math.sin(ang) * 6, r: 2.5, vr: 9, life: 0.5, max: 0.5, color: i % 2 ? '#fff3b0' : '#bfeaff' });
+    }
+    if (this.opts.shake) this.shake = Math.max(this.shake, 5);
+    this.crystalDrop(crystals, k.x, k.y, k.y - 30);
+    this.onCometGone();
+  }
+
+  private drawComet(dt: number) {
+    const k = this.comet;
+    if (!k) return;
+    k.t += dt;
+    k.x += k.vx * dt;
+    k.y += k.vy * dt;
+    k.spin += dt * 3;
+    const c = this.c;
+    // the tail: a tapering ribbon of glow streaming back from the head, with a bright core
+    const sp = Math.hypot(k.vx, k.vy) || 1;
+    const ux = -k.vx / sp;
+    const uy = -k.vy / sp;
+    const LEN = 110;
+    for (let i = 14; i >= 1; i--) {
+      const f = i / 14;
+      const r = 16 * (1 - f) + 3;
+      c.globalAlpha = (1 - f) * 0.6;
+      c.drawImage(this.glow(i % 2 ? '#b36bff' : '#5ae0ff'), k.x + ux * LEN * f - r, k.y + uy * LEN * f - r, r * 2, r * 2);
+    }
+    const core = c.createLinearGradient(k.x, k.y, k.x + ux * LEN * 0.7, k.y + uy * LEN * 0.7);
+    core.addColorStop(0, 'rgba(255,255,255,0.9)');
+    core.addColorStop(1, 'rgba(142,240,255,0)');
+    c.globalAlpha = 1;
+    c.strokeStyle = core;
+    c.lineWidth = 3;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(k.x, k.y);
+    c.lineTo(k.x + ux * LEN * 0.7, k.y + uy * LEN * 0.7);
+    c.stroke();
+    c.globalAlpha = 1;
+    if (!this.reduceMotion && Math.random() < dt * 25) {
+      this.puffs.push({ x: k.x - k.vx * 0.05, y: k.y - k.vy * 0.05, r: 1.6, vr: 3, life: 0.45, max: 0.45, color: Math.random() < 0.5 ? '#bfeaff' : '#fff3b0' });
+    }
+    const pulse = 1 + Math.sin(k.t * 8) * 0.08;
+    c.drawImage(this.glow('#8ef0ff'), k.x - 26 * pulse, k.y - 26 * pulse, 52 * pulse, 52 * pulse);
+    drawEonCrystal(c, k.x, k.y, 13, this.reduceMotion ? 0 : k.spin, true);
+    const gone = k.vx > 0 ? k.x > this.w + 40 : k.x < -40;
+    if (gone) {
+      this.comet = null;
+      this.onCometGone();
+    }
+  }
+
   // Legendary asteroids burst out Eon Crystals that then fly into the crystal counter.
-  crystalDrop(n: number) {
+  // (x, y) defaults to the asteroid; a gem comet passes its own position.
+  crystalDrop(n: number, x = this.ax, y = this.ay, labelY = this.ay - this.ar * 0.2 + 44) {
     if (!this.shown) return;
     // a "+5" with a crystal icon just under the credits popup
-    this.floaters.push({ x: this.ax, y: this.ay - this.ar * 0.2 + 44, vy: -70, text: '+' + money(n), life: 1.3, kind: 'crystal' });
+    this.floaters.push({ x, y: labelY, vy: -70, text: '+' + money(n), life: 1.3, kind: 'crystal' });
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + Math.random() * 0.5;
       const sp = 160 + Math.random() * 120;
-      this.crystals.push({ x: this.ax, y: this.ay, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, t: -i * 0.06, fly: 0, sx: 0, sy: 0, spin: (Math.random() - 0.5) * 6 });
+      this.crystals.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, t: -i * 0.06, fly: 0, sx: 0, sy: 0, spin: (Math.random() - 0.5) * 6 });
     }
   }
 
@@ -642,6 +736,7 @@ export class Renderer {
     this.drawPuffs(dt);
     this.drawChips(dt);
     this.drawBursts(dt);
+    this.drawComet(dt);
     c.restore();
     this.drawCrystals(dt);
     // numbers go on top of everything so the flying crystals never hide them

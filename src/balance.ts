@@ -384,3 +384,17 @@ export const PARTS = {
   // The trading post's parts offer: this many parts for some crops.
   tradeCount: 3,
 };
+
+// ---------------------------------------------------------------- gem comets
+
+// Small comets with an Eon Crystal head cross the Belt now and then; tapping one shatters it
+// for a few crystals. They only come while you're watching the Belt: the timer counts Belt
+// time, at least minMinutes apart (so 6 an hour at most), about 3 to 4 an hour on average.
+export const COMETS = {
+  minMinutes: 10,
+  // average extra wait on top of the minimum (random, so arrivals stay unpredictable)
+  extraMeanMinutes: 7,
+  crystals: [1, 3] as [number, number],
+  // how long one takes to cross the screen
+  seconds: 7,
+};

@@ -156,6 +156,9 @@ Tiers only replace ordinary asteroids, never the giant one, and they count towar
 - Daily login Eon Crystals.
 - Eon Crystals buy drone slots, 30-minute 2x credit boosts, seeds and decorations.
 
+### Gem comets
+Now and then a small comet with an Eon Crystal for a head streaks across the upper part of the Belt, trailing a cyan and violet glow, taking about 7 seconds to cross. Tap it to shatter it (a flash, flying crystal shards and sparkles, a glassy chime) for 1 to 3 Eon Crystals, which fly into the crystal counter. A tap on the comet never fires a shot or steers. They come only while you're watching the Belt: at least 10 minutes of Belt time apart (6 an hour at most), about 3 to 4 an hour on average. Screen readers hear "A gem comet is streaking past!" and get a "Catch the gem comet" button while it's on screen.
+
 ### Offline earnings
 - Earns at the current rate for up to 12 hours while the app is closed (free). Longer storage is sold in the store (see Purchases).
 - On return: "Welcome back. Your fleet earned 1.2M credits in 6 hours."

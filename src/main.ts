@@ -3,7 +3,7 @@ import '@fontsource/lilita-one/latin.css';
 import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
-import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, RARITY, TIERS, UPGRADES, UpgradeId, WEAK_SPOT } from './balance';
+import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, COMETS, RARITY, TIERS, UPGRADES, UpgradeId, WEAK_SPOT } from './balance';
 import { fmt, say, sayDuration, money, setExactMoney } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
@@ -397,6 +397,11 @@ const touching = new Set<number>();
 canvas.addEventListener('pointerdown', (ev) => {
   ev.preventDefault();
   sfx.unlockAudio();
+  // a tap on a passing gem comet catches it instead of firing or steering
+  if (renderer.cometAt(...local(ev))) {
+    catchComet();
+    return;
+  }
   touching.add(ev.pointerId);
   // Ships with the Eon Laser are held down to boost the beam; everything else fires on tap.
   if (!game.shipFiresLaser()) game.tap(performance.now());
@@ -671,6 +676,7 @@ let speed = 1;
 let overlayOn = false;
 const dev = initDevPanel({
   game,
+  comet: () => sendComet(),
   renderer,
   save,
   applyAway: (secs) => applyAway(secs),
@@ -727,6 +733,42 @@ $('welcome-collect').addEventListener('click', () => {
   save();
 });
 
+// ---------- gem comets
+// The wait counts only time spent watching the Belt: at least COMETS.minMinutes, plus a random
+// extra averaging COMETS.extraMeanMinutes.
+const cometWait = () => (COMETS.minMinutes - Math.log(1 - Math.random()) * COMETS.extraMeanMinutes) * 60;
+let cometIn = cometWait();
+const catchBtn = $<HTMLButtonElement>('catch-comet');
+function sendComet() {
+  renderer.spawnComet(COMETS.seconds);
+  if (!renderer.cometActive()) return;
+  catchBtn.hidden = false;
+  sfx.sfxCometAppear();
+  announcer.say('A gem comet is streaking past! Tap it, or use Catch the gem comet.');
+  log.event('comet-seen');
+}
+function catchComet() {
+  if (!renderer.cometActive()) return;
+  const [lo, hi] = COMETS.crystals;
+  const n = lo + Math.floor(Math.random() * (hi - lo + 1));
+  catchBtn.hidden = true;
+  game.s.crystals += n;
+  renderer.catchComet(n);
+  sfx.sfxCometBreak();
+  buzz([15, 30, 15]);
+  announcer.say(`Caught the gem comet! Plus ${n} Eon Crystal${n === 1 ? '' : 's'}.`);
+  log.event('comet-caught', { crystals: n });
+  save();
+}
+renderer.onCometGone = () => {
+  if (!catchBtn.hidden) log.event('comet-missed');
+  catchBtn.hidden = true;
+};
+catchBtn.addEventListener('click', () => {
+  sfx.unlockAudio();
+  catchComet();
+});
+
 // ---------- loop
 let last = performance.now();
 let hudTimer = 0;
@@ -746,7 +788,14 @@ function frame(now: number) {
   sfx.setLaserSound(colony.isActive() ? 'off' : game.laserSoundState());
   // Only one scene is drawn: the colony while you're home, the asteroid field otherwise.
   if (colony.isActive()) colony.draw(dt);
-  else renderer.draw(dt);
+  else {
+    renderer.draw(dt);
+    cometIn -= dt;
+    if (cometIn <= 0) {
+      cometIn = cometWait();
+      sendComet();
+    }
+  }
   if (game.asteroid && game.arriveLeft <= 0) {
     log.count('miningSec', dt);
     if (game.weakAligned) log.count('alignedSec', dt);
