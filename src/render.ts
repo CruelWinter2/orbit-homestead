@@ -32,10 +32,17 @@ interface Shard { a0: number; a1: number; x: number; y: number; vx: number; vy: 
 interface Drifter { sprite: AsteroidSprite; x: number; y: number; vx: number; vy: number; rot: number; vr: number; scale: number }
 
 const BOSS_SCALE = 1.2;
+// Rock chip sheets: spin angles per sheet, the chip sizes drawn, and each cell's size (px).
+const CHIP_SPINS = 32;
+const CHIP_SIZES = [4, 6, 8];
+const CHIP_CELL = 22;
 // How fast the background (stars, clouds, planets, streaks, drifting rocks) scrolls past.
 const BG_SPEED = 0.85;
 // Weak-spot damage numbers.
 const WEAK_TEXT = '#ff5c4d';
+// Number sizes (px) and colours by kind.
+const FLOAT_SIZE = { ship: 21, tap: 26, drone: 18, cash: 28, boss: 40, crystal: 28 };
+const FLOAT_COLOR = { ship: '#ffd23c', tap: '#ffd23c', drone: '#ffffff', cash: '#8dff8a', boss: '#ffd23c', crystal: '#7fe3ff' };
 // Bolt colours by shooter.
 const BOLT_COLORS = { ship: '#ff9f2e', drone: '#4bb8ff' };
 // Spacing (px) between multi-shot bolts at the ship and at the target.
@@ -129,7 +136,14 @@ export class Renderer {
 
   private resize() {
     this.areaNow = null;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (dpr !== this.dpr) {
+      // pre-drawn images are made for one pixel density
+      this.chipSheets.clear();
+      this.numbers.clear();
+      this.bolts3 = {};
+    }
+    this.dpr = dpr;
     const r = this.canvas.getBoundingClientRect();
     this.w = r.width;
     this.h = r.height;
@@ -1188,10 +1202,48 @@ export class Renderer {
     prune(this.puffs, lives);
   }
 
+  // Rock chips are stamped from a pre-drawn sheet per colour: 32 spin angles in three sizes,
+  // each with its ink outline. Stamping from one image is far cheaper than drawing
+  // hundreds of outlined shapes every frame.
+  private chipSheets = new Map<string, HTMLCanvasElement>();
+  private chipSheet(color: string) {
+    let sheet = this.chipSheets.get(color);
+    if (sheet) return sheet;
+    const k = this.dpr;
+    sheet = document.createElement('canvas');
+    sheet.width = Math.ceil(CHIP_CELL * CHIP_SPINS * k);
+    sheet.height = Math.ceil(CHIP_CELL * CHIP_SIZES.length * k);
+    const g = sheet.getContext('2d')!;
+    g.scale(k, k);
+    g.lineJoin = 'round';
+    g.fillStyle = color;
+    g.strokeStyle = INK;
+    g.lineWidth = 2;
+    CHIP_SIZES.forEach((z, row) => {
+      for (let i = 0; i < CHIP_SPINS; i++) {
+        const rot = (i / CHIP_SPINS) * Math.PI * 2;
+        const cos = Math.cos(rot);
+        const sin = Math.sin(rot);
+        const x = (i + 0.5) * CHIP_CELL;
+        const y = (row + 0.5) * CHIP_CELL;
+        g.beginPath();
+        g.moveTo(x - z * cos + z * 0.4 * sin, y - z * sin - z * 0.4 * cos);
+        g.lineTo(x + z * 0.3 * cos + z * sin, y + z * 0.3 * sin - z * cos);
+        g.lineTo(x + z * cos - z * 0.5 * sin, y + z * sin + z * 0.5 * cos);
+        g.lineTo(x - z * 0.4 * cos - z * 0.8 * sin, y - z * 0.4 * sin + z * 0.8 * cos);
+        g.closePath();
+        g.fill();
+        g.stroke();
+      }
+    });
+    this.chipSheets.set(color, sheet);
+    return sheet;
+  }
+
   private drawChips(dt: number) {
     const c = this.c;
-    c.strokeStyle = INK;
-    c.lineWidth = 2;
+    const k = this.dpr;
+    const cell = CHIP_CELL * k;
     for (const p of this.chips) {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -1199,20 +1251,14 @@ export class Renderer {
       p.vx *= 0.98;
       p.rot += p.vr * dt;
       p.life -= dt;
-      // the chip's four corners, turned by its spin
-      const cos = Math.cos(p.rot);
-      const sin = Math.sin(p.rot);
-      const z = p.size;
-      c.globalAlpha = Math.max(0, p.life / p.max);
-      c.fillStyle = p.color;
-      c.beginPath();
-      c.moveTo(p.x - z * cos + z * 0.4 * sin, p.y - z * sin - z * 0.4 * cos);
-      c.lineTo(p.x + z * 0.3 * cos + z * sin, p.y + z * 0.3 * sin - z * cos);
-      c.lineTo(p.x + z * cos - z * 0.5 * sin, p.y + z * sin + z * 0.5 * cos);
-      c.lineTo(p.x - z * 0.4 * cos - z * 0.8 * sin, p.y - z * 0.4 * sin + z * 0.8 * cos);
-      c.closePath();
-      c.fill();
-      c.stroke();
+      if (p.life <= 0) continue;
+      // nearest pre-drawn size, then scaled the small remaining difference
+      let row = 0;
+      for (let i = 1; i < CHIP_SIZES.length; i++) if (Math.abs(CHIP_SIZES[i] - p.size) < Math.abs(CHIP_SIZES[row] - p.size)) row = i;
+      const spin = ((Math.round((p.rot / (Math.PI * 2)) * CHIP_SPINS) % CHIP_SPINS) + CHIP_SPINS) % CHIP_SPINS;
+      const d = CHIP_CELL * (p.size / CHIP_SIZES[row]);
+      c.globalAlpha = p.life / p.max;
+      c.drawImage(this.chipSheet(p.color), spin * cell, row * cell, cell, cell, p.x - d / 2, p.y - d / 2, d, d);
     }
     c.globalAlpha = 1;
     prune(this.chips, lives);
@@ -1236,40 +1282,69 @@ export class Renderer {
 
   // Damage and reward numbers. The font is set once at a fixed size and each number is
   // scaled to its own size, which is far cheaper than changing the font for every number.
+  // Damage and reward numbers. Each different number is drawn once (outline and fill) into a
+  // small image at its largest size, then stamped and scaled for the pop: the same values
+  // repeat constantly, and stamping is far cheaper than drawing text every frame.
+  private numbers = new Map<string, { img: HTMLCanvasElement; w: number; h: number; tw: number }>();
+  private numberSprite(text: string, kind: Floater['kind'], weak: boolean) {
+    const key = `${kind}|${weak ? 1 : 0}|${text}`;
+    const hit = this.numbers.get(key);
+    if (hit) return hit;
+    const S = FLOAT_SIZE[kind] + (weak ? 4 : 0);
+    const stroke = Math.max(4, S * 0.22);
+    const font = `${S}px 'Lilita One', 'Arial Rounded MT Bold', sans-serif`;
+    const m = this.c;
+    m.font = font;
+    const tw = m.measureText(text).width;
+    const w = tw + stroke + 6;
+    const h = S * 1.3 + stroke;
+    const R = this.dpr * 1.2;
+    const img = document.createElement('canvas');
+    img.width = Math.ceil(w * R);
+    img.height = Math.ceil(h * R);
+    const g = img.getContext('2d')!;
+    g.scale(R, R);
+    g.font = font;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.strokeStyle = INK;
+    g.lineWidth = stroke;
+    g.strokeText(text, w / 2, h / 2);
+    g.fillStyle = weak ? WEAK_TEXT : FLOAT_COLOR[kind];
+    g.fillText(text, w / 2, h / 2);
+    const out = { img, w, h, tw };
+    // only keep it once the game font has loaded, so a fallback font is never cached
+    if (document.fonts?.status === 'loaded') {
+      if (this.numbers.size > 400) this.numbers.clear();
+      this.numbers.set(key, out);
+    }
+    return out;
+  }
+
   private drawFloaters(dt: number) {
     const c = this.c;
-    const BASE = 40;
-    c.font = `${BASE}px 'Lilita One', 'Arial Rounded MT Bold', sans-serif`;
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.lineJoin = 'round';
     for (const f of this.floaters) {
       f.y += f.vy * dt;
       f.vy *= 0.97;
       f.life -= dt;
       const age = (f.kind === 'cash' || f.kind === 'boss' || f.kind === 'crystal' ? 1.3 : 0.8) - f.life;
       const pop = age < 0.12 ? 0.6 + (age / 0.12) * 0.6 : Math.max(1, 1.2 - (age - 0.12) * 2);
-      const size = ({ ship: 21, tap: 26, drone: 18, cash: 28, boss: 40, crystal: 28 }[f.kind] + (f.weak ? 4 : 0)) * pop;
-      const k = size / BASE;
+      const sp = this.numberSprite(f.text, f.kind, !!f.weak);
+      const size = (FLOAT_SIZE[f.kind] + (f.weak ? 4 : 0)) * pop;
       c.globalAlpha = Math.max(0, Math.min(1, f.life * 3));
       let x = f.x;
       if (f.kind === 'cash' || f.kind === 'boss' || f.kind === 'crystal') {
-        const tw = c.measureText(f.text).width * k;
+        const tw = sp.tw * pop;
         const cr = size * 0.42;
         x = f.x + cr;
         if (f.kind === 'crystal') drawEonCrystal(c, f.x - tw / 2 - cr * 0.2, f.y, cr * 1.1, 0, false);
         else this.coin(f.x - tw / 2 - cr * 0.2, f.y, cr);
         c.globalAlpha = Math.max(0, Math.min(1, f.life * 3));
       }
-      c.save();
-      c.translate(x, f.y);
-      c.scale(k, k);
-      c.strokeStyle = INK;
-      c.lineWidth = Math.max(4, size * 0.22) / k;
-      c.strokeText(f.text, 0, 0);
-      c.fillStyle = f.weak ? WEAK_TEXT : { ship: '#ffd23c', tap: '#ffd23c', drone: '#ffffff', cash: '#8dff8a', boss: '#ffd23c', crystal: '#7fe3ff' }[f.kind];
-      c.fillText(f.text, 0, 0);
-      c.restore();
+      const w = sp.w * pop;
+      const h = sp.h * pop;
+      c.drawImage(sp.img, x - w / 2, f.y - h / 2, w, h);
     }
     c.globalAlpha = 1;
     prune(this.floaters, lives);
