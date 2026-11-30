@@ -1,16 +1,16 @@
-// The three station screens in the colony: Greenhouse, Supply Depot (trading post and
-// rewards) and Cantina (residents and kitchen). Each is a sheet like the Hangar. Screens
+// The station screens in the colony: Greenhouse, Supply Depot (trading post and rewards),
+// Cantina (residents and kitchen) and the Docks (relocation). Each is a sheet like the Hangar. Screens
 // rebuild only when something changes state; countdowns tick in place so a screen reader's
 // focus is never thrown around.
-import { BOOSTS, COLONY, CROPS, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, type BoostKind, type Rarity } from './balance';
-import { partName } from './partArt';
+import { BOOSTS, COLONY, CROPS, DAILY, GREENHOUSE, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, RELOCATION, type BoostKind, type DailyReward, type Rarity } from './balance';
+import { drawPart, partName } from './partArt';
 import { drawCropIcon, drawPlot } from './cropArt';
-import { money, sayMoney } from './format';
+import { money, say, sayMoney } from './format';
 import type { Game } from './game';
 import { Homestead, crop } from './homestead';
 import { makePilotPortrait } from './art';
 
-export type Station = 'greenhouse' | 'depot' | 'cantina';
+export type Station = 'greenhouse' | 'depot' | 'cantina' | 'docks';
 
 export interface StationDeps {
   game: Game;
@@ -22,6 +22,47 @@ export interface StationDeps {
   log: (k: string, data?: Record<string, unknown>) => void;
   // Called after anything that changes credits, crystals or the colony.
   changed: () => void;
+  // Called after the fleet relocates, with the Star Charts earned.
+  relocated: (charts: number) => void;
+}
+
+// One day of the daily supplies calendar: its number, an icon and what it gives.
+export function dayCell(game: Game, r: DailyReward, k: number, cls: string): HTMLLIElement {
+  const t = dailyText(game, r);
+  const v = game.dailyValue(r);
+  const li = document.createElement('li');
+  li.className = `day ${cls} k-${r.kind}`;
+  const b = document.createElement('b');
+  b.textContent = `Day ${k + 1}`;
+  const ic = document.createElement('span');
+  ic.className = 'day-icon';
+  ic.setAttribute('aria-hidden', 'true');
+  if (v.credits || v.crystals) ic.innerHTML = `<svg><use href="#${v.crystals ? 'i-crystal' : 'i-coin'}"/></svg>`;
+  else if (v.part) {
+    const c = document.createElement('canvas');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    c.width = c.height = 26 * dpr;
+    const g = c.getContext('2d')!;
+    g.scale(dpr, dpr);
+    drawPart(g, v.part, 13, 13, 10);
+    ic.append(c);
+  } else ic.innerHTML = '<svg><use href="#i-bolt"/></svg>';
+  const what = document.createElement('span');
+  what.className = 'day-what';
+  what.textContent = v.credits ? money(v.credits) : v.crystals ? `${v.crystals}` : v.part ? `${v.n} ${RARITY[v.part].name}` : r.kind === 'boost' ? `2x credits ${r.minutes}m` : t.short;
+  li.append(b, ic, what);
+  li.setAttribute('aria-label', `Day ${k + 1}, ${t.spoken}${cls === 'done' ? ', claimed' : cls === 'today' ? ', today' : ''}`);
+  return li;
+}
+
+// What a daily supplies reward gives, for the screen and for screen readers.
+export function dailyText(game: Game, r: DailyReward): { short: string; spoken: string } {
+  const v = game.dailyValue(r);
+  if (v.credits) return { short: `${money(v.credits)} credits`, spoken: `${sayMoney(v.credits)} credits` };
+  if (v.crystals) return { short: `${v.crystals} Eon Crystals`, spoken: `${v.crystals} Eon Crystals` };
+  if (v.part) return { short: `${v.n} ${partName(v.part, v.n)}`, spoken: `${v.n} ${partName(v.part, v.n)}` };
+  if (r.kind === 'boost') return { short: `${BOOSTS[r.boost].label}, ${r.minutes}m`, spoken: `${BOOSTS[r.boost].label} for ${r.minutes} minutes` };
+  return { short: '', spoken: '' };
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { cls?: string } = {}, ...kids: (Node | string)[]) {
@@ -54,7 +95,28 @@ export function initStations(d: StationDeps) {
     greenhouse: document.getElementById('greenhouse') as HTMLDialogElement,
     depot: document.getElementById('depot') as HTMLDialogElement,
     cantina: document.getElementById('cantina') as HTMLDialogElement,
+    docks: document.getElementById('docks') as HTMLDialogElement,
   };
+  // A purchase waiting for its confirming second tap (see confirmSpend).
+  let armed: string | null = null;
+  let armTimer = 0;
+  // Crystal spends take a second tap when "Confirm before spending Eon Crystals" is on;
+  // relocating always does. Returns true when the action should go ahead.
+  function confirmSpend(key: string, crystals: number, what: string, always = false): boolean {
+    if ((!always && (!crystals || !game.s.settings.confirmCrystals || game.s.crystals < crystals)) || armed === key) {
+      armed = null;
+      return true;
+    }
+    armed = key;
+    clearTimeout(armTimer);
+    armTimer = window.setTimeout(() => {
+      armed = null;
+      render(true);
+    }, 4000);
+    d.speak(always ? `Tap again to ${what}.` : `Tap again to spend ${say(crystals)} Eon Crystals on ${what}.`);
+    render(true);
+    return false;
+  }
   let open: Station | null = null;
   let sig = '';
   // Countdown texts updated every second without a rebuild.
@@ -139,8 +201,15 @@ export function initStations(d: StationDeps) {
       }),
       button('harvest-all', `Harvest all (${ready})`, ready ? `Harvest all ${ready} ripe plants` : 'Nothing is ripe yet.', ready > 0, () => {
         const got: string[] = [];
-        plots.forEach((_, i) => { const r = home.harvest(i); if (r) got.push(`${r.n} ${plural(r.id, r.n)}`); });
-        after(`Harvested ${got.join(', ')}.`, 'Harvested!');
+        const stamps: string[] = [];
+        plots.forEach((_, i) => {
+          const r = home.harvest(i);
+          if (!r) return;
+          got.push(`${r.n} ${plural(r.id, r.n)}`);
+          for (const st of r.stamps) stamps.push(stampText(r.id, st));
+        });
+        if (stamps.length) d.sound.claim();
+        after(`Harvested ${got.join(', ')}.${stamps.length ? ' ' + stamps.join(' ') : ''}`, stamps.length ? 'New stamp in your collection book!' : 'Harvested!');
       }, 'mini hot'),
     ));
 
@@ -181,7 +250,9 @@ export function initStations(d: StationDeps) {
       }));
       else if (ph === 'ready') card.append(button(`harvest-${i}`, 'Harvest', `Harvest plot ${i + 1}, ${home.yieldOf(p)} ${plural(p.crop!, home.yieldOf(p))}`, true, () => {
         const r = home.harvest(i)!;
-        after(`Harvested ${r.n} ${plural(r.id, r.n)}.`, `+${r.n} ${plural(r.id, r.n)}`);
+        if (r.stamps.length) d.sound.claim();
+        after(`Harvested ${r.n} ${plural(r.id, r.n)}.${r.stamps.map((st) => ' ' + stampText(r.id, st)).join('')}`,
+          r.stamps.length ? 'New stamp in your collection book!' : `+${r.n} ${plural(r.id, r.n)}`);
       }, 'mini hot'));
       grid.append(card);
     });
@@ -191,7 +262,7 @@ export function initStations(d: StationDeps) {
     const empty = plots.findIndex((p) => !p.crop);
     const list = el('div', { cls: 'seed-list' });
     for (const c of CROPS) {
-      const open = game.s.bestSector >= c.fromSector;
+      const open = game.s.maxSector >= c.fromSector;
       const price = home.seedPrice(c.id);
       const row = el('div', { cls: 'seed' + (open ? '' : ' locked') });
       row.append(icon(c.id), el('span', { cls: 'seed-text' }, el('b', {}, c.name), el('small', {}, open ? `${wait(c.growMinutes * 60e3).short} · ${c.about}` : `Opens at sector ${c.fromSector}`)));
@@ -208,6 +279,88 @@ export function initStations(d: StationDeps) {
     }
     body.append(list);
     body.append(basket());
+    body.append(upgrades());
+    body.append(book());
+  }
+
+  function stampText(id: string, st: { name: string; crystals: number }) {
+    return `${st.name} stamp for ${crop(id).plural} in your collection book: plus ${st.crystals} Eon Crystals!`;
+  }
+
+  // Greenhouse upgrades: more plots, grow lamps, rich soil and sprinklers.
+  function upgrades() {
+    const wrap = el('section', { cls: 'gh-ups' });
+    wrap.append(el('h3', {}, 'Upgrades'));
+    const u = game.s.home.upgrades;
+    const list = el('div', { cls: 'seed-list' });
+    const maxPlots = GREENHOUSE.plotPays.length + GREENHOUSE.plotCrystals.length;
+    const rows: { kind: 'plot' | 'lamp' | 'soil' | 'sprinkler'; name: string; now: string; next: string }[] = [
+      { kind: 'plot', name: 'Extra plot', now: `${game.s.home.plots.length} of ${HOMESTEAD.plots + maxPlots} plots`, next: 'One more plot to grow in.' },
+      { kind: 'lamp', name: 'Grow lamps', now: `Level ${u.lamps} of ${GREENHOUSE.lampPays.length}: plants grow ${Math.round(GREENHOUSE.lampCut * u.lamps * 100)}% faster`, next: `Each level: plants grow ${Math.round(GREENHOUSE.lampCut * 100)}% faster.` },
+      { kind: 'soil', name: 'Rich soil', now: `Level ${u.soil} of ${GREENHOUSE.soilCrystals.length}: +${u.soil} crop${u.soil === 1 ? '' : 's'} a harvest`, next: 'Each level: one more crop from every harvest.' },
+      { kind: 'sprinkler', name: 'Sprinklers', now: u.sprinkler ? 'Installed: every plant is watered for you' : 'Waters every plant for you, both times', next: 'Plants are watered as soon as they are planted.' },
+    ];
+    for (const r of rows) {
+      const price = home.upgradePrice(r.kind);
+      const row = el('div', { cls: 'seed up-row' });
+      row.append(el('span', { cls: 'seed-text' }, el('b', {}, r.name), el('small', {}, r.now), el('small', {}, price ? r.next : 'Maxed.')));
+      if (!price) {
+        row.append(el('span', { cls: 'maxed-tag' }, 'Maxed'));
+      } else {
+        const key = `up-${r.kind}`;
+        const can = game.canAfford(price);
+        const cost = price.crystals ? `${price.crystals} Eon Crystals` : `${sayMoney(price.credits!)} credits`;
+        const short = armed === key ? ['Tap to confirm'] : [price.crystals ? gem() : coin(), price.crystals ? String(price.crystals) : money(price.credits!)];
+        const b = button(key, short, `Buy ${r.name} for ${cost}. ${r.now}. ${r.next}${can ? '' : ' Not enough.'}`, can, () => {
+          if (!confirmSpend(key, price.crystals ?? 0, r.name)) return;
+          home.buyUpgrade(r.kind);
+          d.log('greenhouse-upgrade', { kind: r.kind });
+          after(`${r.name} bought. ${upgradeNews(r.kind)}`, `${r.name}!`);
+        }, armed === key ? 'mini hot confirming' : 'mini buy');
+        row.append(b);
+      }
+      list.append(row);
+    }
+    wrap.append(list);
+    return wrap;
+  }
+
+  function upgradeNews(kind: 'plot' | 'lamp' | 'soil' | 'sprinkler') {
+    const u = game.s.home.upgrades;
+    if (kind === 'plot') return `You have ${game.s.home.plots.length} plots now.`;
+    if (kind === 'lamp') return `Plants grow ${Math.round(GREENHOUSE.lampCut * u.lamps * 100)}% faster.`;
+    if (kind === 'soil') return `Every harvest gives ${u.soil} more.`;
+    return 'Every plant is watered for you from now on.';
+  }
+
+  // The collection book: every crop grown, with stamps for growing lots of each.
+  function book() {
+    const wrap = el('section', { cls: 'book' });
+    wrap.append(el('h3', {}, 'Collection book'));
+    const marks = GREENHOUSE.stamps.map((st) => `${st.name} at ${st.grown} grown (+${st.crystals} crystals)`).join(', ');
+    wrap.append(el('p', { cls: 'hint' }, `Stamps: ${marks}.`));
+    const list = el('div', { cls: 'book-list' });
+    for (const c of CROPS) {
+      const grown = game.s.home.grown[c.id] ?? 0;
+      const n = home.stamps(c.id);
+      const seen = grown > 0;
+      const row = el('div', { cls: 'book-row' + (seen ? '' : ' unseen') });
+      const stamps = el('span', { cls: 'stamps' });
+      GREENHOUSE.stamps.forEach((st, k) => stamps.append(el('span', { cls: `stamp s${k}` + (k < n ? ' got' : '') }, st.name[0])));
+      stamps.setAttribute('aria-hidden', 'true');
+      const next = GREENHOUSE.stamps[n];
+      const status = next ? `${grown} grown · next stamp at ${next.grown}` : `${grown} grown · every stamp earned`;
+      const unlocked = game.s.maxSector >= c.fromSector;
+      const hint = unlocked ? 'Not grown yet: plant one above' : `Opens at sector ${c.fromSector}`;
+      row.append(seen ? icon(c.id, 34) : el('span', { cls: 'book-q' }, '?'), el('span', { cls: 'seed-text' }, el('b', {}, seen || unlocked ? c.name : 'Unknown crop'), el('small', {}, seen ? status : hint)), stamps);
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', seen
+        ? `${c.name}: ${grown} grown. ${n ? `Stamps: ${GREENHOUSE.stamps.slice(0, n).map((st) => st.name).join(', ')}.` : 'No stamps yet.'} ${next ? `Next stamp at ${next.grown}.` : 'Every stamp earned.'}`
+        : unlocked ? `${c.name}: not grown yet.` : `Unknown crop, opens at sector ${c.fromSector}.`);
+      list.append(row);
+    }
+    wrap.append(list);
+    return wrap;
   }
 
   function basket() {
@@ -296,6 +449,7 @@ export function initStations(d: StationDeps) {
     const rewards = el('section', { cls: 'rewards' });
     rewards.id = 'depot-rewards';
     rewards.append(el('h3', {}, 'Rewards'));
+    rewards.append(dailyCard());
     const ondra = el('div', { cls: 'reward' });
     const portrait = makePilotPortrait('ondra', 56, dpr);
     portrait.setAttribute('aria-hidden', 'true');
@@ -342,6 +496,83 @@ export function initStations(d: StationDeps) {
     body.append(rewards);
   }
 
+  // Daily supplies: a seven-day calendar, one claim a day.
+  function dailyCard() {
+    const card = el('div', { cls: 'reward daily-card' });
+    const idx = game.dailyIndex();
+    const ready = game.dailyReady();
+    const cal = el('ol', { cls: 'cal' });
+    // right after day 7 is claimed the calendar shows complete until tomorrow
+    const full = !ready && idx === 0 && game.s.daily.claimed > 0;
+    DAILY.forEach((r, k) => {
+      const cls = k < idx || full ? 'done' : k === idx && ready ? 'today' : '';
+      cal.append(dayCell(game, r, k, cls));
+    });
+    cal.setAttribute('aria-hidden', 'true');
+    const today = dailyText(game, DAILY[idx]);
+    const status = el('small', {});
+    const statusText = () => (game.dailyReady() ? `Day ${idx + 1}: ${today.short}` : 'Claimed today. More tomorrow!');
+    status.textContent = statusText();
+    timers.push({ node: status, text: statusText });
+    card.append(el('span', { cls: 'seed-text' }, el('b', {}, 'Daily supplies'), status), cal);
+    card.append(button('daily', ready ? 'Claim' : 'Claimed', ready
+      ? `Claim daily supplies, day ${idx + 1} of ${DAILY.length}: ${today.spoken}.`
+      : `Today's supplies are claimed. Tomorrow is day ${idx + 1}: ${today.spoken}.`, ready, () => claimDaily()));
+    return card;
+  }
+
+  function claimDaily() {
+    const day = game.dailyIndex() + 1;
+    const r = DAILY[game.dailyIndex()];
+    const t = dailyText(game, r);
+    if (!game.claimDaily()) return;
+    d.log('daily', { day, kind: r.kind });
+    d.sound.claim();
+    after(`Day ${day} supplies: ${t.spoken}! Come back tomorrow for day ${(day % DAILY.length) + 1}.`, `+${t.short}`);
+  }
+
+  // ---------------------------------------------------------------- docks: relocation
+  function docks(body: HTMLElement) {
+    const charts = game.s.charts;
+    const bonus = Math.round(charts * RELOCATION.chartBonus * 100);
+    body.append(el('p', { cls: 'hint' }, 'Relocate the fleet to a fresh stretch of the Belt. Your credits, upgrades and sector start over, and you earn Star Charts for how far you got. Every Star Chart adds 10% to all the credits you earn, for good.'));
+    const have = el('div', { cls: 'charts' },
+      el('span', { cls: 'chart-big' }, String(charts)),
+      el('span', { cls: 'seed-text' }, el('b', {}, `Star Chart${charts === 1 ? '' : 's'}`), el('small', {}, charts ? `+${bonus}% credits from everything` : 'None yet')));
+    have.setAttribute('role', 'group');
+    have.setAttribute('aria-label', `You have ${charts} Star Chart${charts === 1 ? '' : 's'}, plus ${bonus} percent credits.`);
+    body.append(have);
+
+    body.append(el('h3', {}, 'Relocate'));
+    if (!game.relocationOpen()) {
+      body.append(el('p', { cls: 'hint' }, `The fleet can relocate once you reach sector ${RELOCATION.unlockSector}. Your furthest so far is sector ${game.s.maxSector}.`));
+    } else {
+      const earn = game.chartsNow();
+      const after2 = Math.round((charts + earn) * RELOCATION.chartBonus * 100);
+      const info = earn
+        ? `Relocating now earns ${earn} Star Chart${earn === 1 ? '' : 's'} (one for every sector past ${RELOCATION.chartsFromSector}; this run reached sector ${game.s.bestSector}). Your credits bonus becomes +${after2}%.`
+        : `This run has reached sector ${game.s.bestSector}. Reach sector ${RELOCATION.unlockSector} again to earn Star Charts.`;
+      body.append(el('p', { cls: 'hint' }, info));
+      const keep = el('ul', { cls: 'keep' },
+        el('li', {}, 'Starts over: credits, Laser, Fire Rate and Cargo levels, the sector and supply crate prices.'),
+        el('li', {}, 'You keep: weapons, drones, ships, pilots, Eon Crystals, parts, and the whole colony.'));
+      body.append(keep);
+      const key = 'relocate';
+      body.append(el('div', { cls: 'row-actions' }, button(key, armed === key ? 'Tap again to relocate' : `Relocate for ${earn} Star Chart${earn === 1 ? '' : 's'}`,
+        earn ? `Relocate the fleet for ${earn} Star Charts. Credits, upgrades and the sector start over.` : `Reach sector ${RELOCATION.unlockSector} this run to relocate.`,
+        earn > 0, () => {
+          if (!confirmSpend(key, 0, `relocate the fleet. Credits, upgrades and the sector start over, for ${earn} Star Charts`, true)) return;
+          const got = game.relocate();
+          d.log('relocate', { charts: got, total: game.s.charts });
+          d.save();
+          d.changed();
+          shut(sheets.docks);
+          d.relocated(got);
+        }, armed === key ? 'primary confirming' : 'primary')));
+    }
+    if (game.s.relocations) body.append(el('p', { cls: 'hint' }, `The fleet has relocated ${game.s.relocations} time${game.s.relocations === 1 ? '' : 's'}. Furthest ever: sector ${game.s.maxSector}.`));
+  }
+
   // ---------------------------------------------------------------- cantina
   function cantina(body: HTMLElement) {
     const now = Date.now();
@@ -363,6 +594,22 @@ export function initStations(d: StationDeps) {
       ask.textContent = askText();
       if (q.waitMs > 0) timers.push({ node: ask, text: askText });
       card.append(portrait, el('span', { cls: 'seed-text' }, el('b', {}, pd.name), hearts, ask));
+      const told = home.storiesTold(id);
+      if (told.length) {
+        const unread = home.unread(id);
+        const det = el('details', { cls: 'story' });
+        const sum = el('summary', {}, `Stories (${told.length} of 5)${unread ? ' · New!' : ''}`);
+        sum.dataset.key = `story-${id}`;
+        det.append(sum, ...told.map((c, k) => el('div', { cls: 'chapter' }, el('b', {}, `${k + 1}. ${c.title}`), el('p', {}, c.text))));
+        det.addEventListener('toggle', () => {
+          if (det.open && home.unread(id)) {
+            home.markRead(id);
+            sum.textContent = `Stories (${told.length} of 5)`;
+            d.save();
+          }
+        });
+        card.append(det);
+      }
       if (q.waitMs === 0) {
         const have = home.have(q.crop);
         card.append(button(`give-${id}`, [icon(q.crop, 22), `Give ${q.n}`],
@@ -371,8 +618,9 @@ export function initStations(d: StationDeps) {
             const r = home.fill(id)!;
             d.log('request', { resident: id, level: r.level });
             if (r.gift) d.sound.claim();
-            after(`${pd.name} is happy! Plus ${sayMoney(r.credits)} credits. Friendship ${r.level} of ${HOMESTEAD.friendshipMax}.${r.gift ? ` A gift of ${r.gift} Eon Crystals!` : ''}`,
-              r.gift ? `${pd.name}: +${r.gift} Eon Crystals!` : `+${money(r.credits)} credits`);
+            const story = r.story ? ` ${pd.name} has a new story for you: ${r.story.title}. Open Stories to read it.` : '';
+            after(`${pd.name} is happy! Plus ${sayMoney(r.credits)} credits. Friendship ${r.level} of ${HOMESTEAD.friendshipMax}.${r.gift ? ` A gift of ${r.gift} Eon Crystals!` : ''}${story}`,
+              r.gift ? `${pd.name}: +${r.gift} Eon Crystals!` : r.story ? `${pd.name} has a new story!` : `+${money(r.credits)} credits`);
           }));
       }
       list.append(card);
@@ -424,6 +672,8 @@ export function initStations(d: StationDeps) {
       (Object.keys(BOOSTS) as BoostKind[]).map((k) => home.boostLeft(k, now) > 0).join(','),
       // what's affordable
       CROPS.map((c) => game.s.credits >= home.seedPrice(c.id)).join(','),
+      JSON.stringify(h.upgrades), (['plot', 'lamp', 'soil', 'sprinkler'] as const).map((k) => { const p = home.upgradePrice(k); return p ? game.canAfford(p) : 'max'; }).join(','),
+      game.dailyReady(now), game.s.daily.claimed, game.chartsNow(), game.s.charts,
     ].join('|');
   }
 
@@ -438,9 +688,13 @@ export function initStations(d: StationDeps) {
     const scroll = body.scrollTop;
     timers = [];
     body.replaceChildren();
+    // keep open story drawers open across rebuilds
+    const openStories = [...body.querySelectorAll('details.story[open] summary')].map((n) => (n as HTMLElement).dataset.key);
     if (open === 'greenhouse') greenhouse(body);
     else if (open === 'depot') depot(body);
+    else if (open === 'docks') docks(body);
     else cantina(body);
+    for (const k of openStories) (body.querySelector(`summary[data-key="${k}"]`)?.parentElement as HTMLDetailsElement | null)?.setAttribute('open', '');
     body.scrollTop = scroll;
     if (focusKey) (body.querySelector(`[data-key="${focusKey}"]`) as HTMLElement | null)?.focus();
   }
@@ -469,5 +723,6 @@ export function initStations(d: StationDeps) {
       d.log('station', { which });
     },
     isOpen: () => open !== null,
+    claimDaily,
   };
 }

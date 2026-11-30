@@ -51,6 +51,12 @@ export function unlockAudio() {
   if (ctx.state === 'suspended') void ctx.resume();
 }
 
+// The shared audio context, master output and noise buffer, for the music and colony sounds
+// (null until the first tap allows sound).
+export function graph(): { ctx: AudioContext; master: GainNode; noise: AudioBuffer } | null {
+  return ctx && master && noise ? { ctx, master, noise } : null;
+}
+
 export function audioRunning(): boolean {
   return !!ctx && ctx.state === 'running';
 }

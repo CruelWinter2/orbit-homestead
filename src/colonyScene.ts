@@ -100,6 +100,11 @@ export class ColonyScene {
     return this.w * DISTRICTS.length;
   }
 
+  // Where the middle of the screen is, in screen widths from the colony's left edge.
+  listenX(): number {
+    return (this.cam + this.w / 2) / (this.w || 1);
+  }
+
   district(): number {
     return Math.max(0, Math.min(DISTRICTS.length - 1, Math.round(this.cam / (this.w || 1))));
   }
@@ -1105,7 +1110,7 @@ export class ColonyScene {
     }
     const arrived = this.rationReady && (sh.state === 'parked' || sh.state === 'landing');
     if (this.visible(dk.x, 120)) {
-      const label = arrived ? this.signImg('ARRIVED!', '#8dff8a') : this.signImg('DOCKS SOON', '#ffd166');
+      const label = arrived ? this.signImg('ARRIVED!', '#8dff8a') : this.signImg('DOCKS', '#ffd166');
       const mastX = dk.x - this.w * 0.085 + 3;
       c.drawImage(label, Math.min(mastX + 30, this.worldW - 86) - 80, gy - 58 - 16, 160, 32);
     }

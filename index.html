@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#2a1d5e">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="./icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -167,7 +168,7 @@
         <button type="button" id="colony-greenhouse">Greenhouse</button>
         <button type="button" id="colony-depot">Supply Depot, trading post and rewards</button>
         <button type="button" id="colony-cantina">Cantina, residents and kitchen</button>
-        <p>Docks: open later.</p>
+        <button type="button" id="colony-docks">Docks, relocate the fleet</button>
       </nav>
       <section class="sr-only" aria-label="What's happening">
         <ul id="colony-feed"></ul>
@@ -207,6 +208,8 @@
           <label class="toggle"><input type="checkbox" id="set-snd-drone"> <span class="t-text">Drone sounds<small>your drones' shots and lasers</small></span></label>
           <label class="toggle"><input type="checkbox" id="set-snd-asteroid"> <span class="t-text">Asteroid sounds<small>explosions, weak spots, rare and giant asteroids</small></span></label>
           <label class="toggle"><input type="checkbox" id="set-snd-ui"> <span class="t-text">Menu sounds<small>buttons, crates, merges and collecting</small></span></label>
+          <label class="toggle"><input type="checkbox" id="set-music"> <span class="t-text">Music<small>soft music in the colony and out in the Belt</small></span></label>
+          <label class="toggle"><input type="checkbox" id="set-ambience"> <span class="t-text">Colony sounds<small>the fountain, birds, chatter and the docks</small></span></label>
         </div>
       </section>
       <section class="set-sec">
@@ -236,6 +239,7 @@
         <label class="toggle"><input type="checkbox" id="set-automerge"> Auto-merge weapons</label>
         <label class="toggle"><input type="checkbox" id="set-autoequip"> Auto-equip the best weapons</label>
         <label class="toggle"><input type="checkbox" id="set-confirm"> Confirm before spending Eon Crystals</label>
+        <label class="toggle"><input type="checkbox" id="set-notify"> <span class="t-text">Reminders<small>crops ripe, shipments, Kip's parts, full storage and daily supplies (never between 10pm and 8am)</small></span></label>
       </section>
       <section class="set-sec">
         <h3>Accessibility</h3>
@@ -267,6 +271,21 @@
   <dialog id="cantina" class="sheet station st-cantina" aria-labelledby="cantina-title">
     <div class="sheet-head"><h2 id="cantina-title">Cantina</h2><button type="button" class="sheet-close">Close</button></div>
     <div class="sheet-body"></div>
+  </dialog>
+
+  <dialog id="docks" class="sheet station st-docks" aria-labelledby="docks-title">
+    <div class="sheet-head"><h2 id="docks-title">Docks</h2><button type="button" class="sheet-close">Close</button></div>
+    <div class="sheet-body"></div>
+  </dialog>
+
+  <dialog id="daily" class="daily-dlg" aria-labelledby="daily-title">
+    <h2 id="daily-title">Daily supplies</h2>
+    <p id="daily-text"></p>
+    <ol id="daily-cal" class="cal"></ol>
+    <div class="row-actions center">
+      <button id="daily-claim" type="button" class="primary">Claim</button>
+      <button id="daily-later" type="button" class="mini">Later</button>
+    </div>
   </dialog>
 
   <dialog id="shop" class="sheet shop" aria-labelledby="shop-title">

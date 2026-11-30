@@ -721,3 +721,67 @@ dialog.station.closing::backdrop { animation: backdrop-in 0.3s ease-in reverse f
 .skin .buff { display: grid; justify-items: center; gap: 0; line-height: 1.25; }
 .income { display: inline-flex; align-items: center; gap: 3px; }
 .income svg { width: 17px; height: 17px; flex: none; }
+
+/* ---------- greenhouse upgrades and the collection book */
+.gh-ups, .book { display: grid; gap: 8px; }
+.seed.up-row { grid-template-columns: minmax(0, 1fr) auto; }
+.maxed-tag { font-family: var(--display); font-size: 0.9rem; padding: 4px 10px; border: 2px solid var(--ink); border-radius: 999px; background: #d6f5e0; }
+.book-list { display: grid; gap: 6px; }
+.book-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 10px;
+  background: #fff; border: 2px solid var(--ink); border-radius: 12px;
+}
+.book-row.unseen { opacity: 0.6; }
+.book-q { width: 34px; height: 34px; display: grid; place-items: center; font-family: var(--display); font-size: 1.2rem; background: #eee6ff; border: 2px solid var(--ink); border-radius: 50%; }
+.stamps { display: flex; gap: 4px; }
+.stamp {
+  width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 2px dashed #b9b0d4;
+  font-family: var(--display); font-size: 0.8rem; color: #b9b0d4;
+}
+.stamp.got { border-style: solid; border-color: var(--ink); color: var(--ink); transform: rotate(-12deg); }
+.stamp.s0.got { background: #e8a76a; }
+.stamp.s1.got { background: #dfe6ee; }
+.stamp.s2.got { background: #ffd34d; }
+
+/* ---------- daily supplies */
+.reward.daily-card { grid-template-columns: minmax(0, 1fr) auto; }
+.reward.daily-card .cal { grid-column: 1 / -1; grid-row: 2; }
+/* four days on top, then days 5 and 6 and a wide day 7 */
+.cal { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.cal .day:last-child { grid-column: span 2; }
+.cal .day {
+  display: grid; align-content: start; justify-items: center; gap: 2px; padding: 4px 4px 6px;
+  background: #fff; border: 2px solid var(--ink); border-radius: 12px; text-align: center;
+}
+.cal .day b { font-family: var(--display); font-weight: 400; font-size: 0.8rem; }
+.day-icon { display: grid; place-items: center; height: 26px; }
+.day-icon svg { width: 24px; height: 24px; }
+.day-icon canvas { width: 26px; height: 26px; }
+.day-what { font-family: var(--display); font-size: 0.85rem; line-height: 1.1; color: var(--ink); }
+.cal .day.k-crystals { background: linear-gradient(#f3e8ff, #dcc8ff); }
+.cal .day.today { background: linear-gradient(#fffbe0, #ffe98a); box-shadow: 0 0 0 3px #ff9f2e; }
+.cal .day.done { opacity: 0.45; }
+.cal .day.done b::after { content: ' ✓'; }
+.cal .day.k-crystals:last-child { background: linear-gradient(#efe0ff, #c9a8ff); }
+.daily-dlg { width: min(420px, calc(100vw - 24px)); padding: 18px 14px; }
+.row-actions.center { justify-content: center; align-items: center; margin-top: 6px; }
+.daily-dlg .primary { width: auto; flex: 1 1 60%; margin-top: 0; }
+
+/* ---------- docks: relocation */
+.st-docks .sheet-head { background: linear-gradient(#c9c2ff, #8a7cf0); }
+.charts {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 10px 14px;
+  background: linear-gradient(#1f2a5c, #2c1d58); color: #fff; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink);
+}
+.charts .seed-text small { color: #c9d4ff; }
+.chart-big { font-family: var(--display); font-size: 2.4rem; color: #ffd166; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; min-width: 1.5em; text-align: center; }
+.keep { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: #3b3160; }
+.station .row-actions .primary { margin-top: 4px; }
+
+/* ---------- resident stories */
+.resident { grid-template-columns: auto minmax(0, 1fr) auto; }
+.story { grid-column: 1 / -1; }
+.story summary { cursor: pointer; font-family: var(--display); font-size: 0.95rem; padding: 4px 2px; min-height: 32px; }
+.chapter { padding: 6px 4px; border-top: 2px dashed #e1d8f5; }
+.chapter b { font-family: var(--display); font-weight: 400; }
+.chapter p { margin: 2px 0 0; text-align: left; font-size: 0.95rem; line-height: 1.4; }

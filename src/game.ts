@@ -3,6 +3,7 @@ import {
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, HOMESTEAD, BOOSTS, BoostKind,
   MARKS_PER_FAMILY, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST, weaponRarity,
+  RELOCATION, DAILY, DailyReward,
 } from './balance';
 
 export interface Settings {
@@ -32,6 +33,10 @@ export interface Settings {
   // Eco mode: 30 frames a second, a little lower resolution, calmer effects, and the fleet
   // fires half as often for double damage (same damage per second).
   eco: boolean;
+  music: boolean;
+  // fountain, birds, chatter and other colony sounds
+  ambience: boolean;
+  notifications: boolean;
 }
 
 export type SkinKind = 'ship' | 'drone' | 'pilot';
@@ -42,7 +47,14 @@ export interface SaveData {
   crystals: number;
   totalEarned: number;
   sector: number;
+  // The furthest sector this run (since the last relocation), and the furthest ever.
   bestSector: number;
+  maxSector: number;
+  // Star Charts from relocating, and how many times the fleet has relocated.
+  charts: number;
+  relocations: number;
+  // Daily supplies: the local day of the last claim, and how many days of the calendar are claimed.
+  daily: { day: number; claimed: number };
   kills: number;
   bossFailed: boolean;
   levels: Record<UpgradeId, number>;
@@ -76,8 +88,14 @@ export interface SaveData {
 
 // The colony's greenhouse, trading post and cantina. Times are ms since 1970.
 export interface Plot { crop: string | null; at: number; water: number }
+export interface GreenhouseUpgrades { plots: number; lamps: number; soil: number; sprinkler: boolean }
 export interface HomeData {
   plots: Plot[];
+  upgrades: GreenhouseUpgrades;
+  // Collection book stamps earned, by crop id (0 to 3).
+  stamps: Record<string, number>;
+  // How many story chapters each resident has heard.
+  stories: Record<string, number>;
   // Harvested crops on hand, by crop id.
   crops: Record<string, number>;
   // Every crop ever harvested (the collection book).
@@ -93,6 +111,7 @@ export interface HomeData {
 export function freshHome(): HomeData {
   return {
     plots: Array.from({ length: HOMESTEAD.plots }, () => ({ crop: null, at: 0, water: 0 })),
+    upgrades: { plots: 0, lamps: 0, soil: 0, sprinkler: false }, stamps: {}, stories: {},
     crops: {}, grown: {}, market: { window: 0, crystalDone: false, weaponDone: false },
     requests: {}, friends: {}, boosts: { rate: 0, damage: 0, credits: 0 },
   };
@@ -120,7 +139,7 @@ export type GameEvent =
   | { kind: 'sector'; sector: number; newType: boolean; typeIndex: number }
   | { kind: 'upgrade'; id: UpgradeId; count: number; level: number }
   | { kind: 'weapon'; tier: number; source: 'crate' | 'drop' | 'craft' }
-  | { kind: 'part'; id: string; n: number; source: 'crate' | 'drop' | 'scout' | 'trade' | 'shop' }
+  | { kind: 'part'; id: string; n: number; source: 'crate' | 'drop' | 'scout' | 'trade' | 'shop' | 'daily' }
   | { kind: 'merge'; tier: number; count: number }
   | { kind: 'loadout' };
 
@@ -132,6 +151,10 @@ export function freshSave(): SaveData {
     totalEarned: 0,
     sector: 1,
     bestSector: 1,
+    maxSector: 1,
+    charts: 0,
+    relocations: 0,
+    daily: { day: 0, claimed: 0 },
     kills: 0,
     bossFailed: false,
     levels: { power: 0, rate: 0, cargo: 0 },
@@ -155,6 +178,7 @@ export function freshSave(): SaveData {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoMerge: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
       shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false,
+      music: true, ambience: true, notifications: true,
     },
   };
 }
@@ -182,6 +206,8 @@ export function normalizeSave(data: Partial<SaveData>): SaveData {
     home: normalizeHome(data.home),
     parts: generalParts(data.parts),
     scout: { ...base.scout, ...data.scout },
+    maxSector: Math.max(data.maxSector ?? 1, data.bestSector ?? 1),
+    daily: { ...base.daily, ...data.daily },
     purchases: { ...data.purchases },
   };
 }
@@ -199,10 +225,12 @@ function generalParts(p?: Record<string, number>): Record<string, number> {
 function normalizeHome(h?: Partial<HomeData>): HomeData {
   const base = freshHome();
   if (!h) return base;
-  const plots = base.plots.map((p, i) => ({ ...p, ...(h.plots?.[i] ?? {}) }));
+  const upgrades = { ...base.upgrades, ...h.upgrades };
+  const plots = Array.from({ length: base.plots.length + upgrades.plots }, (_, i) => ({ crop: null, at: 0, water: 0, ...(h.plots?.[i] ?? {}) }));
   return {
-    ...base, ...h, plots,
+    ...base, ...h, plots, upgrades,
     crops: { ...h.crops }, grown: { ...h.grown }, requests: { ...h.requests }, friends: { ...h.friends },
+    stamps: { ...h.stamps }, stories: { ...h.stories },
     market: { ...base.market, ...h.market }, boosts: { ...base.boosts, ...h.boosts },
   };
 }
@@ -284,7 +312,12 @@ export class Game {
   }
 
   creditMult(cargoLevel = this.s.levels.cargo): number {
-    return this.cargoMult(cargoLevel) * (1 + this.pilotDef().credits / 100);
+    return this.cargoMult(cargoLevel) * (1 + this.pilotDef().credits / 100) * this.chartMult();
+  }
+
+  // Star Charts: +10% credits each, kept through every relocation.
+  chartMult(charts = this.s.charts): number {
+    return 1 + charts * RELOCATION.chartBonus;
   }
 
   // Everything that fires: the ship, then each unlocked drone with a weapon.
@@ -534,6 +567,7 @@ export class Game {
       const oldType = typeForSector(this.s.sector);
       this.s.sector++;
       this.s.bestSector = Math.max(this.s.bestSector, this.s.sector);
+      this.s.maxSector = Math.max(this.s.maxSector, this.s.sector);
       this.s.kills = 0;
       this.s.bossFailed = false;
       const typeIndex = typeForSector(this.s.sector);
@@ -618,7 +652,7 @@ export class Game {
     return null;
   }
 
-  addPart(id: string, n: number, source: 'crate' | 'drop' | 'scout' | 'trade' | 'shop') {
+  addPart(id: string, n: number, source: 'crate' | 'drop' | 'scout' | 'trade' | 'shop' | 'daily') {
     this.s.parts[id] = (this.s.parts[id] ?? 0) + n;
     this.emit({ kind: 'part', id, n, source });
   }
@@ -664,7 +698,7 @@ export class Game {
   }
 
   // ---- the Depot scout
-  private dayOf(t: number): number {
+  dayOf(t: number): number {
     return Math.floor((t - new Date(t).getTimezoneOffset() * 60e3) / 86400e3);
   }
 
@@ -875,7 +909,78 @@ export class Game {
 
   // ---- colony
   colonyOpen(): boolean {
-    return this.s.bestSector >= COLONY.unlockSector;
+    return this.s.maxSector >= COLONY.unlockSector;
+  }
+
+  // ---- relocation
+  relocationOpen(): boolean {
+    return this.s.maxSector >= RELOCATION.unlockSector;
+  }
+
+  // Star Charts relocating now would earn: one for each sector this run reached past sector 45.
+  chartsNow(): number {
+    return this.s.bestSector >= RELOCATION.unlockSector ? this.s.bestSector - RELOCATION.chartsFromSector : 0;
+  }
+
+  // Starts the Belt over from sector 1 with no credits or upgrades, for Star Charts.
+  // Weapons, drones, skins, pilots, crystals, parts and the whole colony are kept.
+  relocate(): number {
+    const earned = this.chartsNow();
+    if (earned <= 0) return 0;
+    const s = this.s;
+    s.charts += earned;
+    s.relocations++;
+    s.credits = 0;
+    s.levels = { power: 0, rate: 0, cargo: 0 };
+    s.sector = 1;
+    s.bestSector = 1;
+    s.kills = 0;
+    s.bossFailed = false;
+    s.cratesBought = 0;
+    this.asteroid = null;
+    this.respawnIn = 0;
+    this.bossLeft = 0;
+    this.fireIn = [0, 0, 0];
+    this.beamIn = [0, 0, 0];
+    this.emit({ kind: 'loadout' });
+    return earned;
+  }
+
+  // ---- daily supplies
+  dailyReady(now = Date.now()): boolean {
+    return this.s.daily.day !== this.dayOf(now);
+  }
+
+  // Which calendar day (0 to 6) the next claim is.
+  dailyIndex(): number {
+    return this.s.daily.claimed % DAILY.length;
+  }
+
+  // What a daily reward is worth right now, in plain terms.
+  dailyValue(r: DailyReward): { credits?: number; crystals?: number; part?: Rarity; n?: number } {
+    if (r.kind === 'credits') return { credits: Math.ceil(r.pays * asteroidReward(this.s.bestSector, false) * this.creditMult()) };
+    if (r.kind === 'crystals') return { crystals: r.n };
+    if (r.kind === 'parts') {
+      const order = Object.keys(RARITY) as Rarity[];
+      const base = order.indexOf(this.partRarity());
+      return { part: order[Math.min(order.length - 1, base + (r.better ? 1 : 0))], n: r.n };
+    }
+    return {};
+  }
+
+  claimDaily(now = Date.now()): DailyReward | null {
+    if (!this.dailyReady(now)) return null;
+    const r = DAILY[this.dailyIndex()];
+    const v = this.dailyValue(r);
+    if (v.credits) this.addCredits(v.credits);
+    if (v.crystals) this.s.crystals += v.crystals;
+    if (v.part) this.addPart(v.part, v.n!, 'daily');
+    if (r.kind === 'boost') {
+      const b = this.s.home.boosts;
+      b[r.boost] = Math.min(now + HOMESTEAD.boostMaxMinutes * 60e3, Math.max(now, b[r.boost]) + r.minutes * 60e3);
+    }
+    this.s.daily = { day: this.dayOf(now), claimed: this.s.daily.claimed + 1 };
+    return r;
   }
 
   rationReadyIn(now = Date.now()): number {

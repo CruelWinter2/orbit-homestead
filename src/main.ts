@@ -3,7 +3,7 @@ import '@fontsource/lilita-one/latin.css';
 import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
-import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, COMETS, RARITY, TIERS, UPGRADES, UpgradeId, WEAK_SPOT } from './balance';
+import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, COMETS, DAILY, RARITY, RELOCATION, TIERS, UPGRADES, UpgradeId, WEAK_SPOT } from './balance';
 import { fmt, say, sayDuration, money, setExactMoney } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
@@ -11,12 +11,14 @@ import { PlayLog } from './playlog';
 import { initDevPanel } from './devpanel';
 import { initColony } from './colony';
 import { Homestead } from './homestead';
-import { initStations } from './stations';
+import { dailyText, dayCell, initStations } from './stations';
 import { warp } from './warp';
+import { initNotify } from './notify';
 import { initShop } from './shop';
 import { partName, partRarity } from './partArt';
 import { Renderer } from './render';
 import * as sfx from './audio';
+import * as music from './music';
 
 const SAVE_KEY = 'orbit-homestead-save';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -253,7 +255,8 @@ function refreshHud() {
   const colBtn = $('open-colony');
   const open = game.colonyOpen();
   colBtn.classList.toggle('locked', !open);
-  const gifts = [game.rationReadyIn() === 0 && 'crystal ration ready', game.scoutReadyIn() === 0 && 'a part from the scout'].filter(Boolean).join(' and ');
+  const gifts = [game.rationReadyIn() === 0 && 'crystal ration ready', game.scoutReadyIn() === 0 && 'a part from the scout', game.dailyReady() && 'daily supplies']
+    .filter(Boolean).join(', ');
   setAttr(colBtn, 'aria-label', open ? (gifts ? `Colony, ${gifts}` : 'Colony') : `Colony, opens at sector ${COLONY.unlockSector}`);
   colBtn.classList.toggle('ready', open && !!gifts);
   // Running meal boosts, with the time left.
@@ -368,9 +371,14 @@ game.on((e: GameEvent) => {
     case 'sector': {
       const t = ASTEROID_TYPES[e.typeIndex].name.toLowerCase();
       announcer.say(e.newType ? `Sector ${e.sector} reached. ${t} asteroids ahead.` : `Sector ${e.sector} reached.`);
-      if (e.sector === COLONY.unlockSector && game.s.bestSector === e.sector) {
+      if (e.sector === COLONY.unlockSector && game.s.maxSector === e.sector) {
         announcer.say('The colony is open! Visit it from the Colony button.');
         toast('The colony is open!');
+        sfx.sfxCollect();
+      }
+      if (e.sector === RELOCATION.unlockSector && (game.s.maxSector === e.sector || game.s.relocations > 0)) {
+        announcer.say(`Relocation is ready. Visit the Docks in the colony to relocate the fleet for Star Charts.`);
+        toast('Relocation ready at the Docks');
         sfx.sfxCollect();
       }
       save();
@@ -543,6 +551,8 @@ $('open-shop').addEventListener('click', () => {
   shop.open();
 });
 const home = new Homestead(game);
+const notify = initNotify(game, home);
+notify.clear();
 const stations = initStations({
   game,
   home,
@@ -550,11 +560,25 @@ const stations = initStations({
   toast,
   sound: { ok: sfx.sfxUpgrade, no: sfx.sfxDenied, claim: sfx.sfxCollect, crate: sfx.sfxCrate },
   save,
-  log: (k, data) => log.event(k, data),
+  log: (k, data) => {
+    log.event(k, data);
+    // the first crop planted or reward claimed is when reminders start to matter
+    if (k === 'plant' || k === 'daily' || k === 'ration' || k === 'scout') void notify.askOnce();
+  },
   changed: () => {
     refreshHud();
     colony.refresh();
     menus.refresh();
+  },
+  relocated: (charts) => {
+    refreshHud();
+    refreshUpgrades(true);
+    colony.refresh();
+    menus.refresh();
+    sfx.sfxCollect();
+    buzz([30, 40, 60]);
+    toast(`Relocated! +${charts} Star Charts`);
+    announcer.say(`The fleet has relocated to sector 1. Plus ${charts} Star Charts: all your credits are now worth ${Math.round(game.s.charts * RELOCATION.chartBonus * 100)} percent more.`);
   },
 });
 const colony = initColony({
@@ -572,11 +596,13 @@ const colony = initColony({
     $('app').classList.add('in-colony');
     renderer.setShown(false);
     sfx.setBeltMuted(true);
+    music.setScene('colony');
   },
   onLeave: () => {
     $('app').classList.remove('in-colony');
     renderer.setShown(true);
     sfx.setBeltMuted(false);
+    music.setScene('belt');
     log.event('leave-colony');
   },
 });
@@ -603,6 +629,8 @@ function applySettings() {
   sfx.setVolume(s.volume / 100);
   setExactMoney(s.exactAmounts);
   sfx.setGroups({ ship: s.soundShip, drone: s.soundDrone, asteroid: s.soundAsteroid, ui: s.soundUi });
+  music.setMusic(s.music);
+  music.setAmbience(s.ambience);
   const reduce = s.motion === 'reduce' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   renderer.reduceMotion = reduce;
   renderer.opts.shake = s.shake && !reduce;
@@ -639,7 +667,7 @@ const checks: [string, keyof Settings][] = [
   ['set-sound', 'sound'], ['set-snd-ship', 'soundShip'], ['set-snd-drone', 'soundDrone'], ['set-snd-asteroid', 'soundAsteroid'],
   ['set-snd-ui', 'soundUi'], ['set-shake', 'shake'], ['set-autoboss', 'autoBoss'], ['set-automerge', 'autoMerge'],
   ['set-autoequip', 'autoEquip'], ['set-confirm', 'confirmCrystals'], ['set-haptics', 'haptics'], ['set-exact', 'exactAmounts'],
-  ['set-eco', 'eco'],
+  ['set-eco', 'eco'], ['set-music', 'music'], ['set-ambience', 'ambience'], ['set-notify', 'notifications'],
 ];
 const radios: [string, keyof Settings][] = [['dmgnum', 'damageNumbers'], ['effects', 'effects'], ['speech', 'speech']];
 const volume = $<HTMLInputElement>('set-volume');
@@ -676,6 +704,7 @@ for (const [id, key] of checks) {
   $<HTMLInputElement>(id).addEventListener('change', (e) => {
     (st() as unknown as Record<string, unknown>)[key] = (e.target as HTMLInputElement).checked;
     if (key === 'autoMerge' || key === 'autoEquip') game.tidy();
+    if (key === 'notifications' && st().notifications) void notify.askOnce();
     applySettings();
     fillSettings();
     log.event('setting', { key, on: (e.target as HTMLInputElement).checked });
@@ -710,6 +739,9 @@ motion.addEventListener('change', () => {
 });
 
 applySettings();
+music.initMusic();
+// reminders exist only in the phone apps
+$('set-notify').closest('label')!.hidden = !notify.native;
 
 $('open-settings').addEventListener('click', () => {
   fillSettings();
@@ -778,6 +810,46 @@ $('welcome-collect').addEventListener('click', () => {
   sfx.sfxCollect();
   save();
 });
+
+// ---------- daily supplies
+// Offered once a day when the game opens (after the welcome-back box), and from the Depot.
+const dailyDlg = $<HTMLDialogElement>('daily');
+let dailyShownDay = -1;
+function offerDaily() {
+  const today = game.dayOf(Date.now());
+  if (!game.dailyReady() || dailyShownDay === today || dailyDlg.open) return;
+  if (welcome.open || document.querySelector('dialog.sheet[open]')) return;
+  dailyShownDay = today;
+  const idx = game.dailyIndex();
+  const cal = $('daily-cal');
+  cal.replaceChildren(...DAILY.map((r, k) => dayCell(game, r, k, k < idx ? 'done' : k === idx ? 'today' : '')));
+  const t = dailyText(game, DAILY[idx]);
+  $('daily-text').textContent = `Day ${idx + 1} of ${DAILY.length}: ${t.short}.`;
+  $('daily-claim').setAttribute('aria-label', `Claim day ${idx + 1}: ${t.spoken}`);
+  dailyDlg.showModal();
+  log.event('daily-offered', { day: idx + 1 });
+}
+$('daily-claim').addEventListener('click', () => {
+  sfx.unlockAudio();
+  const day = game.dailyIndex() + 1;
+  const r = DAILY[game.dailyIndex()];
+  const t = dailyText(game, r);
+  if (game.claimDaily()) {
+    sfx.sfxCollect();
+    buzz([15, 30, 15]);
+    toast(`+${t.short}`);
+    announcer.say(`Day ${day} supplies: ${t.spoken}! Come back tomorrow for day ${(day % DAILY.length) + 1}.`);
+    log.event('daily', { day, kind: r.kind, from: 'popup' });
+    if (r.kind === 'crystals' && !colony.isActive()) renderer.crystalDrop(Math.min(10, r.n));
+    save();
+    refreshHud();
+    menus.refresh();
+    void notify.askOnce();
+  }
+  dailyDlg.close();
+});
+$('daily-later').addEventListener('click', () => dailyDlg.close());
+welcome.addEventListener('close', () => setTimeout(offerDaily, 400));
 
 // ---------- gem comets
 // The wait counts only time spent watching the Belt: at least COMETS.minMinutes, plus a random
@@ -883,13 +955,16 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     setHold(false);
     save();
+    notify.schedule();
     log.event('hidden');
     log.flush();
     running = false;
   } else if (!running) {
+    notify.clear();
     sfx.resumeAudio();
     log.event('visible', { awaySeconds: Math.round((Date.now() - game.s.lastSeen) / 1000) });
     applyAway((Date.now() - game.s.lastSeen) / 1000);
+    setTimeout(offerDaily, 600);
     running = true;
     last = performance.now();
     requestAnimationFrame(frame);
@@ -898,9 +973,10 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', save);
 
 applyAway((Date.now() - game.s.lastSeen) / 1000);
+setTimeout(offerDaily, 800);
 refreshHud();
 refreshUpgrades(true);
 requestAnimationFrame(frame);
 
 // Exposed for testing in the browser console.
-(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer };
+(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music };

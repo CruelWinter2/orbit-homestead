@@ -60,6 +60,8 @@ export class PlayLog {
     return {
       sector: s.sector,
       bestSector: s.bestSector,
+      maxSector: s.maxSector,
+      charts: s.charts,
       kills: s.kills,
       levels: { ...s.levels },
       credits: Math.round(s.credits),

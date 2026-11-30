@@ -153,11 +153,24 @@ Tiers only replace ordinary asteroids, never the giant one, and they count towar
 - **Meteor Shower:** protect the station for 60 seconds.
 - **Debris Run:** 60 seconds of fast salvage.
 - Each can be played once every 4 hours. Both pay Eon Crystals.
-- Daily login Eon Crystals.
+- Daily supplies (see below).
 - Eon Crystals buy drone slots, 30-minute 2x credit boosts, seeds and decorations.
 
 ### Gem comets
 Now and then a small comet with an Eon Crystal for a head streaks across the upper part of the Belt, trailing a cyan and violet glow, taking about 7 seconds to cross. Tap it to shatter it (a flash, flying crystal shards and sparkles, a glassy chime) for 1 to 3 Eon Crystals, which fly into the crystal counter. A tap on the comet never fires a shot or steers. They come only while you're watching the Belt: at least 10 minutes of Belt time apart (6 an hour at most), about 3 to 4 an hour on average. Screen readers hear "A gem comet is streaking past!" and get a "Catch the gem comet" button while it's on screen.
+
+### Daily supplies
+A seven-day calendar of rewards, one claim a day (days start at local midnight). It pops up the first time the game opens each day, after the welcome-back box, and lives in the Supply Depot's Rewards section too. Missing a day never resets it: the next claim is simply the next day on the calendar, and after day 7 it starts again at day 1. Only days 3 and 7 give Eon Crystals.
+
+| Day | Reward |
+|---|---|
+| 1 | 50 asteroid pays of credits (what 50 ordinary asteroids pay in your best sector this run) |
+| 2 | 3 parts of the rarity your supply crates hold |
+| 3 | 10 Eon Crystals |
+| 4 | Double credits (+100%) for 30 minutes, like Glowcap Soup |
+| 5 | 3 parts one rarity better than your crates |
+| 6 | 200 asteroid pays of credits |
+| 7 | 25 Eon Crystals |
 
 ### Offline earnings
 - Earns at the current rate for up to 12 hours while the app is closed (free). Longer storage is sold in the store (see Purchases).
@@ -172,16 +185,17 @@ Now and then a small comet with an Eon Crystal for a head streaks across the upp
 **A swipeable panorama.** The colony is three screens wide; swipe left and right (or use the arrows either side of the district name, and the dots above "Back to Orbit") to move between districts. You arrive in the Greenhouse District. Each district's name appears as you reach it. The sky scrolls slower than the ground for depth.
 - **Leisure District** (left): the Cantina with steam from its chimney and outdoor tables, residents' homes, and the plaza with its fountain and benches.
 - **Greenhouse District** (middle, where you arrive): the big greenhouse dome, a gardening shed with garden tools, a lily pond and flower beds.
-- **Trade District** (right): Ondra's Supply Depot with her stall and crates, a notice board, a parked rover, and at the far edge the docks (open later).
+- **Trade District** (right): Ondra's Supply Depot with her stall and crates, a notice board, a parked rover, and at the far edge the docks, where the fleet relocates.
 Residents (every pilot you own) each have a home stretch of the colony, so different people are found in different districts. Screen readers get the arrows as "Go left/right to the ..." buttons, the district name and description on arrival, a list of people and places, and a "What's happening" feed of what residents nearby say.
 
-**Ondra's crystal ration.** Ondra, the colony's quartermaster, hands out 5 Eon Crystals every 12 hours of real time. A glowing marker appears over her when a ration is ready; tapping her opens the Supply Depot at its Rewards section, with the Claim button or a countdown to the next ration. When a ration is ready, Ondra's supply shuttle lands on the dock pad in the Trade District and the dock sign switches from "DOCKS SOON" to a green "ARRIVED!"; tapping the shuttle collects the crystals on the spot and it lifts off again. A shipment that comes in while you're watching descends and lands. Screen readers get a "Collect Ondra's shipment at the docks" button while one waits. Epic asteroids (from sector 10) drop 2 Eon Crystals and Legendary ones (from sector 25) drop 5; this ration is the first steady source of Eon Crystals: 10 a day at most, so they stay precious. The Colony button shows a glowing dot when a ration is ready.
+**Ondra's crystal ration.** Ondra, the colony's quartermaster, hands out 5 Eon Crystals every 12 hours of real time. A glowing marker appears over her when a ration is ready; tapping her opens the Supply Depot at its Rewards section, with the Claim button or a countdown to the next ration. When a ration is ready, Ondra's supply shuttle lands on the dock pad in the Trade District and the dock sign switches from "DOCKS" to a green "ARRIVED!"; tapping the shuttle collects the crystals on the spot and it lifts off again. A shipment that comes in while you're watching descends and lands. Screen readers get a "Collect Ondra's shipment at the docks" button while one waits. Epic asteroids (from sector 10) drop 2 Eon Crystals and Legendary ones (from sector 25) drop 5; this ration is the first steady source of Eon Crystals: 10 a day at most, so they stay precious. The Colony button shows a glowing dot when a ration is ready.
 
 ### Stations
 Tapping a station opens its own screen.
 - **Greenhouse:** the garden (see Greenhouse below).
-- **Supply Depot:** a trading post where harvested plants sell for credits, Eon Crystals or weapons, at prices that change every few hours, and a Rewards section with Ondra's crystal ration.
+- **Supply Depot:** a trading post where harvested plants sell for credits, with special offers for Eon Crystals or crafting parts, at prices that change every few hours, and a Rewards section with daily supplies, Ondra's crystal ration and Kip the scout.
 - **Cantina:** residents sit at tables. Each one has a request (bring some crops) that pays a reward and raises friendship, and the cook turns crops into meals that give the fleet a timed boost.
+- **Docks:** relocation (see Relocation below). Tapping the dock pad opens it, unless Ondra's shuttle is waiting there.
 
 ### Parts and crafting
 Weapons, ships and drones are crafted from **parts** instead of being found outright.
@@ -220,6 +234,8 @@ Every prompt can be accepted, declined or saved for later. Ignoring one costs no
 ### Friendship
 Helping a resident raises their friendship level, unlocking more of their story and a small permanent bonus at the top level (for example, Pip at max gives +5% fire rate).
 
+Built now: every resident has a five-chapter story, one chapter per friendship heart. Each heart says "has a new story for you", and the resident's card in the Cantina gets a Stories drawer (marked New! until opened) with every chapter told so far.
+
 ### Greenhouse
 Built now:
 - 4 plots. Seeds cost credits (priced in "asteroid pays": what one ordinary asteroid in your best sector pays, so crops are worth growing at every stage).
@@ -231,22 +247,32 @@ Supply Depot trading post: every crop sells for credits at a price that swings b
 
 Cantina: each resident (every pilot you own) asks for 3 to 6 of one crop and pays 2.5 times its trading price. Filling a request adds a heart (up to 5) and the resident asks again 30 minutes later; reaching 5 hearts gives a one-time gift of 5 Eon Crystals. The kitchen cooks meals from crops: Ember Stew (+25% fire rate), Moonmelon Pie (+50% damage), Glowcap Soup (+100% credits), 30 minutes each, stacking up to 2 hours. Running boosts show under the income on the Belt. Offline earnings don't count boosts.
 
+Greenhouse upgrades (kept forever, through relocation). Credit prices are counted in asteroid pays at the furthest sector ever reached, so relocating never makes them cheap.
+
+| Upgrade | Levels | Price | Effect |
+|---|---|---|---|
+| Extra plot | 8 | plots 5 to 8: 100, 250, 500, 1,000 pays; plots 9 to 12: 50, 100, 200, 400 Eon Crystals | one more plot each, up to 12 |
+| Grow lamps | 5 | 200, 500, 1,000, 2,500, 5,000 pays | plants grow 10% faster per level (50% at most) |
+| Rich soil | 3 | 100, 250, 500 Eon Crystals | one more crop from every harvest per level |
+| Sprinklers | 1 | 300 Eon Crystals | every plant gets both its waterings as soon as it's planted |
+
+Collection book: every crop with how many you have ever grown, and three stamps each: Bronze at 10 grown (+2 Eon Crystals), Silver at 100 (+5) and Gold at 500 (+10), awarded at harvest. Crops you haven't grown show as "Not grown yet" (or "Unknown crop" before their sector).
+
 Planned:
-- 4 plots, expandable to 12.
 - Alien seeds grow in real time, 10 minutes to 12 hours.
 - Plants sometimes want water, mist or light. Care speeds growth and improves the harvest. Neglect never kills a plant; it just grows slower.
 - Harvests give credits, the odd Eon Crystal, or a short fleet boost. Examples: Ember Fern (+25% fire rate for 30 minutes), Starbloom (credits), Void Orchid (rare, small chance of a weapon crate).
 - Seeds come from crates, side modes and rare asteroid drops.
 - "Water all" and "Harvest all" buttons.
-- A collection book of every plant grown.
 - Decorations: lights, pots, furniture.
 
-## Relocation (the reset system), first update after launch
+## Relocation (the reset system)
 
-- Unlocks at sector 50.
-- "Relocate the fleet" resets credits, upgrades and sector, and awards **Star Charts** for the furthest sector reached.
-- Each Star Chart gives a permanent +10% to all credits.
-- Weapons, drones, Eon Crystals, the colony, residents, friendships and the greenhouse are kept. The colony is the part of the game that never resets.
+- Unlocks at sector 50 (the furthest sector ever reached counts), at the Docks in the Trade District. Reaching sector 50 announces it.
+- "Relocate" (a second tap confirms) starts the Belt over at sector 1 with no credits, Laser, Fire Rate and Cargo back to level 0, and supply crate prices back to the start. It awards **Star Charts**: one for each sector this run reached past sector 45 (sector 50 gives 5, sector 62 gives 17, sector 100 gives 55).
+- Each Star Chart gives a permanent +10% to all credits (asteroids, offline earnings and everything priced in asteroid pays).
+- Weapons, drones, ships, pilots, Eon Crystals, parts, the colony, residents, friendships and the greenhouse are kept. The colony is the part of the game that never resets: it stays open, and crops stay unlocked, by the furthest sector ever reached.
+- Things that scale with this run (seed and crop prices, crates and the parts they hold, Day 1 and 6 of daily supplies) follow the furthest sector this run.
 
 ## Colony Shield and raids (online, no live connection)
 
@@ -310,7 +336,7 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 - Every button, number and screen works with VoiceOver and TalkBack.
 - Spoken updates are short and spaced out so the screen reader isn't flooded.
 - Asteroids break with a real explosion: a crack, a deep boom, a rumble with a light reverb tail of about a second (longer for giants) and debris raining down, plus each type's own flavour; haptics on big hits and boss kills.
-- Colony life is carried by sound too: chatter, footsteps, cantina music, docking ships.
+- Colony life is carried by sound too. Built now: soft generated music in the colony (warm and wandering) and in the Belt (slow and spacey, kept well under the mining sounds); the plaza fountain with splashing droplets, muffled chatter by the Cantina and the Supply Depot, birds over the gardens and the docks beacon. Each colony sound gets louder and moves left or right as you scroll towards it, so you can hear where you are. Planned: footsteps and docking ships.
 - A "What's happening" feed narrates the colony ("Grenn is watering the greenhouse. A trader just docked."). New lines are read aloud only if the player turns that on.
 - Visitor prompts are normal dialogs with the resident's name, their message and clear buttons.
 - Greenhouse plots read their state: "Plot 3, Starbloom, needs water, ready in 40 minutes."
@@ -323,7 +349,7 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 - iPhone builds on GitHub's Mac runners (same setup as the owner's other iOS apps), uploaded to TestFlight. Android builds here or on GitHub.
 - Saves on the device, with cloud saves through Game Center and Google Play Games.
 - Achievements and leaderboards (furthest sector, total credits) on both.
-- Notifications: plants ready, offline storage full, side modes ready again.
+- Reminders (phone apps only, through the device's own scheduled notifications, no server): crops ripe (when everything planted is ripe), Ondra's shuttle landed, Kip back with a part, offline storage full, and daily supplies (tomorrow at 10am once claimed, or 6pm if not yet claimed). Nothing goes off between 10pm and 8am; those wait until 8am. They are set when the game goes into the background and cleared when it comes back. The phone asks permission the first time you plant a crop or claim a reward. Settings, Gameplay, Reminders turns them off. Planned: side modes ready again.
 - Ads through Google AdMob, purchases through the stores' own billing.
 
 ## Store requirements
@@ -341,7 +367,7 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 5. **Ads, purchases, cloud saves, achievements.**
 6. **Colony Shield and raids.**
 7. **Store builds,** TestFlight and the Google Play closed test.
-8. **Launch.** Relocation follows in the first update.
+8. **Launch.**
 
 ## Eco mode
 
@@ -350,9 +376,9 @@ A leaf "Eco" switch sits under the settings gear (and in Settings, Visuals). It 
 ## Settings
 
 The Settings sheet has four sections.
-- **Sound:** a master switch and volume slider, plus separate switches for ship sounds (shots, taps, Eon Laser), drone sounds, asteroid sounds (explosions, weak-spot pings, rare and giant asteroid alerts) and menu sounds (buttons, crates, merges, collecting).
+- **Sound:** a master switch and volume slider, plus separate switches for ship sounds (shots, taps, Eon Laser), drone sounds, asteroid sounds (explosions, weak-spot pings, rare and giant asteroid alerts), menu sounds (buttons, crates, merges, collecting), music and colony sounds.
 - **Visuals:** Eco mode; exact coin and crystal amounts (1,240,512 instead of 1.24M; damage numbers stay compact); screen shake; damage numbers (all, my ship only, off); effects (full, or reduced with fewer chips); reduce motion (also on when the phone asks for it).
-- **Gameplay:** swipe sensitivity (50% to 250%, default 130%: the ship moves 30% further than the finger), retry giants automatically, auto-merge, auto-equip, and confirm before spending Eon Crystals (a crystal purchase then takes a second tap within 4 seconds).
+- **Gameplay:** swipe sensitivity (50% to 250%, default 130%: the ship moves 30% further than the finger), retry giants automatically, auto-merge, auto-equip, confirm before spending Eon Crystals (a crystal purchase then takes a second tap within 4 seconds), and reminders (phone apps only).
 - **Accessibility:** vibration and spoken updates.
 
 ## Building the apps

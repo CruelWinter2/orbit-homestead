@@ -411,3 +411,56 @@ export const COMETS = {
   // how long one takes to cross the screen
   seconds: 7,
 };
+
+// ---------------------------------------------------------------- relocation
+
+// From sector 50 the fleet can relocate: credits, upgrades and the sector start over, and you
+// earn Star Charts for how far this run went. Each chart adds to every credit you earn, for good.
+export const RELOCATION = {
+  unlockSector: 50,
+  // One chart for each sector reached past this one (sector 50 gives 5, sector 80 gives 35).
+  chartsFromSector: 45,
+  chartBonus: 0.1,
+};
+
+// ---------------------------------------------------------------- daily supplies
+
+// A seven-day calendar: one reward a day, claimed in order. Only days 3 and 7 give crystals.
+// Missing a day never resets it; the next claim is simply the next day on the calendar.
+export type DailyReward =
+  | { kind: 'credits'; pays: number }
+  | { kind: 'crystals'; n: number }
+  | { kind: 'parts'; n: number; better: boolean }
+  | { kind: 'boost'; boost: BoostKind; minutes: number };
+export const DAILY: DailyReward[] = [
+  { kind: 'credits', pays: 50 },
+  { kind: 'parts', n: 3, better: false },
+  { kind: 'crystals', n: 10 },
+  { kind: 'boost', boost: 'credits', minutes: 30 },
+  { kind: 'parts', n: 3, better: true },
+  { kind: 'credits', pays: 200 },
+  { kind: 'crystals', n: 25 },
+];
+
+// ---------------------------------------------------------------- greenhouse upgrades
+
+// Prices in credits are counted in asteroid pays at the furthest sector you have ever reached,
+// so relocating doesn't make them cheap.
+export const GREENHOUSE = {
+  // Plots 5 to 8 cost credits, plots 9 to 12 cost Eon Crystals.
+  plotPays: [100, 250, 500, 1000],
+  plotCrystals: [50, 100, 200, 400],
+  // Grow lamps: each level takes this much off every plant's growing time.
+  lampCut: 0.1,
+  lampPays: [200, 500, 1000, 2500, 5000],
+  // Rich soil: each level adds one crop to every harvest.
+  soilCrystals: [100, 250, 500],
+  // Sprinklers water every plant for you, as soon as it's planted.
+  sprinklerCrystals: 300,
+  // Collection book stamps: grow this many of a crop for a one-time crystal gift.
+  stamps: [
+    { name: 'Bronze', grown: 10, crystals: 2 },
+    { name: 'Silver', grown: 100, crystals: 5 },
+    { name: 'Gold', grown: 500, crystals: 10 },
+  ],
+};

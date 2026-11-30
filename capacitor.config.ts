@@ -7,6 +7,9 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   backgroundColor: '#1d1640',
   android: { allowMixedContent: false },
+  plugins: {
+    LocalNotifications: { smallIcon: 'ic_stat_orbit', iconColor: '#ffc93c' },
+  },
 };
 
 export default config;

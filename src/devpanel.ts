@@ -109,10 +109,10 @@ export function initDevPanel(d: DevDeps) {
 
     // progress
     body.append(section('Progress',
-      num('Sector', s.sector, (n) => { s.sector = Math.max(1, Math.floor(n)); s.bestSector = Math.max(s.bestSector, s.sector); s.kills = 0; g().spawnNow(false); done('sector', `Jumped to sector ${s.sector}.`); }, 1),
+      num('Sector', s.sector, (n) => { s.sector = Math.max(1, Math.floor(n)); s.bestSector = Math.max(s.bestSector, s.sector); s.maxSector = Math.max(s.maxSector, s.bestSector); s.kills = 0; g().spawnNow(false); done('sector', `Jumped to sector ${s.sector}.`); }, 1),
       row(
-        btn('Next sector', () => { s.sector++; s.bestSector = Math.max(s.bestSector, s.sector); s.kills = 0; g().spawnNow(false); done('sector', `Sector ${s.sector}.`); }),
-        btn('+10 sectors', () => { s.sector += 10; s.bestSector = Math.max(s.bestSector, s.sector); s.kills = 0; g().spawnNow(false); done('sector', `Sector ${s.sector}.`); }),
+        btn('Next sector', () => { s.sector++; s.bestSector = Math.max(s.bestSector, s.sector); s.maxSector = Math.max(s.maxSector, s.bestSector); s.kills = 0; g().spawnNow(false); done('sector', `Sector ${s.sector}.`); }),
+        btn('+10 sectors', () => { s.sector += 10; s.bestSector = Math.max(s.bestSector, s.sector); s.maxSector = Math.max(s.maxSector, s.bestSector); s.kills = 0; g().spawnNow(false); done('sector', `Sector ${s.sector}.`); }),
         btn('Back 1 sector', () => { s.sector = Math.max(1, s.sector - 1); s.kills = 0; g().spawnNow(false); done('sector', `Sector ${s.sector}.`); }),
       ),
       ...UPGRADES.map((u) => num(`${u.name} level`, s.levels[u.id], (n) => { s.levels[u.id] = Math.floor(n); done('level', `${u.name} set to level ${Math.floor(n)}.`, { id: u.id, n }); })),
@@ -165,7 +165,7 @@ export function initDevPanel(d: DevDeps) {
     // colony
     body.append(section('Colony',
       row(
-        btn('Open the colony now', () => { s.bestSector = Math.max(s.bestSector, 10); done('colony', 'Colony unlocked.'); }),
+        btn('Open the colony now', () => { s.bestSector = Math.max(s.bestSector, 10); s.maxSector = Math.max(s.maxSector, 10); done('colony', 'Colony unlocked.'); }),
         btn("Make Ondra's ration ready", () => { s.rationClaimedAt = 0; done('ration', 'Ration ready to claim.'); }),
       ),
     ));

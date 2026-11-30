@@ -6,6 +6,7 @@ import { COLONY } from './balance';
 import type { Game } from './game';
 import type { Station } from './stations';
 import { warp } from './warp';
+import { setListener } from './music';
 
 export interface ColonyDeps {
   game: Game;
@@ -70,10 +71,7 @@ export function initColony(d: ColonyDeps) {
     if (hit === 'shuttle') collectShipment();
     else if (hit === 'ondra') d.openStation('depot', 'rewards');
     else if (hit === 'greenhouse' || hit === 'depot' || hit === 'cantina') d.openStation(hit);
-    else if (hit === 'docks') {
-      d.toast('The docks open later');
-      d.speak('The docks open later.');
-    }
+    else if (hit === 'docks') d.openStation('docks');
   };
 
   // District arrows, dots and name.
@@ -107,6 +105,7 @@ export function initColony(d: ColonyDeps) {
   document.getElementById('colony-greenhouse')!.addEventListener('click', () => d.openStation('greenhouse'));
   depotBtn.addEventListener('click', () => d.openStation('depot'));
   document.getElementById('colony-cantina')!.addEventListener('click', () => d.openStation('cantina'));
+  document.getElementById('colony-docks')!.addEventListener('click', () => d.openStation('docks'));
   const backBtn = document.getElementById('colony-back') as HTMLButtonElement;
   backBtn.addEventListener('click', () => warp(backBtn, 'Back to orbit', 'i-hangar', scene.reduceMotion, leave));
 
@@ -157,7 +156,10 @@ export function initColony(d: ColonyDeps) {
     enter,
     leave,
     isActive: () => active,
-    draw: (dt: number) => scene.draw(dt),
+    draw: (dt: number) => {
+      scene.draw(dt);
+      setListener(scene.listenX());
+    },
     refresh,
     sayIncome: () => say(d.game.incomePerSecond()),
   };
