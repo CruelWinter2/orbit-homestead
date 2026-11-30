@@ -215,25 +215,31 @@ export const SHIP_SKINS: ShipSkinDef[] = [
   { id: 'rustbucket', name: 'Hauler', rarity: 'common', price: {}, damage: 0, rate: 0, method: 'single' },
   { id: 'patchwork', name: 'Patchwork', rarity: 'common', price: { credits: 5000 }, damage: 5, rate: 0, method: 'single' },
   { id: 'prospector', name: 'Prospector', rarity: 'common', price: { credits: 500000 }, damage: 10, rate: 5, method: 'single' },
-  { id: 'redline', name: 'Redline', rarity: 'rare', price: { crystals: 50 }, damage: 15, rate: 5, method: 'single' },
-  { id: 'ironclad', name: 'Ironclad', rarity: 'rare', price: { crystals: 150 }, damage: 20, rate: 10, method: 'single' },
+  // Rare skins fire Twin Shot, Epic Triple Shot, Legendary the Eon Laser.
+  { id: 'redline', name: 'Redline', rarity: 'rare', price: { crystals: 50 }, damage: 15, rate: 5, method: 'twin' },
+  { id: 'ironclad', name: 'Ironclad', rarity: 'rare', price: { crystals: 150 }, damage: 20, rate: 10, method: 'twin' },
   { id: 'comet', name: 'Comet', rarity: 'rare', price: { crystals: 400 }, damage: 25, rate: 10, method: 'twin' },
-  { id: 'aurora', name: 'Aurora', rarity: 'epic', price: { crystals: 1000 }, damage: 35, rate: 15, method: 'twin' },
+  { id: 'aurora', name: 'Aurora', rarity: 'epic', price: { crystals: 1000 }, damage: 35, rate: 15, method: 'triple' },
   { id: 'nebula', name: 'Nebula Runner', rarity: 'epic', price: { crystals: 2500 }, damage: 50, rate: 20, method: 'triple' },
-  { id: 'solar', name: 'Solar Crown', rarity: 'legendary', price: { crystals: 6000 }, damage: 75, rate: 25, method: 'triple' },
-  { id: 'void', name: 'Void Monarch', rarity: 'legendary', price: { crystals: 15000 }, damage: 100, rate: 30, method: 'laser' },
+  { id: 'tempest', name: 'Tempest', rarity: 'epic', price: { crystals: 4000 }, damage: 60, rate: 25, method: 'triple' },
+  { id: 'solar', name: 'Solar Crown', rarity: 'legendary', price: { crystals: 6000 }, damage: 75, rate: 30, method: 'laser' },
+  { id: 'void', name: 'Void Monarch', rarity: 'legendary', price: { crystals: 15000 }, damage: 100, rate: 40, method: 'laser' },
+  { id: 'celestine', name: 'Celestine', rarity: 'legendary', price: { crystals: 30000 }, damage: 100, rate: 50, method: 'laser' },
 ];
 
 export const DRONE_SKINS: DroneSkinDef[] = [
   { id: 'scrap', name: 'Scrap Drone', rarity: 'common', price: {}, damage: 0, rate: 0, method: 'single' },
   { id: 'tincan', name: 'Tin Can', rarity: 'common', price: { credits: 10000 }, damage: 5, rate: 0, method: 'single' },
   { id: 'buzzer', name: 'Buzzer', rarity: 'common', price: { credits: 250000 }, damage: 5, rate: 5, method: 'single' },
-  { id: 'scout', name: 'Scout', rarity: 'rare', price: { crystals: 30 }, damage: 15, rate: 5, method: 'single' },
+  { id: 'scout', name: 'Scout', rarity: 'rare', price: { crystals: 30 }, damage: 15, rate: 5, method: 'twin' },
   { id: 'hornet', name: 'Hornet', rarity: 'rare', price: { crystals: 100 }, damage: 25, rate: 10, method: 'twin' },
-  { id: 'starling', name: 'Starling', rarity: 'epic', price: { crystals: 300 }, damage: 50, rate: 15, method: 'twin' },
+  { id: 'firefly', name: 'Firefly', rarity: 'rare', price: { crystals: 200 }, damage: 35, rate: 10, method: 'twin' },
+  { id: 'starling', name: 'Starling', rarity: 'epic', price: { crystals: 300 }, damage: 50, rate: 15, method: 'triple' },
   { id: 'wraith', name: 'Wraith', rarity: 'epic', price: { crystals: 800 }, damage: 100, rate: 20, method: 'triple' },
-  { id: 'seraph', name: 'Seraph', rarity: 'legendary', price: { crystals: 2000 }, damage: 150, rate: 25, method: 'triple' },
-  { id: 'sentinel', name: 'Eon Sentinel', rarity: 'legendary', price: { crystals: 5000 }, damage: 200, rate: 30, method: 'laser' },
+  { id: 'valkyrie', name: 'Valkyrie', rarity: 'epic', price: { crystals: 1500 }, damage: 125, rate: 25, method: 'triple' },
+  { id: 'seraph', name: 'Seraph', rarity: 'legendary', price: { crystals: 2000 }, damage: 150, rate: 25, method: 'laser' },
+  { id: 'sentinel', name: 'Eon Sentinel', rarity: 'legendary', price: { crystals: 5000 }, damage: 200, rate: 40, method: 'laser' },
+  { id: 'warden', name: 'Halo Warden', rarity: 'legendary', price: { crystals: 10000 }, damage: 200, rate: 50, method: 'laser' },
 ];
 
 export const PILOTS: PilotDef[] = [

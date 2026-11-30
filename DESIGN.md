@@ -71,8 +71,9 @@ The first few of each cost credits; the rest cost Eon Crystals (plain numbers in
 One colour scheme ranks everything in the game: **Common** grey-white, **Rare** blue, **Epic** purple, **Legendary** gold. Asteroid tiers use it, and so do fire methods: Twin Shot is Rare, Triple Shot is Epic, the Eon Laser is Legendary.
 
 Everything you can buy or collect carries a rarity, shown as a coloured frame and label:
-- Ship skins: Hauler, Patchwork, Prospector Common; Redline, Ironclad, Comet Rare; Aurora, Nebula Runner Epic; Solar Crown, Void Monarch Legendary.
-- Drone skins: Scrap Drone, Tin Can, Buzzer Common; Scout, Hornet Rare; Starling, Wraith Epic; Seraph, Eon Sentinel Legendary.
+- Ship skins: Hauler, Patchwork, Prospector Common; Redline, Ironclad, Comet Rare; Aurora, Nebula Runner, Tempest Epic; Solar Crown, Void Monarch, Celestine Legendary.
+- Drone skins: Scrap Drone, Tin Can, Buzzer Common; Scout, Hornet, Firefly Rare; Starling, Wraith, Valkyrie Epic; Seraph, Eon Sentinel, Halo Warden Legendary.
+- Three skins of each rarity, for ships and drones alike. A skin's rarity sets how it fires: Common Single Shot, Rare Twin Shot, Epic Triple Shot, Legendary the Eon Laser.
 - Pilots: Zib, Pip-9, Mason Common; Quill, Barry Rare; Lumi, Vex Epic; The Navigator Legendary.
 - Weapons, ranked by damage: Pulse Laser, Ion Beam Common (up to about 350); Plasma Cutter Rare (up to about 3.6K); Railgun, Graviton Lance Epic (up to about 400K); Nova Cannon, Quasar Driver, Singularity Projector Legendary.
 
@@ -94,13 +95,15 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 | Hauler | free | | | Single Shot |
 | Patchwork | 5,000 credits | +5% | | Single Shot |
 | Prospector | 500,000 credits | +10% | +5% | Single Shot |
-| Redline | 50 | +15% | +5% | Single Shot |
-| Ironclad | 150 | +20% | +10% | Single Shot |
-| Comet | 400 | +25% | +10% | **Twin Shot** |
-| Aurora | 1,000 | +35% | +15% | Twin Shot |
-| Nebula Runner | 2,500 | +50% | +20% | **Triple Shot** |
-| Solar Crown | 6,000 | +75% | +25% | Triple Shot |
-| Void Monarch | 15,000 | +100% | +30% | **Eon Laser** |
+| Redline | 50 | +15% | +5% | **Twin Shot** |
+| Ironclad | 150 | +20% | +10% | Twin Shot |
+| Comet | 400 | +25% | +10% | Twin Shot |
+| Aurora | 1,000 | +35% | +15% | **Triple Shot** |
+| Nebula Runner | 2,500 | +50% | +20% | Triple Shot |
+| Tempest | 4,000 | +60% | +25% | Triple Shot |
+| Solar Crown | 6,000 | +75% | +30% | **Eon Laser** |
+| Void Monarch | 15,000 | +100% | +40% | Eon Laser |
+| Celestine | 30,000 | +100% | +50% | Eon Laser |
 
 #### Drone skins (one skin for all drones)
 | Skin | Price | Damage | Fire rate |
@@ -108,12 +111,15 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 | Scrap Drone | free | | |
 | Tin Can | 10,000 credits | +5% | |
 | Buzzer | 250,000 credits | +5% | +5% |
-| Scout | 30 | +15% | +5% |
+| Scout | 30 | +15% | +5%, and Twin Shot |
 | Hornet | 100 | +25% | +10%, and Twin Shot |
-| Starling | 300 | +50% | +15%, and Twin Shot |
+| Firefly | 200 | +35% | +10%, and Twin Shot |
+| Starling | 300 | +50% | +15%, and Triple Shot |
 | Wraith | 800 | +100% | +20%, and Triple Shot |
-| Seraph | 2,000 | +150% | +25%, and Triple Shot |
-| Eon Sentinel | 5,000 | +200% | +30%, and the Eon Laser |
+| Valkyrie | 1,500 | +125% | +25%, and Triple Shot |
+| Seraph | 2,000 | +150% | +25%, and the Eon Laser |
+| Eon Sentinel | 5,000 | +200% | +40%, and the Eon Laser |
+| Halo Warden | 10,000 | +200% | +50%, and the Eon Laser |
 
 #### Pilots
 The pilot sits in the cockpit, visible on screen, and reacts to the game (cheers when a giant asteroid breaks, looks worried when time runs low). Every pilot you own also moves into the colony as a resident with their own requests and stories.

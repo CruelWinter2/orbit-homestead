@@ -13,6 +13,8 @@ interface ShipArt {
   stripe: string; wing: string; wingDark: string; trim: string; glass: string;
   patch?: number; racing?: string; cargo?: boolean; armor?: boolean; fins?: boolean;
   drill?: boolean; glow?: string; crown?: boolean; stars?: boolean; hazard?: boolean;
+  // a lightning bolt painted down the hull, and a glowing ring floating behind the ship
+  bolt?: string; halo?: string;
 }
 
 export const SHIP_ART: Record<string, ShipArt> = {
@@ -25,6 +27,8 @@ export const SHIP_ART: Record<string, ShipArt> = {
   aurora: { hull: '#7ee8c9', hullLight: '#c8fff0', hullDark: '#3aa889', stripe: '#ff7ac6', wing: '#c49bff', wingDark: '#8a5fd6', trim: '#ffffff', glass: '#fff0fa', glow: '#a8ffdf', fins: true },
   nebula: { hull: '#8a5fd6', hullLight: '#c49bff', hullDark: '#5a3a9c', stripe: '#ff7ac6', wing: '#5a3a9c', wingDark: '#33205e', trim: '#ffd1f0', glass: '#ffb3ec', glow: '#ff7ac6', stars: true, fins: true },
   solar: { hull: '#fff3c4', hullLight: '#ffffff', hullDark: '#e0b04a', stripe: '#ff9f43', wing: '#ffc93c', wingDark: '#d98a12', trim: '#c98a12', glass: '#ffe9a8', glow: '#ffb43c', crown: true, fins: true },
+  tempest: { hull: '#2f5f9e', hullLight: '#6fa8e8', hullDark: '#1b3766', stripe: '#ffe24a', wing: '#4a8fd0', wingDark: '#24508a', trim: '#cfe3ff', glass: '#e0f4ff', glow: '#7fe3ff', fins: true, bolt: '#ffe24a' },
+  celestine: { hull: '#fff4f8', hullLight: '#ffffff', hullDark: '#e8b8cc', stripe: '#e0a35a', wing: '#f2c6dc', wingDark: '#c27aa0', trim: '#e0a35a', glass: '#ffe0f2', glow: '#ff9ae0', crown: true, stars: true, fins: true, halo: '#ffd27a' },
   void: { hull: '#2b2850', hullLight: '#4a45a0', hullDark: '#15132e', stripe: '#8ef0ff', wing: '#1f1c40', wingDark: '#0d0c20', trim: '#7b6cff', glass: '#8ef0ff', glow: '#9b8cff', stars: true, crown: true, fins: true },
 };
 
@@ -51,6 +55,36 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
   g.lineJoin = 'round';
   g.lineCap = 'round';
   const outline = (lw = 3.5) => { g.strokeStyle = INK; g.lineWidth = lw; g.stroke(); };
+
+  if (a.halo) {
+    // a tilted ring of light behind the whole ship, with gems riding on it
+    const soft = g.createRadialGradient(0, 4, 20, 0, 4, 62);
+    soft.addColorStop(0, 'rgba(0,0,0,0)');
+    soft.addColorStop(0.75, hexAlpha(a.halo, 0.25));
+    soft.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = soft;
+    g.fillRect(-64, -60, 128, 128);
+    for (const [lw, col] of [[7, INK], [4, a.halo], [1.6, '#fffbe8']] as [number, string][]) {
+      g.beginPath();
+      g.ellipse(0, 4, 54, 17, -0.12, 0, Math.PI * 2);
+      g.strokeStyle = col;
+      g.lineWidth = lw;
+      g.stroke();
+    }
+    for (const t of [0.4, 2.2, 3.6, 5.2]) {
+      const x = Math.cos(t) * 54;
+      const y = 4 + Math.sin(t) * 17;
+      g.beginPath();
+      g.moveTo(x, y - 4);
+      g.lineTo(x + 3, y);
+      g.lineTo(x, y + 4);
+      g.lineTo(x - 3, y);
+      g.closePath();
+      g.fillStyle = '#fffbe8';
+      g.fill();
+      outline(1.4);
+    }
+  }
 
   if (a.glow) {
     g.save();
@@ -183,6 +217,17 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
   g.fill();
   g.save();
   g.clip();
+  if (a.bolt) {
+    g.beginPath();
+    const pts: Pt[] = [[3, -6], [-7, 11], [0, 11], [-5, 30], [9, 5], [2, 5], [7, -6]];
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+    g.fillStyle = a.bolt;
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.6;
+    g.stroke();
+  }
   if (a.stars) {
     const r = rng(skinId.length * 31);
     for (let i = 0; i < 26; i++) {
@@ -486,6 +531,9 @@ export const DRONE_ART: Record<string, DroneArt> = {
   wraith: { body: '#3a3463', light: '#5d5596', dark: '#1d1a38', accent: '#9b8cff', eye: '#8ef0ff', style: 'wraith' },
   seraph: { body: '#fff8e0', light: '#ffffff', dark: '#e0c27a', accent: '#ffc93c', eye: '#ffb43c', style: 'seraph' },
   sentinel: { body: '#2b2850', light: '#5753a3', dark: '#15132e', accent: '#ffc93c', eye: '#ffe08a', style: 'sentinel' },
+  firefly: { body: '#8ee07a', light: '#d8ffc8', dark: '#3f8f3a', accent: '#2f5a2a', eye: '#fff36b', style: 'firefly' },
+  valkyrie: { body: '#ff6b8a', light: '#ffc6d3', dark: '#b0304f', accent: '#e8eef8', eye: '#ffe08a', style: 'valkyrie' },
+  warden: { body: '#a8ecff', light: '#ffffff', dark: '#6b5ad6', accent: '#8ef0ff', eye: '#ff7ac6', style: 'warden' },
 };
 
 // A tilted gold ring orbiting the Eon Sentinel. Drawn in two halves: the far half before
@@ -534,7 +582,7 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
   g.lineCap = 'round';
   const outline = (lw = 3) => { g.strokeStyle = INK; g.lineWidth = lw; g.stroke(); };
 
-  if (a.style === 'wraith' || a.style === 'seraph' || a.style === 'sentinel') {
+  if (a.style === 'wraith' || a.style === 'seraph' || a.style === 'sentinel' || a.style === 'valkyrie' || a.style === 'warden') {
     g.save();
     g.shadowColor = a.accent;
     g.shadowBlur = 16;
@@ -569,7 +617,36 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
   else if (a.style === 'wings') wings(1, 24, a.light);
   else if (a.style === 'seraph') wings(2, 24, a.light);
   else if (a.style === 'hornet') wings(1, 20, 'rgba(255,230,180,0.85)');
-  else {
+  else if (a.style === 'firefly') wings(2, 16, 'rgba(225,255,210,0.8)');
+  else if (a.style === 'valkyrie') {
+    // swept blade wings
+    for (const side of [-1, 1]) {
+      g.save();
+      g.scale(side, 1);
+      g.beginPath();
+      g.moveTo(12, -4);
+      g.lineTo(42, -18);
+      g.lineTo(35, -5);
+      g.lineTo(44, 4);
+      g.lineTo(14, 10);
+      g.closePath();
+      const bw = g.createLinearGradient(12, -18, 44, 10);
+      bw.addColorStop(0, a.accent);
+      bw.addColorStop(1, '#9aa6c0');
+      g.fillStyle = bw;
+      g.fill();
+      outline(2.5);
+      g.strokeStyle = a.body;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(18, 2);
+      g.lineTo(38, -12);
+      g.stroke();
+      g.restore();
+    }
+  } else if (a.style === 'warden') {
+    // no side parts: crystal shards float around it instead (drawn after the body)
+  } else {
     for (const side of [-1, 1]) {
       g.beginPath();
       g.roundRect(side * 22 - 5, -6, 10, 16, 4);
@@ -614,7 +691,16 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
   // body
   g.beginPath();
   if (a.style === 'can') g.roundRect(-14, -15, 28, 30, 7);
-  else if (a.style === 'sleek' || a.style === 'hornet') {
+  else if (a.style === 'warden') {
+    for (let i = 0; i < 6; i++) {
+      const t = (i / 6) * Math.PI * 2 + Math.PI / 6;
+      const x = Math.cos(t) * 17;
+      const y = Math.sin(t) * 17;
+      if (i) g.lineTo(x, y);
+      else g.moveTo(x, y);
+    }
+    g.closePath();
+  } else if (a.style === 'sleek' || a.style === 'hornet' || a.style === 'valkyrie') {
     g.moveTo(0, -20);
     g.quadraticCurveTo(17, -8, 14, 14);
     g.quadraticCurveTo(0, 20, -14, 14);
@@ -636,6 +722,35 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
     g.fillStyle = 'rgba(201,106,26,0.5)';
     g.beginPath();
     g.arc(-7, 8, 4, 0, Math.PI * 2);
+    g.fill();
+  } else if (a.style === 'firefly') {
+    g.fillStyle = a.accent;
+    for (const y of [5, 11]) g.fillRect(-20, y, 40, 2.5);
+  } else if (a.style === 'valkyrie') {
+    g.strokeStyle = a.accent;
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(-9, 12);
+    g.lineTo(0, 5);
+    g.lineTo(9, 12);
+    g.stroke();
+  } else if (a.style === 'warden') {
+    // crystal facets
+    g.strokeStyle = 'rgba(255,255,255,0.7)';
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.moveTo(-15, -8);
+    g.lineTo(0, 4);
+    g.lineTo(15, -8);
+    g.moveTo(0, 4);
+    g.lineTo(0, 17);
+    g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.45)';
+    g.beginPath();
+    g.moveTo(-8, -14);
+    g.lineTo(-2, -14);
+    g.lineTo(-12, 0);
+    g.closePath();
     g.fill();
   } else if (a.style === 'wraith') {
     const r = rng(7);
@@ -681,6 +796,47 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
     g.strokeStyle = a.accent;
     g.lineWidth = 2;
     g.stroke();
+  }
+  if (a.style === 'firefly') {
+    // the glowing tail lantern
+    const lg = g.createRadialGradient(0, 21, 0, 0, 21, 14);
+    lg.addColorStop(0, 'rgba(255,243,107,0.8)');
+    lg.addColorStop(1, 'rgba(255,243,107,0)');
+    g.fillStyle = lg;
+    g.fillRect(-14, 7, 28, 28);
+    g.beginPath();
+    g.ellipse(0, 20, 6, 5, 0, 0, Math.PI * 2);
+    const bulb = g.createRadialGradient(-2, 18, 0, 0, 20, 6);
+    bulb.addColorStop(0, '#ffffff');
+    bulb.addColorStop(0.5, '#fff36b');
+    bulb.addColorStop(1, '#d9c21a');
+    g.fillStyle = bulb;
+    g.fill();
+    outline(2);
+  }
+  if (a.style === 'warden') {
+    // three crystal shards hovering around the body
+    for (const [ang, dist, len] of [[-0.5, 27, 11], [Math.PI + 0.5, 27, 11], [Math.PI / 2, 26, 9]] as [number, number, number][]) {
+      const x = Math.cos(ang) * dist;
+      const y = Math.sin(ang) * dist;
+      g.save();
+      g.translate(x, y);
+      g.rotate(ang + Math.PI / 2);
+      g.beginPath();
+      g.moveTo(0, -len);
+      g.lineTo(len * 0.45, 0);
+      g.lineTo(0, len * 0.7);
+      g.lineTo(-len * 0.45, 0);
+      g.closePath();
+      const sg = g.createLinearGradient(-len, -len, len, len);
+      sg.addColorStop(0, '#ffffff');
+      sg.addColorStop(0.5, a.accent);
+      sg.addColorStop(1, a.dark);
+      g.fillStyle = sg;
+      g.fill();
+      outline(1.8);
+      g.restore();
+    }
   }
   if (a.style === 'hornet') {
     g.beginPath();
@@ -773,4 +929,9 @@ export function makeTierEmblem(rarity: 'common' | 'rare' | 'epic' | 'legendary',
     draw(cx, cy + s * 0.12, s * 0.26);
   }
   return c;
+}
+
+function hexAlpha(hex: string, a: number) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
