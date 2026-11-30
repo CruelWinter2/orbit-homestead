@@ -425,7 +425,7 @@ export const RELOCATION = {
 
 // ---------------------------------------------------------------- daily supplies
 
-// A seven-day calendar: one reward a day, claimed in order. Only days 3 and 7 give crystals.
+// A seven-day calendar: one reward a day, claimed in order. Only days 4 and 7 give crystals.
 // Missing a day never resets it; the next claim is simply the next day on the calendar.
 export type DailyReward =
   | { kind: 'credits'; pays: number }
@@ -435,8 +435,8 @@ export type DailyReward =
 export const DAILY: DailyReward[] = [
   { kind: 'credits', pays: 50 },
   { kind: 'parts', n: 3, better: false },
-  { kind: 'crystals', n: 10 },
   { kind: 'boost', boost: 'credits', minutes: 30 },
+  { kind: 'crystals', n: 10 },
   { kind: 'parts', n: 3, better: true },
   { kind: 'credits', pays: 200 },
   { kind: 'crystals', n: 25 },

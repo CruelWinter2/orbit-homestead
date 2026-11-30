@@ -160,14 +160,14 @@ Tiers only replace ordinary asteroids, never the giant one, and they count towar
 Now and then a small comet with an Eon Crystal for a head streaks across the upper part of the Belt, trailing a cyan and violet glow, taking about 7 seconds to cross. Tap it to shatter it (a flash, flying crystal shards and sparkles, a glassy chime) for 1 to 3 Eon Crystals, which fly into the crystal counter. A tap on the comet never fires a shot or steers. They come only while you're watching the Belt: at least 10 minutes of Belt time apart (6 an hour at most), about 3 to 4 an hour on average. Screen readers hear "A gem comet is streaking past!" and get a "Catch the gem comet" button while it's on screen.
 
 ### Daily supplies
-A seven-day calendar of rewards, one claim a day (days start at local midnight). It pops up the first time the game opens each day, after the welcome-back box, and lives in the Supply Depot's Rewards section too. Missing a day never resets it: the next claim is simply the next day on the calendar, and after day 7 it starts again at day 1. Only days 3 and 7 give Eon Crystals.
+A seven-day calendar of rewards, one claim a day (days start at local midnight). It pops up the first time the game opens each day, after the welcome-back box, and lives in the Supply Depot's Rewards section too. Missing a day never resets it: the next claim is simply the next day on the calendar, and after day 7 it starts again at day 1. Only days 4 and 7 give Eon Crystals.
 
 | Day | Reward |
 |---|---|
 | 1 | 50 asteroid pays of credits (what 50 ordinary asteroids pay in your best sector this run) |
 | 2 | 3 parts of the rarity your supply crates hold |
-| 3 | 10 Eon Crystals |
-| 4 | Double credits (+100%) for 30 minutes, like Glowcap Soup |
+| 3 | Double credits (+100%) for 30 minutes, like Glowcap Soup |
+| 4 | 10 Eon Crystals |
 | 5 | 3 parts one rarity better than your crates |
 | 6 | 200 asteroid pays of credits |
 | 7 | 25 Eon Crystals |
