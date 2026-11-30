@@ -209,19 +209,24 @@ const bossTimer = $('boss-timer');
 const boostsEl = $('boosts');
 const challengeBtn = $<HTMLButtonElement>('challenge');
 
+// The HUD refreshes four times a second; these only touch the page when a value changes.
 function setText(el: HTMLElement, text: string) {
   if (el.textContent !== text) el.textContent = text;
 }
+function setAttr(el: HTMLElement, name: string, value: string) {
+  if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+}
+credEl.setAttribute('aria-hidden', 'true');
 
 function refreshHud() {
   setText(credEl, money(game.s.credits));
   setText(creditsSr, ` ${say(game.s.credits)} credits`);
-  credEl.setAttribute('aria-hidden', 'true');
   setText(crystalsEl, money(game.s.crystals));
   // long exact amounts shrink so they stay clear of the coin and crystal icons
   for (const el of [credEl, crystalsEl]) {
     const len = (el.textContent ?? '').length;
-    el.style.fontSize = len > 13 ? '0.8rem' : len > 10 ? '0.95rem' : '';
+    const size = len > 13 ? '0.8rem' : len > 10 ? '0.95rem' : '';
+    if (el.style.fontSize !== size) el.style.fontSize = size;
   }
   setText(incomeEl, `+${money(game.incomePerSecond())}`);
   const type = ASTEROID_TYPES[game.asteroid?.type ?? 0].name;
@@ -238,7 +243,7 @@ function refreshHud() {
 
   const a = game.asteroid;
   const pct = a ? Math.max(0, Math.round((a.hp / a.maxHp) * 100)) : 0;
-  healthEl.setAttribute('aria-valuenow', String(pct));
+  setAttr(healthEl, 'aria-valuenow', String(pct));
 
   bossTimer.hidden = !game.inBoss();
   if (game.inBoss()) setText(bossTimer, `${Math.ceil(game.bossLeft)}s`);
@@ -249,7 +254,7 @@ function refreshHud() {
   const open = game.colonyOpen();
   colBtn.classList.toggle('locked', !open);
   const gifts = [game.rationReadyIn() === 0 && 'crystal ration ready', game.scoutReadyIn() === 0 && 'a part from the scout'].filter(Boolean).join(' and ');
-  colBtn.setAttribute('aria-label', open ? (gifts ? `Colony, ${gifts}` : 'Colony') : `Colony, opens at sector ${COLONY.unlockSector}`);
+  setAttr(colBtn, 'aria-label', open ? (gifts ? `Colony, ${gifts}` : 'Colony') : `Colony, opens at sector ${COLONY.unlockSector}`);
   colBtn.classList.toggle('ready', open && !!gifts);
   // Running meal boosts, with the time left.
   const now = Date.now();

@@ -2,7 +2,7 @@ import {
   BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_HOLD, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, HOMESTEAD, BOOSTS, BoostKind,
-  MARKS_PER_FAMILY, PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, weaponRarity,
+  MARKS_PER_FAMILY, PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST, weaponRarity,
 } from './balance';
 
 export interface Settings {
@@ -620,10 +620,10 @@ export class Game {
     return this.s.parts[id] ?? 0;
   }
 
-  // What crafting an item takes: parts of its rarity (ships take far more).
+  // What crafting an item takes: parts of its rarity (weapons and ships take more than drones).
   weaponRecipe(family: number): { id: string; n: number } {
     const r = weaponRarity(family * MARKS_PER_FAMILY);
-    return { id: r, n: PART_COST[r] };
+    return { id: r, n: WEAPON_PART_COST[r] };
   }
 
   skinRecipe(kind: 'ship' | 'drone', rarity: Rarity): { id: string; n: number } {

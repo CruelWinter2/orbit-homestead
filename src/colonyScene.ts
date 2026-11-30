@@ -996,16 +996,32 @@ export class ColonyScene {
     this.c.globalAlpha = 1;
   }
 
+  // Soft round glows (window light, lanterns, the beacon, Ondra's marker), each drawn once as
+  // a small image and stamped every frame instead of building a gradient per frame.
+  private glows = new Map<string, HTMLCanvasElement>();
+  private glow(from: string, to: string, inner = 0) {
+    const key = `${from}|${to}|${inner}`;
+    let img = this.glows.get(key);
+    if (!img) {
+      img = document.createElement('canvas');
+      img.width = img.height = 96;
+      const g = img.getContext('2d')!;
+      const gr = g.createRadialGradient(48, 48, 48 * inner, 48, 48, 48);
+      gr.addColorStop(0, from);
+      gr.addColorStop(1, to);
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 96, 96);
+      this.glows.set(key, img);
+    }
+    return img;
+  }
+
   private drawWindows() {
     const c = this.c;
     for (const [wx, wy] of this.windows) {
       if (!this.visible(wx)) continue;
       const flick = this.reduceMotion ? 1 : 0.85 + 0.15 * Math.sin(this.time * 3 + wx);
-      const glow = c.createRadialGradient(wx, wy, 0, wx, wy, 30);
-      glow.addColorStop(0, 'rgba(255,215,120,0.3)');
-      glow.addColorStop(1, 'rgba(255,215,120,0)');
-      c.fillStyle = glow;
-      c.fillRect(wx - 30, wy - 30, 60, 60);
+      c.drawImage(this.glow('rgba(255,215,120,0.3)', 'rgba(255,215,120,0)'), wx - 30, wy - 30, 60, 60);
       c.fillStyle = `rgba(255,200,90,${(1 - flick) * 1.2})`;
       c.beginPath();
       c.arc(wx, wy, 6, 0, Math.PI * 2);
@@ -1036,12 +1052,8 @@ export class ColonyScene {
       c.save();
       c.translate(l.x, l.y);
       c.rotate(sway);
-      const glow = c.createRadialGradient(0, 14, 0, 0, 14, 20);
-      glow.addColorStop(0, l.hue);
-      glow.addColorStop(1, 'rgba(0,0,0,0)');
       c.globalAlpha = 0.45;
-      c.fillStyle = glow;
-      c.fillRect(-20, -6, 40, 40);
+      c.drawImage(this.glow(l.hue, 'rgba(0,0,0,0)'), -20, -6, 40, 40);
       c.globalAlpha = 1;
       c.strokeStyle = INK;
       c.lineWidth = 1.2;
@@ -1075,11 +1087,7 @@ export class ColonyScene {
     c.lineWidth = 2;
     c.stroke();
     if (on) {
-      const glow = c.createRadialGradient(x, this.groundY() - 44, 0, x, this.groundY() - 44, 24);
-      glow.addColorStop(0, 'rgba(255,90,90,0.5)');
-      glow.addColorStop(1, 'rgba(255,90,90,0)');
-      c.fillStyle = glow;
-      c.fillRect(x - 24, this.groundY() - 68, 48, 48);
+      c.drawImage(this.glow('rgba(255,90,90,0.5)', 'rgba(255,90,90,0)'), x - 24, this.groundY() - 68, 48, 48);
     }
   }
 
@@ -1098,7 +1106,9 @@ export class ColonyScene {
       c.fill();
     }
     c.globalAlpha = 1;
-    this.puffs = this.puffs.filter((p) => p.life > 0);
+    let n = 0;
+    for (const p of this.puffs) if (p.life > 0) this.puffs[n++] = p;
+    this.puffs.length = n;
   }
 
   // Static parts of a resident (face, torso) drawn once at high resolution and reused, so the
@@ -1478,11 +1488,7 @@ export class ColonyScene {
     if (this.rationReady) {
       const bob = this.reduceMotion ? 0 : Math.sin(this.time * 4) * 3;
       const by = y - 104 + bob;
-      const halo = c.createRadialGradient(x, by, 8, x, by, 24);
-      halo.addColorStop(0, 'rgba(90,224,255,0.7)');
-      halo.addColorStop(1, 'rgba(90,224,255,0)');
-      c.fillStyle = halo;
-      c.fillRect(x - 24, by - 24, 48, 48);
+      c.drawImage(this.glow('rgba(90,224,255,0.7)', 'rgba(90,224,255,0)', 8 / 24), x - 24, by - 24, 48, 48);
       c.fillStyle = '#5ae0ff';
       c.beginPath();
       c.arc(x, by, 11, 0, Math.PI * 2);

@@ -186,7 +186,7 @@ Tapping a station opens its own screen.
 ### Parts and crafting
 Weapons, ships and drones are crafted from **parts** instead of being found outright.
 - Items use parts of their rarity: Common Parts, Rare Parts, Epic Parts, Legendary Parts.
-- A weapon or drone takes 2 parts (Common), 3 (Rare), 4 (Epic) or 5 (Legendary). A ship takes 50 (Common), 250 (Rare), 500 (Epic) or 1,000 (Legendary).
+- A weapon takes 10 parts (Common), 50 (Rare), 100 (Epic) or 200 (Legendary). A ship takes 50, 250, 500 or 1,000. A drone takes 2, 3, 4 or 5.
 - A crafted weapon comes out at the best mark your progress allows, the same limit as supply crates (never more than one tier past your best weapon or your sector's usual tier); a weapon past that shows as out of reach. Merging still powers weapons up.
 - Ships and drones can be crafted from parts in the Hangar, or bought with crystals as before.
 - Parts come from supply crates (2 to 3 parts of the rarity your progress has reached, sometimes one or two rarities better), asteroid drops, the trading post's parts offer (3 parts one rarity better than crates, Epic at most), Kip the scout and the Shop.

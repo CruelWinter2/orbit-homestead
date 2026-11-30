@@ -352,10 +352,9 @@ export const MEALS: MealDef[] = [
 // ---------------------------------------------------------------- parts and crafting
 
 // Items are crafted from parts of their rarity: Common, Rare, Epic or Legendary Parts.
-// A craft takes this many parts.
-// Nothing costs more than 10,000 Eon Crystals.
+// A craft takes this many parts. (Nothing costs more than 10,000 Eon Crystals.)
 export const PART_COST: Record<Rarity, number> = { common: 2, rare: 3, epic: 4, legendary: 5 };
-// Ship skins take far more parts than weapons and drones.
+export const WEAPON_PART_COST: Record<Rarity, number> = { common: 10, rare: 50, epic: 100, legendary: 200 };
 export const SHIP_PART_COST: Record<Rarity, number> = { common: 50, rare: 250, epic: 500, legendary: 1000 };
 
 

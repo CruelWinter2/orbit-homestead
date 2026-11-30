@@ -94,10 +94,15 @@ export function initColony(d: ColonyDeps) {
     const ready = g.rationReadyIn() === 0;
     scene.rationReady = ready;
     scene.setResidents(g.s.owned.pilot);
-    (document.getElementById('colony-credits') as HTMLElement).textContent = money(g.s.credits);
-    (document.getElementById('colony-crystals') as HTMLElement).textContent = money(g.s.crystals);
-    (document.getElementById('colony-income') as HTMLElement).textContent = `+${money(g.incomePerSecond())}/s`;
-    depotBtn.textContent = ready ? 'Supply Depot: trading post and rewards. Ondra has a crystal ration ready' : `Supply Depot: trading post and rewards. Next crystal ration in ${wait(g.rationReadyIn())}`;
+    const put = (id: string, text: string) => {
+      const el = document.getElementById(id) as HTMLElement;
+      if (el.textContent !== text) el.textContent = text;
+    };
+    put('colony-credits', money(g.s.credits));
+    put('colony-crystals', money(g.s.crystals));
+    put('colony-income', `+${money(g.incomePerSecond())}/s`);
+    const depotText = ready ? 'Supply Depot: trading post and rewards. Ondra has a crystal ration ready' : `Supply Depot: trading post and rewards. Next crystal ration in ${wait(g.rationReadyIn())}`;
+    if (depotBtn.textContent !== depotText) depotBtn.textContent = depotText;
   }
 
   function enter() {

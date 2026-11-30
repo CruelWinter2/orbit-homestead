@@ -823,7 +823,7 @@ export class Renderer {
       c.restore();
     }
     const before = this.drifters.length;
-    this.drifters = this.drifters.filter((d) => d.y < this.h + 60);
+    prune(this.drifters, (d) => d.y < this.h + 60);
     for (let i = this.drifters.length; i < before; i++) this.addDrifter(false);
   }
 
