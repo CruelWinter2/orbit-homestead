@@ -19,7 +19,7 @@ export const STORIES: Record<string, Chapter[]> = {
   ],
   mora: [
     { title: 'Old captain', text: 'Mason captained a hauler for thirty years and never lost cargo. "Lost a lot of sleep. Lost a mustache once, to an engine fire. Grew it back. Never lost cargo."' },
-    { title: 'The Belt, back then', text: '"When I started, there was no colony here. Just rocks and quiet. Back then we'd say the Belt would eat a ship and spit out the screws." He laughs. "Now there\'s a cantina. Times change."' },
+    { title: 'The Belt, back then', text: '"When I started, there was no colony here. Just rocks and quiet. Back then we\'d say the Belt would eat a ship and spit out the screws." He laughs. "Now there\'s a cantina. Times change."' },
     { title: 'The one that got away', text: 'There was a giant asteroid Mason chased for a whole season and never broke. "Big as a moon and twice as stubborn. I named it Gerald. Gerald, if you\'re out there, I\'m retired, you win."' },
     { title: 'Why he stayed', text: 'Mason was meant to pass through. Then Zib asked him to fix a fence, Pip asked him to tell a story, and the fence and the story both took a year. "Turns out I like being asked."' },
     { title: 'Passing the wheel', text: 'Mason gives you his old captain\'s cap. "Worn it through four ships and a war I don\'t talk about. It\'s yours now. Keep the cargo safe. And if you see Gerald, wave."' },
