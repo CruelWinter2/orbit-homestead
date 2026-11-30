@@ -683,3 +683,26 @@ dialog.station.closing::backdrop { animation: backdrop-in 0.3s ease-in reverse f
 .craft-text small { color: #5b4f7a; font-size: 0.8rem; line-height: 1.2; }
 .part-icon { display: block; flex: none; }
 .craft-btn { margin-top: 4px; }
+
+/* the premium shop */
+.shop .sheet-head { background: linear-gradient(#ffe08a, #ffb43c); }
+.shop-note { margin: 0; padding: 8px 12px; border: 2px dashed #b36bff; border-radius: 12px; background: #f6efff; color: #4a2380; font-weight: 700; }
+.shop-list { display: grid; gap: 8px; }
+.shop-card {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px;
+  border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink), inset 0 0 0 2px color-mix(in srgb, var(--rar, #fff) 60%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rar, #fff) 25%, #fff), #fff 65%);
+}
+.shop-card.owned { opacity: 0.65; }
+.shop-text { display: grid; gap: 2px; min-width: 0; }
+.shop-text b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; }
+.shop-text small { color: #5b4f7a; font-size: 0.85rem; line-height: 1.25; }
+.shop-icon { display: grid; place-items: center; width: 40px; height: 40px; }
+.shop-icon svg { width: 36px; height: 36px; }
+.shop-clock {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--ink);
+  background: radial-gradient(circle at 35% 30%, #fff8d8, #ffc93c 60%, #d98a12); font-family: var(--display); color: var(--ink);
+}
+.shop-card .mini { min-width: 84px; }
+.shop-card .mini.confirming { font-size: 0.85rem; }
+.price.short { opacity: 0.5; filter: saturate(0.3); }

@@ -111,7 +111,7 @@
     <nav class="side" aria-label="Menus">
       <button type="button" class="side-btn" id="open-hangar"><svg aria-hidden="true"><use href="#i-hangar"/></svg><span>Hangar</span></button>
       <button type="button" class="side-btn" id="open-colony"><svg aria-hidden="true"><use href="#i-colony"/></svg><span>Colony</span><svg class="lock" aria-hidden="true"><use href="#i-lock"/></svg><small class="side-req" aria-hidden="true">Sector 10</small></button>
-      <button type="button" class="side-btn" data-soon="Shop"><svg aria-hidden="true"><use href="#i-shop"/></svg><span>Shop</span><svg class="lock" aria-hidden="true"><use href="#i-lock"/></svg></button>
+      <button type="button" class="side-btn" id="open-shop"><svg aria-hidden="true"><use href="#i-shop"/></svg><span>Shop</span></button>
     </nav>
 
     <div class="right-actions">
@@ -250,6 +250,11 @@
   </dialog>
   <dialog id="cantina" class="sheet station st-cantina" aria-labelledby="cantina-title">
     <div class="sheet-head"><h2 id="cantina-title">Cantina</h2><button type="button" class="sheet-close">Close</button></div>
+    <div class="sheet-body"></div>
+  </dialog>
+
+  <dialog id="shop" class="sheet shop" aria-labelledby="shop-title">
+    <div class="sheet-head"><h2 id="shop-title">Shop</h2><button type="button" class="sheet-close">Close</button></div>
     <div class="sheet-body"></div>
   </dialog>
 

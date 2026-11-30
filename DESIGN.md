@@ -95,15 +95,15 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 | Hauler | free | | | Single Shot |
 | Patchwork | 5,000 credits | +5% | | Single Shot |
 | Prospector | 500,000 credits | +10% | +5% | Single Shot |
-| Redline | 50 | +15% | +5% | **Twin Shot** |
-| Ironclad | 150 | +20% | +10% | Twin Shot |
-| Comet | 400 | +25% | +10% | Twin Shot |
-| Aurora | 1,000 | +35% | +15% | **Triple Shot** |
-| Nebula Runner | 2,500 | +50% | +20% | Triple Shot |
-| Tempest | 4,000 | +60% | +25% | Triple Shot |
-| Solar Crown | 6,000 | +75% | +30% | **Eon Laser** |
-| Void Monarch | 15,000 | +100% | +40% | Eon Laser |
-| Celestine | 30,000 | +100% | +50% | Eon Laser |
+| Redline | 15 | +15% | +5% | **Twin Shot** |
+| Ironclad | 50 | +20% | +10% | Twin Shot |
+| Comet | 150 | +25% | +10% | Twin Shot |
+| Aurora | 350 | +35% | +15% | **Triple Shot** |
+| Nebula Runner | 850 | +50% | +20% | Triple Shot |
+| Tempest | 1,350 | +60% | +25% | Triple Shot |
+| Solar Crown | 2,000 | +75% | +30% | **Eon Laser** |
+| Void Monarch | 5,000 | +100% | +40% | Eon Laser |
+| Celestine | 10,000 | +100% | +50% | Eon Laser |
 
 #### Drone skins (one skin for all drones)
 | Skin | Price | Damage | Fire rate |
@@ -185,11 +185,12 @@ Tapping a station opens its own screen.
 
 ### Parts and crafting
 Weapons, ships and drones are crafted from **parts** instead of being found outright.
-- Common, Rare and Epic items use generic parts of their rarity: Common Parts, Rare Parts, Epic Parts. Each Legendary item has its own named part: Nova Cannon Core, Quasar Driver Coil, Singularity Projector Lens; Solar Crown Plating, Void Monarch Engine, Celestine Wing; Seraph Halo, Eon Sentinel Ring, Halo Warden Shard.
-- A craft takes 2 parts (Common), 3 (Rare), 4 (Epic) or 5 named parts (Legendary).
+- Items use parts of their rarity: Common Parts, Rare Parts, Epic Parts, Legendary Parts.
+- A weapon or drone takes 2 parts (Common), 3 (Rare), 4 (Epic) or 5 (Legendary). A ship takes 50 (Common), 250 (Rare), 500 (Epic) or 1,000 (Legendary).
 - A crafted weapon comes out at the best mark your progress allows, the same limit as supply crates (never more than one tier past your best weapon or your sector's usual tier); a weapon past that shows as out of reach. Merging still powers weapons up.
 - Ships and drones can be crafted from parts in the Hangar, or bought with crystals as before.
-- Parts come from supply crates (2 to 3 parts of the rarity your progress has reached, sometimes one or two rarities better; a Legendary roll gives a named part for something you don't own yet), asteroid drops (one part), the trading post's parts offer (3 parts one rarity better than crates, Epic at most) and Kip the scout.
+- Parts come from supply crates (2 to 3 parts of the rarity your progress has reached, sometimes one or two rarities better), asteroid drops, the trading post's parts offer (3 parts one rarity better than crates, Epic at most), Kip the scout and the Shop.
+- Each broken asteroid may drop one part: 1 in 20 a Common Part, 1 in 100 Rare, 1 in 250 Epic, 1 in 500 Legendary.
 - **Kip, the parts scout** (Supply Depot, Rewards) finds one part every 8 hours. Base odds: Common 60%, Rare 28%, Epic 10%, Legendary 2%. Each day in a row you claim moves them towards the rarer parts (Common -4, Rare +2, Epic +1.5, Legendary +0.5 points a day), up to a 7-day streak: Common 36%, Rare 40%, Epic 19%, Legendary 5%. Missing a day starts the streak again. The Colony button glows when Kip or Ondra has something ready.
 
 ### Feel
@@ -287,10 +288,18 @@ Both rewarded ads and Eon Crystal purchases. No forced ads, ever.
 - A free supply crate, a few times a day.
 
 ### Purchases
-- Eon Crystal packs at several sizes.
+The **Shop** (Shop button on the Belt) sells, for real money:
+- Eon Crystals: 100 for $0.99, 500 for $3.99, 1,000 for $7.49, 5,000 for $29.99, 10,000 for $49.99.
+- Crafting parts: 250 Rare Parts for $1.99, 100 Epic Parts for $4.99, 50 Legendary Parts for $9.99.
+- **Longer offline storage** (permanent upgrades): 1 day for $0.99, 3 days for $2.49, 7 days for $4.99. The free limit is 12 hours. Temporary items come later.
+
+Each purchase takes a second tap to confirm. The stores' billing is not connected yet: in test builds purchases complete without a charge and the Shop says so.
+
+Nothing in the game costs more than 10,000 Eon Crystals. Drone slots cost 250 Eon Crystals (Drone 1) and 750 (Drone 2).
+
+Planned:
 - **Ad-free pass** (one-time): gives every ad reward without watching an ad.
 - A starter pack: Eon Crystals plus a good weapon, offered once.
-- **Longer offline storage** (permanent upgrades): 1 day for $0.99, 3 days for $2.49, 7 days for $4.99. The free limit is 12 hours. Temporary items come later.
 
 Nothing that can only be bought with money is needed to progress. Drones, the colony and relocation are all reachable for free.
 

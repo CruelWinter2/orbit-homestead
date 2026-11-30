@@ -182,11 +182,9 @@ export const CRATES = {
   sectorsPerTier: 5,
   aheadOfBest: 1,
   bonusTierChances: [70, 25, 5],
-  // Chance an ordinary broken asteroid drops a free weapon.
-  dropChance: 2,
 };
 
-export const DRONE_SLOT_COSTS = [100, 300];
+export const DRONE_SLOT_COSTS = [250, 750];
 
 // ---------------------------------------------------------------- skins and pilots
 
@@ -216,15 +214,15 @@ export const SHIP_SKINS: ShipSkinDef[] = [
   { id: 'patchwork', name: 'Patchwork', rarity: 'common', price: { credits: 5000 }, damage: 5, rate: 0, method: 'single' },
   { id: 'prospector', name: 'Prospector', rarity: 'common', price: { credits: 500000 }, damage: 10, rate: 5, method: 'single' },
   // Rare skins fire Twin Shot, Epic Triple Shot, Legendary the Eon Laser.
-  { id: 'redline', name: 'Redline', rarity: 'rare', price: { crystals: 50 }, damage: 15, rate: 5, method: 'twin' },
-  { id: 'ironclad', name: 'Ironclad', rarity: 'rare', price: { crystals: 150 }, damage: 20, rate: 10, method: 'twin' },
-  { id: 'comet', name: 'Comet', rarity: 'rare', price: { crystals: 400 }, damage: 25, rate: 10, method: 'twin' },
-  { id: 'aurora', name: 'Aurora', rarity: 'epic', price: { crystals: 1000 }, damage: 35, rate: 15, method: 'triple' },
-  { id: 'nebula', name: 'Nebula Runner', rarity: 'epic', price: { crystals: 2500 }, damage: 50, rate: 20, method: 'triple' },
-  { id: 'tempest', name: 'Tempest', rarity: 'epic', price: { crystals: 4000 }, damage: 60, rate: 25, method: 'triple' },
-  { id: 'solar', name: 'Solar Crown', rarity: 'legendary', price: { crystals: 6000 }, damage: 75, rate: 30, method: 'laser' },
-  { id: 'void', name: 'Void Monarch', rarity: 'legendary', price: { crystals: 15000 }, damage: 100, rate: 40, method: 'laser' },
-  { id: 'celestine', name: 'Celestine', rarity: 'legendary', price: { crystals: 30000 }, damage: 100, rate: 50, method: 'laser' },
+  { id: 'redline', name: 'Redline', rarity: 'rare', price: { crystals: 15 }, damage: 15, rate: 5, method: 'twin' },
+  { id: 'ironclad', name: 'Ironclad', rarity: 'rare', price: { crystals: 50 }, damage: 20, rate: 10, method: 'twin' },
+  { id: 'comet', name: 'Comet', rarity: 'rare', price: { crystals: 150 }, damage: 25, rate: 10, method: 'twin' },
+  { id: 'aurora', name: 'Aurora', rarity: 'epic', price: { crystals: 350 }, damage: 35, rate: 15, method: 'triple' },
+  { id: 'nebula', name: 'Nebula Runner', rarity: 'epic', price: { crystals: 850 }, damage: 50, rate: 20, method: 'triple' },
+  { id: 'tempest', name: 'Tempest', rarity: 'epic', price: { crystals: 1350 }, damage: 60, rate: 25, method: 'triple' },
+  { id: 'solar', name: 'Solar Crown', rarity: 'legendary', price: { crystals: 2000 }, damage: 75, rate: 30, method: 'laser' },
+  { id: 'void', name: 'Void Monarch', rarity: 'legendary', price: { crystals: 5000 }, damage: 100, rate: 40, method: 'laser' },
+  { id: 'celestine', name: 'Celestine', rarity: 'legendary', price: { crystals: 10000 }, damage: 100, rate: 50, method: 'laser' },
 ];
 
 export const DRONE_SKINS: DroneSkinDef[] = [
@@ -353,22 +351,13 @@ export const MEALS: MealDef[] = [
 
 // ---------------------------------------------------------------- parts and crafting
 
-// Common, Rare and Epic items are crafted from generic parts of their rarity; each Legendary
-// item has its own named part. A craft takes this many parts.
+// Items are crafted from parts of their rarity: Common, Rare, Epic or Legendary Parts.
+// A craft takes this many parts.
+// Nothing costs more than 10,000 Eon Crystals.
 export const PART_COST: Record<Rarity, number> = { common: 2, rare: 3, epic: 4, legendary: 5 };
+// Ship skins take far more parts than weapons and drones.
+export const SHIP_PART_COST: Record<Rarity, number> = { common: 50, rare: 250, epic: 500, legendary: 1000 };
 
-export interface NamedPart { id: string; name: string; kind: 'weapon' | 'ship' | 'drone'; family?: number; skin?: string }
-export const NAMED_PARTS: NamedPart[] = [
-  { id: 'nova-core', name: 'Nova Cannon Core', kind: 'weapon', family: 5 },
-  { id: 'quasar-coil', name: 'Quasar Driver Coil', kind: 'weapon', family: 6 },
-  { id: 'singularity-lens', name: 'Singularity Projector Lens', kind: 'weapon', family: 7 },
-  { id: 'solar-plating', name: 'Solar Crown Plating', kind: 'ship', skin: 'solar' },
-  { id: 'void-engine', name: 'Void Monarch Engine', kind: 'ship', skin: 'void' },
-  { id: 'celestine-wing', name: 'Celestine Wing', kind: 'ship', skin: 'celestine' },
-  { id: 'seraph-halo', name: 'Seraph Halo', kind: 'drone', skin: 'seraph' },
-  { id: 'sentinel-ring', name: 'Eon Sentinel Ring', kind: 'drone', skin: 'sentinel' },
-  { id: 'warden-shard', name: 'Halo Warden Shard', kind: 'drone', skin: 'warden' },
-];
 
 export const PARTS = {
   // A supply crate holds this many parts (inclusive), of the rarity your progress has reached,
@@ -383,7 +372,31 @@ export const PARTS = {
   streakMaxDays: 7,
   // The trading post's parts offer: this many parts for some crops.
   tradeCount: 3,
+  // Each broken asteroid may drop one part: chance (1 in N) per rarity, rarest checked first.
+  dropOneIn: { legendary: 500, epic: 250, rare: 100, common: 20 } as Record<Rarity, number>,
 };
+
+// ---------------------------------------------------------------- premium shop (real money)
+
+export interface ShopItem { id: string; name: string; price: string; about: string }
+export const SHOP_CRYSTALS: (ShopItem & { crystals: number })[] = [
+  { id: 'crystals_100', name: '100 Eon Crystals', price: '$0.99', crystals: 100, about: 'A handful of crystals.' },
+  { id: 'crystals_500', name: '500 Eon Crystals', price: '$3.99', crystals: 500, about: 'A pouch of crystals.' },
+  { id: 'crystals_1000', name: '1,000 Eon Crystals', price: '$7.49', crystals: 1000, about: 'A crate of crystals.' },
+  { id: 'crystals_5000', name: '5,000 Eon Crystals', price: '$29.99', crystals: 5000, about: 'A vault of crystals.' },
+  { id: 'crystals_10000', name: '10,000 Eon Crystals', price: '$49.99', crystals: 10000, about: 'A whole asteroid of crystals. Best value.' },
+];
+export const SHOP_PARTS: (ShopItem & { part: Rarity; n: number })[] = [
+  { id: 'parts_rare_250', name: '250 Rare Parts', price: '$1.99', part: 'rare', n: 250, about: 'For crafting Rare ships, drones and weapons.' },
+  { id: 'parts_epic_100', name: '100 Epic Parts', price: '$4.99', part: 'epic', n: 100, about: 'For crafting Epic ships, drones and weapons.' },
+  { id: 'parts_legendary_50', name: '50 Legendary Parts', price: '$9.99', part: 'legendary', n: 50, about: 'For crafting Legendary ships, drones and weapons.' },
+];
+// Offline storage: how long the fleet keeps earning while the app is closed. Permanent.
+export const SHOP_STORAGE: (ShopItem & { hours: number })[] = [
+  { id: 'storage_1d', name: '1 day of offline storage', price: '$0.99', hours: 24, about: 'Your fleet keeps earning for a day while you’re away.' },
+  { id: 'storage_3d', name: '3 days of offline storage', price: '$2.49', hours: 72, about: 'Three days of earnings while you’re away.' },
+  { id: 'storage_7d', name: '7 days of offline storage', price: '$4.99', hours: 168, about: 'A whole week of earnings while you’re away.' },
+];
 
 // ---------------------------------------------------------------- gem comets
 

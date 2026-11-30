@@ -1,6 +1,6 @@
 // Developer panel (prototype only): everything needed to try any part of the game quickly.
 // Opened from Settings. Remove before store release.
-import { CROPS, NAMED_PARTS, DRONE_SKINS, MAX_WEAPON_TIER, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName } from './balance';
+import { CROPS, DRONE_SKINS, MAX_WEAPON_TIER, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName } from './balance';
 import { fmt, say } from './format';
 import type { Game } from './game';
 import { normalizeSave } from './game';
@@ -215,9 +215,9 @@ export function initDevPanel(d: DevDeps) {
           d.comet();
           d.log('dev', { what: 'comet' });
         }),
-        btn('Give 10 of each part', () => {
-          for (const id of ['common', 'rare', 'epic', ...NAMED_PARTS.map((p) => p.id)]) g().s.parts[id] = (g().s.parts[id] ?? 0) + 10;
-          done('parts', 'Added 10 of every part.');
+        btn('Give 1,000 of each part', () => {
+          for (const id of ['common', 'rare', 'epic', 'legendary']) g().s.parts[id] = (g().s.parts[id] ?? 0) + 1000;
+          done('parts', 'Added 1,000 of every part.');
         }),
         btn('Scout ready now', () => {
           g().s.scout.claimedAt = 0;

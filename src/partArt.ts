@@ -1,19 +1,14 @@
 // Parts for crafting: their names and their icon (a machined cog in the rarity's colour;
-// a Legendary item's named part is gold with a star).
-import { NAMED_PARTS, RARITY, type Rarity } from './balance';
+// Legendary Parts are gold with a star).
+import { RARITY, type Rarity } from './balance';
 import { INK } from './sprites';
 
-const GENERIC = ['common', 'rare', 'epic'];
-
 export function partRarity(id: string): Rarity {
-  return GENERIC.includes(id) ? (id as Rarity) : 'legendary';
+  return id in RARITY ? (id as Rarity) : 'legendary';
 }
 
 export function partName(id: string, n = 1): string {
-  if (GENERIC.includes(id)) return `${RARITY[id as Rarity].name} Part${n === 1 ? '' : 's'}`;
-  const p = NAMED_PARTS.find((x) => x.id === id);
-  const name = p?.name ?? id;
-  return n === 1 ? name : `${name}s`;
+  return `${RARITY[partRarity(id)].name} Part${n === 1 ? '' : 's'}`;
 }
 
 export function drawPart(g: CanvasRenderingContext2D, id: string, x: number, y: number, r: number) {

@@ -2,7 +2,7 @@ import {
   BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_HOLD, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, HOMESTEAD, BOOSTS, BoostKind,
-  MARKS_PER_FAMILY, NAMED_PARTS, PART_COST, PARTS, RARITY, Rarity, weaponRarity,
+  MARKS_PER_FAMILY, PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, weaponRarity,
 } from './balance';
 
 export interface Settings {
@@ -59,10 +59,14 @@ export interface SaveData {
   // When Ondra's crystal ration was last claimed (ms since 1970, 0 = never).
   rationClaimedAt: number;
   home: HomeData;
-  // Crafting parts on hand: 'common', 'rare', 'epic', or a Legendary item's named part id.
+  // Crafting parts on hand, by rarity: 'common', 'rare', 'epic', 'legendary'.
   parts: Record<string, number>;
   // The Supply Depot scout: last claim time, the day (local) it was on, and the run of days in a row.
   scout: { claimedAt: number; day: number; streak: number };
+  // Offline storage bought in the shop, in hours (0 = only the free allowance).
+  offlineHours: number;
+  // Shop purchases made, by product id, with how many times each was bought.
+  purchases: Record<string, number>;
   lastSeen: number;
   settings: Settings;
 }
@@ -113,7 +117,7 @@ export type GameEvent =
   | { kind: 'sector'; sector: number; newType: boolean; typeIndex: number }
   | { kind: 'upgrade'; id: UpgradeId; count: number; level: number }
   | { kind: 'weapon'; tier: number; source: 'crate' | 'drop' | 'craft' }
-  | { kind: 'part'; id: string; n: number; source: 'crate' | 'drop' | 'scout' | 'trade' }
+  | { kind: 'part'; id: string; n: number; source: 'crate' | 'drop' | 'scout' | 'trade' | 'shop' }
   | { kind: 'merge'; tier: number; count: number }
   | { kind: 'loadout' };
 
@@ -141,6 +145,8 @@ export function freshSave(): SaveData {
     home: freshHome(),
     parts: {},
     scout: { claimedAt: 0, day: 0, streak: 0 },
+    offlineHours: 0,
+    purchases: {},
     lastSeen: Date.now(),
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoMerge: true, autoEquip: true,
@@ -171,9 +177,20 @@ export function normalizeSave(data: Partial<SaveData>): SaveData {
     droneSkin: data.droneSkin ?? bestOf(_old) ?? base.droneSkin,
     droneNames: [data.droneNames?.[0] ?? '', data.droneNames?.[1] ?? ''],
     home: normalizeHome(data.home),
-    parts: { ...data.parts },
+    parts: generalParts(data.parts),
     scout: { ...base.scout, ...data.scout },
+    purchases: { ...data.purchases },
   };
+}
+
+// Parts on hand, by rarity. Any other id in an older save counts as Legendary Parts.
+function generalParts(p?: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [id, n] of Object.entries(p ?? {})) {
+    const key = ['common', 'rare', 'epic', 'legendary'].includes(id) ? id : 'legendary';
+    out[key] = (out[key] ?? 0) + n;
+  }
+  return out;
 }
 
 function normalizeHome(h?: Partial<HomeData>): HomeData {
@@ -523,7 +540,8 @@ export class Game {
       this.s.kills = 0;
       this.s.bossFailed = false;
     }
-    if (Math.random() * 100 < CRATES.dropChance) this.addPart(this.rollPart(), 1, 'drop');
+    const drop = this.rollDrop();
+    if (drop) this.addPart(drop, 1, 'drop');
   }
 
   // ---- upgrades
@@ -582,17 +600,18 @@ export class Game {
     }
     const order = Object.keys(RARITY) as Rarity[];
     const r = order[Math.min(order.length - 1, order.indexOf(this.partRarity()) + bonus)];
-    return r === 'legendary' ? this.namedPart() : r;
+    return r;
   }
 
-  // A Legendary item's named part, for something you don't already own.
-  namedPart(): string {
-    const useful = NAMED_PARTS.filter((p) => !p.skin || !this.s.owned[p.kind as 'ship' | 'drone'].includes(p.skin));
-    const list = useful.length ? useful : NAMED_PARTS;
-    return list[Math.floor(Math.random() * list.length)].id;
+  // What a broken asteroid drops: at most one part, rarest checked first (1 in N each).
+  rollDrop(): Rarity | null {
+    for (const r of ['legendary', 'epic', 'rare', 'common'] as Rarity[]) {
+      if (Math.random() * PARTS.dropOneIn[r] < 1) return r;
+    }
+    return null;
   }
 
-  addPart(id: string, n: number, source: 'crate' | 'drop' | 'scout' | 'trade') {
+  addPart(id: string, n: number, source: 'crate' | 'drop' | 'scout' | 'trade' | 'shop') {
     this.s.parts[id] = (this.s.parts[id] ?? 0) + n;
     this.emit({ kind: 'part', id, n, source });
   }
@@ -601,18 +620,14 @@ export class Game {
     return this.s.parts[id] ?? 0;
   }
 
-  // What crafting an item takes: generic parts of its rarity, or a Legendary item's own part.
-  recipe(rarity: Rarity, named?: string): { id: string; n: number } {
-    return { id: rarity === 'legendary' ? named ?? '' : rarity, n: PART_COST[rarity] };
+  // What crafting an item takes: parts of its rarity (ships take far more).
+  weaponRecipe(family: number): { id: string; n: number } {
+    const r = weaponRarity(family * MARKS_PER_FAMILY);
+    return { id: r, n: PART_COST[r] };
   }
 
-  weaponRecipe(family: number) {
-    const named = NAMED_PARTS.find((p) => p.family === family)?.id;
-    return this.recipe(weaponRarity(family * MARKS_PER_FAMILY), named);
-  }
-
-  skinRecipe(id: string, rarity: Rarity) {
-    return this.recipe(rarity, NAMED_PARTS.find((p) => p.skin === id)?.id);
+  skinRecipe(kind: 'ship' | 'drone', rarity: Rarity): { id: string; n: number } {
+    return { id: rarity, n: (kind === 'ship' ? SHIP_PART_COST : PART_COST)[rarity] };
   }
 
   // A crafted weapon comes out at the best mark your progress allows (the same limit as
@@ -634,7 +649,7 @@ export class Game {
   }
 
   craftSkin(kind: 'ship' | 'drone', id: string, rarity: Rarity): boolean {
-    const r = this.skinRecipe(id, rarity);
+    const r = this.skinRecipe(kind, rarity);
     if (this.s.owned[kind].includes(id) || this.parts(r.id) < r.n) return false;
     this.s.parts[r.id] -= r.n;
     this.s.owned[kind].push(id);
@@ -677,7 +692,7 @@ export class Game {
       if (roll < 0) { pick = r; break; }
     }
     this.s.scout = { claimedAt: now, day: this.dayOf(now), streak: this.nextStreak(now) };
-    const id = pick === 'legendary' ? this.namedPart() : pick;
+    const id = pick;
     this.addPart(id, 1, 'scout');
     return id;
   }
@@ -826,8 +841,14 @@ export class Game {
   }
 
   // ---- offline
+  // How long the fleet keeps earning while the app is closed: the free allowance, or the
+  // longer storage bought in the shop.
+  offlineHours(): number {
+    return Math.max(BALANCE.offlineMaxHours, this.s.offlineHours);
+  }
+
   offlineEarnings(seconds: number): { credits: number; seconds: number } {
-    const capped = Math.min(seconds, BALANCE.offlineMaxHours * 3600);
+    const capped = Math.min(seconds, this.offlineHours() * 3600);
     if (capped < BALANCE.offlineMinSeconds) return { credits: 0, seconds: 0 };
     return { credits: this.incomePerSecond(false) * capped, seconds: capped };
   }

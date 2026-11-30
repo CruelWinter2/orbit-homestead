@@ -13,6 +13,7 @@ import { initColony } from './colony';
 import { Homestead } from './homestead';
 import { initStations } from './stations';
 import { warp } from './warp';
+import { initShop } from './shop';
 import { partName, partRarity } from './partArt';
 import { Renderer } from './render';
 import * as sfx from './audio';
@@ -520,6 +521,22 @@ $('open-hangar').addEventListener('click', () => {
   log.event('open-hangar');
   menus.openHangar();
 });
+const shop = initShop({
+  game,
+  speak: (t) => announcer.say(t),
+  toast,
+  sound: { ok: sfx.sfxUpgrade, no: sfx.sfxDenied, claim: sfx.sfxCollect },
+  save,
+  log: (k, data) => log.event(k, data),
+  changed: () => {
+    refreshHud();
+    menus.refresh();
+  },
+});
+$('open-shop').addEventListener('click', () => {
+  sfx.unlockAudio();
+  shop.open();
+});
 const home = new Homestead(game);
 const stations = initStations({
   game,
@@ -717,7 +734,8 @@ function applyAway(seconds: number) {
     return;
   }
   pendingOffline += r.credits;
-  const capped = seconds > r.seconds ? ` Storage fills after ${BALANCE.offlineMaxHours} hours.` : '';
+  const hrs = game.offlineHours();
+  const capped = seconds > r.seconds ? ` Storage fills after ${hrs % 24 === 0 ? `${hrs / 24} day${hrs === 24 ? '' : 's'}` : `${hrs} hours`}.` : '';
   $('welcome-text').textContent = `Your fleet earned ${money(pendingOffline)} credits in ${sayDuration(r.seconds)}.${capped}`;
   $('welcome-text').setAttribute('aria-label', `Your fleet earned ${say(pendingOffline)} credits in ${sayDuration(r.seconds)}.${capped}`);
   if (!welcome.open) welcome.showModal();

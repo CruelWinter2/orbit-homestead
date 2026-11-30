@@ -390,7 +390,10 @@ export function initMenus(d: MenuDeps) {
         m.style.background = RARITY[fm.rarity].deep;
         card.append(m);
       }
-      const btn = el('button', { type: 'button', cls: 'mini' + (owned ? '' : ' buy') });
+      const afford = owned || game.canAfford(r.price);
+      const btn = el('button', { type: 'button', cls: 'mini' + (owned || !afford ? '' : ' buy') });
+      // a price you can't pay yet is dimmed, like Equipped
+      if (!afford) btn.setAttribute('aria-disabled', 'true');
       if (on) {
         btn.textContent = 'Equipped';
         btn.setAttribute('aria-disabled', 'true');
@@ -403,6 +406,12 @@ export function initMenus(d: MenuDeps) {
       btn.setAttribute('aria-label', `${r.name}${who}, ${RARITY[r.rarity].name}: ${spoken}${methodText ? `, ${methodText}` : ''}. ${on ? 'Equipped.' : owned ? 'Owned. Equip.' : `Buy for ${priceText(r.price, true)}.${game.canAfford(r.price) ? '' : ' Not enough.'}`}`);
       btn.onclick = () => {
         if (on) return;
+        if (!afford) {
+          d.sound.no();
+          const short = r.price.crystals ? `${sayMoney(r.price.crystals - s.crystals)} more Eon Crystals` : `${sayMoney((r.price.credits ?? 0) - s.credits)} more credits`;
+          d.speak(`You need ${short} for ${r.name}.`);
+          return;
+        }
         if (!owned) {
           if (!confirmSpend(`skin:${kind}:${r.id}`, r.price.crystals ?? 0, r.name)) return;
           if (!game.buySkin(kind, r.id, r.price)) {
@@ -422,7 +431,7 @@ export function initMenus(d: MenuDeps) {
       card.append(btn);
       // ships and drones can also be crafted from parts
       if (!owned && kind !== 'pilot') {
-        const rec = game.skinRecipe(r.id, r.rarity);
+        const rec = game.skinRecipe(kind, r.rarity);
         const n = game.parts(rec.id);
         const cb = el('button', { type: 'button', cls: 'mini craft-btn' + (n >= rec.n ? ' hot' : '') }, partIcon(rec.id, 20), `${n}/${rec.n}`);
         cb.setAttribute('aria-label', `Craft ${r.name} from ${rec.n} ${partName(rec.id, rec.n)}. You have ${n}.`);
@@ -528,9 +537,15 @@ export function initMenus(d: MenuDeps) {
             pr.textContent = 'Tap to confirm';
             pr.classList.add('confirming');
           } else pr.innerHTML = `<svg aria-hidden="true"><use href="#i-crystal"/></svg>${money(cost)}`;
+          if (s.crystals < cost) pr.classList.add('short');
           card.append(pr);
           card.setAttribute('aria-label', `${game.droneName(i)}, locked. Unlock for ${say(cost)} Eon Crystals.${s.crystals < cost ? ' Not enough Eon Crystals.' : ''}`);
           card.onclick = () => {
+            if (s.crystals < cost) {
+              d.sound.no();
+              d.speak(`You need ${say(cost - s.crystals)} more Eon Crystals to unlock ${game.droneName(i)}.`);
+              return;
+            }
             if (!confirmSpend(`drone:${i}`, cost, game.droneName(i))) return;
             if (game.unlockDrone()) {
               d.log('drone-unlocked', { drones: s.drones });
