@@ -85,6 +85,9 @@ export class Renderer {
   crystalTarget: () => { x: number; y: number } = () => ({ x: this.w - 40, y: 60 });
   onCrystalLanded: () => void = () => {};
   private shake = 0;
+  // this frame's screen-shake offset, for effects that set the transform directly
+  private offX = 0;
+  private offY = 0;
   private hitFlash = 0;
   private wobble = 0;
   private recoil = 0;
@@ -94,18 +97,32 @@ export class Renderer {
   // swipe: how far the ship moves per pixel swiped (1.3 = 30% further than the finger)
   opts: { shake: boolean; numbers: 'all' | 'mine' | 'off'; effects: 'full' | 'reduced'; swipe: number } = { shake: true, numbers: 'all', effects: 'full', swipe: 1.3 };
 
+  // False while another screen (the colony) covers the field. Nothing is queued for it then,
+  // so coming back never plays a backlog of shots and explosions all at once.
+  private shown = true;
+
   private skyEl = document.getElementById('sky-bg') as HTMLCanvasElement | null;
   private cloudEl = document.getElementById('clouds-bg') as HTMLCanvasElement | null;
   private cloudAnim: Animation | null = null;
   private shookBg = false;
 
-  constructor(private canvas: HTMLCanvasElement, private game: Game, private area: () => PlayArea) {
+  // The play area comes from the page layout. Reading it forces the browser to lay the page
+  // out, so it is read on resize and twice a second, not several times every frame.
+  private areaNow: PlayArea | null = null;
+  private areaAge = 0;
+  private area(): PlayArea {
+    if (!this.areaNow) this.areaNow = this.measureArea();
+    return this.areaNow;
+  }
+
+  constructor(private canvas: HTMLCanvasElement, private game: Game, private measureArea: () => PlayArea) {
     this.c = canvas.getContext('2d')!;
     this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
 
   private resize() {
+    this.areaNow = null;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     const r = this.canvas.getBoundingClientRect();
     this.w = r.width;
@@ -259,6 +276,23 @@ export class Renderer {
     return (this.glows[color] = img);
   }
 
+  setShown(on: boolean) {
+    if (on === this.shown) return;
+    this.shown = on;
+    this.bolts = [];
+    this.chips = [];
+    this.puffs = [];
+    this.bursts = [];
+    this.floaters = [];
+    this.shards = [];
+    this.crystals = [];
+    this.shake = this.hitFlash = this.wobble = this.recoil = 0;
+    for (const b of this.beams) Object.assign(b, { until: 0, acc: 0, accT: 0, burstUntil: 0, fat: 1 });
+    // nobody is steering while away, so no weak-spot bonus
+    this.game.weakAligned = false;
+    this.weakDistance = Infinity;
+  }
+
   // ---- player steering (optional; the fleet aims on its own)
   dragStart(x: number, y: number) {
     this.dragFrom = { x, y, sx: this.aimX, sy: this.aimY };
@@ -385,6 +419,7 @@ export class Renderer {
   weakDistance = Infinity;
 
   shot(shooter: number, tap: boolean, damage: number, bolts: number, weak: boolean) {
+    if (!this.shown) return;
     const m = this.muzzle(shooter);
     const n = Math.max(1, bolts);
     const centre = this.impactOffset(m.x, m.y, weak, n > 1 ? 0 : 0.6);
@@ -419,6 +454,7 @@ export class Renderer {
   // Letting go of the Eon Laser: the beam stays visible through the short firing pause and
   // shrinks smoothly back to its passive thickness instead of blinking out.
   laserReleased() {
+    if (!this.shown) return;
     for (const b of this.beams) {
       if (b.until < this.time) continue;
       b.burstUntil = this.time;
@@ -428,6 +464,7 @@ export class Renderer {
 
   // Eon Laser ticks: keep the beam drawn and roll the damage up into one number every quarter second.
   beam(shooter: number, damage: number, weak: boolean, tap = false) {
+    if (!this.shown) return;
     const b = this.beams[shooter];
     // A tapped burst keeps the beam on a little longer and draws it extra thick.
     b.until = Math.max(b.until, this.time + (tap ? 0.22 : 0.12));
@@ -441,6 +478,7 @@ export class Renderer {
 
   // Legendary asteroids burst out Eon Crystals that then fly into the crystal counter.
   crystalDrop(n: number) {
+    if (!this.shown) return;
     // a "+5" with a crystal icon just under the credits popup
     this.floaters.push({ x: this.ax, y: this.ay - this.ar * 0.2 + 44, vy: -70, text: '+' + money(n), life: 1.3, kind: 'crystal' });
     for (let i = 0; i < n; i++) {
@@ -451,6 +489,7 @@ export class Renderer {
   }
 
   private drawCrystals(dt: number) {
+    if (!this.crystals.length) return;
     const c = this.c;
     const keep: FlyingCrystal[] = [];
     const target = this.crystalTarget();
@@ -488,6 +527,11 @@ export class Renderer {
   }
 
   broke(reward: number, boss: boolean, type: number) {
+    if (!this.shown) {
+      this.sprite = null;
+      this.spriteKey = '';
+      return;
+    }
     const t = { x: this.ax, y: this.ay, r: this.ar / (boss ? BOSS_SCALE : 1) };
     const pal = ASTEROID_PALETTES[type % ASTEROID_PALETTES.length];
     if (this.sprite) {
@@ -529,15 +573,23 @@ export class Renderer {
   // ---- frame
   draw(dt: number) {
     this.time += dt;
+    this.areaAge += dt;
+    if (this.areaAge > 0.5) {
+      this.areaAge = 0;
+      this.areaNow = null;
+    }
     const c = this.c;
     if (this.cloudAnim) c.clearRect(0, 0, this.w, this.h);
     c.save();
     let sx = 0;
     let sy = 0;
+    this.offX = this.offY = 0;
     if (this.shake > 0) {
       sx = (Math.random() - 0.5) * this.shake;
       sy = (Math.random() - 0.5) * this.shake;
       c.translate(sx, sy);
+      this.offX = sx;
+      this.offY = sy;
       this.shake = Math.max(0, this.shake - dt * 45);
     }
     // the sky layers shake with the scene (the CSS translate property stacks with the drift)
@@ -583,7 +635,7 @@ export class Renderer {
       p.y += p.speed * m;
       c.drawImage(p.img, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
     }
-    this.planets = this.planets.filter((p) => p.y - p.size / 2 < this.h);
+    prune(this.planets, (p) => p.y - p.size / 2 < this.h);
     // stars are drawn in one batch per brightness
     for (const alpha of STAR_ALPHAS) {
       c.beginPath();
@@ -613,7 +665,7 @@ export class Renderer {
       c.lineTo(sk.x, sk.y + sk.len);
       c.stroke();
     }
-    this.streaks = this.streaks.filter((sk) => sk.y < this.h && sk.life > 0);
+    prune(this.streaks, (sk) => sk.y < this.h && sk.life > 0);
   }
 
   private drawTwinkles() {
@@ -856,16 +908,18 @@ export class Renderer {
       c.stroke();
       c.restore();
     }
-    this.shards = this.shards.filter((s) => s.life > 0);
+    prune(this.shards, lives);
   }
 
   private drawBolts(dt: number) {
     const c = this.c;
-    const keep: Bolt[] = [];
-    for (const b of this.bolts) {
+    const d = this.dpr;
+    let n = 0;
+    for (let i = 0; i < this.bolts.length; i++) {
+      const b = this.bolts[i];
       b.t += dt;
       if (b.t < 0) {
-        keep.push(b);
+        this.bolts[n++] = b;
         continue;
       }
       // Bolts home in on the asteroid as it sways.
@@ -878,15 +932,15 @@ export class Renderer {
       const y = b.y + (b.ty - b.y) * k;
       const ang = Math.atan2(b.ty - b.y, b.tx - b.x);
       const spr = this.boltSprite(b.tap, b.drone);
-      c.save();
-      c.translate(x, y);
-      c.rotate(ang);
+      const cos = Math.cos(ang) * d;
+      const sin = Math.sin(ang) * d;
+      c.setTransform(cos, sin, -sin, cos, (x + this.offX) * d, (y + this.offY) * d);
       c.drawImage(spr.img, -spr.w / 2, -spr.h / 2, spr.w, spr.h);
-      c.restore();
       if (k >= 1) this.impact(b);
-      else keep.push(b);
+      else this.bolts[n++] = b;
     }
-    this.bolts = keep;
+    this.bolts.length = n;
+    c.setTransform(d, 0, 0, d, this.offX * d, this.offY * d);
   }
 
   private impact(b: Bolt) {
@@ -1108,11 +1162,13 @@ export class Renderer {
       c.stroke();
     }
     c.globalAlpha = 1;
-    this.puffs = this.puffs.filter((p) => p.life > 0);
+    prune(this.puffs, lives);
   }
 
   private drawChips(dt: number) {
     const c = this.c;
+    c.strokeStyle = INK;
+    c.lineWidth = 2;
     for (const p of this.chips) {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -1120,24 +1176,23 @@ export class Renderer {
       p.vx *= 0.98;
       p.rot += p.vr * dt;
       p.life -= dt;
-      c.save();
+      // the chip's four corners, turned by its spin
+      const cos = Math.cos(p.rot);
+      const sin = Math.sin(p.rot);
+      const z = p.size;
       c.globalAlpha = Math.max(0, p.life / p.max);
-      c.translate(p.x, p.y);
-      c.rotate(p.rot);
       c.fillStyle = p.color;
-      c.strokeStyle = INK;
-      c.lineWidth = 2;
       c.beginPath();
-      c.moveTo(-p.size, -p.size * 0.4);
-      c.lineTo(p.size * 0.3, -p.size);
-      c.lineTo(p.size, p.size * 0.5);
-      c.lineTo(-p.size * 0.4, p.size * 0.8);
+      c.moveTo(p.x - z * cos + z * 0.4 * sin, p.y - z * sin - z * 0.4 * cos);
+      c.lineTo(p.x + z * 0.3 * cos + z * sin, p.y + z * 0.3 * sin - z * cos);
+      c.lineTo(p.x + z * cos - z * 0.5 * sin, p.y + z * sin + z * 0.5 * cos);
+      c.lineTo(p.x - z * 0.4 * cos - z * 0.8 * sin, p.y - z * 0.4 * sin + z * 0.8 * cos);
       c.closePath();
       c.fill();
       c.stroke();
-      c.restore();
     }
-    this.chips = this.chips.filter((p) => p.life > 0);
+    c.globalAlpha = 1;
+    prune(this.chips, lives);
   }
 
   // Hit and break flashes: soft round glows that swell slightly and fade (no star shapes).
@@ -1152,7 +1207,7 @@ export class Renderer {
       c.drawImage(this.glow(b.color), b.x - r, b.y - r, r * 2, r * 2);
     }
     c.globalAlpha = 1;
-    this.bursts = this.bursts.filter((b) => b.life > 0);
+    prune(this.bursts, lives);
   }
 
 
@@ -1194,7 +1249,7 @@ export class Renderer {
       c.restore();
     }
     c.globalAlpha = 1;
-    this.floaters = this.floaters.filter((f) => f.life > 0);
+    prune(this.floaters, lives);
   }
 
   private coin(x: number, y: number, r: number) {
@@ -1215,6 +1270,14 @@ export class Renderer {
   }
 
 }
+
+// Drops finished effects in place, so the arrays aren't rebuilt every frame.
+function prune<T>(list: T[], alive: (x: T) => boolean) {
+  let n = 0;
+  for (let i = 0; i < list.length; i++) if (alive(list[i])) list[n++] = list[i];
+  list.length = n;
+}
+const lives = (x: { life: number }) => x.life > 0;
 
 function hexA(hex: string, a: number) {
   const n = parseInt(hex.slice(1), 16);

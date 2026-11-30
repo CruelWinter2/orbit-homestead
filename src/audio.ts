@@ -43,6 +43,10 @@ export function unlockAudio() {
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // build the blast reverb now, between taps, rather than on the first asteroid break
+    const c = ctx;
+    const m = master;
+    setTimeout(() => blastBus(c, m), 0);
   }
   if (ctx.state === 'suspended') void ctx.resume();
 }
@@ -149,11 +153,10 @@ export function buildBreak(a: BaseAudioContext, dest: AudioNode, t: number, type
   const out = a.createGain();
   out.gain.value = 0.9;
   out.connect(comp);
-  const verb = a.createConvolver();
-  verb.buffer = blastReverb(a);
-  const verbGain = a.createGain();
-  verbGain.gain.value = boss ? 0.28 : 0.2;
-  out.connect(verb).connect(verbGain).connect(comp);
+  // the tail goes to one shared reverb, scaled to this blast's level
+  const send = a.createGain();
+  send.gain.value = (boss ? 0.28 : 0.2) * level.gain.value;
+  out.connect(send).connect(blastBus(a, dest));
   const osc = (kind: OscillatorType, from: number, to: number, peak: number, decay: number, delay = 0, attack = 0.004) => {
     const o = a.createOscillator();
     const g = a.createGain();
@@ -242,6 +245,25 @@ function blastReverb(a: BaseAudioContext) {
   }
   reverbs.set(a, b);
   return b;
+}
+
+// One reverb per output, shared by every blast. Setting up a convolver takes several
+// milliseconds on the main thread, far too slow to do for each asteroid.
+const buses = new WeakMap<AudioNode, AudioNode>();
+function blastBus(a: BaseAudioContext, dest: AudioNode) {
+  let bus = buses.get(dest);
+  if (bus) return bus;
+  const verb = a.createConvolver();
+  verb.buffer = blastReverb(a);
+  const comp = a.createDynamicsCompressor();
+  comp.threshold.value = -20;
+  comp.knee.value = 12;
+  comp.ratio.value = 5;
+  comp.attack.value = 0.003;
+  comp.release.value = 0.4;
+  verb.connect(comp).connect(dest);
+  buses.set(dest, verb);
+  return verb;
 }
 
 export function sfxBreak(type: number, boss: boolean) {

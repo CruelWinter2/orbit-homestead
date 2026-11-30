@@ -499,10 +499,12 @@ const colony = initColony({
   log: (k, data) => log.event(k, data),
   onEnter: () => {
     $('app').classList.add('in-colony');
+    renderer.setShown(false);
     sfx.setBeltMuted(true);
   },
   onLeave: () => {
     $('app').classList.remove('in-colony');
+    renderer.setShown(true);
     sfx.setBeltMuted(false);
     log.event('leave-colony');
   },

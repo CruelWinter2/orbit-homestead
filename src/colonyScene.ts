@@ -107,6 +107,7 @@ export class ColonyScene {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     const r = this.canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
+    this.band = null;
     const district = this.w ? this.district() : 1;
     this.w = r.width;
     this.h = r.height;
@@ -121,13 +122,19 @@ export class ColonyScene {
     for (const res of this.residents) this.spread(res, this.residents.indexOf(res));
   }
 
+  // The ground band, read from the page on resize (the scene is painted to match it then).
+  private band: { top: number; bottom: number } | null = null;
+  private groundBand() {
+    return (this.band ??= this.ground());
+  }
+
   private groundY() {
-    const g = this.ground();
+    const g = this.groundBand();
     return g.top + (g.bottom - g.top) * 0.5;
   }
 
   private pathY() {
-    const g = this.ground();
+    const g = this.groundBand();
     return g.top + (g.bottom - g.top) * 0.8;
   }
 
@@ -689,7 +696,7 @@ export class ColonyScene {
     c.save();
     c.translate(-this.cam, 0);
     this.drawShield();
-    c.drawImage(this.world, 0, 0, this.worldW, this.h);
+    this.drawSlice(this.world, this.h);
     this.drawWindows();
     this.drawFountain(dt);
     this.drawLanterns();
@@ -758,25 +765,29 @@ export class ColonyScene {
     const s = Math.max(0.15, Math.min(1, this.shield));
     c.save();
     c.globalAlpha = s;
-    c.drawImage(this.shieldTex, 0, 0, this.worldW, gy + 12);
+    this.drawSlice(this.shieldTex, gy + 12);
     // a slow shimmer sweeping across the field
     if (!this.reduceMotion) {
       const span = this.worldW + this.w;
       const sx = ((this.time * 90) % span) - this.w * 0.5;
-      const band = c.createLinearGradient(sx - 60, 0, sx + 60, 0);
-      band.addColorStop(0, 'rgba(200,250,255,0)');
-      band.addColorStop(0.5, `rgba(220,252,255,${0.28 * s})`);
-      band.addColorStop(1, 'rgba(200,250,255,0)');
-      c.globalCompositeOperation = 'lighter';
-      c.fillStyle = band;
-      c.beginPath();
-      c.moveTo(sx - 60, gy);
-      c.lineTo(sx + 60, gy);
-      c.lineTo(sx + 60 + gy * 0.5, 0);
-      c.lineTo(sx - 60 + gy * 0.5, 0);
-      c.closePath();
-      c.fill();
-      c.globalCompositeOperation = 'source-over';
+      // skipped while the shimmer is off screen
+      const onScreen = sx + 60 + gy * 0.5 > this.cam && sx - 60 < this.cam + this.w;
+      if (onScreen) {
+        const band = c.createLinearGradient(sx - 60, 0, sx + 60, 0);
+        band.addColorStop(0, 'rgba(200,250,255,0)');
+        band.addColorStop(0.5, `rgba(220,252,255,${0.28 * s})`);
+        band.addColorStop(1, 'rgba(200,250,255,0)');
+        c.globalCompositeOperation = 'lighter';
+        c.fillStyle = band;
+        c.beginPath();
+        c.moveTo(sx - 60, gy);
+        c.lineTo(sx + 60, gy);
+        c.lineTo(sx + 60 + gy * 0.5, 0);
+        c.lineTo(sx - 60 + gy * 0.5, 0);
+        c.closePath();
+        c.fill();
+        c.globalCompositeOperation = 'source-over';
+      }
       // sparks crawling along the rim
       for (let i = 0; i < 6; i++) {
         const px = this.cam + ((this.time * 40 + i * 97) % (this.w + 40)) - 20;
@@ -786,6 +797,15 @@ export class ColonyScene {
       }
     }
     c.restore();
+  }
+
+  // Draws only the on-screen part of a world-wide picture (the scene is several screens wide).
+  private drawSlice(img: HTMLCanvasElement, height: number) {
+    const k = img.width / this.worldW;
+    const x0 = Math.max(0, this.cam - 2);
+    const x1 = Math.min(this.worldW, this.cam + this.w + 2);
+    if (x1 <= x0) return;
+    this.c.drawImage(img, x0 * k, 0, (x1 - x0) * k, img.height, x0, 0, x1 - x0, height);
   }
 
   private visible(x: number, pad = 80) {
