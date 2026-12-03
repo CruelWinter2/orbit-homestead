@@ -642,7 +642,10 @@ export class ColonyScene {
     rivets(g, [gh.x - gh.r * 0.8, gh.x - gh.r * 0.4, gh.x, gh.x + gh.r * 0.4, gh.x + gh.r * 0.8], gy - 2, '#5f6878');
     // planter boxes along the front
     for (const k of [-0.6, 0.6]) plantBed(g, gh.x + gh.r * k, gy - 1, 44, 11, k < 0 ? 3 : 7);
-    // glazed double door in a metal frame, a crossbar, handles and a stone step
+    // glazed double door in a metal frame, a crossbar, handles and a stone step; it stands on
+    // the ground and cuts through the dome's footing
+    g.save();
+    g.translate(0, 14);
     g.fillStyle = '#c3cbd8';
     g.beginPath();
     g.roundRect(gh.x - 16, gy - 47, 32, 39, [15, 15, 0, 0]);
@@ -692,6 +695,7 @@ export class ColonyScene {
     g.strokeStyle = INK;
     g.lineWidth = 1.4;
     g.stroke();
+    g.restore();
     sign(g, gh.x, gy - gh.r * 0.95 - 6, 'GREENHOUSE', '#8dff8a');
 
     // gardening shed
@@ -787,9 +791,9 @@ export class ColonyScene {
     g.arc(f.x, f.y - 40, 4, 0, Math.PI * 2);
     g.fill();
     g.stroke();
-    // benches and a parked rover
+    // benches and the depot's porter droid
     bench(g, sw * 0.24, py + 62);
-    rover(g, sw * 2.3, py + 70);
+    porterDroid(g, sw * 2.3, py + 70);
   }
 
   private paintLeisure(g: Ctx, sw: number, gy: number, py: number) {
@@ -1875,11 +1879,11 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
 
   // lily pads with a notch, a shadow beneath each, one in flower
   const pads: [number, number, number, number][] = [
-    [-0.5, 0.05, 1.05, 0.4], [-0.22, 0.5, 0.7, 2.2], [0.28, -0.1, 0.85, 4.1], [0.52, 0.42, 1.15, 1.2], [0.05, 0.25, 0.55, 5.3],
+    [-0.5, 0.02, 1.05, 0.4], [-0.22, 0.34, 0.7, 2.2], [0.28, -0.12, 0.85, 4.1], [0.5, 0.26, 1.15, 1.2], [0.05, 0.14, 0.55, 5.3],
   ];
   pads.forEach(([fx, fy, s, rot], i) => {
     const lx = x + fx * rx;
-    const ly = y + ry * 0.12 + fy * ry;
+    const ly = y - ry * 0.1 + fy * ry;
     const w = 8 * s;
     const h = 4 * s;
     g.fillStyle = 'rgba(8,30,50,0.35)';
@@ -3467,69 +3471,198 @@ function podHome(g: Ctx, cx: number, base: number, w: number, roof: string, wall
   }
 }
 
-// The colony rover: two-tone body, cab window with a reflection, roof light, mud flaps and hubs.
-function rover(g: Ctx, x: number, y: number) {
-  shadow(g, x, y + 10, 40, 6);
-  const bg = g.createLinearGradient(0, y - 24, 0, y);
-  bg.addColorStop(0, '#ffe08a');
-  bg.addColorStop(1, '#e0a232');
+// The depot's porter droid, waiting by the bench: a tracked base, a barrel body with a chest
+// panel, a domed head with one big lens and an antenna, and two arms carrying a parts crate.
+function porterDroid(g: Ctx, x: number, y: number) {
+  shadow(g, x, y + 11, 30, 5);
+  const ink = (w: number) => { g.strokeStyle = INK; g.lineWidth = w; g.stroke(); };
+  // tracks
+  g.beginPath();
+  g.roundRect(x - 22, y - 4, 44, 15, 7.5);
+  g.fillStyle = '#2a2148';
+  g.fill();
+  ink(2.6);
+  g.strokeStyle = 'rgba(255,255,255,0.16)';
+  g.lineWidth = 1.2;
+  for (let k = -19; k <= 19; k += 4.2) {
+    g.beginPath();
+    g.moveTo(x + k, y - 3);
+    g.lineTo(x + k - 1.5, y + 10);
+    g.stroke();
+  }
+  for (const wx of [x - 14, x, x + 14]) {
+    g.beginPath();
+    g.arc(wx, y + 3.5, 4.4, 0, Math.PI * 2);
+    g.fillStyle = '#8d98a7';
+    g.fill();
+    ink(1.6);
+    g.beginPath();
+    g.arc(wx, y + 3.5, 1.4, 0, Math.PI * 2);
+    g.fillStyle = '#3a3150';
+    g.fill();
+  }
+  // waist joint
+  g.beginPath();
+  g.roundRect(x - 7, y - 10, 14, 8, 2);
+  g.fillStyle = '#5f6878';
+  g.fill();
+  ink(2);
+  // barrel body
+  const body = () => {
+    g.beginPath();
+    g.moveTo(x - 15, y - 12);
+    g.quadraticCurveTo(x - 18, y - 26, x - 13, y - 36);
+    g.quadraticCurveTo(x, y - 40, x + 13, y - 36);
+    g.quadraticCurveTo(x + 18, y - 26, x + 15, y - 12);
+    g.quadraticCurveTo(x, y - 8, x - 15, y - 12);
+    g.closePath();
+  };
+  body();
+  const bg = g.createLinearGradient(x - 17, 0, x + 17, 0);
+  bg.addColorStop(0, '#fff3d0');
+  bg.addColorStop(0.45, '#ffd98a');
+  bg.addColorStop(1, '#c98a2c');
   g.fillStyle = bg;
-  g.beginPath();
-  g.roundRect(x - 34, y - 24, 68, 24, 9);
   g.fill();
-  g.strokeStyle = INK;
-  g.lineWidth = 3;
-  g.stroke();
-  g.fillStyle = '#3a3150';
-  g.fillRect(x - 34, y - 9, 68, 4);
-  g.fillStyle = '#7fe3ff';
+  g.save();
+  g.clip();
+  g.fillStyle = '#2a9d8f';
+  g.fillRect(x - 20, y - 20, 40, 4.5);
+  g.fillStyle = 'rgba(29,20,51,0.25)';
+  g.fillRect(x - 20, y - 15.5, 40, 1.2);
+  g.fillStyle = 'rgba(255,255,255,0.4)';
   g.beginPath();
-  g.roundRect(x - 16, y - 38, 32, 16, 6);
+  g.ellipse(x - 10.5, y - 26, 2, 9, 0.12, 0, Math.PI * 2);
   g.fill();
-  g.stroke();
-  g.fillStyle = 'rgba(255,255,255,0.7)';
+  g.restore();
+  body();
+  ink(2.8);
+  // chest panel: a dark plate with three status lights and a vent
   g.beginPath();
-  g.moveTo(x - 12, y - 35);
-  g.lineTo(x - 4, y - 35);
-  g.lineTo(x - 9, y - 26);
-  g.closePath();
+  g.roundRect(x - 7, y - 33, 14, 10, 2.5);
+  g.fillStyle = '#2b2540';
   g.fill();
-  g.fillStyle = '#ff5a5a';
-  g.beginPath();
-  g.roundRect(x - 5, y - 43, 10, 5, 2);
-  g.fill();
-  g.strokeStyle = INK;
-  g.lineWidth = 1.5;
-  g.stroke();
-  g.fillStyle = '#fff1a8';
-  g.beginPath();
-  g.arc(x + 31, y - 15, 3, 0, Math.PI * 2);
-  g.fill();
-  g.stroke();
-  for (const wx of [x - 21, x + 21]) {
-    g.fillStyle = '#2a2148';
+  ink(1.5);
+  [['#8dff8a', -3.6], ['#ffd166', 0], ['#ff6b6b', 3.6]].forEach(([col, dx]) => {
     g.beginPath();
-    g.arc(wx, y + 2, 10, 0, Math.PI * 2);
+    g.arc(x + (dx as number), y - 30, 1.2, 0, Math.PI * 2);
+    g.fillStyle = col as string;
     g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 2.5;
-    g.stroke();
-    g.strokeStyle = 'rgba(255,255,255,0.18)';
-    g.lineWidth = 1.5;
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2;
-      g.beginPath();
-      g.moveTo(wx + Math.cos(a) * 7, y + 2 + Math.sin(a) * 7);
-      g.lineTo(wx + Math.cos(a) * 9.5, y + 2 + Math.sin(a) * 9.5);
-      g.stroke();
-    }
-    g.fillStyle = '#b5c0cc';
+  });
+  g.strokeStyle = 'rgba(255,255,255,0.35)';
+  g.lineWidth = 0.9;
+  for (const yy of [y - 27, y - 25.2]) {
     g.beginPath();
-    g.arc(wx, y + 2, 4, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 1.5;
+    g.moveTo(x - 4.5, yy);
+    g.lineTo(x + 4.5, yy);
     g.stroke();
+  }
+  // neck and domed head
+  g.beginPath();
+  g.roundRect(x - 4, y - 42, 8, 5, 1.5);
+  g.fillStyle = '#5f6878';
+  g.fill();
+  ink(1.8);
+  const head = () => {
+    g.beginPath();
+    g.moveTo(x - 13, y - 42);
+    g.quadraticCurveTo(x - 14, y - 58, x, y - 59);
+    g.quadraticCurveTo(x + 14, y - 58, x + 13, y - 42);
+    g.closePath();
+  };
+  head();
+  const hg = g.createLinearGradient(x - 13, 0, x + 13, 0);
+  hg.addColorStop(0, '#f4f7fa');
+  hg.addColorStop(0.5, '#c3cbd6');
+  hg.addColorStop(1, '#7d8a99');
+  g.fillStyle = hg;
+  g.fill();
+  ink(2.6);
+  g.strokeStyle = 'rgba(29,20,51,0.4)';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(x - 12.4, y - 45.5);
+  g.lineTo(x + 12.4, y - 45.5);
+  g.stroke();
+  // the lens: a dark socket, a glowing iris and a glint
+  g.beginPath();
+  g.arc(x + 1, y - 51, 6, 0, Math.PI * 2);
+  g.fillStyle = '#1d2a3a';
+  g.fill();
+  ink(1.8);
+  const lens = g.createRadialGradient(x, y - 52, 0.5, x + 1, y - 51, 4.4);
+  lens.addColorStop(0, '#e8fbff');
+  lens.addColorStop(0.45, '#5ae0ff');
+  lens.addColorStop(1, '#1f7fa8');
+  g.beginPath();
+  g.arc(x + 1, y - 51, 4.2, 0, Math.PI * 2);
+  g.fillStyle = lens;
+  g.fill();
+  g.beginPath();
+  g.arc(x + 1.6, y - 50.6, 1.5, 0, Math.PI * 2);
+  g.fillStyle = '#12303f';
+  g.fill();
+  g.beginPath();
+  g.arc(x - 0.6, y - 52.8, 1, 0, Math.PI * 2);
+  g.fillStyle = '#ffffff';
+  g.fill();
+  // ear bolts and an antenna with a light
+  for (const sx of [-1, 1]) {
+    g.beginPath();
+    g.roundRect(x + sx * 13 - 1.8, y - 53, 3.6, 7, 1.4);
+    g.fillStyle = '#ff9f43';
+    g.fill();
+    ink(1.4);
+  }
+  inkLine(g, 1.4, '#8d98a7', () => {
+    g.moveTo(x - 6, y - 58);
+    g.quadraticCurveTo(x - 9, y - 64, x - 7, y - 68);
+  });
+  g.beginPath();
+  g.arc(x - 7, y - 68.6, 2, 0, Math.PI * 2);
+  g.fillStyle = '#ff6b6b';
+  g.fill();
+  ink(1.2);
+  // arms: jointed tubes from the shoulders down to a crate held in front
+  for (const sx of [-1, 1]) {
+    inkLine(g, 3.2, '#b5c0cc', () => {
+      g.moveTo(x + sx * 15, y - 31);
+      g.quadraticCurveTo(x + sx * 22, y - 26, x + sx * 17, y - 19);
+    });
+    g.beginPath();
+    g.arc(x + sx * 15.5, y - 31, 3, 0, Math.PI * 2);
+    g.fillStyle = '#5f6878';
+    g.fill();
+    ink(1.5);
+  }
+  // the crate it carries
+  g.beginPath();
+  g.roundRect(x - 13, y - 22, 26, 13, 2);
+  const cg = g.createLinearGradient(0, y - 22, 0, y - 9);
+  cg.addColorStop(0, '#c98a52');
+  cg.addColorStop(1, '#8a5630');
+  g.fillStyle = cg;
+  g.fill();
+  ink(2.2);
+  g.strokeStyle = 'rgba(29,20,51,0.55)';
+  g.lineWidth = 1.1;
+  g.beginPath();
+  g.moveTo(x - 13, y - 17.6);
+  g.lineTo(x + 13, y - 17.6);
+  g.moveTo(x - 4.5, y - 22);
+  g.lineTo(x - 4.5, y - 9);
+  g.moveTo(x + 4.5, y - 22);
+  g.lineTo(x + 4.5, y - 9);
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.3)';
+  g.fillRect(x - 11.5, y - 21, 23, 1.4);
+  // grippers over the crate's ends
+  for (const sx of [-1, 1]) {
+    g.beginPath();
+    g.roundRect(x + sx * 15 - 3, y - 21.5, 6, 7, 2);
+    g.fillStyle = '#5f6878';
+    g.fill();
+    ink(1.5);
   }
 }
 
