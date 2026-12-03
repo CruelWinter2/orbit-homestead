@@ -430,8 +430,9 @@ export class Renderer {
     const R = t.r * (a.boss ? BOSS_SCALE : 1);
     const k = 1 - Math.max(0, this.game.arriveLeft) / BALANCE.arriveSeconds;
     const e = 1 - (1 - k) * (1 - k);
-    const minX = 12 + R + this.inset * 0.87;
     const maxX = this.w - 12 - R;
+    // a giant wider than the room beside the open menu sits against the right edge
+    const minX = Math.min(12 + R + this.inset * 0.87, Math.max(12 + R, maxX));
     const home = Math.max(minX, Math.min(maxX, t.x));
     const range = Math.max(0, Math.min(home - minX, maxX - home, this.w * 0.2));
     const sway = this.reduceMotion ? 0 : (Math.sin(this.time * 0.45 + this.swayPhase) + 0.4 * Math.sin(this.time * 0.21 + this.swayPhase * 2)) / 1.4;
@@ -528,8 +529,10 @@ export class Renderer {
     const barrels = sprite && sprite.barrels.length === n ? sprite.barrels : null;
     for (let i = 0; i < n; i++) {
       const k = i - (n - 1) / 2;
-      const sx = barrels ? m.x + Math.cos(aim) * barrels[i] : m.x + px * k * startGap;
-      const sy = barrels ? m.y + Math.sin(aim) * barrels[i] : m.y + py * k * startGap;
+      // a shorter barrel's bolt starts further back along the gun
+      const back = barrels && shooter === 0 ? this.ship?.setback[i] ?? 0 : 0;
+      const sx = barrels ? m.x + Math.cos(aim) * barrels[i] - Math.sin(aim) * back : m.x + px * k * startGap;
+      const sy = barrels ? m.y + Math.sin(aim) * barrels[i] + Math.cos(aim) * back : m.y + py * k * startGap;
       this.bolts.push({
         x: sx, y: sy,
         ox: centre.x + px * k * endGap, oy: centre.y + py * k * endGap, tx: 0, ty: 0,
@@ -1245,7 +1248,7 @@ export class Renderer {
     // the muzzle flash sits behind the barrels
     if (this.recoil > 0.6) {
       c.globalAlpha = (this.recoil - 0.6) * 2.5;
-      for (const bx of sh.barrels) sparkle(c, bx, sh.noseY - 4, 7, '#fff6c9');
+      sh.barrels.forEach((bx, i) => sparkle(c, bx, sh.noseY + sh.setback[i] - 4, 7, '#fff6c9'));
       c.globalAlpha = 1;
     }
     c.save();

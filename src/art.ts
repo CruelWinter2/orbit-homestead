@@ -33,7 +33,8 @@ export const SHIP_ART: Record<string, ShipArt> = {
 };
 
 // `barrels` are the x offsets (px) of each gun's muzzle, so multi-shot bolts leave from the real barrels.
-export interface ShipSprite { canvas: HTMLCanvasElement; w: number; h: number; noseY: number; barrels: number[]; engines: Pt[] }
+// `setback` is how far (px) each muzzle sits behind `noseY`, for guns of uneven length.
+export interface ShipSprite { canvas: HTMLCanvasElement; w: number; h: number; noseY: number; barrels: number[]; setback: number[]; engines: Pt[] }
 
 const HULL = (g: Ctx) => {
   g.beginPath();
@@ -103,9 +104,9 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
       g.save();
       g.scale(side, 1);
       g.beginPath();
-      g.moveTo(14, 8);
-      g.quadraticCurveTo(30, 18, 36, 44);
-      g.lineTo(20, 32);
+      g.moveTo(31, 20);
+      g.quadraticCurveTo(42, 28, 45, 46);
+      g.lineTo(34, 37);
       g.closePath();
       g.fillStyle = a.stripe;
       g.fill();
@@ -143,6 +144,20 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
       g.restore();
     }
     outline();
+    g.strokeStyle = 'rgba(255,255,255,0.4)';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.moveTo(17, -0.5);
+    g.lineTo(54, 22);
+    g.stroke();
+    if (!a.glow) {
+      g.strokeStyle = 'rgba(29,20,51,0.4)';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(24, 26.2);
+      g.lineTo(52, 30.6);
+      g.stroke();
+    }
     if (!a.hazard) {
       g.beginPath();
       g.moveTo(26, 8);
@@ -166,7 +181,7 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
       g.stroke();
       g.restore();
     }
-    if (a.patch && a.patch > 1 && side > 0) patchAt(g, 36, 16, 9, '#c9b28c');
+    if (a.patch && a.patch > 1 && side > 0) patchAt(g, 43, 21, 8, '#c9b28c');
     g.beginPath();
     g.arc(56, 29, 4, 0, Math.PI * 2);
     g.fillStyle = a.trim;
@@ -175,35 +190,12 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
     g.restore();
   }
 
-  // side pods: engines, or cargo containers on a cargo skin
+  // side pods: engine nacelles, or cargo containers on a cargo skin
   for (const side of [-1, 1]) {
     g.save();
     g.translate(side * 26, 18);
-    g.beginPath();
-    if (a.cargo) g.roundRect(-12, -20, 24, 36, 4);
-    else g.roundRect(-9, -18, 18, 34, 8);
-    const pg = g.createLinearGradient(-12, 0, 12, 0);
-    pg.addColorStop(0, a.cargo ? '#ff9f43' : a.trim);
-    pg.addColorStop(0.4, a.cargo ? '#ffc07a' : '#b5c0cc');
-    pg.addColorStop(1, a.cargo ? '#c96a1a' : '#55606d');
-    g.fillStyle = pg;
-    g.fill();
-    outline();
-    if (a.cargo) {
-      g.strokeStyle = 'rgba(29,20,51,0.6)';
-      g.lineWidth = 1.5;
-      for (const yy of [-12, -4, 4]) {
-        g.beginPath();
-        g.moveTo(-10, yy);
-        g.lineTo(10, yy);
-        g.stroke();
-      }
-    }
-    g.beginPath();
-    g.roundRect(-6, 10, 12, 9, 3);
-    g.fillStyle = '#3a3150';
-    g.fill();
-    outline(2);
+    if (a.cargo) cargoPod(g);
+    else enginePod(g, a);
     g.restore();
   }
 
@@ -222,7 +214,10 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
   g.fill();
   outline(2.5);
   g.fillStyle = 'rgba(29,20,51,0.5)';
+  g.fillRect(-7.6, 33.6, 15.2, 1.2);
   g.fillRect(-8.4, 37.6, 16.8, 1.4);
+  g.fillStyle = 'rgba(255,170,80,0.85)';
+  g.fillRect(-7.6, 40, 15.2, 1.2);
 
   // hull
   HULL(g);
@@ -234,17 +229,6 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
   g.fill();
   g.save();
   g.clip();
-  if (a.bolt) {
-    g.beginPath();
-    const pts: Pt[] = [[3, -6], [-7, 11], [0, 11], [-5, 30], [9, 5], [2, 5], [7, -6]];
-    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-    g.closePath();
-    g.fillStyle = a.bolt;
-    g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 1.6;
-    g.stroke();
-  }
   if (a.stars) {
     const r = rng(skinId.length * 31);
     for (let i = 0; i < 26; i++) {
@@ -280,6 +264,17 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
     g.moveTo(-30, 12); g.lineTo(30, 12);
     g.moveTo(-30, 19); g.lineTo(30, 19);
     g.lineWidth = 2;
+    g.stroke();
+  }
+  if (a.bolt) {
+    g.beginPath();
+    const pts: Pt[] = [[2.8, -0.2], [-6.2, 15.1], [0.1, 15.1], [-4.4, 32.2], [8.2, 9.7], [1.9, 9.7], [6.4, -0.2]];
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+    g.fillStyle = a.bolt;
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.6;
     g.stroke();
   }
   if (a.racing) {
@@ -320,12 +315,22 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
   g.beginPath();
   g.ellipse(14, 0, 10, 50, 0, 0, Math.PI * 2);
   g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.3)';
+  g.beginPath();
+  g.ellipse(-13, -4, 2.6, 30, 0.05, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = 'rgba(29,20,51,0.45)';
+  for (let x = -12; x <= 12; x += 6) {
+    g.beginPath();
+    g.arc(x, -42.6, 0.9, 0, Math.PI * 2);
+    g.fill();
+  }
   g.restore();
   HULL(g);
   outline(4);
 
   // nose guns
-  drawGuns(g, method, a.glow ?? '#3a3150');
+  drawGuns(g, method, a.glow ?? a.stripe);
 
   // cockpit with the pilot
   g.save();
@@ -367,52 +372,197 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
     }
   }
 
-  g.beginPath();
-  g.moveTo(-14, 26);
-  g.lineTo(-22, 40);
-  g.strokeStyle = INK;
-  g.lineWidth = 2.5;
-  g.stroke();
-  g.beginPath();
-  g.arc(-22, 40, 2.5, 0, Math.PI * 2);
-  g.fillStyle = a.stripe;
-  g.fill();
-  outline(1.5);
-
   const gun = GUNS[method];
   return {
     canvas: c, w, h,
     noseY: gun.muzzle * scale,
     barrels: gun.xs.map((x) => x * scale),
-    engines: [[-26 * scale, 36 * scale + h * 0.05], [26 * scale, 36 * scale + h * 0.05], [0, 41 * scale + h * 0.05]],
+    setback: gun.xs.map((x) => sideDrop(method, x) * scale),
+    // flames start just inside each nozzle's mouth
+    engines: [[-26 * scale, 38 * scale], [26 * scale, 38 * scale], [0, 41 * scale]],
   };
 }
 
 // The guns on a ship's nose match its fire method: one cannon, two, three, or the Eon Laser emitter.
 const GUNS: Record<FireMethod, { muzzle: number; xs: number[] }> = {
-  single: { muzzle: -74, xs: [0] },
-  twin: { muzzle: -72, xs: [-10, 10] },
-  triple: { muzzle: -76, xs: [-13, 0, 13] },
+  single: { muzzle: -80, xs: [0] },
+  twin: { muzzle: -77, xs: [-10, 10] },
+  triple: { muzzle: -81, xs: [-13, 0, 13] },
   laser: { muzzle: -95, xs: [0] },
 };
 
-function barrel(g: Ctx, x: number, top: number, len: number, tip: string) {
-  g.beginPath();
-  g.roundRect(x - 4, top, 8, len, 3);
-  const bg = g.createLinearGradient(x - 4, 0, x + 4, 0);
-  bg.addColorStop(0, '#8d98a7');
-  bg.addColorStop(1, '#55606d');
-  g.fillStyle = bg;
-  g.fill();
+// A cargo container slung where an engine pod would be, with its own small nozzle.
+function cargoPod(g: Ctx) {
   g.strokeStyle = INK;
-  g.lineWidth = 2.5;
-  g.stroke();
   g.beginPath();
-  g.roundRect(x - 5.5, top - 2, 11, 5, 2);
-  g.fillStyle = tip;
+  g.roundRect(-12, -20, 24, 36, 4);
+  const pg = g.createLinearGradient(-12, 0, 12, 0);
+  pg.addColorStop(0, '#ff9f43');
+  pg.addColorStop(0.4, '#ffc07a');
+  pg.addColorStop(1, '#c96a1a');
+  g.fillStyle = pg;
+  g.fill();
+  g.lineWidth = 3.5;
+  g.stroke();
+  g.strokeStyle = 'rgba(29,20,51,0.6)';
+  g.lineWidth = 1.5;
+  for (const yy of [-12, -4, 4]) {
+    g.beginPath();
+    g.moveTo(-10, yy);
+    g.lineTo(10, yy);
+    g.stroke();
+  }
+  g.strokeStyle = INK;
+  g.beginPath();
+  g.roundRect(-6, 10, 12, 9, 3);
+  g.fillStyle = '#3a3150';
   g.fill();
   g.lineWidth = 2;
   g.stroke();
+}
+
+// An engine nacelle seen from above: a flared exhaust bell with a hot rim, a capsule body
+// with a dark intake, a band in the skin's colour, cooling slits and bolts.
+function enginePod(g: Ctx, a: ShipArt) {
+  g.strokeStyle = INK;
+  // exhaust bell
+  g.beginPath();
+  g.moveTo(-5, 11);
+  g.lineTo(5, 11);
+  g.lineTo(7.6, 21);
+  g.lineTo(-7.6, 21);
+  g.closePath();
+  g.fillStyle = metal(g, -7.6, 7.6, '#7d8798', '#2b2540');
+  g.fill();
+  g.lineWidth = 2.4;
+  g.stroke();
+  g.fillStyle = 'rgba(29,20,51,0.55)';
+  g.fillRect(-6, 15.4, 12, 1.2);
+  g.fillStyle = 'rgba(255,170,80,0.85)';
+  g.fillRect(-6.2, 18.8, 12.4, 1.2);
+  // body
+  const body = () => {
+    g.beginPath();
+    g.moveTo(-9, 8);
+    g.lineTo(-9, -10);
+    g.quadraticCurveTo(-9, -21, 0, -22);
+    g.quadraticCurveTo(9, -21, 9, -10);
+    g.lineTo(9, 8);
+    g.quadraticCurveTo(9, 13, 5, 13);
+    g.lineTo(-5, 13);
+    g.quadraticCurveTo(-9, 13, -9, 8);
+    g.closePath();
+  };
+  body();
+  const pg = g.createLinearGradient(-9, 0, 9, 0);
+  pg.addColorStop(0, a.trim);
+  pg.addColorStop(0.35, '#c9d2dd');
+  pg.addColorStop(0.6, '#8d98a7');
+  pg.addColorStop(1, '#4a5360');
+  g.fillStyle = pg;
+  g.fill();
+  g.save();
+  g.clip();
+  // colour band
+  g.fillStyle = a.stripe;
+  g.fillRect(-10, -8.6, 20, 3.6);
+  g.strokeStyle = INK;
+  g.lineWidth = 1.3;
+  g.beginPath();
+  g.moveTo(-10, -8.6); g.lineTo(10, -8.6);
+  g.moveTo(-10, -5); g.lineTo(10, -5);
+  g.stroke();
+  // seam and cooling slits
+  g.strokeStyle = 'rgba(29,20,51,0.5)';
+  g.lineWidth = 1.1;
+  g.beginPath();
+  g.moveTo(-10, 1.4); g.lineTo(10, 1.4);
+  for (const y of [4.4, 6.6, 8.8]) {
+    g.moveTo(-3.6, y);
+    g.lineTo(3.6, y);
+  }
+  g.stroke();
+  // shine down the lit side
+  g.fillStyle = 'rgba(255,255,255,0.4)';
+  g.fillRect(-6.4, -17, 1.8, 26);
+  g.restore();
+  body();
+  g.strokeStyle = INK;
+  g.lineWidth = 3.2;
+  g.stroke();
+  // intake
+  g.beginPath();
+  g.ellipse(0, -15.4, 4.6, 2.6, 0, 0, Math.PI * 2);
+  g.fillStyle = '#2b2540';
+  g.fill();
+  g.lineWidth = 1.6;
+  g.stroke();
+  // bolts
+  g.fillStyle = 'rgba(29,20,51,0.6)';
+  for (const x of [-5.6, 5.6]) {
+    g.beginPath();
+    g.arc(x, -1.6, 0.9, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
+// A ship's blaster seen from above: a breech block with a band in the skin's colour, a
+// ribbed barrel with a collar, and a flared muzzle with a dark bore. `top` is the muzzle's tip.
+function shipBlaster(g: Ctx, x: number, top: number, accent: string) {
+  g.strokeStyle = INK;
+  // barrel
+  g.beginPath();
+  g.rect(x - 3.1, top + 4, 6.2, -62 - top);
+  g.fillStyle = metal(g, x - 3.1, x + 3.1);
+  g.fill();
+  g.lineWidth = 2.2;
+  g.stroke();
+  // cooling ribs
+  g.strokeStyle = 'rgba(29,20,51,0.55)';
+  g.lineWidth = 1;
+  for (let y = top + 7.4; y < -65; y += 2.6) {
+    g.beginPath();
+    g.moveTo(x - 2.6, y);
+    g.lineTo(x + 2.6, y);
+    g.stroke();
+  }
+  // breech block
+  g.strokeStyle = INK;
+  g.beginPath();
+  g.roundRect(x - 5.6, -64, 11.2, 12, 2.6);
+  g.fillStyle = metal(g, x - 5.6, x + 5.6, '#8b95a5', '#3b4350');
+  g.fill();
+  g.lineWidth = 2.4;
+  g.stroke();
+  g.fillStyle = accent;
+  g.fillRect(x - 4.5, -60.6, 9, 2.4);
+  g.fillStyle = 'rgba(29,20,51,0.6)';
+  g.fillRect(x - 4.5, -56.4, 9, 1);
+  // collar where the barrel meets the breech
+  g.beginPath();
+  g.roundRect(x - 4.2, -66.4, 8.4, 3.4, 1.4);
+  g.fillStyle = metal(g, x - 4.2, x + 4.2, '#d5dbe3', '#596373');
+  g.fill();
+  g.lineWidth = 1.8;
+  g.stroke();
+  // muzzle
+  g.beginPath();
+  g.moveTo(x - 3.8, top + 5.6);
+  g.lineTo(x - 5.6, top + 0.8);
+  g.quadraticCurveTo(x, top - 1.2, x + 5.6, top + 0.8);
+  g.lineTo(x + 3.8, top + 5.6);
+  g.closePath();
+  g.fillStyle = metal(g, x - 5.6, x + 5.6, '#e6eaf0', '#5d6776');
+  g.fill();
+  g.lineWidth = 2.2;
+  g.stroke();
+  g.fillStyle = 'rgba(29,20,51,0.75)';
+  g.fillRect(x - 1.5, top + 0.9, 3, 3.2);
+}
+
+// The outer barrels of a triple mount are a little shorter than the middle one.
+function sideDrop(method: FireMethod, x: number) {
+  return method === 'triple' && x !== 0 ? 4 : 0;
 }
 
 function drawGuns(g: Ctx, method: FireMethod, tip: string) {
@@ -476,21 +626,22 @@ function drawGuns(g: Ctx, method: FireMethod, tip: string) {
     g.stroke();
     return;
   }
-  if (gun.xs.length > 1) {
-    // a mount bar joins the barrels to the nose
-    const span = Math.max(...gun.xs) + 6;
+  // the mount: a yoke plate across the nose for several barrels, a collar for one
+  const span = gun.xs.length > 1 ? Math.max(...gun.xs) + 7 : 8;
+  g.beginPath();
+  g.roundRect(-span, -57, span * 2, 9, 3.5);
+  g.fillStyle = metal(g, -span, span, '#aab3c0', '#434b59');
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 2.5;
+  g.stroke();
+  g.fillStyle = 'rgba(29,20,51,0.6)';
+  for (const x of [-span + 3, span - 3]) {
     g.beginPath();
-    g.roundRect(-span, -58, span * 2, 8, 4);
-    g.fillStyle = '#6b7685';
+    g.arc(x, -52.5, 1, 0, Math.PI * 2);
     g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 2.5;
-    g.stroke();
   }
-  for (const x of gun.xs) {
-    const top = gun.muzzle + 2 + (method === 'triple' && x !== 0 ? 4 : 0);
-    barrel(g, x, top, -54 - top, tip);
-  }
+  for (const x of gun.xs) shipBlaster(g, x, gun.muzzle + sideDrop(method, x), tip);
 }
 
 function patchAt(g: Ctx, x: number, y: number, s: number, color: string) {
