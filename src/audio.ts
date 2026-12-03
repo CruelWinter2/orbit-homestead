@@ -47,8 +47,12 @@ export function unlockAudio() {
     const c = ctx;
     const m = master;
     setTimeout(() => blastBus(c, m), 0);
+    // the phone can pause audio on its own (a call, another app); pick it back up while visible
+    c.addEventListener('statechange', () => {
+      if (c.state !== 'running' && !document.hidden) resumeAudio();
+    });
   }
-  if (ctx.state === 'suspended') void ctx.resume();
+  resumeAudio();
 }
 
 // The shared audio context, master output and noise buffer, for the music and colony sounds
@@ -61,9 +65,10 @@ export function audioRunning(): boolean {
   return !!ctx && ctx.state === 'running';
 }
 
-// Coming back to the app: browsers often suspend audio in the background; try to resume.
+// Coming back to the app: the system pauses audio in the background ("suspended", or
+// "interrupted" on iPhone). Resuming can be refused until the next tap, which calls this again.
 export function resumeAudio() {
-  if (ctx && ctx.state !== 'running') void ctx.resume();
+  if (ctx && ctx.state !== 'running' && (ctx.state as string) !== 'closed') ctx.resume().catch(() => {});
 }
 
 function ready(): boolean {

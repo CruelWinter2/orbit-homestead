@@ -471,7 +471,8 @@ challengeBtn.addEventListener('click', () => {
   sfx.unlockAudio();
   game.challengeBoss();
 });
-document.addEventListener('pointerdown', () => sfx.unlockAudio(), { once: true });
+// every tap, so audio paused in the background comes back on the first touch
+document.addEventListener('pointerdown', () => sfx.unlockAudio(), { capture: true });
 
 // Start screen: shown on open while sound is on but not yet allowed by the browser.
 const startScreen = $<HTMLButtonElement>('start-screen');
@@ -490,7 +491,7 @@ startScreen.addEventListener('click', dismissStart);
 // Any first tap or key (for example "Collect" on the welcome-back box) also clears it.
 document.addEventListener('pointerdown', dismissStart, { once: true, capture: true });
 document.addEventListener('keydown', dismissStart, { once: true, capture: true });
-document.addEventListener('keydown', () => sfx.unlockAudio(), { once: true });
+document.addEventListener('keydown', () => sfx.unlockAudio(), { capture: true });
 
 // ---------- menus that arrive in later updates
 document.querySelectorAll<HTMLButtonElement>('.side-btn[data-soon]').forEach((b) => {
