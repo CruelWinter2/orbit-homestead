@@ -1,4 +1,4 @@
-import { BALANCE, RARITY, TIERS, WEAK_SPOT } from './balance';
+import { BALANCE, RARITY, SHIP_SKINS, TIERS, WEAK_SPOT } from './balance';
 import { DroneSprite, ShipSprite, makeDrone, makeShip } from './art';
 import { fmt, money } from './format';
 import type { Game } from './game';
@@ -1184,9 +1184,12 @@ export class Renderer {
     c.save();
     c.scale(1 - Math.abs(bank) * 0.5, 1);
     c.drawImage(sh.canvas, -sh.w / 2, -sh.h * 0.55, sh.w, sh.h);
+    // wingtip lights blink in the ship's rarity colour (green for common)
     const on = Math.sin(this.time * 4) > 0;
+    const rarity = SHIP_SKINS.find((k) => k.id === this.game.s.shipSkin)?.rarity ?? 'common';
+    const lit = rarity === 'common' ? '#6ee86e' : RARITY[rarity].color;
     for (const side of [-1, 1]) {
-      c.fillStyle = on ? (side < 0 ? '#ff5a5a' : '#6ee86e') : '#55606d';
+      c.fillStyle = on ? lit : '#55606d';
       c.beginPath();
       c.arc(side * 56 * scale, 29 * scale, 2.6 * scale + 0.5, 0, Math.PI * 2);
       c.fill();
