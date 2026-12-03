@@ -1181,6 +1181,12 @@ export class Renderer {
     c.rotate(this.aim);
     c.translate(0, this.recoil * 5);
     this.flames(sh.engines, scale);
+    // the muzzle flash sits behind the barrels
+    if (this.recoil > 0.6) {
+      c.globalAlpha = (this.recoil - 0.6) * 2.5;
+      for (const bx of sh.barrels) sparkle(c, bx, sh.noseY - 4, 7, '#fff6c9');
+      c.globalAlpha = 1;
+    }
     c.save();
     c.scale(1 - Math.abs(bank) * 0.5, 1);
     c.drawImage(sh.canvas, -sh.w / 2, -sh.h * 0.55, sh.w, sh.h);
@@ -1195,11 +1201,6 @@ export class Renderer {
       c.fill();
     }
     c.restore();
-    if (this.recoil > 0.6) {
-      c.globalAlpha = (this.recoil - 0.6) * 2.5;
-      for (const bx of sh.barrels) sparkle(c, bx, sh.noseY - 4, 7, '#fff6c9');
-      c.globalAlpha = 1;
-    }
     c.restore();
   }
 
