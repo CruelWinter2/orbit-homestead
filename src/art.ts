@@ -569,6 +569,156 @@ function orbitRing(g: Ctx, half: 'back' | 'front') {
   }
 }
 
+// Brushed metal across a part's width.
+function metal(g: Ctx, x0: number, x1: number, light = '#c3cbd6', dark = '#4d5766') {
+  const m = g.createLinearGradient(x0, 0, x1, 0);
+  m.addColorStop(0, dark);
+  m.addColorStop(0.3, light);
+  m.addColorStop(0.55, '#8792a1');
+  m.addColorStop(1, dark);
+  return m;
+}
+
+// A drone's blaster seen from above: breech block, ribbed barrel and a flared muzzle with a
+// band in the skin's colour. Its tip sits at y = -30.
+function droneBlaster(g: Ctx, x: number, accent: string, slim: boolean) {
+  const bw = slim ? 2.6 : 3.2;
+  g.strokeStyle = INK;
+  // breech
+  g.beginPath();
+  g.roundRect(x - bw - 1.6, -21, (bw + 1.6) * 2, 9, 2);
+  g.fillStyle = metal(g, x - bw - 1.6, x + bw + 1.6, '#8b95a5', '#3b4350');
+  g.fill();
+  g.lineWidth = 2.2;
+  g.stroke();
+  // barrel
+  g.beginPath();
+  g.rect(x - bw + 0.6, -28, (bw - 0.6) * 2, 8);
+  g.fillStyle = metal(g, x - bw, x + bw);
+  g.fill();
+  g.lineWidth = 2;
+  g.stroke();
+  // cooling ribs
+  g.strokeStyle = 'rgba(29,20,51,0.55)';
+  g.lineWidth = 0.9;
+  for (const y of [-25.6, -23.6]) {
+    g.beginPath();
+    g.moveTo(x - bw + 1, y);
+    g.lineTo(x + bw - 1, y);
+    g.stroke();
+  }
+  // colour band on the breech
+  g.fillStyle = accent;
+  g.fillRect(x - bw - 0.6, -17.4, (bw + 0.6) * 2, 1.8);
+  // muzzle
+  g.strokeStyle = INK;
+  g.beginPath();
+  g.roundRect(x - bw - 0.9, -31, (bw + 0.9) * 2, 4.4, 1.6);
+  g.fillStyle = metal(g, x - bw - 0.9, x + bw + 0.9, '#e2e7ee', '#5d6776');
+  g.fill();
+  g.lineWidth = 2;
+  g.stroke();
+  g.fillStyle = 'rgba(29,20,51,0.7)';
+  g.fillRect(x - 0.9, -30.2, 1.8, 2.6);
+}
+
+// An engine pod on a strut, for drones without wings.
+function dronePod(g: Ctx, side: number, a: DroneArt) {
+  g.save();
+  g.scale(side, 1);
+  g.strokeStyle = INK;
+  // strut
+  g.beginPath();
+  g.rect(13, -1, 7, 5);
+  g.fillStyle = '#5d6776';
+  g.fill();
+  g.lineWidth = 2;
+  g.stroke();
+  // exhaust
+  g.beginPath();
+  g.moveTo(19.4, 9);
+  g.lineTo(24.6, 9);
+  g.lineTo(25.6, 13.5);
+  g.lineTo(18.4, 13.5);
+  g.closePath();
+  g.fillStyle = '#3b4350';
+  g.fill();
+  g.stroke();
+  // nacelle
+  g.beginPath();
+  g.roundRect(17, -9, 10, 19, 4.5);
+  const pg = g.createLinearGradient(17, 0, 27, 0);
+  pg.addColorStop(0, a.body);
+  pg.addColorStop(0.35, a.light);
+  pg.addColorStop(1, a.dark);
+  g.fillStyle = pg;
+  g.fill();
+  g.lineWidth = 2.4;
+  g.stroke();
+  // intake cap and a seam
+  g.save();
+  g.beginPath();
+  g.roundRect(17, -9, 10, 19, 4.5);
+  g.clip();
+  g.fillStyle = a.accent;
+  g.fillRect(16, -10, 12, 4.6);
+  g.fillStyle = 'rgba(29,20,51,0.35)';
+  g.fillRect(16, 4.4, 12, 1.1);
+  g.restore();
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  g.beginPath();
+  g.roundRect(19, -3.4, 1.6, 6.5, 0.8);
+  g.fill();
+  g.restore();
+}
+
+// One wing of a winged drone, pointing right from the origin.
+function droneWing(g: Ctx, len: number, col: string, kind: 'insect' | 'feather', edge: string) {
+  const cx = 14 + len / 2;
+  g.beginPath();
+  if (kind === 'insect') {
+    g.moveTo(12, 1.5);
+    g.bezierCurveTo(16, -9, 14 + len * 0.8, -9.5, 14 + len, -2);
+    g.bezierCurveTo(15 + len, 4, 14 + len * 0.6, 7.5, 12, 1.5);
+  } else {
+    g.moveTo(12, -4);
+    g.quadraticCurveTo(cx, -10, 15 + len, -5);
+    g.lineTo(11 + len, -1.5);
+    g.lineTo(13 + len, 1.2);
+    g.lineTo(8 + len, 3);
+    g.lineTo(9 + len, 6);
+    g.quadraticCurveTo(cx, 9.5, 12, 4.5);
+  }
+  g.closePath();
+  const wg = g.createLinearGradient(12, -8, 14 + len, 8);
+  wg.addColorStop(0, col);
+  wg.addColorStop(1, edge);
+  g.fillStyle = wg;
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 2.3;
+  g.stroke();
+  g.strokeStyle = kind === 'insect' ? 'rgba(29,20,51,0.3)' : 'rgba(29,20,51,0.28)';
+  g.lineWidth = 0.9;
+  g.beginPath();
+  if (kind === 'insect') {
+    // veins fanning from the root
+    g.moveTo(14, 0.5);
+    g.quadraticCurveTo(cx, -5, 11 + len, -2.5);
+    g.moveTo(14, 1);
+    g.quadraticCurveTo(cx, 0.5, 11 + len, 1.5);
+    g.moveTo(cx - 2, -4.6);
+    g.lineTo(cx, 3.6);
+  } else {
+    // feather shafts
+    for (const [tx, ty] of [[10, -2.4], [7, 1.8], [8, 5]] as [number, number][]) {
+      g.moveTo(16, ty * 0.3);
+      g.lineTo(tx + len - 2, ty);
+    }
+  }
+  g.stroke();
+}
+
 export interface DroneSprite { canvas: HTMLCanvasElement; w: number; h: number; noseY: number; barrels: number[] }
 
 export function makeDrone(skinId: string, scale: number, dpr: number): DroneSprite {
@@ -598,26 +748,22 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
   if (a.style === 'sentinel') orbitRing(g, 'back');
 
   // wings / side parts
-  const wings = (count: number, len: number, col: string) => {
+  const wings = (count: number, len: number, col: string, kind: 'insect' | 'feather', edge: string) => {
     for (const side of [-1, 1]) {
-      for (let i = 0; i < count; i++) {
+      for (let i = count - 1; i >= 0; i--) {
         g.save();
         g.scale(side, 1);
         g.rotate(-0.4 + i * 0.5);
-        g.beginPath();
-        g.ellipse(14 + len / 2, 0, len / 2, 6, 0, 0, Math.PI * 2);
-        g.fillStyle = col;
-        g.fill();
-        outline(2.5);
+        droneWing(g, len, col, kind, edge);
         g.restore();
       }
     }
   };
-  if (a.style === 'bee') wings(1, 18, 'rgba(220,245,255,0.85)');
-  else if (a.style === 'wings') wings(1, 24, a.light);
-  else if (a.style === 'seraph') wings(2, 24, a.light);
-  else if (a.style === 'hornet') wings(1, 20, 'rgba(255,230,180,0.85)');
-  else if (a.style === 'firefly') wings(2, 16, 'rgba(225,255,210,0.8)');
+  if (a.style === 'bee') wings(1, 18, 'rgba(235,250,255,0.9)', 'insect', 'rgba(170,215,240,0.8)');
+  else if (a.style === 'wings') wings(1, 24, '#ffffff', 'feather', a.dark);
+  else if (a.style === 'seraph') wings(2, 24, '#ffffff', 'feather', '#ffe6a6');
+  else if (a.style === 'hornet') wings(1, 20, 'rgba(255,240,205,0.9)', 'insect', 'rgba(240,190,120,0.8)');
+  else if (a.style === 'firefly') wings(2, 16, 'rgba(235,255,225,0.88)', 'insect', 'rgba(160,220,150,0.8)');
   else if (a.style === 'valkyrie') {
     // swept blade wings
     for (const side of [-1, 1]) {
@@ -647,12 +793,23 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
   } else if (a.style === 'warden') {
     // no side parts: crystal shards float around it instead (drawn after the body)
   } else {
+    for (const side of [-1, 1]) dronePod(g, side, a);
+  }
+
+  // thruster nozzles under the body, where the flames come out
+  if (a.style !== 'warden') {
     for (const side of [-1, 1]) {
       g.beginPath();
-      g.roundRect(side * 22 - 5, -6, 10, 16, 4);
-      g.fillStyle = a.dark;
+      g.moveTo(side * 8 - 3.2, 11);
+      g.lineTo(side * 8 + 3.2, 11);
+      g.lineTo(side * 8 + 3.8, 18);
+      g.lineTo(side * 8 - 3.8, 18);
+      g.closePath();
+      g.fillStyle = metal(g, side * 8 - 4.4, side * 8 + 4.4, '#7e8898', '#2f3541');
       g.fill();
-      outline(2.5);
+      outline(2);
+      g.fillStyle = 'rgba(29,20,51,0.5)';
+      g.fillRect(side * 8 - 3.2, 15.4, 6.4, 1);
     }
   }
 
@@ -660,32 +817,76 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
   const dm = DRONE_SKINS.find((k) => k.id === skinId)?.method ?? 'single';
   const gunXs = dm === 'twin' ? [-6, 6] : dm === 'triple' ? [-8, 0, 8] : [0];
   if (dm === 'laser') {
-    // a small Eon Laser emitter: dark housing, gold band and a glowing gold lens
+    // a small Eon Laser emitter: ribbed housing, glowing coils, gold bands and a gold lens
+    for (const side of [-1, 1]) {
+      g.save();
+      g.shadowColor = '#ffc93c';
+      g.shadowBlur = 5;
+      g.beginPath();
+      g.roundRect(side * 8.2 - 2, -30, 4, 9, 2);
+      g.fillStyle = '#ffd766';
+      g.fill();
+      g.restore();
+      g.beginPath();
+      g.roundRect(side * 8.2 - 2, -30, 4, 9, 2);
+      outline(1.6);
+    }
     g.beginPath();
-    g.roundRect(-6, -36, 12, 22, 5);
-    g.fillStyle = '#4a4f66';
+    g.moveTo(-7, -14);
+    g.lineTo(-7, -31);
+    g.quadraticCurveTo(-7, -35.5, -5, -36);
+    g.lineTo(5, -36);
+    g.quadraticCurveTo(7, -35.5, 7, -31);
+    g.lineTo(7, -14);
+    g.closePath();
+    g.fillStyle = metal(g, -7, 7, '#8a90ab', '#30344a');
     g.fill();
-    outline(2.5);
+    outline(2.4);
     g.fillStyle = '#ffc93c';
-    g.fillRect(-6, -28, 12, 3);
+    g.fillRect(-6, -29.5, 12, 2.4);
+    g.fillRect(-6, -19.5, 12, 1.8);
+    g.strokeStyle = 'rgba(29,20,51,0.5)';
+    g.lineWidth = 0.9;
+    for (const y of [-25, -23, -21.4]) {
+      g.beginPath();
+      g.moveTo(-5.2, y);
+      g.lineTo(5.2, y);
+      g.stroke();
+    }
     g.save();
     g.shadowColor = '#ffc93c';
     g.shadowBlur = 8;
-    g.fillStyle = '#ffe08a';
     g.beginPath();
     g.ellipse(0, -37, 6, 3, 0, 0, Math.PI * 2);
+    const lens = g.createRadialGradient(-1.5, -37.8, 0.3, 0, -37, 6);
+    lens.addColorStop(0, '#fffbe6');
+    lens.addColorStop(0.6, '#ffd766');
+    lens.addColorStop(1, '#e29a16');
+    g.fillStyle = lens;
     g.fill();
     g.restore();
     g.beginPath();
     g.ellipse(0, -37, 6, 3, 0, 0, Math.PI * 2);
     outline(2);
-  }
-  for (const gx of dm === 'laser' ? [] : gunXs) {
-    g.beginPath();
-    g.roundRect(gx - 3.5, -30, 7, 16, 3);
-    g.fillStyle = '#6b7685';
-    g.fill();
-    outline(2.5);
+  } else {
+    if (gunXs.length > 1) {
+      // a mount plate joins the blasters to the body
+      const span = gunXs[gunXs.length - 1] + 5.4;
+      g.beginPath();
+      g.roundRect(-span, -17.5, span * 2, 7, 2.6);
+      g.fillStyle = metal(g, -span, span, '#7e8898', '#3b4350');
+      g.fill();
+      outline(2.2);
+    }
+    for (const gx of gunXs) droneBlaster(g, gx, a.accent === '#3a3150' ? a.body : a.accent, gunXs.length > 2);
+    if (gunXs.length > 1) {
+      g.fillStyle = 'rgba(29,20,51,0.6)';
+      for (const side of [-1, 1]) {
+        g.beginPath();
+        g.arc(side * (gunXs[gunXs.length - 1] + 2.6), -12.6, 0.8, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
   }
 
   // body: kept as its own shape so the outline below traces the body, not the last detail drawn
@@ -756,28 +957,89 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
   } else {
     g.fillStyle = a.accent;
     g.fillRect(-20, 8, 40, 3);
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    g.fillRect(-20, 8, 40, 0.9);
   }
+  // hull plating: a seam around the sensor, a vent, bolts, then light from the upper left
+  // and shade underneath
+  if (a.style !== 'warden' && a.style !== 'wraith') {
+    g.strokeStyle = 'rgba(29,20,51,0.3)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.arc(0, -3, 11.2, Math.PI * 0.08, Math.PI * 0.92);
+    g.moveTo(-11.1, -1.6);
+    g.lineTo(-15.5, -0.6);
+    g.moveTo(11.1, -1.6);
+    g.lineTo(15.5, -0.6);
+    g.stroke();
+    g.lineWidth = 1.1;
+    for (const y of [-11.5, -9.4]) {
+      g.beginPath();
+      g.moveTo(7.2, y);
+      g.lineTo(11 - (y + 11.5) * 0.5, y);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(29,20,51,0.42)';
+    for (const [bx, by] of [[-12, 4.6], [12, 4.6], [-9.6, -10.2]] as [number, number][]) {
+      g.beginPath();
+      g.arc(bx, by, 0.85, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  const shade = g.createLinearGradient(0, 4, 0, 19);
+  shade.addColorStop(0, 'rgba(29,20,51,0)');
+  shade.addColorStop(1, 'rgba(29,20,51,0.34)');
+  g.fillStyle = shade;
+  g.fillRect(-20, 4, 40, 18);
+  g.strokeStyle = 'rgba(255,255,255,0.6)';
+  g.lineWidth = 1.6;
+  g.beginPath();
+  if (a.style === 'can') {
+    g.moveTo(-11.2, 2);
+    g.lineTo(-11.2, -8.5);
+    g.quadraticCurveTo(-11.2, -12.2, -7.5, -12.2);
+    g.lineTo(-2, -12.2);
+  } else g.arc(0, 0, 13.2, Math.PI * 1.08, Math.PI * 1.42);
+  g.stroke();
   g.restore();
   g.strokeStyle = INK;
   g.lineWidth = 3;
   g.stroke(body);
 
-  // eye / sensor
+  // sensor: a metal bezel, a dark socket and a glowing lens
+  g.beginPath();
+  g.ellipse(0, -3, 8.6, 6.5, 0, 0, Math.PI * 2);
+  const bez = g.createLinearGradient(0, -9.5, 0, 3.5);
+  bez.addColorStop(0, '#f1f4f8');
+  bez.addColorStop(0.5, '#8a94a4');
+  bez.addColorStop(1, '#4d5766');
+  g.fillStyle = bez;
+  g.fill();
+  outline(1.6);
+  g.fillStyle = INK;
+  g.beginPath();
+  g.ellipse(0, -3, 6.6, 4.7, 0, 0, Math.PI * 2);
+  g.fill();
   g.save();
   g.shadowColor = a.eye;
   g.shadowBlur = 6;
-  g.fillStyle = INK;
   g.beginPath();
-  g.ellipse(0, -3, 7, 5, 0, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = a.eye;
-  g.beginPath();
-  g.ellipse(0, -3, 4.5, 3, 0, 0, Math.PI * 2);
+  g.ellipse(0, -3, 4.6, 3.1, 0, 0, Math.PI * 2);
+  const iris = g.createRadialGradient(-1, -3.8, 0.3, 0, -3, 4.8);
+  iris.addColorStop(0, '#ffffff');
+  iris.addColorStop(0.35, a.eye);
+  iris.addColorStop(1, a.eye);
+  g.fillStyle = iris;
   g.fill();
   g.restore();
-  g.fillStyle = 'rgba(255,255,255,0.8)';
+  g.fillStyle = 'rgba(29,20,51,0.28)';
   g.beginPath();
-  g.arc(-1.5, -4, 1.1, 0, Math.PI * 2);
+  g.ellipse(0.6, -2.2, 2, 1.4, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.9)';
+  g.beginPath();
+  g.arc(-1.7, -4.1, 1.1, 0, Math.PI * 2);
+  g.arc(1.9, -2, 0.5, 0, Math.PI * 2);
   g.fill();
 
   // the near half of the Sentinel's orbit ring passes in front of the body
