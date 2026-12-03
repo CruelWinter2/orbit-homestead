@@ -1899,11 +1899,20 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
 
   // reeds and cattails at the back right, tufts of grass at the back left
   const reedBase = edge(-0.72, 1.16);
+  // the grass line behind the back shore at x, so every stem stands clear of the bank
+  const backY = (bx: number, k = 1.18) => {
+    let best = edge(-Math.PI / 2, k);
+    for (let a = -Math.PI; a <= 0; a += 0.01) {
+      const p = edge(a, k);
+      if (Math.abs(p.x - bx) < Math.abs(best.x - bx)) best = p;
+    }
+    return best.y;
+  };
   const blades = [[-7, 16, -0.25], [-3, 21, -0.08], [1, 24, 0.05], [5, 18, 0.22], [8, 14, 0.38], [-10, 11, -0.42]];
   for (const pass of [0, 1]) {
     for (const [ox, len, lean] of blades) {
       const bx = reedBase.x + ox;
-      const by = reedBase.y + 2;
+      const by = backY(bx);
       g.strokeStyle = pass ? (ox % 2 ? '#6cbf5c' : '#4f9e4a') : INK;
       g.lineWidth = pass ? 2 : 4;
       g.beginPath();
@@ -1914,11 +1923,12 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
   }
   for (const [ox, len] of [[-1, 27], [4, 22]]) {
     const bx = reedBase.x + ox;
-    const top = reedBase.y + 2 - len;
+    const foot = backY(bx);
+    const top = foot - len;
     g.strokeStyle = INK;
     g.lineWidth = 3;
     g.beginPath();
-    g.moveTo(bx, reedBase.y + 2);
+    g.moveTo(bx, foot);
     g.lineTo(bx, top - 4);
     g.stroke();
     g.strokeStyle = '#7aa85a';
@@ -1940,8 +1950,9 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
       g.strokeStyle = pass ? '#5fae55' : INK;
       g.lineWidth = pass ? 1.6 : 3.2;
       g.beginPath();
-      g.moveTo(tuft.x + ox, tuft.y + 2);
-      g.quadraticCurveTo(tuft.x + ox + lean * 3, tuft.y - len * 0.5, tuft.x + ox + lean * len * 0.6, tuft.y + 2 - len);
+      const ty = tuft.y + 2;
+      g.moveTo(tuft.x + ox, ty);
+      g.quadraticCurveTo(tuft.x + ox + lean * 3, ty - len * 0.5, tuft.x + ox + lean * len * 0.6, ty - len);
       g.stroke();
     }
   }
