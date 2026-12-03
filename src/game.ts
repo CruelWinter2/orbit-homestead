@@ -483,7 +483,7 @@ export class Game {
         const pace = a ? (a.maxHp - a.hp) / Math.max(1, this.bossTotal) : 0;
         this.emit({ kind: 'bossFail', close: !!a && a.hp <= pace * BALANCE.closeCallSeconds });
         this.asteroid = null;
-        this.respawnIn = BALANCE.respawnSeconds;
+        this.respawnIn = BALANCE.bossEscapeSeconds;
         return;
       }
     }

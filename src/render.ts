@@ -90,6 +90,8 @@ export class Renderer {
   private shardSprite: AsteroidSprite | null = null;
   private sprite: AsteroidSprite | null = null;
   private spriteKey = '';
+  // a giant that got away, drifting off the top of the screen
+  private fleeing: { sprite: AsteroidSprite; x: number; y: number; t: number } | null = null;
   private ship: ShipSprite | null = null;
   private shipKey = '';
   private droneSprites: (DroneSprite | null)[] = [null, null];
@@ -680,6 +682,35 @@ export class Renderer {
     this.crystals = keep;
   }
 
+  // The giant ran out the timer: it pulls away upwards and fades instead of vanishing.
+  escaped() {
+    if (this.shown && this.sprite) this.fleeing = { sprite: this.sprite, x: this.ax, y: this.ay, t: 0 };
+    this.sprite = null;
+    this.spriteKey = '';
+  }
+
+  private drawFleeing(dt: number) {
+    const f = this.fleeing;
+    if (!f) return;
+    f.t += dt;
+    const k = f.t / BALANCE.bossEscapeSeconds;
+    if (k >= 1) {
+      this.fleeing = null;
+      return;
+    }
+    const c = this.c;
+    const sp = f.sprite;
+    // a slow start, then it speeds away; reduced motion only fades it
+    const move = this.reduceMotion ? 0 : k * k;
+    c.save();
+    c.globalAlpha = 1 - k * k;
+    c.translate(f.x, f.y - move * (f.y + sp.size));
+    c.rotate(this.reduceMotion ? 0 : Math.sin(this.time * 0.4) * 0.12 + move * 0.5);
+    const size = sp.size * (1 - move * 0.35);
+    c.drawImage(sp.canvas, -size / 2, -size / 2, size, size);
+    c.restore();
+  }
+
   broke(reward: number, boss: boolean, type: number) {
     if (!this.shown) {
       this.sprite = null;
@@ -758,6 +789,7 @@ export class Renderer {
     this.drawTwinkles();
     this.drawDrifters(dt);
     this.placeAsteroid();
+    this.drawFleeing(dt);
     this.drawAsteroid(dt);
     this.drawShards(dt);
     this.drawBolts(dt);

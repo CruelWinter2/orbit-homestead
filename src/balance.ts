@@ -32,6 +32,8 @@ export const BALANCE = {
   bossHpMult: 5,
   bossRewardMult: 5,
   bossSeconds: 30,
+  // A giant that runs out the timer takes this long to drift away before the next asteroid.
+  bossEscapeSeconds: 0.7,
   // A giant broken with this many seconds left, or one that got away needing no more than
   // this many seconds of fire, counts as a close call and gets its own jingle.
   closeCallSeconds: 2,

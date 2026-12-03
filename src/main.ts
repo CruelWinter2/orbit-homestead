@@ -396,6 +396,7 @@ game.on((e: GameEvent) => {
       announcer.say(`${e.seconds} seconds left.`);
       break;
     case 'bossFail':
+      renderer.escaped();
       if (e.close) sfx.sfxCloseFail();
       else sfx.sfxBossFail();
       announcer.say(
