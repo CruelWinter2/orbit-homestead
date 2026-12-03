@@ -374,7 +374,7 @@ game.on((e: GameEvent) => {
       if (e.source === 'drop') {
         sfx.sfxCrate();
         const article = /^[AEIOU]/.test(partName(e.id)) ? 'an' : 'a';
-        toast([`Found ${article} `, { text: partName(e.id), color: RARITY[partRarity(e.id)].color }, '!']);
+        toast([{ text: `Found ${article} `, color: TOAST_GREY }, { text: partName(e.id), color: RARITY[partRarity(e.id)].color }, { text: '!', color: TOAST_GREY }]);
         announcer.say(`The asteroid dropped ${article} ${partName(e.id)}.`);
       }
       menus.refresh();
@@ -530,6 +530,9 @@ document.querySelectorAll<HTMLButtonElement>('.side-btn[data-soon]').forEach((b)
 // A short message over the scene. Parts given as { text, color } are drawn in that colour
 // (for example a weapon's name in its rarity colour).
 export type ToastPart = string | { text: string; color: string };
+// the plain words of a toast that names something in its rarity colour
+const TOAST_GREY = '#a7a1b8';
+
 function toast(text: ToastPart | ToastPart[]) {
   const t = document.createElement('div');
   t.className = 'toast';
