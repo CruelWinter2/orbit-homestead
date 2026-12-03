@@ -132,8 +132,8 @@ export interface TierDef {
 export const TIERS: TierDef[] = [
   { id: 'common', name: 'Common', fromSector: 1, chance: 88.5, hpMult: 1, rewardMult: 1, crystals: 0 },
   { id: 'rare', name: 'Rare', fromSector: 3, chance: 8, hpMult: 1.5, rewardMult: 3, crystals: 0 },
-  { id: 'epic', name: 'Epic', fromSector: 10, chance: 2.5, hpMult: 2, rewardMult: 10, crystals: 2 },
-  { id: 'legendary', name: 'Legendary', fromSector: 25, chance: 1, hpMult: 3, rewardMult: 50, crystals: 5 },
+  { id: 'epic', name: 'Epic', fromSector: 10, chance: 2.5, hpMult: 2, rewardMult: 10, crystals: 5 },
+  { id: 'legendary', name: 'Legendary', fromSector: 25, chance: 1, hpMult: 3, rewardMult: 50, crystals: 20 },
 ];
 
 // A tier's chance in a given sector (0 before it unlocks; Common takes up the rest).

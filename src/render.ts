@@ -56,6 +56,9 @@ const MULTI_SHOT = { startGap: 22, endGap: 18 };
 
 export interface PlayArea { top: number; bottom: number }
 
+// Width of the open side menu that the ship and asteroids stay clear of.
+const SIDE_INSET = 90;
+
 export class Renderer {
   private c: CanvasRenderingContext2D;
   private w = 0;
@@ -76,6 +79,9 @@ export class Renderer {
   private shipX = -1;
   private shipY = -1;
   private aimX = -1;
+  // room kept clear on the left while the side menu is out; eases between 0 and SIDE_INSET
+  private inset = 0;
+  private sideOpen = false;
   private aimY = -1;
   private aim = 0;
   private dragFrom: { x: number; y: number; sx: number; sy: number; id: number } | null = null;
@@ -196,10 +202,28 @@ export class Renderer {
     return this.area().bottom - 70 * this.shipScale();
   }
 
-  private clampShip() {
+  // The side menu coming out pushes the ship and the asteroid clear of it; tucking it away
+  // gives the whole width back.
+  setSideOpen(open: boolean) {
+    this.sideOpen = open;
+  }
+
+  // How far the ship keeps from a screen edge: with a drone on that side, enough for the
+  // drone to stay whole on screen, tucked in against the hull.
+  private shipEdge(i: number) {
     const s = this.shipScale();
+    const sp = this.droneSprites[i];
+    return sp ? this.droneEdge(sp) + 60 * s : 40 * s;
+  }
+
+  // The closest a drone's centre comes to a screen edge.
+  private droneEdge(sp: { w: number }) {
+    return sp.w * 0.42;
+  }
+
+  private clampShip() {
     const a = this.area();
-    this.aimX = Math.max(40 * s, Math.min(this.w - 40 * s, this.aimX));
+    this.aimX = Math.max(this.inset + this.shipEdge(0), Math.min(this.w - this.shipEdge(1), this.aimX));
     this.aimY = Math.max(a.top + (a.bottom - a.top) * 0.6, Math.min(this.homeY() + 10, this.aimY));
   }
 
@@ -406,7 +430,7 @@ export class Renderer {
     const R = t.r * (a.boss ? BOSS_SCALE : 1);
     const k = 1 - Math.max(0, this.game.arriveLeft) / BALANCE.arriveSeconds;
     const e = 1 - (1 - k) * (1 - k);
-    const minX = 12 + R;
+    const minX = 12 + R + this.inset * 0.87;
     const maxX = this.w - 12 - R;
     const home = Math.max(minX, Math.min(maxX, t.x));
     const range = Math.max(0, Math.min(home - minX, maxX - home, this.w * 0.2));
@@ -759,6 +783,12 @@ export class Renderer {
   // ---- frame
   draw(dt: number) {
     this.time += dt;
+    const inset = this.sideOpen ? SIDE_INSET : 0;
+    if (this.inset !== inset) {
+      this.inset += (inset - this.inset) * Math.min(1, dt * 9);
+      if (this.reduceMotion || Math.abs(inset - this.inset) < 0.5) this.inset = inset;
+      this.clampShip();
+    }
     this.areaAge += dt;
     if (this.areaAge > 0.5) {
       this.areaAge = 0;
@@ -1260,8 +1290,11 @@ export class Renderer {
       if (!sp) continue;
       const wg = this.wings[i];
       const side = i === 0 ? -1 : 1;
-      const hx = this.shipX + side * 92 * scale;
-      const hy = this.shipY + 26 * scale;
+      // at a screen edge the drone tucks in behind the ship instead of flying off screen
+      const want = this.shipX + side * 92 * scale;
+      const edge = this.droneEdge(sp);
+      const hx = Math.max(this.inset + edge, Math.min(this.w - edge, want));
+      const hy = this.shipY + 26 * scale + Math.min(16 * scale, Math.abs(want - hx) * 0.4);
       if (wg.x < 0) {
         wg.x = hx;
         wg.y = hy + 80;

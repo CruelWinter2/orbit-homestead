@@ -56,7 +56,8 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 
 ### The Hangar screen
 One screen with three tabs (the separate Skins menu is gone):
-- **Side menu:** Hangar, Colony, Shop and Ranks sit in a menu tucked into the left edge. A small tab slides it out; picking a menu, tapping the tab again or touching the scene slides it back, so the ship can steer across the whole width. The tab shows the Colony's blue dot while the menu is tucked away.
+- **Side menu:** Hangar, Colony, Shop and Ranks sit in a menu tucked into the left edge. A small tab on the Hangar button slides it out and back; only the tab moves it. While the menu is out, the ship and the asteroid glide clear of it and stay to its right; tucking it away gives the whole width back. The tab shows the Colony's blue dot while the menu is tucked away.
+- **Drones at the edges:** a drone never leaves the screen. With a drone on that side, the ship stops a little short of the edge and the drone tucks in against the hull.
 - **Ship:** a big preview of your ship with its damage, fire rate and fire method; its equipped weapon; and the ship skins. Tapping the equipped weapon opens the weapons beneath it (switches, storage, then the supply crate and crafting); tapping again closes them.
 - **Weapon storage** lists one row per weapon (Railgun, Graviton Lance...) with its rarity, what it's for, its perk and drawback, best damage, how many you own and "Upgrade" or "Merge ready" tags. Tap a row to open it: each mark you own of that weapon, with its damage, count, Equip and Merge. The buttons are one size on every row.
 - **Drones:** the two drone slots (or their unlock buttons) with each drone's weapon; a field to rename the selected drone (up to 16 characters; blank goes back to "Drone 1" or "Drone 2"), its name used everywhere it appears; the selected drone's weapon, which opens the weapons beneath it the same way, equipping onto that drone; and the drone skins.
@@ -157,8 +158,8 @@ Most asteroids are ordinary, but now and then a richer one drifts in, so mining 
 |---|---|---|---|---|---|
 | Common | 88.5% (the rest, before rarer tiers unlock) | 1 | normal | normal | plain |
 | Rare | 8% | 3 | x1.5 | x3 | blue veins and gems, blue glow |
-| Epic | 2.5% | 10 | x2 | x10, plus 2 Eon Crystals that fly into the counter | purple veins and gems, purple glow |
-| Legendary | 1% (1 in 100) | 25 | x3 | x50, plus 5 Eon Crystals that burst out and fly into the counter | gold veins, nuggets and sheen, embedded glowing Eon Crystals, pulsing gold aura, trailing sparkles |
+| Epic | 2.5% | 10 | x2 | x10, plus 5 Eon Crystals that fly into the counter | purple veins and gems, purple glow |
+| Legendary | 1% (1 in 100) | 25 | x3 | x50, plus 20 Eon Crystals that burst out and fly into the counter | gold veins, nuggets and sheen, embedded glowing Eon Crystals, pulsing gold aura, trailing sparkles |
 
 Tiers only replace ordinary asteroids, never the giant one, and they count toward the sector's 10 like any other.
 

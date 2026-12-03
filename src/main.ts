@@ -444,7 +444,6 @@ const local = (ev: PointerEvent) => {
 // Fingers on the scene right now: the Eon Laser stays boosted until the last one lifts.
 const touching = new Set<number>();
 canvas.addEventListener('pointerdown', (ev) => {
-  setSide(false);
   ev.preventDefault();
   sfx.unlockAudio();
   // a tap on a passing gem comet catches it instead of firing or steering
@@ -569,16 +568,12 @@ function setSide(open: boolean) {
   sideNav.classList.toggle('shut', !open);
   sideList.inert = !open;
   sideToggle.setAttribute('aria-expanded', String(open));
+  renderer.setSideOpen(open);
 }
 sideToggle.addEventListener('click', () => {
   sfx.sfxUpgrade();
   setSide(sideNav.classList.contains('shut'));
 });
-// picking a menu or touching the scene tucks it away again
-sideList.addEventListener('click', (e) => {
-  if ((e.target as HTMLElement).closest('.side-btn')) setSide(false);
-});
-
 // ---------- Hangar and Skins
 const menus = initMenus({
   game,
