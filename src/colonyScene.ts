@@ -1944,15 +1944,15 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
     g.fillStyle = 'rgba(255,220,190,0.35)';
     g.fillRect(bx - 1.2, top + 1.5, 1, 5);
   }
-  const tuft = edge(Math.PI + 0.5, 1.2);
+  // a smaller clump at the back left, each blade rooted on the shore curve and fanning out
   for (const pass of [0, 1]) {
-    for (const [ox, len, lean] of [[-4, 9, -0.5], [0, 12, 0], [4, 8, 0.5], [8, 7, 0.7]]) {
-      g.strokeStyle = pass ? '#5fae55' : INK;
-      g.lineWidth = pass ? 1.6 : 3.2;
+    for (const [ox, len, lean] of [[-9, 10, -0.45], [-5, 15, -0.26], [-1, 18, -0.08], [3, 14, 0.16], [6, 10, 0.34]]) {
+      const p = edge(Math.PI + 0.5 + ox / (0.48 * rx), 1.2);
+      g.strokeStyle = pass ? (ox % 2 ? '#6cbf5c' : '#4f9e4a') : INK;
+      g.lineWidth = pass ? 1.8 : 3.6;
       g.beginPath();
-      const ty = tuft.y + 2;
-      g.moveTo(tuft.x + ox, ty);
-      g.quadraticCurveTo(tuft.x + ox + lean * 3, ty - len * 0.5, tuft.x + ox + lean * len * 0.6, ty - len);
+      g.moveTo(p.x, p.y);
+      g.quadraticCurveTo(p.x + lean * len * 0.3, p.y - len * 0.6, p.x + lean * len, p.y - len);
       g.stroke();
     }
   }
