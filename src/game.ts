@@ -574,13 +574,14 @@ export class Game {
     if (!on) this.laserPause = LASER_HOLD.pauseSeconds;
   }
 
+  // Calls the giant back at once. Offered only after it has got away, until it is fought again.
   challengeBoss() {
-    if (this.inBoss() || this.s.kills < BALANCE.asteroidsPerSector) return;
+    if (!this.canChallenge()) return;
     this.spawn(true);
   }
 
   canChallenge(): boolean {
-    return !this.inBoss() && this.s.bossFailed && this.s.kills >= BALANCE.asteroidsPerSector;
+    return !this.inBoss() && this.s.bossFailed;
   }
 
   private shouldStartBoss(): boolean {

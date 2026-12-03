@@ -395,7 +395,7 @@ game.on((e: GameEvent) => {
       sfx.sfxBossFail();
       announcer.say(
         game.s.settings.autoBoss
-          ? `The giant asteroid got away. Mining sector ${game.s.sector} again, then trying once more.`
+          ? `The giant asteroid got away. Mining sector ${game.s.sector} again, then trying once more. Use Challenge to try sooner.`
           : `The giant asteroid got away. Upgrade, then use Challenge when you're ready.`,
       );
       break;
