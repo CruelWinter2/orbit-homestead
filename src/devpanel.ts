@@ -1,6 +1,6 @@
 // Developer panel (prototype only): everything needed to try any part of the game quickly.
 // Opened from Settings. Remove before store release.
-import { CROPS, DRONE_SKINS, MAX_WEAPON_TIER, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName } from './balance';
+import { CROPS, DRONE_SKINS, MAX_WEAPON_TIER, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName, typesOf, tierRarity, wCode } from './balance';
 import { fmt, say } from './format';
 import type { Game } from './game';
 import { normalizeSave } from './game';
@@ -144,7 +144,9 @@ export function initDevPanel(d: DevDeps) {
     // weapons and drones
     const pickId = `dev-${uid++}`;
     const pick = el('select', { id: pickId });
-    for (let t = 0; t <= MAX_WEAPON_TIER; t++) pick.append(el('option', { value: String(t) }, `${t + 1}. ${weaponName(t)}`));
+    for (let t = 0; t <= MAX_WEAPON_TIER; t++) {
+      for (const type of typesOf(tierRarity(t))) pick.append(el('option', { value: String(wCode(type, t)) }, `${t + 1}. ${weaponName(wCode(type, t))}`));
+    }
     body.append(section('Weapons and drones',
       el('div', { cls: 'dev-field' }, el('label', { htmlFor: pickId }, 'Weapon'), pick,
         btn('Give 1', () => { g().addWeapon(Number(pick.value), 'crate'); done('weapon', `Gave ${weaponName(Number(pick.value))}.`); }),

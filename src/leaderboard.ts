@@ -47,11 +47,10 @@ export function initLeaderboard(o: {
 
   const stats = () => {
     const s = game.s;
-    const tiers = [...Object.keys(s.weapons).map(Number).filter((t) => s.weapons[t] > 0), ...s.slots.filter((t): t is number => t !== null)];
     return {
       sector: s.maxSector,
       credits: Math.floor(s.totalEarned),
-      weapon: tiers.length ? Math.max(...tiers) + 1 : 0,
+      weapon: game.bestWeaponTier() + 1,
       charts: s.charts,
       crops: Object.values(s.home.grown).reduce((a, b) => a + b, 0),
     };

@@ -44,8 +44,9 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 ### The Hangar
 - Three ship slots: your ship, plus two drones unlocked with Eon Crystals (100 and 300).
 - Each ship equips one weapon.
-- One weapon ladder: 8 weapons x 5 marks = 40 tiers. Pulse Laser, Ion Beam, Plasma Cutter, Railgun, Graviton Lance, then three more. Each tier is 1.6x the damage of the one below, so a merge is +60%.
-- Two identical weapons merge into the next tier. "Merge" on one weapon, "Merge all" for everything. Dragging one weapon onto another also works.
+- One damage ladder of 40 ranks, ten per rarity: Common ranks 1 to 10, Rare 11 to 20, Epic 21 to 30, Legendary 31 to 40, each rarity's marks running Mk I to Mk X. Each rank is 1.6x the damage of the one below, so a merge is +60%.
+- Fourteen weapons: 5 Common, 4 Rare, 3 Epic, 2 Legendary. Every weapon of a rarity has the same base damage at the same mark; what sets them apart is a perk and a drawback that suit different ways of playing (see Weapons below).
+- Two of the same weapon at the same mark merge into the next mark. "Merge" on one weapon, "Merge all" for everything. Two at Mk X "Rank up" into the next rarity at Mk I, and the player chooses which of that rarity's weapons it becomes; Merge all and Auto-merge leave those for the player.
 - Weapons are crafted from parts (see Parts and crafting). Supply crates (credits, price rises a little each time) and rare asteroid drops give parts. A crafted weapon is at most one tier past the best weapon you own, so a lucky find is a boost, never a skip of many sectors.
 - Asteroid health grows 1.34x per sector, matched to weapon growth (1.6x every 5 sectors), so a weapon at its usual tier breaks asteroids as fast at every sector.
 - Switches "Auto-merge" and "Auto-equip best" let players ignore the Hangar entirely.
@@ -54,10 +55,10 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 ### The Hangar screen
 One screen with three tabs (the separate Skins menu is gone):
 - **Ship:** a big preview of your ship with its damage, fire rate and fire method; its equipped weapon; and the ship skins. Tapping the equipped weapon opens the weapons beneath it (switches, supply crate, crafting and storage); tapping again closes them.
-- **Weapon storage** lists one row per weapon (Railgun, Graviton Lance...) with its rarity, best damage, how many you own and "Upgrade" or "Merge ready" tags. Tap a row to open it: each mark you own of that weapon, with its damage, count, Equip and Merge.
+- **Weapon storage** lists one row per weapon (Railgun, Graviton Lance...) with its rarity, what it's for, best damage, how many you own and "Upgrade" or "Merge ready" tags. Tap a row to open it: its perk and drawback, then each mark you own of that weapon, with its damage, count, Equip and Merge.
 - **Drones:** the two drone slots (or their unlock buttons) with each drone's weapon; a field to rename the selected drone (up to 16 characters; blank goes back to "Drone 1" or "Drone 2"), its name used everywhere it appears; the selected drone's weapon, which opens the weapons beneath it the same way, equipping onto that drone; and the drone skins.
 - **Pilot:** your pilot, then every pilot.
-Every card is tinted and framed in its rarity colour. Weapons show their rarity as a star badge (1 grey star Common, 2 blue Rare, 3 purple Epic, 4 gold Legendary arranged like the ship), their mark as five pips, a big damage number and their rank out of 40, with "Equip ▲" when it's an upgrade and a "Merge" button when you have two.
+Every card is tinted and framed in its rarity colour. Weapons show their rarity as a star badge (1 grey star Common, 2 blue Rare, 3 purple Epic, 4 gold Legendary arranged like the ship), their mark as ten pips, a big damage number, their rank out of 40, and their perk (▲, green) and drawback (▼, red), with "Equip ▲" when it's an upgrade and a "Merge" button when you have two ("Rank up" at Mk X, which opens the choice of next-rarity weapons with their perks and drawbacks).
 
 ### Skins and pilots
 Three kinds of cosmetics, each with its own job so they never overlap:
@@ -75,7 +76,16 @@ Everything you can buy or collect carries a rarity, shown as a coloured frame an
 - Drone skins: Scrap Drone, Tin Can, Buzzer Common; Scout, Hornet, Firefly Rare; Starling, Wraith, Valkyrie Epic; Seraph, Eon Sentinel, Halo Warden Legendary.
 - Three skins of each rarity, for ships and drones alike. A skin's rarity sets how it fires: Common Single Shot, Rare Twin Shot, Epic Triple Shot, Legendary the Eon Laser.
 - Pilots: Zib, Pip-9, Mason Common; Quill, Barry Rare; Lumi, Vex Epic; The Navigator Legendary.
-- Weapons, ranked by damage: Pulse Laser, Ion Beam Common (up to about 350); Plasma Cutter Rare (up to about 3.6K); Railgun, Graviton Lance Epic (up to about 400K); Nova Cannon, Quasar Driver, Singularity Projector Legendary.
+- Weapon damage by rarity: Common up to about 343 (Mk X), Rare up to about 37.7K, Epic up to about 4.1M, Legendary up to about 455M.
+
+### Weapons
+Each weapon has one perk and one drawback. Perks and drawbacks to damage, fire rate, bosses, asteroid rarity, the weak spot and crits apply to the ship or drone carrying that weapon. Fleet perks (credits, part drops, boss time, offline earnings, overkill) count once for the whole fleet from whichever equipped weapon gives the most; they don't stack.
+- **Common.** Pulse Laser, steady starter: +15% fire rate, −10% damage. Ion Beam, boss hunter: +30% damage to bosses, −15% to other asteroids. Scatter Blaster, for players who don't steer: an extra bolt for +25% damage, half the weak-spot bonus. Mining Drill, credit farming: +20% credits per break, −15% damage. Plasma Cutter, for steering onto the weak spot: double weak-spot bonus, −10% fire rate.
+- **Rare.** Railgun, big hits and taps: +50% damage a shot, −35% fire rate. Arc Thrower, rare-asteroid hunter: +25% damage to Rare and better asteroids, −10% to Common ones. Salvage Ray, parts farming: double part drops, −15% damage. Cryo Lance, slows the boss timer: 5 extra seconds against bosses, −10% damage.
+- **Epic.** Graviton Lance, idle play: +30% offline earnings, −10% damage. Nova Cannon, fast clearing: damage past a break carries into the next asteroid (never breaking it outright), −15% fire rate. Prism Splitter, burst: 15% chance of a triple-damage hit, −10% damage.
+- **Legendary.** Quasar Driver, endgame bosses: +40% damage to bosses and 10 extra boss seconds, −20% fire rate. Starbreaker, endgame farming: +25% damage and +20% credits, no weak-spot bonus.
+- Older saves keep every weapon at the same rank and damage, as the first weapon of that rank's rarity (Pulse Laser, Railgun, Graviton Lance or Quasar Driver).
+- Auto-equip best picks the highest rank; among equal ranks, the weapon already equipped stays.
 
 #### Fire methods
 | Method | How it fires |
@@ -201,7 +211,7 @@ Tapping a station opens its own screen.
 Weapons, ships and drones are crafted from **parts** instead of being found outright.
 - Items use parts of their rarity: Common Parts, Rare Parts, Epic Parts, Legendary Parts.
 - A weapon takes 10 parts (Common), 50 (Rare), 100 (Epic) or 200 (Legendary). A ship takes 50, 250, 500 or 1,000. A drone takes 25, 125, 250 or 500.
-- A crafted weapon comes out at the best mark your progress allows, the same limit as supply crates (never more than one tier past your best weapon or your sector's usual tier); a weapon past that shows as out of reach. Merging still powers weapons up.
+- The crafting list shows all fourteen weapons with what each is for, its perk and drawback. A crafted weapon comes out at the best mark of its rarity your progress allows, the same limit as supply crates (never more than one rank past your best weapon or your sector's usual rank); a weapon whose rarity is past that shows as out of reach. Merging still powers weapons up.
 - Ships and drones can be crafted from parts in the Hangar, or bought with crystals as before.
 - Parts come from supply crates (2 to 3 parts of the rarity your progress has reached, sometimes one or two rarities better), asteroid drops, the trading post's parts offer (3 parts one rarity better than crates, Epic at most), Kip the scout and the Shop.
 - Each broken asteroid may drop one part: 1 in 20 a Common Part, 1 in 100 Rare, 1 in 250 Epic, 1 in 500 Legendary.

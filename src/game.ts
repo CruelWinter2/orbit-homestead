@@ -2,7 +2,7 @@ import {
   BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_HOLD, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, HOMESTEAD, BOOSTS, BoostKind,
-  MARKS_PER_FAMILY, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST, weaponRarity,
+  MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
   RELOCATION, DAILY, DailyReward,
 } from './balance';
 
@@ -58,10 +58,12 @@ export interface SaveData {
   kills: number;
   bossFailed: boolean;
   levels: Record<UpgradeId, number>;
-  // Weapons in storage: tier -> how many.
+  // Weapons in storage: weapon code (type * 64 + rank, see balance.ts) -> how many.
   weapons: Record<number, number>;
-  // Weapon tier equipped on the ship and each drone (null = empty).
+  // Weapon code equipped on the ship and each drone (null = empty).
   slots: [number | null, number | null, number | null];
+  // 2 once weapons are stored as codes; older saves held bare ranks.
+  wv?: number;
   drones: number;
   cratesBought: number;
   owned: { ship: string[]; drone: string[]; pilot: string[] };
@@ -168,6 +170,7 @@ export function freshSave(): SaveData {
     levels: { power: 0, rate: 0, cargo: 0 },
     weapons: {},
     slots: [0, null, null],
+    wv: 2,
     drones: 0,
     cratesBought: 0,
     owned: { ship: ['rustbucket'], drone: ['scrap'], pilot: ['zib'] },
@@ -209,10 +212,11 @@ export function normalizeSave(data: Partial<SaveData>): SaveData {
       drone: data.owned?.drone ?? base.owned.drone,
       pilot: data.owned?.pilot ?? base.owned.pilot,
     },
-    weapons: { ...(data.weapons ?? {}) },
+    weapons: (data.wv ?? 1) < 2 ? oldWeapons(data.weapons) : { ...(data.weapons ?? {}) },
     // A retired ship skin falls back to the free starter ship.
     shipSkin: SHIP_SKINS.some((k) => k.id === data.shipSkin) ? data.shipSkin! : base.shipSkin,
-    slots: (data.slots ?? base.slots).slice(0, 3) as SaveData['slots'],
+    slots: ((data.slots ?? base.slots).slice(0, 3) as SaveData['slots']).map((t) => (t !== null && (data.wv ?? 1) < 2 ? oldCode(t) : t)) as SaveData['slots'],
+    wv: 2,
     droneSkin: data.droneSkin ?? bestOf(_old) ?? base.droneSkin,
     droneNames: [data.droneNames?.[0] ?? '', data.droneNames?.[1] ?? ''],
     home: normalizeHome(data.home),
@@ -223,6 +227,17 @@ export function normalizeSave(data: Partial<SaveData>): SaveData {
     purchases: { ...data.purchases },
     seen: [...(data.seen ?? [])],
   };
+}
+
+// Saves from before the fourteen weapons held bare ranks: each keeps its rank (and damage) as
+// the first weapon of that rank's rarity.
+function oldCode(tier: number): number {
+  return wCode(typesOf(tierRarity(tier))[0], tier);
+}
+function oldWeapons(w?: Record<number, number>): Record<number, number> {
+  const out: Record<number, number> = {};
+  for (const [t, n] of Object.entries(w ?? {})) out[oldCode(Number(t))] = (out[oldCode(Number(t))] ?? 0) + n;
+  return out;
 }
 
 // Parts on hand, by rarity. Any other id in an older save counts as Legendary Parts.
@@ -251,10 +266,18 @@ function normalizeHome(h?: Partial<HomeData>): HomeData {
 export interface Shooter {
   index: number;
   weapon: number;
+  fx: WeaponEffects;
   boltDamage: number;
   bolts: number;
   rate: number;
   method: FireMethod;
+}
+
+// A weapon's average hit against ordinary asteroids (for estimates: crits on average, the
+// common/normal multipliers, no weak spot).
+function averageHit(fx: WeaponEffects): number {
+  const crit = fx.crit ? 1 + fx.crit[0] * (fx.crit[1] - 1) : 1;
+  return crit * (fx.normal ?? 1) * (fx.common ?? 1);
 }
 
 export class Game {
@@ -268,6 +291,8 @@ export class Game {
   // Eon Laser hold: boosted while held, then a short pause after letting go.
   laserHeld = false;
   private laserPause = 0;
+  // Damage past the last break, carried into the next asteroid by the Nova Cannon.
+  private overkill = 0;
   // Developer panel switches (prototype only, never saved).
   dev = { invincible: false, freezeGiant: false, alwaysWeak: false, nextTier: null as number | null };
   private weakMoveIn = 0;
@@ -345,12 +370,17 @@ export class Game {
       if (weapon === null) continue;
       const skin = i === 0 ? this.shipSkinDef() : this.droneSkinDef();
       const m = FIRE_METHODS[skin.method];
+      const fx = wDef(weapon).fx;
+      // Scatter Blaster: one more bolt, the volley's total raised by extraBolt
+      const extra = fx.extraBolt && m.bolts > 0 ? 1 : 0;
+      const spread = extra ? (fx.extraBolt! * m.bolts) / (m.bolts + 1) : (fx.extraBolt ?? 1);
       list.push({
         index: i,
         weapon,
-        boltDamage: weaponDamage(weapon) * power * (1 + skin.damage / 100) * m.perBolt,
-        bolts: m.bolts,
-        rate: rate * (1 + skin.rate / 100),
+        fx,
+        boltDamage: weaponDamage(weapon) * power * (1 + skin.damage / 100) * m.perBolt * (fx.dmg ?? 1) * spread,
+        bolts: m.bolts + extra,
+        rate: rate * (1 + skin.rate / 100) * (fx.rate ?? 1),
         method: skin.method,
       });
     }
@@ -358,7 +388,7 @@ export class Game {
   }
 
   dps(levels: Partial<Record<UpgradeId, number>> = {}, boosted = true): number {
-    return this.shooters(levels, boosted).reduce((sum, sh) => sum + sh.boltDamage * Math.max(1, sh.bolts) * sh.rate, 0);
+    return this.shooters(levels, boosted).reduce((sum, sh) => sum + sh.boltDamage * Math.max(1, sh.bolts) * sh.rate * averageHit(sh.fx), 0);
   }
 
   // Damage one ship volley does (what the Laser card shows).
@@ -368,7 +398,36 @@ export class Game {
   }
 
   shipRate(levels: Partial<Record<UpgradeId, number>> = {}): number {
-    return this.upgradeRate(levels.rate) * (1 + this.shipSkinDef().rate / 100);
+    const w = this.s.slots[0];
+    return this.upgradeRate(levels.rate) * (1 + this.shipSkinDef().rate / 100) * (w === null ? 1 : wDef(w).fx.rate ?? 1);
+  }
+
+  // Fleet perks from the equipped weapons: the strongest of each counts.
+  perks() {
+    const out = { credits: 1, parts: 1, bossTime: 0, offline: 1, overkill: false };
+    for (let i = 0; i <= Math.min(2, this.s.drones); i++) {
+      const w = this.s.slots[i];
+      if (w === null) continue;
+      const fx = wDef(w).fx;
+      out.credits = Math.max(out.credits, fx.credits ?? 1);
+      out.parts = Math.max(out.parts, fx.parts ?? 1);
+      out.bossTime = Math.max(out.bossTime, fx.bossTime ?? 0);
+      out.offline = Math.max(out.offline, fx.offline ?? 1);
+      out.overkill ||= !!fx.overkill;
+    }
+    return out;
+  }
+
+  // One hit's multiplier from the shooter's weapon: the weak spot, the target, and crits.
+  private hitMult(fx: WeaponEffects, weak: boolean): number {
+    const a = this.asteroid;
+    let m = weak ? 1 + (WEAK_SPOT.damageMult - 1) * (fx.weak ?? 1) : 1;
+    if (a) {
+      m *= a.boss ? fx.boss ?? 1 : fx.normal ?? 1;
+      m *= a.tier > 0 ? fx.rare ?? 1 : fx.common ?? 1;
+    }
+    if (fx.crit && Math.random() < fx.crit[0]) m *= fx.crit[1];
+    return m;
   }
 
   levelCap(id: UpgradeId): number {
@@ -384,7 +443,7 @@ export class Game {
     const dps = this.dps({}, boosted);
     if (dps <= 0) return 0;
     const hp = asteroidHp(this.s.sector, false);
-    const reward = asteroidReward(this.s.sector, false) * this.creditMult() * (boosted ? this.boost('credits') : 1);
+    const reward = asteroidReward(this.s.sector, false) * this.creditMult() * (boosted ? this.boost('credits') : 1) * this.perks().credits;
     let time = 0;
     let pay = 0;
     for (let i = 0; i < TIERS.length; i++) {
@@ -432,7 +491,6 @@ export class Game {
       this.weakMoveIn = WEAK_SPOT.moveSeconds;
     }
     const weak = this.weakAligned || this.dev.alwaysWeak;
-    const mult = weak ? WEAK_SPOT.damageMult : 1;
 
     if (this.laserPause > 0) this.laserPause -= dt;
     for (const sh of this.shooters()) {
@@ -453,6 +511,7 @@ export class Game {
         const dmg = perSecond / ticks;
         while (this.beamIn[sh.index] <= 0 && this.asteroid) {
           this.beamIn[sh.index] += tick;
+          const mult = this.hitMult(sh.fx, weak);
           this.emit({ kind: 'beam', shooter: sh.index, damage: dmg * mult, weak, tap: held });
           this.damageAsteroid(dmg * mult);
         }
@@ -463,6 +522,7 @@ export class Game {
       this.fireIn[sh.index] -= dt;
       while (this.fireIn[sh.index] <= 0 && this.asteroid) {
         this.fireIn[sh.index] += every / sh.rate;
+        const mult = this.hitMult(sh.fx, weak);
         this.emit({ kind: 'shot', shooter: sh.index, tap: false, damage: sh.boltDamage * mult * every, bolts: sh.bolts, weak });
         this.damageAsteroid(sh.boltDamage * sh.bolts * mult * every);
       }
@@ -481,16 +541,15 @@ export class Game {
     // A tap fires one extra volley the way the ship's skin fires, from every barrel.
     const ship = this.shooters().find((x) => x.index === 0);
     const weak = (this.weakAligned || this.dev.alwaysWeak) && this.arriveLeft <= 0;
-    const mult = weak ? WEAK_SPOT.damageMult : 1;
     if (!ship) {
-      const dmg = BALANCE.shipBaseDamage * mult;
+      const dmg = BALANCE.shipBaseDamage * (weak ? WEAK_SPOT.damageMult : 1);
       this.emit({ kind: 'shot', shooter: 0, tap: true, damage: dmg, bolts: 1, weak });
       this.damageAsteroid(dmg);
       return true;
     }
     // The Eon Laser is held instead (see setLaserHold).
     if (ship.method === 'laser') return false;
-    const per = ship.boltDamage * mult;
+    const per = ship.boltDamage * this.hitMult(ship.fx, weak);
     this.emit({ kind: 'shot', shooter: 0, tap: true, damage: per, bolts: ship.bolts, weak });
     this.damageAsteroid(per * ship.bolts);
     return true;
@@ -539,8 +598,11 @@ export class Game {
       this.dev.nextTier = null;
     }
     const maxHp = Math.ceil(asteroidHp(this.s.sector, boss) * TIERS[tier].hpMult);
+    // Nova Cannon: damage past the last break lands on this one (never breaking it outright)
+    const carried = Math.min(this.overkill, maxHp * 0.95);
+    this.overkill = 0;
     this.asteroid = {
-      hp: maxHp,
+      hp: maxHp - carried,
       maxHp,
       boss,
       type: typeForSector(this.s.sector),
@@ -553,9 +615,10 @@ export class Game {
     this.fireIn = [0, 0.15, 0.3];
     this.beamIn = [0, 0, 0];
     if (boss) {
-      this.bossLeft = BALANCE.bossSeconds;
+      const secs = BALANCE.bossSeconds + this.perks().bossTime;
+      this.bossLeft = secs;
       this.bossWarned = false;
-      this.emit({ kind: 'bossStart', seconds: BALANCE.bossSeconds });
+      this.emit({ kind: 'bossStart', seconds: secs });
     }
     this.emit({ kind: 'spawn', boss, tier });
   }
@@ -568,7 +631,9 @@ export class Game {
     if (a.hp > 0) return;
 
     const t = TIERS[a.tier];
-    const reward = asteroidReward(this.s.sector, a.boss) * this.creditMult() * t.rewardMult * this.boost('credits');
+    const perks = this.perks();
+    if (perks.overkill) this.overkill = -a.hp;
+    const reward = asteroidReward(this.s.sector, a.boss) * this.creditMult() * t.rewardMult * this.boost('credits') * perks.credits;
     this.s.credits += reward;
     this.s.totalEarned += reward;
     this.s.crystals += t.crystals;
@@ -594,7 +659,7 @@ export class Game {
       this.s.kills = 0;
       this.s.bossFailed = false;
     }
-    const drop = this.rollDrop();
+    const drop = this.rollDrop(perks.parts);
     if (drop) this.addPart(drop, 1, 'drop');
   }
 
@@ -628,8 +693,8 @@ export class Game {
   // The best weapon owned, in storage or equipped (-1 when there are none).
   bestWeaponTier(): number {
     let best = -1;
-    for (const [t, n] of Object.entries(this.s.weapons)) if (n > 0) best = Math.max(best, Number(t));
-    for (const t of this.s.slots) if (t !== null) best = Math.max(best, t);
+    for (const [c, n] of Object.entries(this.s.weapons)) if (n > 0) best = Math.max(best, wTier(Number(c)));
+    for (const c of this.s.slots) if (c !== null) best = Math.max(best, wTier(c));
     return best;
   }
 
@@ -641,7 +706,7 @@ export class Game {
   // ---- parts and crafting
   // The rarity your progress has reached: that of the weapon a crate would usually hold.
   partRarity(): Rarity {
-    return weaponRarity(this.crateBaseTier());
+    return tierRarity(this.crateBaseTier());
   }
 
   // One part from a crate or a drop: your progress's rarity, sometimes one or two better.
@@ -658,9 +723,9 @@ export class Game {
   }
 
   // What a broken asteroid drops: at most one part, rarest checked first (1 in N each).
-  rollDrop(): Rarity | null {
+  rollDrop(chance = 1): Rarity | null {
     for (const r of ['legendary', 'epic', 'rare', 'common'] as Rarity[]) {
-      if (Math.random() * PARTS.dropOneIn[r] < 1) return r;
+      if (Math.random() * PARTS.dropOneIn[r] < chance) return r;
     }
     return null;
   }
@@ -675,8 +740,8 @@ export class Game {
   }
 
   // What crafting an item takes: parts of its rarity (ships the most, drones half that, weapons a fifth).
-  weaponRecipe(family: number): { id: string; n: number } {
-    const r = weaponRarity(family * MARKS_PER_FAMILY);
+  weaponRecipe(type: number): { id: string; n: number } {
+    const r = WEAPON_TYPES[type].rarity;
     return { id: r, n: WEAPON_PART_COST[r] };
   }
 
@@ -686,20 +751,20 @@ export class Game {
 
   // A crafted weapon comes out at the best mark your progress allows (the same limit as
   // crates), or null when that weapon is still out of reach.
-  craftTier(family: number): number | null {
+  craftTier(type: number): number | null {
     const cap = this.crateBaseTier();
-    const first = family * MARKS_PER_FAMILY;
+    const first = rarityStart(WEAPON_TYPES[type].rarity);
     if (cap < first) return null;
-    return Math.min(first + MARKS_PER_FAMILY - 1, cap);
+    return wCode(type, Math.min(first + MARKS - 1, cap));
   }
 
-  craftWeapon(family: number): number | null {
-    const tier = this.craftTier(family);
-    const r = this.weaponRecipe(family);
-    if (tier === null || this.parts(r.id) < r.n) return null;
+  craftWeapon(type: number): number | null {
+    const code = this.craftTier(type);
+    const r = this.weaponRecipe(type);
+    if (code === null || this.parts(r.id) < r.n) return null;
     this.s.parts[r.id] -= r.n;
-    this.addWeapon(tier, 'craft');
-    return tier;
+    this.addWeapon(code, 'craft');
+    return code;
   }
 
   craftSkin(kind: 'ship' | 'drone', id: string, rarity: Rarity): boolean {
@@ -785,28 +850,44 @@ export class Game {
     return Object.values(this.s.weapons).reduce((a, b) => a + b, 0);
   }
 
-  merge(tier: number): boolean {
-    if ((this.s.weapons[tier] ?? 0) < 2 || tier >= MAX_WEAPON_TIER) return false;
-    this.take(tier, 2);
-    this.s.weapons[tier + 1] = (this.s.weapons[tier + 1] ?? 0) + 1;
-    this.emit({ kind: 'merge', tier: tier + 1, count: 1 });
+  // What two of this weapon merge into: the next mark, or at Mk X the chosen weapon of the next
+  // rarity at Mk I (null when there's nothing past it or no choice was given).
+  mergeResult(code: number, into?: number): number | null {
+    const t = wTier(code);
+    if (t >= MAX_WEAPON_TIER) return null;
+    if ((t + 1) % MARKS) return code + 1;
+    if (into === undefined || WEAPON_TYPES[into]?.rarity !== tierRarity(t + 1)) return null;
+    return wCode(into, t + 1);
+  }
+
+  merge(code: number, into?: number): boolean {
+    const next = this.mergeResult(code, into);
+    if ((this.s.weapons[code] ?? 0) < 2 || next === null) return false;
+    this.take(code, 2);
+    this.s.weapons[next] = (this.s.weapons[next] ?? 0) + 1;
+    this.emit({ kind: 'merge', tier: next, count: 1 });
     if (this.s.settings.autoEquip) this.equipBest(true);
     this.emit({ kind: 'loadout' });
     return true;
   }
 
-  // Merges every pair it can, lowest tier first, so new weapons can merge again.
+  // Merges every pair it can within each rarity, lowest mark first, so new weapons can merge
+  // again. Two Mk X are left for the player, who picks what they become.
   mergeAll(quiet = false): number {
     let made = 0;
     let best = -1;
     for (let t = 0; t < MAX_WEAPON_TIER; t++) {
-      const n = this.s.weapons[t] ?? 0;
-      if (n < 2) continue;
-      const pairs = Math.floor(n / 2);
-      this.take(t, pairs * 2);
-      this.s.weapons[t + 1] = (this.s.weapons[t + 1] ?? 0) + pairs;
-      made += pairs;
-      best = t + 1;
+      if ((t + 1) % MARKS === 0) continue;
+      for (let type = 0; type < WEAPON_TYPES.length; type++) {
+        const c = wCode(type, t);
+        const n = this.s.weapons[c] ?? 0;
+        if (n < 2) continue;
+        const pairs = Math.floor(n / 2);
+        this.take(c, pairs * 2);
+        this.s.weapons[c + 1] = (this.s.weapons[c + 1] ?? 0) + pairs;
+        made += pairs;
+        best = c + 1;
+      }
     }
     if (made) this.emit({ kind: 'merge', tier: best, count: made });
     if (!quiet) {
@@ -842,7 +923,9 @@ export class Game {
       this.s.slots[i] = null;
     }
     for (const [t, n] of Object.entries(this.s.weapons)) for (let k = 0; k < n; k++) pool.push(Number(t));
-    pool.sort((a, b) => b - a);
+    // strongest rank first; among equals, whatever was equipped keeps its place
+    const was = this.s.slots.slice();
+    pool.sort((a, b) => wTier(b) - wTier(a) || Number(was.includes(b)) - Number(was.includes(a)));
     this.s.weapons = {};
     for (let i = 0; i <= this.s.drones; i++) this.s.slots[i] = pool.length ? pool.shift()! : null;
     for (const t of pool) this.s.weapons[t] = (this.s.weapons[t] ?? 0) + 1;
@@ -860,7 +943,7 @@ export class Game {
     this.s.crystals -= cost;
     this.s.drones++;
     // Every new drone arrives with a starter weapon so it helps straight away.
-    this.s.weapons[0] = (this.s.weapons[0] ?? 0) + 1;
+    this.s.weapons[wCode(0, 0)] = (this.s.weapons[wCode(0, 0)] ?? 0) + 1;
     if (this.s.settings.autoEquip) this.equipBest(true);
     else this.equip(this.s.drones, this.bestInStorage());
     this.emit({ kind: 'loadout' });
@@ -868,8 +951,8 @@ export class Game {
   }
 
   bestInStorage(): number | null {
-    const tiers = Object.keys(this.s.weapons).map(Number);
-    return tiers.length ? Math.max(...tiers) : null;
+    const codes = Object.keys(this.s.weapons).map(Number).sort((a, b) => wTier(b) - wTier(a));
+    return codes.length ? codes[0] : null;
   }
 
   // ---- skins and pilots
@@ -904,7 +987,7 @@ export class Game {
   offlineEarnings(seconds: number): { credits: number; seconds: number } {
     const capped = Math.min(seconds, this.offlineHours() * 3600);
     if (capped < BALANCE.offlineMinSeconds) return { credits: 0, seconds: 0 };
-    return { credits: this.incomePerSecond(false) * capped, seconds: capped };
+    return { credits: this.incomePerSecond(false) * this.perks().offline * capped, seconds: capped };
   }
 
   // ---- drone names

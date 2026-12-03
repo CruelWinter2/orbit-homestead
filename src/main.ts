@@ -3,7 +3,7 @@ import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
 import './fonts.css';
-import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, RELOCATION, TIERS, UPGRADES, UpgradeId, WEAK_SPOT } from './balance';
+import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, RELOCATION, TIERS, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
 import { fmt, say, sayDuration, money, setExactMoney } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
@@ -329,13 +329,13 @@ game.on((e: GameEvent) => {
       log.event('upgrade', { id: e.id, level: e.level, count: e.count, creditsLeft: Math.round(game.s.credits) });
       break;
     case 'weapon':
-      log.event('weapon', { tier: e.tier, source: e.source });
+      log.event('weapon', { weapon: weaponName(e.tier), source: e.source });
       break;
     case 'part':
       log.event('part', { id: e.id, n: e.n, source: e.source });
       break;
     case 'merge':
-      log.event('merge', { tier: e.tier, count: e.count });
+      log.event('merge', { weapon: weaponName(e.tier), count: e.count });
       break;
   }
 });

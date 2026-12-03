@@ -2,8 +2,8 @@
 // its skins or pilots, and (for Ship and Drones) the weapon storage. Everything is tinted in
 // its rarity colour so strength reads at a glance.
 import {
-  DRONE_SKINS, FIRE_METHODS, MARKS_PER_FAMILY, MAX_WEAPON_TIER, PILOTS, Price, RARITY, type Rarity,
-  SHIP_SKINS, WEAPON_FAMILIES, weaponDamage, weaponName, weaponRarity, PARTS,
+  DRONE_SKINS, FIRE_METHODS, MARKS, MAX_WEAPON_TIER, PILOTS, Price, RARITY, type Rarity,
+  SHIP_SKINS, WEAPON_TYPES, weaponDamage, weaponName, weaponRarity, PARTS, wDef, wTier, wType, markOf, markName, typesOf,
 } from './balance';
 import { makeDrone, makePilotPortrait, makeShip, makeTierEmblem } from './art';
 import { fmt, say, money, sayMoney } from './format';
@@ -20,7 +20,6 @@ export interface MenuDeps {
 }
 
 type Tab = 'ship' | 'drone' | 'pilot';
-const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { cls?: string } = {}, ...kids: (Node | string)[]) {
   const e = document.createElement(tag);
@@ -55,18 +54,21 @@ function tint(node: HTMLElement, r: Rarity) {
   node.style.setProperty('--rar-deep', RARITY[r].deep);
 }
 
-// Five pips showing a weapon's mark, filled in its rarity colour.
-function pips(tier: number) {
-  const mark = tier % MARKS_PER_FAMILY;
+// Ten pips showing a weapon's mark, filled in its rarity colour.
+function pips(code: number) {
+  const mark = markOf(code);
   const wrap = el('span', { cls: 'pips' });
   wrap.setAttribute('aria-hidden', 'true');
-  for (let i = 0; i < MARKS_PER_FAMILY; i++) wrap.append(el('i', { cls: i <= mark ? 'on' : '' }));
+  for (let i = 1; i <= MARKS; i++) wrap.append(el('i', { cls: i <= mark ? 'on' : '' }));
   return wrap;
 }
 
-function familyName(tier: number) {
-  return WEAPON_FAMILIES[Math.floor(tier / MARKS_PER_FAMILY)];
+// A weapon's perk and drawback, as two short lines.
+function traits(type: number) {
+  const t = WEAPON_TYPES[type];
+  return el('span', { cls: 'w-traits' }, el('span', { cls: 'perk' }, t.perk), el('span', { cls: 'drawback' }, t.drawback));
 }
+const traitsSaid = (type: number) => `${WEAPON_TYPES[type].role}: ${WEAPON_TYPES[type].perk.replace('−', 'minus ')}, but ${WEAPON_TYPES[type].drawback.replace('−', 'minus ')}`;
 
 export function initMenus(d: MenuDeps) {
   const { game } = d;
@@ -94,8 +96,9 @@ export function initMenus(d: MenuDeps) {
   // With "Confirm before spending Eon Crystals" on, a crystal purchase takes a second tap
   // within 4 seconds. Returns true when the purchase should go ahead.
   let armed: string | null = null;
-  // Weapons whose marks are shown in storage (by weapon family).
+  // Weapons whose marks are shown in storage (by weapon), and the Mk X whose rank-up choices are open.
   const openFamilies = new Set<number>();
+  let rankUp: number | null = null;
   // The weapons (crate, crafting and storage) open under the equipped weapon when it's tapped.
   let weaponsOpen = false;
   let armTimer = 0;
@@ -139,13 +142,14 @@ export function initMenus(d: MenuDeps) {
       weaponArt(tier, 56),
       el('div', { cls: 'w-meta' },
         rarityTag(r),
-        el('b', {}, familyName(tier)),
-        el('span', { cls: 'mk' }, `Mk ${ROMAN[tier % MARKS_PER_FAMILY]}`, pips(tier)),
-        el('span', { cls: 'w-rank' }, `Rank ${tier + 1} of ${MAX_WEAPON_TIER + 1}`)),
+        el('b', {}, wDef(tier).name),
+        el('span', { cls: 'mk' }, markName(tier), pips(tier)),
+        el('span', { cls: 'w-rank' }, `Rank ${wTier(tier) + 1} of ${MAX_WEAPON_TIER + 1}`),
+        traits(wType(tier))),
       el('span', { cls: 'w-dmg' }, el('b', {}, fmt(weaponDamage(tier))), el('small', {}, 'damage')),
     );
     card.setAttribute('role', 'group');
-    card.setAttribute('aria-label', `Equipped: ${weaponName(tier)}, ${RARITY[r].name}, rank ${tier + 1} of ${MAX_WEAPON_TIER + 1}, ${say(weaponDamage(tier))} base damage.`);
+    card.setAttribute('aria-label', `Equipped: ${weaponName(tier)}, ${RARITY[r].name}, rank ${wTier(tier) + 1} of ${MAX_WEAPON_TIER + 1}, ${say(weaponDamage(tier))} base damage. ${traitsSaid(wType(tier))}.`);
     return card;
   }
 
@@ -219,9 +223,9 @@ export function initMenus(d: MenuDeps) {
     wrap.append(crafting());
 
     // storage, strongest first
-    const tiers = Object.keys(s.weapons).map(Number).sort((a, b) => b - a);
+    const codes = Object.keys(s.weapons).map(Number).sort((a, b) => wTier(b) - wTier(a) || a - b);
     const head = el('div', { cls: 'store-head' }, el('h4', {}, `Storage (${game.storageCount()})`));
-    const canMerge = tiers.some((t) => s.weapons[t] >= 2 && t < MAX_WEAPON_TIER);
+    const canMerge = codes.some((c) => s.weapons[c] >= 2 && (wTier(c) + 1) % MARKS !== 0);
     const all = el('button', { type: 'button', cls: 'mini' }, 'Merge all');
     if (!canMerge) all.setAttribute('aria-disabled', 'true');
     all.onclick = () => {
@@ -232,7 +236,7 @@ export function initMenus(d: MenuDeps) {
         d.save();
       } else {
         d.sound.no();
-        d.speak('Nothing to merge. You need two of the same weapon.');
+        d.speak('Nothing to merge. You need two of the same weapon and mark.');
       }
       render();
     };
@@ -241,85 +245,127 @@ export function initMenus(d: MenuDeps) {
 
     // One row per weapon; tapping it opens the marks you own of that weapon.
     const list = el('div', { cls: 'wfams' });
-    if (!tiers.length) list.append(el('p', { cls: 'empty' }, 'No spare weapons. Buy a crate, or break asteroids for the odd drop.'));
-    const families = [...new Set(tiers.map((t) => Math.floor(t / MARKS_PER_FAMILY)))];
+    if (!codes.length) list.append(el('p', { cls: 'empty' }, 'No spare weapons. Craft one from parts above.'));
+    const types = [...new Set(codes.map(wType))];
     const current = s.slots[target];
-    for (const f of families) {
-      const marks = tiers.filter((t) => Math.floor(t / MARKS_PER_FAMILY) === f);
+    for (const f of types) {
+      const marks = codes.filter((c) => wType(c) === f);
       const best = marks[0];
       const r = weaponRarity(best);
-      const total = marks.reduce((sum, t) => sum + s.weapons[t], 0);
-      const mergeable = marks.some((t) => s.weapons[t] >= 2 && t < MAX_WEAPON_TIER);
-      const upgrade = current === null || best > current;
+      const name = WEAPON_TYPES[f].name;
+      const total = marks.reduce((sum, c) => sum + s.weapons[c], 0);
+      const mergeable = marks.some((c) => s.weapons[c] >= 2 && wTier(c) < MAX_WEAPON_TIER);
+      const upgrade = current === null || wTier(best) > wTier(current);
       const isOpen = openFamilies.has(f);
       const fam = el('div', { cls: 'wfam' + (isOpen ? ' open' : '') });
       tint(fam, r);
-      const head = el('button', { type: 'button', cls: 'wfam-head' });
-      head.setAttribute('aria-expanded', String(isOpen));
+      const fh = el('button', { type: 'button', cls: 'wfam-head' });
+      fh.setAttribute('aria-expanded', String(isOpen));
       const tags = el('span', { cls: 'wfam-tags' }, rarityTag(r));
       if (upgrade) tags.append(el('span', { cls: 'tag up' }, 'Upgrade'));
       if (mergeable) tags.append(el('span', { cls: 'tag merge' }, 'Merge ready'));
-      head.append(
+      fh.append(
         weaponArt(best, 40),
-        el('span', { cls: 'wfam-text' }, el('b', {}, WEAPON_FAMILIES[f]), tags, el('small', {}, `Best ${fmt(weaponDamage(best))} dmg · ${total} owned`)),
+        el('span', { cls: 'wfam-text' }, el('b', {}, name), tags, el('small', {}, `${WEAPON_TYPES[f].role} · best ${fmt(weaponDamage(best))} dmg · ${total} owned`)),
         el('span', { cls: 'chev', textContent: isOpen ? '▴' : '▾' }),
       );
-      head.setAttribute('aria-label', `${WEAPON_FAMILIES[f]}, ${RARITY[r].name}, ${total} owned, best ${say(weaponDamage(best))} damage${upgrade ? ', an upgrade for the ' + targetName : ''}${mergeable ? ', merge ready' : ''}. ${isOpen ? 'Close' : 'Open'} to see each mark.`);
-      head.onclick = () => {
+      fh.setAttribute('aria-label', `${name}, ${RARITY[r].name}, ${total} owned, best ${say(weaponDamage(best))} damage${upgrade ? ', an upgrade for the ' + targetName : ''}${mergeable ? ', merge ready' : ''}. ${traitsSaid(f)}. ${isOpen ? 'Close' : 'Open'} to see each mark.`);
+      fh.onclick = () => {
         if (openFamilies.has(f)) openFamilies.delete(f);
         else openFamilies.add(f);
         render();
         (body.querySelector(`[data-fam="${f}"]`) as HTMLElement | null)?.focus();
       };
-      head.dataset.fam = String(f);
-      fam.append(head);
+      fh.dataset.fam = String(f);
+      fam.append(fh);
       if (isOpen) {
         const rows = el('div', { cls: 'wmarks' });
-        for (const t of marks) {
-          const n = s.weapons[t];
+        rows.append(traits(f));
+        for (const c of marks) {
+          const n = s.weapons[c];
           const row = el('div', { cls: 'wmark' });
           row.append(
-            el('span', { cls: 'mk' }, `Mk ${ROMAN[t % MARKS_PER_FAMILY]}`, pips(t)),
-            el('span', { cls: 'wmark-dmg' }, el('b', {}, fmt(weaponDamage(t))), ` x${n}`),
+            el('span', { cls: 'mk' }, markName(c), pips(c)),
+            el('span', { cls: 'wmark-dmg' }, el('b', {}, fmt(weaponDamage(c))), ` x${n}`),
           );
           const btns = el('div', { cls: 'w-btns' });
-          const better = current === null || t > current;
+          const better = current === null || wTier(c) > wTier(current);
           const eq = el('button', { type: 'button', cls: 'mini' + (better ? ' buy' : '') }, better ? 'Equip ▲' : 'Equip');
-          eq.setAttribute('aria-label', `Equip ${weaponName(t)}, ${say(weaponDamage(t))} damage, on the ${targetName}${current !== null ? (t > current ? ', an upgrade' : t < current ? ', weaker than what it has' : '') : ''}. ${n} owned.`);
+          eq.setAttribute('aria-label', `Equip ${weaponName(c)}, ${say(weaponDamage(c))} damage, on the ${targetName}${current !== null ? (wTier(c) > wTier(current) ? ', an upgrade' : wTier(c) < wTier(current) ? ', weaker than what it has' : '') : ''}. ${n} owned.`);
           eq.onclick = () => {
-            if (!game.equip(target, t)) {
+            if (!game.equip(target, c)) {
               d.sound.no();
               return;
             }
             d.sound.ok();
-            d.speak(`${weaponName(t)} equipped on the ${targetName}.`);
+            d.speak(`${weaponName(c)} equipped on the ${targetName}.`);
             d.save();
             render();
           };
           btns.append(eq);
-          if (n >= 2 && t < MAX_WEAPON_TIER) {
-            const next = t + 1;
-            const mg = el('button', { type: 'button', cls: 'mini hot' }, 'Merge');
-            mg.setAttribute('aria-label', `Merge two ${weaponName(t)} into one ${weaponName(next)}, ${say(weaponDamage(next))} damage`);
-            mg.onclick = () => {
-              game.merge(t);
-              d.sound.merge();
-              d.speak(`Merged into ${weaponName(next)}.`);
-              d.save();
-              render();
-            };
+          const top = (wTier(c) + 1) % MARKS === 0;
+          if (n >= 2 && wTier(c) < MAX_WEAPON_TIER) {
+            const next = game.mergeResult(c);
+            const mg = el('button', { type: 'button', cls: 'mini hot' }, top ? 'Rank up' : 'Merge');
+            if (top) {
+              mg.setAttribute('aria-expanded', String(rankUp === c));
+              mg.setAttribute('aria-label', `Rank up: merge two ${weaponName(c)} into a ${RARITY[weaponRarity(c + 1)].name} weapon of your choice. ${rankUp === c ? 'Close the choices.' : 'Shows the choices.'}`);
+              mg.onclick = () => {
+                rankUp = rankUp === c ? null : c;
+                render();
+                (body.querySelector(rankUp === null ? `[data-fam="${f}"]` : '.rank-pick button') as HTMLElement | null)?.focus();
+              };
+            } else {
+              mg.setAttribute('aria-label', `Merge two ${weaponName(c)} into one ${weaponName(next!)}, ${say(weaponDamage(next!))} damage`);
+              mg.onclick = () => {
+                game.merge(c);
+                d.sound.merge();
+                d.speak(`Merged into ${weaponName(next!)}.`);
+                d.save();
+                render();
+              };
+            }
             btns.append(mg);
           }
           row.append(btns);
           rows.append(row);
+          if (top && rankUp === c && n >= 2) rows.append(rankPicker(c));
         }
         fam.append(rows);
       }
       list.append(fam);
     }
     wrap.append(list);
-    wrap.append(el('p', { cls: 'hint' }, `Tap a weapon to see its marks. Two of the same mark merge into the next one, 1.6 times the damage. ${WEAPON_FAMILIES.length} weapons with ${MARKS_PER_FAMILY} marks each.`));
+    wrap.append(el('p', { cls: 'hint' }, `Tap a weapon to see its marks. Two of the same mark merge into the next, 1.6 times the damage. Two at Mk X rank up into the next rarity: you choose which weapon.`));
     return wrap;
+  }
+
+  // The weapons two Mk X can become: every weapon of the next rarity, at Mk I.
+  function rankPicker(code: number) {
+    const box = el('div', { cls: 'rank-pick' });
+    const nr = weaponRarity(code + 1);
+    tint(box, nr);
+    box.append(el('p', { cls: 'hint' }, `Merge two ${weaponName(code)} into one ${RARITY[nr].name} weapon, ${fmt(weaponDamage(code + 1))} damage:`));
+    for (const type of typesOf(nr)) {
+      const t = WEAPON_TYPES[type];
+      const b = el('button', { type: 'button', cls: 'rank-opt' },
+        el('span', { cls: 'craft-text' }, el('b', {}, t.name), el('small', {}, t.role)), traits(type));
+      b.setAttribute('aria-label', `Become a ${t.name} Mk I. ${traitsSaid(type)}.`);
+      b.onclick = () => {
+        if (!game.merge(code, type)) {
+          d.sound.no();
+          return;
+        }
+        rankUp = null;
+        d.sound.merge();
+        d.speak(`Ranked up into a ${t.name} Mk I.`);
+        d.toast(['Ranked up: ', { text: `${t.name} Mk I`, color: RARITY[nr].color }, '!']);
+        d.save();
+        render();
+      };
+      box.append(b);
+    }
+    return box;
   }
 
   // A part's icon, for chips and buttons.
@@ -351,31 +397,32 @@ export function initMenus(d: MenuDeps) {
     }
     box.append(chips);
     const list = el('div', { cls: 'craft-list' });
-    WEAPON_FAMILIES.forEach((name, f) => {
-      const r = weaponRarity(f * MARKS_PER_FAMILY);
+    WEAPON_TYPES.forEach((wt, f) => {
+      const name = wt.name;
+      const r = wt.rarity;
       const rec = game.weaponRecipe(f);
-      const tier = game.craftTier(f);
+      const code = game.craftTier(f);
       const n = game.parts(rec.id);
       const row = el('div', { cls: 'craft-row' });
       tint(row, r);
-      const what = tier === null ? 'Out of reach for now: own a stronger weapon or reach a further sector' : `Makes ${weaponName(tier)} · ${fmt(weaponDamage(tier))} dmg`;
+      const what = code === null ? 'Out of reach for now: own a stronger weapon or reach a further sector' : `Makes ${markName(code)} · ${fmt(weaponDamage(code))} dmg`;
       row.append(
         partIcon(rec.id, 26),
-        el('span', { cls: 'craft-text' }, el('b', {}, name), el('small', {}, `${rec.n} ${partName(rec.id, rec.n)} · you have ${n}`), el('small', {}, what)),
+        el('span', { cls: 'craft-text' }, el('b', {}, name), el('small', {}, wt.role), traits(f), el('small', {}, `${rec.n} ${partName(rec.id, rec.n)} · you have ${n}`), el('small', {}, what)),
       );
-      const ok = tier !== null && n >= rec.n;
+      const ok = code !== null && n >= rec.n;
       const b = el('button', { type: 'button', cls: 'mini' + (ok ? ' hot' : '') }, 'Craft');
-      b.setAttribute('aria-label', `Craft ${name}, ${RARITY[r].name}, from ${rec.n} ${partName(rec.id, rec.n)}. You have ${n}. ${tier === null ? 'Out of reach for now.' : `It would be a ${weaponName(tier)}, ${say(weaponDamage(tier))} damage.`}`);
+      b.setAttribute('aria-label', `Craft ${name}, ${RARITY[r].name}, from ${rec.n} ${partName(rec.id, rec.n)}. You have ${n}. ${traitsSaid(f)}. ${code === null ? 'Out of reach for now.' : `It would be a ${weaponName(code)}, ${say(weaponDamage(code))} damage.`}`);
       if (!ok) b.setAttribute('aria-disabled', 'true');
       b.onclick = () => {
         const t = game.craftWeapon(f);
         if (t === null) {
           d.sound.no();
-          d.speak(tier === null ? `${name} is out of reach for now.` : `You need ${rec.n - n} more ${partName(rec.id, rec.n - n)}.`);
+          d.speak(code === null ? `${name} is out of reach for now.` : `You need ${rec.n - n} more ${partName(rec.id, rec.n - n)}.`);
           return;
         }
         d.sound.merge();
-        d.log('craft', { weapon: t });
+        d.log('craft', { weapon: weaponName(t) });
         d.speak(`Crafted a ${weaponName(t)}.`);
         d.toast(['Crafted ', { text: weaponName(t), color: RARITY[weaponRarity(t)].color }, '!']);
         d.save();
@@ -565,7 +612,7 @@ export function initMenus(d: MenuDeps) {
         card.append(droneArt(s.droneSkin, 0.8), el('b', { cls: 'dname' }, game.droneName(i)));
         const w = s.slots[i];
         if (w !== null) {
-          const tag = el('span', { cls: 'dslot-w' }, `${familyName(w)} Mk ${ROMAN[w % MARKS_PER_FAMILY]}`);
+          const tag = el('span', { cls: 'dslot-w' }, weaponName(w));
           tag.style.background = RARITY[weaponRarity(w)].deep;
           card.append(tag);
         } else card.append(el('span', { cls: 'dslot-w' }, 'No weapon'));

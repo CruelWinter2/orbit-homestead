@@ -148,29 +148,84 @@ export function rollTier(sector: number, roll = Math.random() * 100): number {
 
 // ---------------------------------------------------------------- weapons
 
-export const WEAPON_FAMILIES = [
-  'Pulse Laser', 'Ion Beam', 'Plasma Cutter', 'Railgun',
-  'Graviton Lance', 'Nova Cannon', 'Quasar Driver', 'Singularity Projector',
-];
-export const MARKS_PER_FAMILY = 5;
-export const MAX_WEAPON_TIER = WEAPON_FAMILIES.length * MARKS_PER_FAMILY - 1;
-const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
-
-// Rarity follows damage: Common up to about 350, Rare to about 3.6K, Epic to about 400K, Legendary beyond.
-const FAMILY_RARITY: Rarity[] = ['common', 'common', 'rare', 'epic', 'epic', 'legendary', 'legendary', 'legendary'];
-
-export function weaponRarity(tier: number): Rarity {
-  return FAMILY_RARITY[Math.floor(tier / MARKS_PER_FAMILY)] ?? 'legendary';
+// Fourteen weapons in four rarities. The damage ladder has 40 ranks, ten per rarity (Mk I to
+// Mk X); every weapon of a rarity has the same base damage at the same mark, so picking one is
+// about its perk and drawback. A weapon is stored as a code: type * 64 + rank (0 to 39).
+export interface WeaponEffects {
+  dmg?: number; // base damage
+  rate?: number; // fire rate
+  boss?: number; // damage to bosses
+  normal?: number; // damage to everything but bosses
+  rare?: number; // damage to Rare and better asteroids
+  common?: number; // damage to Common asteroids
+  weak?: number; // share of the weak-spot bonus kept (2 = double, 0 = none)
+  extraBolt?: number; // extra bolts per shot, total damage times this
+  crit?: [number, number]; // chance, damage on a crit
+  // fleet perks: the strongest among equipped weapons counts, they don't stack
+  credits?: number; // credits per break
+  parts?: number; // part drop chance
+  bossTime?: number; // extra seconds on the boss timer
+  offline?: number; // offline earnings
+  overkill?: boolean; // damage past a break carries into the next asteroid
 }
+export interface WeaponType { name: string; rarity: Rarity; role: string; perk: string; drawback: string; fx: WeaponEffects }
 
-export function weaponName(tier: number): string {
-  return `${WEAPON_FAMILIES[Math.floor(tier / MARKS_PER_FAMILY)]} Mk ${ROMAN[tier % MARKS_PER_FAMILY]}`;
+export const WEAPON_TYPES: WeaponType[] = [
+  { name: 'Pulse Laser', rarity: 'common', role: 'Steady starter', perk: '+15% fire rate', drawback: '−10% damage', fx: { rate: 1.15, dmg: 0.9 } },
+  { name: 'Ion Beam', rarity: 'common', role: 'Boss hunter', perk: '+30% damage to bosses', drawback: '−15% damage to other asteroids', fx: { boss: 1.3, normal: 0.85 } },
+  { name: 'Scatter Blaster', rarity: 'common', role: 'For when you don’t steer', perk: 'An extra bolt, +25% damage', drawback: 'Half the weak-spot bonus', fx: { extraBolt: 1.25, weak: 0.5 } },
+  { name: 'Mining Drill', rarity: 'common', role: 'Credit farming', perk: '+20% credits per break', drawback: '−15% damage', fx: { credits: 1.2, dmg: 0.85 } },
+  { name: 'Plasma Cutter', rarity: 'common', role: 'For steering onto the weak spot', perk: 'Double weak-spot bonus', drawback: '−10% fire rate', fx: { weak: 2, rate: 0.9 } },
+  { name: 'Railgun', rarity: 'rare', role: 'Big hits and taps', perk: '+50% damage a shot', drawback: '−35% fire rate', fx: { dmg: 1.5, rate: 0.65 } },
+  { name: 'Arc Thrower', rarity: 'rare', role: 'Rare asteroid hunter', perk: '+25% damage to Rare and better asteroids', drawback: '−10% damage to Common asteroids', fx: { rare: 1.25, common: 0.9 } },
+  { name: 'Salvage Ray', rarity: 'rare', role: 'Parts farming', perk: 'Double part drops', drawback: '−15% damage', fx: { parts: 2, dmg: 0.85 } },
+  { name: 'Cryo Lance', rarity: 'rare', role: 'Slows the boss timer', perk: '5 extra seconds against bosses', drawback: '−10% damage', fx: { bossTime: 5, dmg: 0.9 } },
+  { name: 'Graviton Lance', rarity: 'epic', role: 'Idle play', perk: '+30% offline earnings', drawback: '−10% damage', fx: { offline: 1.3, dmg: 0.9 } },
+  { name: 'Nova Cannon', rarity: 'epic', role: 'Fast clearing', perk: 'Overkill damage carries into the next asteroid', drawback: '−15% fire rate', fx: { overkill: true, rate: 0.85 } },
+  { name: 'Prism Splitter', rarity: 'epic', role: 'Burst damage', perk: '15% chance of a triple-damage hit', drawback: '−10% damage', fx: { crit: [0.15, 3], dmg: 0.9 } },
+  { name: 'Quasar Driver', rarity: 'legendary', role: 'Endgame bosses', perk: '+40% damage to bosses, 10 extra boss seconds', drawback: '−20% fire rate', fx: { boss: 1.4, bossTime: 10, rate: 0.8 } },
+  { name: 'Starbreaker', rarity: 'legendary', role: 'Endgame farming', perk: '+25% damage, +20% credits', drawback: 'No weak-spot bonus', fx: { dmg: 1.25, credits: 1.2, weak: 0 } },
+];
+export const MARKS = 10;
+export const MAX_WEAPON_TIER = 39;
+const RARITY_ORDER: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+
+export const wCode = (type: number, tier: number) => type * 64 + tier;
+export const wTier = (code: number) => code % 64;
+export const wType = (code: number) => Math.floor(code / 64);
+export const wDef = (code: number) => WEAPON_TYPES[wType(code)] ?? WEAPON_TYPES[0];
+export const markOf = (code: number) => (wTier(code) % MARKS) + 1;
+export const markName = (code: number) => `Mk ${ROMAN[markOf(code) - 1]}`;
+
+// The rarity a rank belongs to, and the first rank of a rarity.
+export function tierRarity(tier: number): Rarity {
+  return RARITY_ORDER[Math.min(3, Math.floor(tier / MARKS))];
+}
+export function rarityStart(r: Rarity): number {
+  return RARITY_ORDER.indexOf(r) * MARKS;
+}
+export function weaponRarity(code: number): Rarity {
+  return tierRarity(wTier(code));
+}
+export function typesOf(r: Rarity): number[] {
+  return WEAPON_TYPES.map((t, i) => (t.rarity === r ? i : -1)).filter((i) => i >= 0);
+}
+export function weaponName(code: number): string {
+  return `${wDef(code).name} ${markName(code)}`;
+}
+// The weapon each one becomes when two Mk X merge without a choice being made (saves from before
+// the rework, and the developer panel); players pick for themselves.
+export function nextRarityDefault(code: number): number {
+  const next = typesOf(RARITY_ORDER[Math.min(3, RARITY_ORDER.indexOf(weaponRarity(code)) + 1)]);
+  const here = typesOf(weaponRarity(code));
+  return next[Math.min(next.length - 1, Math.max(0, here.indexOf(wType(code))))];
 }
 
 // Each tier is 1.6x the one below (so a merge is +60%); tier 0 matches the ship's starting damage.
 export const WEAPON_STEP = 1.6;
-export function weaponDamage(tier: number): number {
-  return BALANCE.shipBaseDamage * Math.pow(WEAPON_STEP, tier);
+export function weaponDamage(code: number): number {
+  return BALANCE.shipBaseDamage * Math.pow(WEAPON_STEP, wTier(code));
 }
 
 export const CRATES = {
