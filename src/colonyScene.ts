@@ -458,15 +458,24 @@ export class ColonyScene {
       g.ellipse(x - rx * 0.3, y - ry * 0.35, rx * 0.35, ry * 0.25, rot, 0, Math.PI * 2);
       g.fill();
     };
-    for (let x = 6; x < w; x += 14 + r() * 10) {
-      const t = (x / w) * DISTRICTS.length * 2;
+    // keep the main generator's sequence for the scenery drawn after the stones
+    for (let x = 6; x < w; x += 14 + r() * 10) r();
+    // a border of stones laid close, each sized near its neighbour, the odd gap and a
+    // smaller stone tucked in front
+    let sx = 4;
+    let size = 5;
+    while (sx < w + 8) {
+      size = 5 + (size - 5) * 0.5 + (er() - 0.5) * 2;
+      const rx = size;
+      const cx = sx + rx;
+      const t = (cx / w) * DISTRICTS.length * 2;
       const k = t - Math.floor(t);
       const bump = (Math.floor(t) % 2 ? -12 : 12) * 4 * k * (1 - k) * 0.5;
-      const ey = py + 16 + bump + (er() - 0.5) * 2;
-      const rx = 4 + r() * 2;
-      const tone = Math.round((er() - 0.5) * 24);
-      pebble(x, ey, rx * (0.8 + er() * 0.45), 2.2 + er() * 1.2, tone, (er() - 0.5) * 0.5);
-      if (er() < 0.3) pebble(x + rx + 2.5, ey + 1.2, 2 + er(), 1.5, tone - 10, 0);
+      const ey = py + 16 + bump + (er() - 0.5) * 1.4;
+      const tone = Math.round((er() - 0.5) * 20);
+      pebble(cx, ey, rx, rx * (0.5 + er() * 0.12), tone, (er() - 0.5) * 0.25);
+      if (er() < 0.18) pebble(cx + rx * 0.9, ey + rx * 0.55, 1.8 + er() * 0.8, 1.3, tone - 12, 0);
+      sx = cx + rx + 1.5 + er() * 2 + (er() < 0.07 ? 8 + er() * 6 : 0);
     }
 
     // grass tufts and flowers
@@ -664,7 +673,7 @@ export class ColonyScene {
     sign(g, gh.x, gy - gh.r * 0.95 - 6, 'GREENHOUSE', '#8dff8a');
 
     // gardening shed
-    house(g, sw * 1.84, gy + 2, sw * 0.13, '#c98a4a', '#e0c09a', false);
+    house(g, sw * 1.84, gy + 2, sw * 0.13, '#c98a4a', '#e0c09a', false, (x) => meadowY(x, sw * DISTRICTS.length, gy));
     this.pondWater = paintPond(g, this.spots.pond);
     // raised flower beds
     plantBed(g, sw * 1.575, py + 48, 48, 14, 5);
@@ -1889,8 +1898,8 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
   });
 
   // reeds and cattails at the back right, tufts of grass at the back left
-  const reedBase = edge(-0.75, 1.02);
-  const blades = [[-7, 20, -0.25], [-3, 26, -0.08], [1, 30, 0.05], [5, 22, 0.22], [8, 17, 0.38], [-10, 14, -0.42]];
+  const reedBase = edge(-0.72, 1.16);
+  const blades = [[-7, 16, -0.25], [-3, 21, -0.08], [1, 24, 0.05], [5, 18, 0.22], [8, 14, 0.38], [-10, 11, -0.42]];
   for (const pass of [0, 1]) {
     for (const [ox, len, lean] of blades) {
       const bx = reedBase.x + ox;
@@ -1903,7 +1912,7 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
       g.stroke();
     }
   }
-  for (const [ox, len] of [[-1, 34], [4, 28]]) {
+  for (const [ox, len] of [[-1, 27], [4, 22]]) {
     const bx = reedBase.x + ox;
     const top = reedBase.y + 2 - len;
     g.strokeStyle = INK;
@@ -1925,7 +1934,7 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
     g.fillStyle = 'rgba(255,220,190,0.35)';
     g.fillRect(bx - 1.2, top + 1.5, 1, 5);
   }
-  const tuft = edge(Math.PI + 0.55, 1.04);
+  const tuft = edge(Math.PI + 0.5, 1.2);
   for (const pass of [0, 1]) {
     for (const [ox, len, lean] of [[-4, 9, -0.5], [0, 12, 0], [4, 8, 0.5], [8, 7, 0.7]]) {
       g.strokeStyle = pass ? '#5fae55' : INK;
@@ -2334,7 +2343,7 @@ function pot(g: Ctx, x: number, base: number) {
 }
 
 // A home: either a round pod with a porthole and a solar panel, or a cottage with a gabled roof.
-function house(g: Ctx, cx: number, base: number, w: number, roof: string, wall: string, pod: boolean) {
+function house(g: Ctx, cx: number, base: number, w: number, roof: string, wall: string, pod: boolean, ground = (_x: number) => base) {
   if (pod) {
     podHome(g, cx, base, w, roof, wall);
     return;
@@ -2385,7 +2394,7 @@ function house(g: Ctx, cx: number, base: number, w: number, roof: string, wall: 
     g.restore();
     windowFrame(g, cx + w * 0.26, base - hgt * 0.55, 11, 10, false);
     // a shovel and a rake leaning on the wall, a watering can at their feet
-    gardenTools(g, x + w + 4, base);
+    gardenTools(g, x + w, base - hgt, base, ground);
   }
   // the door, set to one side so the window stays clear
   const dx = cx - w * 0.14;
@@ -2415,9 +2424,20 @@ function house(g: Ctx, cx: number, base: number, w: number, roof: string, wall: 
   g.fill();
 }
 
-// Garden tools: a spade and a rake with wooden handles leaning on a wall at (x, base), and a
-// watering can on the ground in front.
-function gardenTools(g: Ctx, x: number, base: number) {
+// The meadow's top edge at x, for a world w wide with its ground line at gy (matches the
+// curve paintWorld draws).
+function meadowY(x: number, w: number, gy: number) {
+  const segs = DISTRICTS.length * 2;
+  const seg = w / segs;
+  const i = Math.max(0, Math.min(segs - 1, Math.floor(x / seg)));
+  const t = x / seg - i;
+  const c = gy - 10 - (i % 2) * 8;
+  return (1 - t) * (1 - t) * (gy + 6) + 2 * t * (1 - t) * c + t * t * (gy + 6);
+}
+
+// Garden tools by a shed whose right wall is at x (wall top `top`, floor `base`): a rake and a
+// spade leaning on the wall with their feet in the grass, and a watering can in front.
+function gardenTools(g: Ctx, x: number, top: number, base: number, ground: (x: number) => number) {
   const handle = (x0: number, y0: number, x1: number, y1: number) => {
     for (const [lw, col] of [[4, INK], [2.2, '#b07a4a']] as [number, string][]) {
       g.strokeStyle = col;
@@ -2429,11 +2449,15 @@ function gardenTools(g: Ctx, x: number, base: number) {
       g.stroke();
     }
   };
-  // rake: handle and a toothed head at the top
-  handle(x + 7, base - 1, x + 2, base - 34);
+  // rake, behind: toothed head up against the wall
+  const rfx = x + 11;
+  const rfy = ground(rfx) + 4;
+  const rtx = x + 5;
+  const rty = top + 15;
+  handle(rfx, rfy, rtx, rty);
   g.save();
-  g.translate(x + 2, base - 34);
-  g.rotate(-0.15);
+  g.translate(rtx, rty);
+  g.rotate(Math.atan2(rtx - rfx, rfy - rty));
   g.fillStyle = '#8d97a8';
   g.strokeStyle = INK;
   g.lineWidth = 1.3;
@@ -2448,48 +2472,87 @@ function gardenTools(g: Ctx, x: number, base: number) {
     g.stroke();
   }
   g.restore();
-  // spade: D grip, handle and a rounded metal blade at the bottom
-  handle(x + 2, base - 36, x + 9, base - 9);
+  // spade, in front: D grip at the top, blade resting in the grass
+  const sfx = x + 18;
+  const sfy = ground(sfx) + 5;
+  const stx = x + 9;
+  const sty = top + 12;
+  const ang = Math.atan2(stx - sfx, sfy - sty);
+  const len = Math.hypot(stx - sfx, sfy - sty);
+  g.save();
+  g.translate(sfx, sfy);
+  g.rotate(ang);
+  handle(0, -9, 0, -len);
   g.strokeStyle = INK;
   g.lineWidth = 1.6;
   g.beginPath();
-  g.ellipse(x + 1.6, base - 38.5, 3, 2.2, 0.25, 0, Math.PI * 2);
+  g.ellipse(0, -len - 2.6, 2.4, 2.8, 0, 0, Math.PI * 2);
   g.stroke();
-  g.save();
-  g.translate(x + 9.5, base - 6);
-  g.rotate(-0.26);
   const bl = g.createLinearGradient(-4, 0, 4, 0);
   bl.addColorStop(0, '#e6ebf2');
   bl.addColorStop(1, '#8d97a8');
   g.fillStyle = bl;
+  g.lineWidth = 1.4;
   g.beginPath();
-  g.moveTo(-4, -4);
+  g.moveTo(-4, -10);
+  g.lineTo(4, -10);
   g.lineTo(4, -4);
-  g.lineTo(4, 2);
-  g.quadraticCurveTo(0, 7, -4, 2);
+  g.quadraticCurveTo(3.6, 0, 0, 0.5);
+  g.quadraticCurveTo(-3.6, 0, -4, -4);
   g.closePath();
   g.fill();
   g.stroke();
+  g.fillStyle = '#6b7484';
+  g.beginPath();
+  g.roundRect(-1.6, -12.5, 3.2, 3, 0.8);
+  g.fill();
+  g.stroke();
   g.restore();
-  // watering can
-  const cx = x + 18;
-  const cy = base - 1;
+  // watering can on the grass in front of the corner; the spout is drawn first so the body
+  // covers its root
+  const cx = x - 6;
+  const cy = Math.max(base, ground(cx)) + 9;
+  shadow(g, cx + 1, cy, 9, 2.5);
+  g.strokeStyle = INK;
+  g.lineCap = 'round';
+  for (const [lw, col] of [[3.4, INK], [1.6, '#3fb8af']] as [number, string][]) {
+    g.strokeStyle = col;
+    g.lineWidth = lw;
+    g.beginPath();
+    g.moveTo(cx + 3, cy - 3);
+    g.lineTo(cx + 10, cy - 10);
+    g.stroke();
+  }
+  g.save();
+  g.translate(cx + 10.5, cy - 10.5);
+  g.rotate(-Math.PI / 4);
   g.fillStyle = '#4ecdc4';
+  g.strokeStyle = INK;
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.roundRect(-0.5, -2.4, 2.5, 4.8, 1);
+  g.fill();
+  g.stroke();
+  g.restore();
+  const cg = g.createLinearGradient(cx - 5, 0, cx + 5, 0);
+  cg.addColorStop(0, '#6fe0d8');
+  cg.addColorStop(1, '#36aaa2');
+  g.fillStyle = cg;
   g.strokeStyle = INK;
   g.lineWidth = 1.6;
   g.beginPath();
-  g.roundRect(cx - 5, cy - 9, 10, 9, 2);
+  g.moveTo(cx - 4.2, cy - 9);
+  g.lineTo(cx + 4.2, cy - 9);
+  g.lineTo(cx + 5, cy);
+  g.lineTo(cx - 5, cy);
+  g.closePath();
   g.fill();
   g.stroke();
   g.beginPath();
-  g.moveTo(cx + 4, cy - 6);
-  g.lineTo(cx + 10, cy - 11);
-  g.stroke();
-  g.beginPath();
-  g.arc(cx - 0.5, cy - 9, 3.4, Math.PI, 0);
+  g.arc(cx - 0.6, cy - 9, 3.4, Math.PI, 0);
   g.stroke();
   g.fillStyle = 'rgba(255,255,255,0.45)';
-  g.fillRect(cx - 3.5, cy - 7.5, 1.6, 5);
+  g.fillRect(cx - 3.3, cy - 7.5, 1.5, 5.5);
 }
 
 // An ornate street lamp: footed base, fluted post, curled bracket and a glass lantern.
@@ -2807,19 +2870,30 @@ function plantBed(g: Ctx, x: number, y: number, w: number, h: number, seed: numb
     g.restore();
   };
   for (let i = 0; i < n; i++) {
-    const px = x - w / 2 + 6 * s + (i / (n - 1)) * (w - 12 * s) + (r() - 0.5) * 3;
-    const tall = (12 + r() * 9) * s;
-    const lean = (r() - 0.5) * 5;
+    // middle stems stand tallest, outer ones lean gently out, each with a slight S-bend
+    const u = n > 1 ? i / (n - 1) : 0.5;
+    const px = x - w / 2 + 6 * s + u * (w - 12 * s) + (r() - 0.5) * 2.5;
+    const tall = (10 + 7 * Math.sin(Math.PI * (i + 0.5) / n) + r() * 4) * s;
+    const lean = (u - 0.5) * 5 + (r() - 0.5) * 2.5;
     const fx = px + lean;
     const fy = y - 2 - tall;
+    const bend = (r() - 0.5) * 3;
     inkLine(g, 1.3, '#3f8f4a', () => {
       g.moveTo(px, y);
-      g.quadraticCurveTo(px, y - tall * 0.5, fx, fy);
+      g.bezierCurveTo(px + bend, y - tall * 0.4, fx - lean * 0.4 - bend, fy + tall * 0.35, fx, fy);
     });
-    leaf(px, y - tall * 0.3, -Math.PI / 2 - 0.9 - r() * 0.4, 7 * s);
-    leaf(px, y - tall * 0.45, -Math.PI / 2 + 0.9 + r() * 0.4, 6 * s);
+    // two leaves on alternate sides, low on the stem
+    const side = r() < 0.5 ? -1 : 1;
+    for (const [t, sd, len] of [[0.22 + r() * 0.1, side, 6.5], [0.45 + r() * 0.1, -side, 5.5]]) {
+      const lx = px + (fx - px) * t * t + bend * t * (1 - t);
+      leaf(lx, y - tall * t, -Math.PI / 2 + sd * (0.75 + r() * 0.25), len * s);
+    }
     const col = colors[(i + seed) % colors.length];
     const kind = (i + seed) % 4;
+    // heads face along the stem
+    g.save();
+    g.translate(fx, fy);
+    g.rotate(Math.atan2(lean, tall) * 0.8);
     g.strokeStyle = INK;
     g.lineWidth = 1;
     if (kind === 0) {
@@ -2828,59 +2902,62 @@ function plantBed(g: Ctx, x: number, y: number, w: number, h: number, seed: numb
         const a = (k / 7) * Math.PI * 2;
         g.fillStyle = col;
         g.beginPath();
-        g.ellipse(fx + Math.cos(a) * 2.6 * s, fy + Math.sin(a) * 2.6 * s, 2.2 * s, 1.2 * s, a, 0, Math.PI * 2);
+        g.ellipse(Math.cos(a) * 2.6 * s, Math.sin(a) * 2.6 * s, 2.2 * s, 1.2 * s, a, 0, Math.PI * 2);
         g.fill();
         g.stroke();
       }
       g.fillStyle = col === '#ffd166' ? '#ff9f43' : '#ffd166';
       g.beginPath();
-      g.arc(fx, fy, 1.6 * s, 0, Math.PI * 2);
+      g.arc(0, 0, 1.6 * s, 0, Math.PI * 2);
       g.fill();
       g.stroke();
     } else if (kind === 1) {
-      // tulip: a cup of three petals
+      // tulip: a cup of three petals, a green base where it meets the stem
       g.fillStyle = col;
       g.beginPath();
-      g.moveTo(fx - 3.2 * s, fy - 3.5 * s);
-      g.lineTo(fx - 1.6 * s, fy - 1.5 * s);
-      g.lineTo(fx, fy - 4 * s);
-      g.lineTo(fx + 1.6 * s, fy - 1.5 * s);
-      g.lineTo(fx + 3.2 * s, fy - 3.5 * s);
-      g.quadraticCurveTo(fx + 3.4 * s, fy + 2 * s, fx, fy + 2 * s);
-      g.quadraticCurveTo(fx - 3.4 * s, fy + 2 * s, fx - 3.2 * s, fy - 3.5 * s);
+      g.moveTo(-3.2 * s, -3.5 * s);
+      g.lineTo(-1.6 * s, -1.5 * s);
+      g.lineTo(0, -4 * s);
+      g.lineTo(1.6 * s, -1.5 * s);
+      g.lineTo(3.2 * s, -3.5 * s);
+      g.quadraticCurveTo(3.4 * s, 2 * s, 0, 2 * s);
+      g.quadraticCurveTo(-3.4 * s, 2 * s, -3.2 * s, -3.5 * s);
       g.fill();
       g.stroke();
       g.fillStyle = 'rgba(255,255,255,0.4)';
       g.beginPath();
-      g.ellipse(fx - 1.2 * s, fy - 0.5 * s, 0.7 * s, 1.6 * s, 0.2, 0, Math.PI * 2);
+      g.ellipse(-1.2 * s, -0.5 * s, 0.7 * s, 1.6 * s, 0.2, 0, Math.PI * 2);
       g.fill();
     } else if (kind === 2) {
       // a round cluster of tiny blooms
       for (const [ox, oy] of [[-1.8, 0.6], [1.8, 0.6], [0, -1.4], [0, 1.4], [0, 0]]) {
         g.fillStyle = col;
         g.beginPath();
-        g.arc(fx + ox * s, fy + oy * s, 1.7 * s, 0, Math.PI * 2);
+        g.arc(ox * s, oy * s, 1.7 * s, 0, Math.PI * 2);
         g.fill();
         g.stroke();
       }
       g.fillStyle = 'rgba(255,255,255,0.55)';
       g.beginPath();
-      g.arc(fx - 0.6 * s, fy - 0.6 * s, 0.7 * s, 0, Math.PI * 2);
+      g.arc(-0.6 * s, -0.6 * s, 0.7 * s, 0, Math.PI * 2);
       g.fill();
     } else {
-      // bell hanging from a curved tip
-      g.fillStyle = col;
+      // open blossom: five round petals around a dark centre
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
+        g.fillStyle = col;
+        g.beginPath();
+        g.arc(Math.cos(a) * 2.2 * s, Math.sin(a) * 2.2 * s, 1.9 * s, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      }
+      g.fillStyle = '#7a4a2a';
       g.beginPath();
-      g.moveTo(fx - 2.6 * s, fy + 3 * s);
-      g.quadraticCurveTo(fx - 2.8 * s, fy - 2.5 * s, fx, fy - 2.5 * s);
-      g.quadraticCurveTo(fx + 2.8 * s, fy - 2.5 * s, fx + 2.6 * s, fy + 3 * s);
-      g.lineTo(fx + 1.3 * s, fy + 2.2 * s);
-      g.lineTo(fx, fy + 3.2 * s);
-      g.lineTo(fx - 1.3 * s, fy + 2.2 * s);
-      g.closePath();
+      g.arc(0, 0, 1.3 * s, 0, Math.PI * 2);
       g.fill();
       g.stroke();
     }
+    g.restore();
   }
   // leaves spilling over the front
   leaf(x - w * 0.3, y + 1, 2.6, 7 * s);
