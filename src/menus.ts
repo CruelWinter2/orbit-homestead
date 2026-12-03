@@ -43,6 +43,13 @@ function rarityTag(r: Rarity) {
   return t;
 }
 
+// An invisible stand-in that keeps a card's rows lined up with its neighbours.
+function blank(cls: string) {
+  const b = el('span', { cls: `${cls} blank` }, '\u00a0');
+  b.setAttribute('aria-hidden', 'true');
+  return b;
+}
+
 function tint(node: HTMLElement, r: Rarity) {
   node.style.setProperty('--rar', RARITY[r].color);
   node.style.setProperty('--rar-deep', RARITY[r].deep);
@@ -390,7 +397,7 @@ export function initMenus(d: MenuDeps) {
         ? DRONE_SKINS.map((k) => ({ id: k.id, name: k.name, rarity: k.rarity, price: k.price, damage: k.damage, rate: k.rate, method: k.method, credits: 0, about: '' }))
         : PILOTS.map((p) => ({ id: p.id, name: p.name, rarity: p.rarity, price: p.price, damage: 0, rate: 0, method: 'single' as const, credits: p.credits, about: p.about }));
     const current = kind === 'ship' ? s.shipSkin : kind === 'pilot' ? s.pilot : s.droneSkin;
-    const grid = el('div', { cls: 'skin-grid' });
+    const grid = el('div', { cls: kind === 'pilot' ? 'skin-grid pilots' : 'skin-grid' });
     for (const r of rows) {
       const owned = s.owned[kind].includes(r.id);
       const on = current === r.id;
@@ -413,7 +420,7 @@ export function initMenus(d: MenuDeps) {
         const m = el('span', { cls: 'method' }, `${fm.name} · x${fm.total}`);
         m.style.background = RARITY[fm.rarity].deep;
         card.append(m);
-      }
+      } else card.append(blank('method'));
       // drone skins stay locked until you have a drone to wear them
       const locked = kind === 'drone' && s.drones === 0 && !owned;
       const afford = owned || (!locked && game.canAfford(r.price));
@@ -492,7 +499,7 @@ export function initMenus(d: MenuDeps) {
           render();
         };
         card.append(cb);
-      }
+      } else if (kind !== 'pilot') card.append(blank('mini'));
       grid.append(card);
     }
     return grid;
