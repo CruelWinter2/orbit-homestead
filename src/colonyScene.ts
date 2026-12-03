@@ -3677,49 +3677,28 @@ function porterDroid(g: Ctx, x: number, y: number) {
   g.moveTo(x - 12.4, y - 45.5);
   g.lineTo(x + 12.4, y - 45.5);
   g.stroke();
-  // the eye: a friendly cartoon eye on a screen, a tall white oval with a big dark pupil,
-  // a soft blue glow low in it, two shines and a little happy lid line underneath
+  // the lens: a dark socket, a glowing iris and a glint
   g.beginPath();
-  g.roundRect(x - 5.4, y - 56.4, 12.8, 10, 3.6);
+  g.arc(x + 1, y - 51, 4.2, 0, Math.PI * 2);
   g.fillStyle = '#1d2a3a';
   g.fill();
-  ink(1.6);
+  ink(1.8);
+  const lens = g.createRadialGradient(x + 0.4, y - 51.6, 0.3, x + 1, y - 51, 3);
+  lens.addColorStop(0, '#e8fbff');
+  lens.addColorStop(0.45, '#5ae0ff');
+  lens.addColorStop(1, '#1f7fa8');
   g.beginPath();
-  g.ellipse(x + 1, y - 51.4, 3.1, 3.7, 0, 0, Math.PI * 2);
-  g.fillStyle = '#f4fbff';
-  g.fill();
-  ink(1);
-  g.save();
-  g.beginPath();
-  g.ellipse(x + 1, y - 51.4, 3.1, 3.7, 0, 0, Math.PI * 2);
-  g.clip();
-  const pupil = g.createRadialGradient(x + 0.8, y - 52, 0.2, x + 1.4, y - 50.8, 2.6);
-  pupil.addColorStop(0, '#3b4f8a');
-  pupil.addColorStop(0.6, '#1d1433');
-  pupil.addColorStop(1, '#1d1433');
-  g.beginPath();
-  g.ellipse(x + 1.4, y - 50.8, 2.1, 2.6, 0, 0, Math.PI * 2);
-  g.fillStyle = pupil;
+  g.arc(x + 1, y - 51, 2.8, 0, Math.PI * 2);
+  g.fillStyle = lens;
   g.fill();
   g.beginPath();
-  g.ellipse(x + 1.4, y - 49.2, 1.6, 0.9, 0, 0, Math.PI * 2);
-  g.fillStyle = 'rgba(90,224,255,0.7)';
+  g.arc(x + 1.4, y - 50.8, 1, 0, Math.PI * 2);
+  g.fillStyle = '#12303f';
   g.fill();
-  g.restore();
+  g.beginPath();
+  g.arc(x, y - 52.1, 0.7, 0, Math.PI * 2);
   g.fillStyle = '#ffffff';
-  g.beginPath();
-  g.ellipse(x + 0.5, y - 52.3, 0.95, 1.15, -0.4, 0, Math.PI * 2);
   g.fill();
-  g.beginPath();
-  g.arc(x + 2.2, y - 49.9, 0.45, 0, Math.PI * 2);
-  g.fill();
-  // cheek light under the eye, like a smile
-  g.beginPath();
-  g.moveTo(x - 1.4, y - 46.9);
-  g.quadraticCurveTo(x + 1, y - 45.8, x + 3.4, y - 46.9);
-  g.strokeStyle = '#5ae0ff';
-  g.lineWidth = 0.8;
-  g.stroke();
   // ear bolts and an antenna with a light
   for (const sx of [-1, 1]) {
     g.beginPath();
