@@ -159,7 +159,6 @@ export interface WeaponEffects {
   rare?: number; // damage to Rare and better asteroids
   common?: number; // damage to Common asteroids
   weak?: number; // share of the weak-spot bonus kept (2 = double, 0 = none)
-  extraBolt?: number; // extra bolts per shot, total damage times this
   crit?: [number, number]; // chance, damage on a crit
   // fleet perks: the strongest among equipped weapons counts, they don't stack
   credits?: number; // credits per break
@@ -173,7 +172,7 @@ export interface WeaponType { name: string; rarity: Rarity; role: string; perk: 
 export const WEAPON_TYPES: WeaponType[] = [
   { name: 'Pulse Laser', rarity: 'common', role: 'Steady starter', perk: '+15% fire rate', drawback: '−10% damage', fx: { rate: 1.15, dmg: 0.9 } },
   { name: 'Ion Beam', rarity: 'common', role: 'Boss hunter', perk: '+30% damage to bosses', drawback: '−15% damage to other asteroids', fx: { boss: 1.3, normal: 0.85 } },
-  { name: 'Scatter Blaster', rarity: 'common', role: 'For when you don’t steer', perk: 'An extra bolt, +25% damage', drawback: 'Half the weak-spot bonus', fx: { extraBolt: 1.25, weak: 0.5 } },
+  { name: 'Heavy Blaster', rarity: 'common', role: 'For when you don’t steer', perk: '+15% damage', drawback: 'Half the weak-spot bonus', fx: { dmg: 1.15, weak: 0.5 } },
   { name: 'Mining Drill', rarity: 'common', role: 'Credit farming', perk: '+20% credits per break', drawback: '−15% damage', fx: { credits: 1.2, dmg: 0.85 } },
   { name: 'Plasma Cutter', rarity: 'common', role: 'For steering onto the weak spot', perk: 'Double weak-spot bonus', drawback: '−10% fire rate', fx: { weak: 2, rate: 0.9 } },
   { name: 'Railgun', rarity: 'rare', role: 'Big hits and taps', perk: '+50% damage a shot', drawback: '−35% fire rate', fx: { dmg: 1.5, rate: 0.65 } },

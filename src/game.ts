@@ -371,15 +371,12 @@ export class Game {
       const skin = i === 0 ? this.shipSkinDef() : this.droneSkinDef();
       const m = FIRE_METHODS[skin.method];
       const fx = wDef(weapon).fx;
-      // Scatter Blaster: one more bolt, the volley's total raised by extraBolt
-      const extra = fx.extraBolt && m.bolts > 0 ? 1 : 0;
-      const spread = extra ? (fx.extraBolt! * m.bolts) / (m.bolts + 1) : (fx.extraBolt ?? 1);
       list.push({
         index: i,
         weapon,
         fx,
-        boltDamage: weaponDamage(weapon) * power * (1 + skin.damage / 100) * m.perBolt * (fx.dmg ?? 1) * spread,
-        bolts: m.bolts + extra,
+        boltDamage: weaponDamage(weapon) * power * (1 + skin.damage / 100) * m.perBolt * (fx.dmg ?? 1),
+        bolts: m.bolts,
         rate: rate * (1 + skin.rate / 100) * (fx.rate ?? 1),
         method: skin.method,
       });
