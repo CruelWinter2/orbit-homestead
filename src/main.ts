@@ -160,6 +160,23 @@ for (const def of UPGRADES) {
   upgradeButtons.set(def.id, b);
 }
 
+// Shrinks an element's text until it fits max pixels wide (down to min rem).
+function fitText(el: HTMLElement, max: number, base: number, min: number) {
+  el.style.fontSize = '';
+  for (let size = base; el.scrollWidth > max && size > min; ) {
+    size = Math.max(min, size - 0.05);
+    el.style.fontSize = `${size}rem`;
+  }
+}
+// The level sits beside the round icon and the price inside the card, however long the numbers.
+function fitCard(b: HTMLElement) {
+  const w = b.clientWidth;
+  if (!w) return;
+  fitText(b.querySelector<HTMLElement>('.c-lvl')!, w / 2 - 28, 0.74, 0.5);
+  fitText(b.querySelector<HTMLElement>('.c-cost')!, w - 10, 1, 0.6);
+}
+new ResizeObserver(() => upgradeButtons.forEach(fitCard)).observe($('upgrade-list'));
+
 const lastLabel = new Map<UpgradeId, string>();
 function refreshUpgrades(force = false) {
   for (const def of UPGRADES) {
@@ -180,7 +197,8 @@ function refreshUpgrades(force = false) {
     b.querySelector('.c-lvl')!.textContent = `Lv.${lvl}`;
     b.querySelector('.c-val')!.textContent = cardValue[def.id](lvl);
     b.querySelector('.c-next')!.textContent = maxed ? '' : `next ${cardValue[def.id](lvl + q.count)}`;
-    b.querySelector('.c-cost')!.innerHTML = maxed ? costLine : `<svg><use href="#i-coin"/></svg>${costLine}${q.count > 1 ? ' x' + q.count : ''}`;
+    b.querySelector('.c-cost')!.innerHTML = maxed ? costLine : `<svg><use href="#i-coin"/></svg>${costLine}${q.count > 1 ? `<span class="c-qty">x${q.count}</span>` : ''}`;
+    fitCard(b);
     b.setAttribute('aria-label', label);
     b.setAttribute('aria-disabled', String(!afford));
     b.classList.toggle('maxed', maxed);
