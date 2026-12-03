@@ -453,17 +453,6 @@ export class ColonyScene {
     g.clip();
     const pathTop = py - 26;
     speckle(g, 0, pathTop, w, 54, w * 1.2, ['rgba(140,105,70,0.35)', 'rgba(255,250,235,0.6)', 'rgba(170,140,100,0.4)'], r, 1.8);
-    // worn centre line where feet go
-    g.strokeStyle = 'rgba(255,245,220,0.35)';
-    g.lineWidth = 8;
-    g.beginPath();
-    g.moveTo(0, py);
-    for (let i = 0; i < DISTRICTS.length * 2; i++) {
-      const x0 = (i / (DISTRICTS.length * 2)) * w;
-      const x1 = ((i + 1) / (DISTRICTS.length * 2)) * w;
-      g.quadraticCurveTo((x0 + x1) / 2, py + (i % 2 ? 2 : -2), x1, py);
-    }
-    g.stroke();
     g.restore();
     g.strokeStyle = 'rgba(29,20,51,0.45)';
     g.lineWidth = 2;
