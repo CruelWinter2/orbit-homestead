@@ -38,6 +38,7 @@ export function initDevPanel(d: DevDeps) {
   const g = () => d.game;
 
   const done = (what: string, msg: string, data?: Record<string, unknown>) => {
+    d.game.s.devUsed = true;
     d.log('dev', { what, ...data });
     d.save();
     d.speak(msg);

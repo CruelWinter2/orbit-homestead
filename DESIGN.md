@@ -316,6 +316,16 @@ The colony's forcefield has three upgrade tracks, each bought with credits and l
 ### How it works without a game server
 Nothing happens live and players never connect to each other. Each phone uploads a small snapshot of its colony (name, Fortitude, furthest sector) and fetches a few others. A raid result is a short message: "this colony was broken." The victim's phone picks it up next time it opens. That needs a small online database, nothing more. A managed service runs it with no machine to keep running, for example Cloudflare (free tier) or Google Firebase (free tier). The game checks results for cheating with simple limits (raids per day, damage no higher than the raider's saved stats allow).
 
+## Leaderboards
+
+The **Ranks** button (under Shop on the Belt) opens five online leaderboards: Furthest sector, Credits earned, Strongest weapon (its rank), Star Charts and Crops harvested. Each shows the top 50 and, if you're outside them, your own place.
+
+- To appear, you pick a username once: 3 to 16 letters, numbers, spaces or underscores. No two players can share a name, ignoring capitals. Names with rude or staff-sounding words are refused. A name can't be changed yet.
+- No account or password. Joining hands the phone a secret key, kept with the save, so only that phone can post scores under the name. Starting a new game keeps the name.
+- Scores post when the board is opened, every 5 minutes while playing, and when the game goes into the background. Only a better score replaces an older one. Saves changed with the developer panel never post.
+- Offline, the boards say they couldn't load and offer Try again; the game itself doesn't need them.
+- The server is one PHP file on cruelwinter.org (`server/orbit-api/index.php`, published with `scripts/deploy-api.sh`) and an SQLite database beside it that the web can't read. It caps joins at 5 new names an hour from one address and scores at one post every 20 seconds per player.
+
 ## Money
 
 Both rewarded ads and Eon Crystal purchases. No forced ads, ever.
@@ -361,7 +371,7 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 - Packaged for both stores with Capacitor.
 - iPhone builds on GitHub's Mac runners (same setup as the owner's other iOS apps), uploaded to TestFlight. Android builds here or on GitHub.
 - Saves on the device, with cloud saves through Game Center and Google Play Games.
-- Achievements and leaderboards (furthest sector, total credits) on both.
+- Achievements on both. (The leaderboards are the game's own; see Leaderboards.)
 - Reminders (phone apps only, through the device's own scheduled notifications, no server): crops ripe (when everything planted is ripe), Ondra's shuttle landed, Kip back with a part, offline storage full, and daily supplies (tomorrow at 10am once claimed, or 6pm if not yet claimed). Nothing goes off between 10pm and 8am; those wait until 8am. They are set when the game goes into the background and cleared when it comes back. The phone asks permission the first time you plant a crop or claim a reward. Settings, Gameplay, Reminders turns them off. Planned: side modes ready again.
 - Ads through Google AdMob, purchases through the stores' own billing.
 

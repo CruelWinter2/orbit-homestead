@@ -87,6 +87,10 @@ export interface SaveData {
   // Colony button's dot).
   seen: string[];
   colonySeenAt: number;
+  // Leaderboard identity (blank until the player joins), and whether the developer panel has
+  // changed this save, which keeps it off the leaderboards.
+  board: { name: string; token: string };
+  devUsed: boolean;
   settings: Settings;
 }
 
@@ -180,6 +184,8 @@ export function freshSave(): SaveData {
     seen: [],
     colonySeenAt: 0,
     lastSeen: Date.now(),
+    board: { name: '', token: '' },
+    devUsed: false,
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoMerge: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
@@ -1004,7 +1010,10 @@ export class Game {
   // ---- developer helpers
   // Starts a brand-new game in place (the page keeps running, so nothing can save the old one back).
   resetAll() {
+    // the leaderboard name belongs to the player, not the run
+    const board = this.s.board;
     this.s = freshSave();
+    this.s.board = board;
     this.asteroid = null;
     this.respawnIn = 0;
     this.bossLeft = 0;

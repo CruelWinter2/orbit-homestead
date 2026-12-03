@@ -9,6 +9,7 @@ import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from '.
 import { initMenus } from './menus';
 import { PlayLog } from './playlog';
 import { initDevPanel } from './devpanel';
+import { initLeaderboard } from './leaderboard';
 import { initColony } from './colony';
 import { Homestead } from './homestead';
 import { dailyText, dayCell, initStations } from './stations';
@@ -571,6 +572,11 @@ const shop = initShop({
     refreshHud();
     menus.refresh();
   },
+});
+const ranks = initLeaderboard({ game, dlg: $('ranks') as HTMLDialogElement, save, speak: (t) => announcer.say(t) });
+$('open-ranks').addEventListener('click', () => {
+  sfx.unlockAudio();
+  ranks.open();
 });
 $('open-shop').addEventListener('click', () => {
   sfx.unlockAudio();
