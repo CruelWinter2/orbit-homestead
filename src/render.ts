@@ -1120,6 +1120,9 @@ export class Renderer {
       c.clip();
       c.drawImage(sp.canvas, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
       c.restore();
+      // the cut edges are inked only as far as the rock's own outline
+      blob(c, sp.shape);
+      c.clip();
       c.strokeStyle = INK;
       c.lineWidth = 3;
       c.beginPath();
