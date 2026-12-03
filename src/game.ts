@@ -275,9 +275,9 @@ export interface Shooter {
 
 // A weapon's average hit against ordinary asteroids (for estimates: crits on average, the
 // common/normal multipliers, no weak spot).
-function averageHit(fx: WeaponEffects): number {
+function averageHit(fx: WeaponEffects, boss = false): number {
   const crit = fx.crit ? 1 + fx.crit[0] * (fx.crit[1] - 1) : 1;
-  return crit * (fx.normal ?? 1) * (fx.common ?? 1);
+  return crit * (boss ? fx.boss ?? 1 : fx.normal ?? 1) * (fx.common ?? 1);
 }
 
 export class Game {
@@ -385,8 +385,9 @@ export class Game {
     return list;
   }
 
-  dps(levels: Partial<Record<UpgradeId, number>> = {}, boosted = true): number {
-    return this.shooters(levels, boosted).reduce((sum, sh) => sum + sh.boltDamage * Math.max(1, sh.bolts) * sh.rate * averageHit(sh.fx), 0);
+  // `boss`: against a giant, where boss-hunting weapons count.
+  dps(levels: Partial<Record<UpgradeId, number>> = {}, boosted = true, boss = false): number {
+    return this.shooters(levels, boosted).reduce((sum, sh) => sum + sh.boltDamage * Math.max(1, sh.bolts) * sh.rate * averageHit(sh.fx, boss), 0);
   }
 
   // Damage one ship volley does (what the Laser card shows).
@@ -437,20 +438,33 @@ export class Game {
   }
 
   // Average credits per second against the current sector, counting rarer tiers by their odds.
+  // Credits per second the fleet makes by itself on this sector, giants included: ten
+  // asteroids, then the giant. A giant the fleet can't break in time costs the whole timer
+  // for nothing when giants are retried automatically; with retries off the fleet just mines.
   incomePerSecond(boosted = true): number {
     const dps = this.dps({}, boosted);
     if (dps <= 0) return 0;
     const hp = asteroidHp(this.s.sector, false);
-    const reward = asteroidReward(this.s.sector, false) * this.creditMult() * (boosted ? this.boost('credits') : 1) * this.perks().credits;
+    const mult = this.creditMult() * (boosted ? this.boost('credits') : 1) * this.perks().credits;
+    const reward = asteroidReward(this.s.sector, false) * mult;
+    const gap = BALANCE.respawnSeconds + BALANCE.openFireSeconds;
     let time = 0;
     let pay = 0;
     for (let i = 0; i < TIERS.length; i++) {
       const t = TIERS[i];
       const p = tierChance(i, this.s.sector) / 100;
-      time += p * ((hp * t.hpMult) / dps + BALANCE.respawnSeconds + BALANCE.openFireSeconds);
+      time += p * ((hp * t.hpMult) / dps + gap);
       pay += p * reward * t.rewardMult;
     }
-    return pay / time;
+    const retries = this.s.settings.autoBoss;
+    if (this.s.bossFailed && !retries) return pay / time;
+    const n = BALANCE.asteroidsPerSector;
+    const giantTime = asteroidHp(this.s.sector, true) / this.dps({}, boosted, true);
+    // the timer starts once the giant has arrived, a moment after the fleet opens fire
+    const limit = BALANCE.bossSeconds + this.perks().bossTime + BALANCE.arriveSeconds - BALANCE.openFireSeconds;
+    if (giantTime <= limit) return (n * pay + asteroidReward(this.s.sector, true) * mult) / (n * time + gap + giantTime);
+    if (!retries) return pay / time;
+    return (n * pay) / (n * time + gap + limit);
   }
 
   // ---- simulation

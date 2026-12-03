@@ -857,6 +857,8 @@ $('settings-close').addEventListener('click', () => {
 // ---------- offline earnings
 const welcome = $<HTMLDialogElement>('welcome');
 let pendingOffline = 0;
+// seconds the uncollected earnings cover, across every time away since the last collect
+let pendingSeconds = 0;
 
 function applyAway(seconds: number) {
   const r = game.offlineEarnings(seconds);
@@ -866,10 +868,11 @@ function applyAway(seconds: number) {
     return;
   }
   pendingOffline += r.credits;
+  pendingSeconds += r.seconds;
   const hrs = game.offlineHours();
   const capped = seconds > r.seconds ? ` Storage fills after ${hrs % 24 === 0 ? `${hrs / 24} day${hrs === 24 ? '' : 's'}` : `${hrs} hours`}.` : '';
-  $('welcome-text').textContent = `Your fleet earned ${money(pendingOffline)} credits in ${sayDuration(r.seconds)}.${capped}`;
-  $('welcome-text').setAttribute('aria-label', `Your fleet earned ${say(pendingOffline)} credits in ${sayDuration(r.seconds)}.${capped}`);
+  $('welcome-text').textContent = `Your fleet earned ${money(pendingOffline)} credits in ${sayDuration(pendingSeconds)}.${capped}`;
+  $('welcome-text').setAttribute('aria-label', `Your fleet earned ${say(pendingOffline)} credits in ${sayDuration(pendingSeconds)}.${capped}`);
   if (!welcome.open) welcome.showModal();
 }
 
@@ -878,6 +881,7 @@ $('welcome-collect').addEventListener('click', () => {
   game.addCredits(pendingOffline);
   log.event('offline-collect', { credits: Math.round(pendingOffline) });
   pendingOffline = 0;
+  pendingSeconds = 0;
   welcome.close();
   sfx.sfxCollect();
   save();

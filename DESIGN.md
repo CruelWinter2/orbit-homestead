@@ -186,6 +186,8 @@ A seven-day calendar of rewards, one claim a day (days start at local midnight).
 
 ### Offline earnings
 - Earns at the current rate for up to 12 hours while the app is closed (free). Longer storage is sold in the store (see Purchases).
+- The rate is what the fleet makes by itself on the current sector, with no taps, steering or meal boosts: ten asteroids, then the giant. If the fleet can't break the giant in time and giants are retried automatically, the lost timer counts against the rate, the same as in live play. The income shown on screen uses the same sum. Time away never moves the sector forward.
+- Under a minute away is paid quietly with no box. The welcome-back box adds up every time away since the last Collect and shows the total time it covers.
 - On return: "Welcome back. Your fleet earned 1.2M credits in 6 hours."
 
 ## The Colony
