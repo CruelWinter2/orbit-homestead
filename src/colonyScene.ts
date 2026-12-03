@@ -50,6 +50,28 @@ function ropeY(py: number, t: number) {
 // Per-face head sizing on a resident's body, for any face drawn at an unusual size.
 const HEAD_FIT: Record<string, { size: number; dy: number }> = {};
 
+// A small fanned, inked clump of grass rooted at (x, y), built like the pond reeds.
+function clump(g: Ctx, x: number, y: number, size: number, seed: number) {
+  const r = rng(seed);
+  const n = 4 + Math.floor(r() * 2);
+  const skew = (r() - 0.5) * 0.6;
+  for (const pass of [0, 1]) {
+    const rr = rng(seed + 1);
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1) - 0.5;
+      const len = size * (0.6 + (1 - Math.abs(u) * 1.6) * 0.45 + rr() * 0.15);
+      const lean = u * 0.9 + skew + (rr() - 0.5) * 0.2;
+      const bx = x + u * size * 0.45;
+      g.strokeStyle = pass ? (i % 2 ? '#6cbf5c' : '#4f9e4a') : INK;
+      g.lineWidth = pass ? 1.3 : 2.6;
+      g.beginPath();
+      g.moveTo(bx, y);
+      g.quadraticCurveTo(bx + lean * len * 0.3, y - len * 0.6, bx + lean * len, y - len);
+      g.stroke();
+    }
+  }
+}
+
 const SUITS = ['#ff9f43', '#4ecdc4', '#c49bff', '#ff7ac6', '#ffd166', '#7fd6ff', '#8ee07a', '#ff6b6b'];
 
 export class ColonyScene {
@@ -435,7 +457,7 @@ export class ColonyScene {
     g.lineWidth = 2;
     trail();
     g.stroke();
-    // edge stones along the lower border
+    // loose stones by the path
     // (their shapes and tints come from a second generator, so the scenery after them stays put)
     const er = rng(31);
     const pebble = (x: number, y: number, rx: number, ry: number, tone: number, rot: number) => {
@@ -460,22 +482,21 @@ export class ColonyScene {
     };
     // keep the main generator's sequence for the scenery drawn after the stones
     for (let x = 6; x < w; x += 14 + r() * 10) r();
-    // a border of stones laid close, each sized near its neighbour, the odd gap and a
-    // smaller stone tucked in front
-    let sx = 4;
-    let size = 5;
-    while (sx < w + 8) {
-      size = 5 + (size - 5) * 0.5 + (er() - 0.5) * 2;
-      const rx = size;
-      const cx = sx + rx;
+    // a few loose stones scattered along the lower verge, some with a smaller one beside them
+    const loose = 6;
+    for (let i = 0; i < loose; i++) {
+      const cx = (i + 0.1 + er() * 0.8) * (w / loose);
       const t = (cx / w) * DISTRICTS.length * 2;
       const k = t - Math.floor(t);
       const bump = (Math.floor(t) % 2 ? -12 : 12) * 4 * k * (1 - k) * 0.5;
-      const ey = py + 16 + bump + (er() - 0.5) * 1.4;
-      const tone = Math.round((er() - 0.5) * 20);
-      pebble(cx, ey, rx, rx * (0.5 + er() * 0.12), tone, (er() - 0.5) * 0.25);
-      if (er() < 0.18) pebble(cx + rx * 0.9, ey + rx * 0.55, 1.8 + er() * 0.8, 1.3, tone - 12, 0);
-      sx = cx + rx + 1.5 + er() * 2 + (er() < 0.07 ? 8 + er() * 6 : 0);
+      const ey = py + 17 + bump + er() * 8;
+      const rx = 3 + er() * 3;
+      const tone = Math.round((er() - 0.5) * 24);
+      pebble(cx, ey, rx, rx * (0.5 + er() * 0.2), tone, (er() - 0.5) * 0.8);
+      if (er() < 0.45) {
+        const side = er() < 0.5 ? -1 : 1;
+        pebble(cx + side * (rx + 2 + er() * 3), ey + 1 + er() * 3, 1.6 + er() * 1.2, 1.2 + er() * 0.5, tone - 10, (er() - 0.5) * 0.8);
+      }
     }
 
     // grass tufts and flowers
@@ -692,6 +713,9 @@ export class ColonyScene {
     crate(g, kx, db - 1, 20, false);
     crate(g, kx + 20, db - 1, 16, true);
     crate(g, kx + 7, db - 21, 15, true);
+    // grass tucked against the foot of the stack
+    clump(g, kx - 10, db + 1.5, 8, 71);
+    clump(g, kx + 27.5, db + 1, 5, 74);
     // notice board
     noticeBoard(g, sw * 2.02 + 30, gy + 12);
     // plaza with fountain
@@ -2772,10 +2796,22 @@ function cafeTable(g: Ctx, x: number, y: number) {
       g.lineTo(sx - sd * 5, y + 14);
       g.moveTo(sx + sd * 4, y + 5);
       g.lineTo(sx + sd * 5.5, y + 14);
+      // straight back post, leaning out from the rear of the seat
       g.moveTo(sx + sd * 5, y + 4);
-      g.quadraticCurveTo(sx + sd * 8.5, y - 4, sx + sd * 6, y - 9);
-      g.quadraticCurveTo(sx + sd * 3, y - 11, sx + sd * 1.5, y - 8);
+      g.lineTo(sx + sd * 8.5, y - 10);
     });
+    // backrest slat across the top of the post
+    g.save();
+    g.translate(sx + sd * 7.6, y - 6.5);
+    g.rotate(sd * 0.24);
+    g.fillStyle = '#ff9a7a';
+    g.beginPath();
+    g.roundRect(-1.8, -4, 3.6, 8, 1.4);
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.3;
+    g.stroke();
+    g.restore();
     const cs = g.createLinearGradient(0, y + 1, 0, y + 7);
     cs.addColorStop(0, '#ff9a7a');
     cs.addColorStop(1, '#d8624a');
@@ -2841,7 +2877,7 @@ function cafeTable(g: Ctx, x: number, y: number) {
 }
 
 // A raised timber flower bed: soil over the back rim, a row of mixed flowers (daisies, tulips,
-// round clusters and bells) on leafy stems, corner posts and two front boards.
+// round clusters and open blossoms) on leafy stems, corner posts and two front boards.
 function plantBed(g: Ctx, x: number, y: number, w: number, h: number, seed: number) {
   const r = rng(seed * 101);
   const s = w / 56;
@@ -3178,15 +3214,9 @@ function noticeBoard(g: Ctx, x: number, y: number) {
   }, '#4e7bff');
   // a sticky note
   note(x + 17, y - 38, 11, 11, 0.12, '#ffd166', () => lines(11, 11, 2), '#8dff8a');
-  // a small tuft at the foot of each post
-  for (const px of [x - 22, x + 22]) {
-    inkLine(g, 1.2, '#5fae55', () => {
-      for (const [ox, len] of [[-4, 6], [0, 8], [4, 5]]) {
-        g.moveTo(px + ox, y + 2);
-        g.quadraticCurveTo(px + ox * 1.2, y - len * 0.5, px + ox * 1.6, y + 2 - len);
-      }
-    });
-  }
+  // a small clump of grass at the foot of each post
+  clump(g, x - 23, y + 3, 7.5, 81);
+  clump(g, x + 21.5, y + 3, 5.5, 85);
 }
 
 // A resident's dome home on a stone footing: a tinted cap, panel seams with rivets, a framed
