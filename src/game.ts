@@ -141,11 +141,11 @@ export interface Asteroid {
 export type GameEvent =
   | { kind: 'shot'; shooter: number; tap: boolean; damage: number; bolts: number; weak: boolean }
   | { kind: 'beam'; shooter: number; damage: number; weak: boolean; tap?: boolean }
-  | { kind: 'break'; reward: number; boss: boolean; type: number; tier: number; crystals: number }
+  | { kind: 'break'; reward: number; boss: boolean; type: number; tier: number; crystals: number; close: boolean }
   | { kind: 'spawn'; boss: boolean; tier: number }
   | { kind: 'bossStart'; seconds: number }
   | { kind: 'bossWarn'; seconds: number }
-  | { kind: 'bossFail' }
+  | { kind: 'bossFail'; close: boolean }
   | { kind: 'sector'; sector: number; newType: boolean; typeIndex: number }
   | { kind: 'upgrade'; id: UpgradeId; count: number; level: number }
   | { kind: 'weapon'; tier: number; source: 'crate' | 'drop' | 'craft' }
@@ -286,6 +286,7 @@ export class Game {
   respawnIn = 0;
   arriveLeft = 0;
   bossLeft = 0;
+  private bossTotal = 0;
   // Set by the renderer each frame: whether the fleet is lined up on the weak spot.
   weakAligned = false;
   // Eon Laser hold: boosted while held, then a short pause after letting go.
@@ -463,7 +464,10 @@ export class Game {
       if (this.bossLeft <= 0) {
         this.s.bossFailed = true;
         this.s.kills = 0;
-        this.emit({ kind: 'bossFail' });
+        // close when the fleet's pace through this fight would have finished it in a moment more
+        const a = this.asteroid;
+        const pace = a ? (a.maxHp - a.hp) / Math.max(1, this.bossTotal) : 0;
+        this.emit({ kind: 'bossFail', close: !!a && a.hp <= pace * BALANCE.closeCallSeconds });
         this.asteroid = null;
         this.respawnIn = BALANCE.respawnSeconds;
         return;
@@ -615,6 +619,7 @@ export class Game {
     if (boss) {
       const secs = BALANCE.bossSeconds + this.perks().bossTime;
       this.bossLeft = secs;
+      this.bossTotal = secs;
       this.bossWarned = false;
       this.emit({ kind: 'bossStart', seconds: secs });
     }
@@ -637,7 +642,8 @@ export class Game {
     this.s.crystals += t.crystals;
     this.asteroid = null;
     this.respawnIn = BALANCE.respawnSeconds;
-    this.emit({ kind: 'break', reward, boss: a.boss, type: a.type, tier: a.tier, crystals: t.crystals });
+    const close = a.boss && this.bossLeft <= BALANCE.closeCallSeconds;
+    this.emit({ kind: 'break', reward, boss: a.boss, type: a.type, tier: a.tier, crystals: t.crystals, close });
 
     if (a.boss) {
       const oldType = typeForSector(this.s.sector);

@@ -356,6 +356,10 @@ game.on((e: GameEvent) => {
     case 'break':
       renderer.broke(e.reward, e.boss, e.type);
       sfx.sfxBreak(e.type, e.boss);
+      if (e.close) {
+        sfx.sfxCloseWin();
+        announcer.say('Close one! You broke the giant just in time.');
+      }
       buzz(e.boss ? [40, 40, 80] : e.tier ? [20, 30, 20] : 12);
       if (e.crystals) {
         announcer.say(`${TIERS[e.tier].name} asteroid broken! Plus ${say(e.reward)} credits and ${e.crystals} Eon Crystals.`);
@@ -392,11 +396,12 @@ game.on((e: GameEvent) => {
       announcer.say(`${e.seconds} seconds left.`);
       break;
     case 'bossFail':
-      sfx.sfxBossFail();
+      if (e.close) sfx.sfxCloseFail();
+      else sfx.sfxBossFail();
       announcer.say(
-        game.s.settings.autoBoss
+        (e.close ? 'So close! ' : '') + (game.s.settings.autoBoss
           ? `The giant asteroid got away. Mining sector ${game.s.sector} again, then trying once more. Use Challenge to try sooner.`
-          : `The giant asteroid got away. Upgrade, then use Challenge when you're ready.`,
+          : `The giant asteroid got away. Upgrade, then use Challenge when you're ready.`),
       );
       break;
     case 'sector': {

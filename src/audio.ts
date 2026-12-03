@@ -301,6 +301,56 @@ export function sfxBossFail() {
   [392, 330, 262].forEach((f, i) => tone('triangle', f, f * 0.97, 0.12, 0.3, i * 0.15));
 }
 
+// One note of a jingle, on any audio context so the jingles can also be rendered to a file.
+function note(a: BaseAudioContext, dest: AudioNode, type: OscillatorType, from: number, to: number, peak: number, attack: number, decay: number, t: number) {
+  const o = a.createOscillator();
+  const g = a.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(from, t);
+  if (to !== from) o.frequency.exponentialRampToValueAtTime(to, t + attack + decay);
+  env(g, t, peak, attack, decay);
+  o.connect(g).connect(dest);
+  o.start(t);
+  o.stop(t + attack + decay + 0.05);
+}
+
+// Broke the giant with a second or two to spare: a quick rising fanfare that lands on a
+// bright held chord with a sparkle on top.
+export function buildCloseWin(a: BaseAudioContext, dest: AudioNode, t: number) {
+  const run: [number, number][] = [[392, 0], [523.25, 0.09], [659.25, 0.18], [783.99, 0.27]];
+  for (const [f, d] of run) {
+    note(a, dest, 'triangle', f, f, 0.13, 0.008, 0.13, t + d);
+    note(a, dest, 'square', f, f, 0.035, 0.008, 0.1, t + d);
+  }
+  for (const f of [523.25, 659.25, 783.99, 1046.5]) {
+    note(a, dest, 'triangle', f, f, 0.1, 0.012, 0.75, t + 0.4);
+    note(a, dest, 'sine', f * 2, f * 2, 0.025, 0.012, 0.6, t + 0.4);
+  }
+  note(a, dest, 'square', 1046.5, 1046.5, 0.03, 0.012, 0.3, t + 0.4);
+  [1568, 2093, 2637].forEach((f, i) => note(a, dest, 'sine', f, f, 0.04, 0.005, 0.22, t + 0.52 + i * 0.07));
+}
+
+// The giant slipped away with only a sliver left: two hopeful notes up, then a sagging
+// slide down that ends on a soft low note.
+export function buildCloseFail(a: BaseAudioContext, dest: AudioNode, t: number) {
+  note(a, dest, 'triangle', 440, 440, 0.12, 0.008, 0.12, t);
+  note(a, dest, 'triangle', 523.25, 523.25, 0.12, 0.008, 0.14, t + 0.12);
+  note(a, dest, 'triangle', 493.88, 311.13, 0.13, 0.02, 0.5, t + 0.3);
+  note(a, dest, 'sine', 246.94, 155.56, 0.07, 0.02, 0.5, t + 0.3);
+  note(a, dest, 'triangle', 196, 185, 0.11, 0.015, 0.45, t + 0.84);
+  note(a, dest, 'sine', 98, 92.5, 0.08, 0.015, 0.45, t + 0.84);
+}
+
+export function sfxCloseWin() {
+  if (!groups.asteroid || beltMuted || !ready()) return;
+  buildCloseWin(ctx!, master!, ctx!.currentTime + 0.18);
+}
+
+export function sfxCloseFail() {
+  if (!groups.asteroid || beltMuted || !ready()) return;
+  buildCloseFail(ctx!, master!, ctx!.currentTime);
+}
+
 export function sfxUpgrade() {
   if (!groups.ui) return;
   tone('triangle', 660, 990, 0.1, 0.12);

@@ -32,6 +32,9 @@ export const BALANCE = {
   bossHpMult: 5,
   bossRewardMult: 5,
   bossSeconds: 30,
+  // A giant broken with this many seconds left, or one that got away needing no more than
+  // this many seconds of fire, counts as a close call and gets its own jingle.
+  closeCallSeconds: 2,
 
   // Each asteroid type covers this many sectors before the next one appears.
   sectorsPerType: 10,

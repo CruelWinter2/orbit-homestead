@@ -37,6 +37,7 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 
 ### Sectors
 - 10 asteroids per sector, then a giant asteroid (5x normal health) to break within 30 seconds.
+- Close calls get their own jingle in place of the usual sound: a short fanfare when the giant breaks with 2 seconds or less left, and a sagging "so close" tune when it gets away needing no more than 2 more seconds of the fleet's fire (`BALANCE.closeCallSeconds`). Both are spoken too.
 - Fail and you keep mining the current sector until you're stronger. A Challenge Giant button appears only after the giant has got away and stays until it is fought again; it calls the giant back at once. With "retry giants automatically" on, the giant also returns by itself after ten more asteroids.
 - Asteroid health and payout grow each sector.
 - The asteroid type changes every 10 sectors (rocky, icy, metallic, crystal, then more), each with its own look and break sound.
