@@ -38,8 +38,9 @@ const NAMES: Record<string, string> = {
   zib: 'Zib', pip: 'Pip-9', mora: 'Mason', quill: 'Quill', grizz: 'Barry', lumi: 'Lumi', vex: 'Vex', navigator: 'The Navigator',
 };
 // Where the Cantina stands (in screen widths from the colony's left edge) and how wide it is.
-const CANTINA = { x: 0.4, w: 0.4 };
-const DEPOT = { x: 2.36, w: 0.4 };
+// drop: how far below the ground line the building's footing sits, so it settles into a dip.
+const CANTINA = { x: 0.4, w: 0.4, drop: 0 };
+const DEPOT = { x: 2.36, w: 0.4, drop: 8 };
 // The lantern string between two lamp posts: attached at the lamp tops, sagging in the middle.
 const ROPE_SAG = 16;
 function ropeY(py: number, t: number) {
@@ -243,7 +244,7 @@ export class ColonyScene {
     const gy = this.groundY();
     for (const [id, b] of [['depot', DEPOT], ['cantina', CANTINA]] as const) {
       const bw = this.w * b.w;
-      if (Math.abs(x - this.w * b.x) < bw / 2 + 6 && y > gy + 4 - bw * 0.62 - 30 && y < gy + 30) return id;
+      if (Math.abs(x - this.w * b.x) < bw / 2 + 6 && y > gy + 4 + b.drop - bw * 0.62 - 30 && y < gy + 30 + b.drop) return id;
     }
     const dk = this.spots.docks;
     // while Ondra's shipment waits, the shuttle on the pad collects it
@@ -593,24 +594,7 @@ export class ColonyScene {
     }
     rivets(g, [gh.x - gh.r * 0.8, gh.x - gh.r * 0.4, gh.x, gh.x + gh.r * 0.4, gh.x + gh.r * 0.8], gy - 2, '#5f6878');
     // planter boxes along the front
-    for (const k of [-0.6, 0.6]) {
-      const bx = gh.x + gh.r * k;
-      g.fillStyle = '#8a5a3a';
-      g.beginPath();
-      g.roundRect(bx - 22, gy - 2, 44, 12, 3);
-      g.fill();
-      g.strokeStyle = INK;
-      g.lineWidth = 2;
-      g.stroke();
-      g.fillStyle = '#4a2f1f';
-      g.fillRect(bx - 20, gy, 40, 3);
-      for (let i = 0; i < 5; i++) {
-        g.fillStyle = ['#ff7ac6', '#ffd166', '#c49bff', '#8ee07a', '#ff9f43'][i];
-        g.beginPath();
-        g.arc(bx - 16 + i * 8, gy - 4, 3, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
+    for (const k of [-0.6, 0.6]) plantBed(g, gh.x + gh.r * k, gy - 1, 44, 11, k < 0 ? 3 : 7);
     // door
     g.fillStyle = 'rgba(58,49,80,0.85)';
     g.beginPath();
@@ -624,61 +608,25 @@ export class ColonyScene {
     // gardening shed
     house(g, sw * 1.84, gy + 2, sw * 0.13, '#c98a4a', '#e0c09a', false);
     this.pondWater = paintPond(g, this.spots.pond);
-    // flower beds
-    for (const fx of [sw * 1.72, sw * 1.58]) {
-      g.fillStyle = '#8a5a3a';
-      g.beginPath();
-      g.roundRect(fx - 26, py + 46, 52, 14, 5);
-      g.fill();
-      g.strokeStyle = INK;
-      g.lineWidth = 2;
-      g.stroke();
-      for (let i = 0; i < 5; i++) {
-        g.fillStyle = ['#ff7ac6', '#ffd166', '#c49bff', '#ffffff', '#ff9f43'][i];
-        g.beginPath();
-        g.arc(fx - 20 + i * 10, py + 44 - r() * 4, 4, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
+    // raised flower beds
+    plantBed(g, sw * 1.575, py + 48, 48, 14, 5);
+    plantBed(g, sw * 1.725, py + 48, 48, 14, 9);
   }
 
   private paintCentre(g: Ctx, sw: number, gy: number, py: number) {
     // Ondra's Supply Depot
     const dx = sw * DEPOT.x;
     const dw = sw * DEPOT.w;
-    building(g, dx, gy + 4, dw, '#f2e3c6', '#4ecdc4', 'SUPPLY DEPOT', '#9ff0ff');
+    const db = gy + 4 + DEPOT.drop;
+    building(g, dx, db, dw, '#f2e3c6', '#4ecdc4', 'SUPPLY DEPOT', '#9ff0ff');
     // crates stacked on the ground beside the depot
     const kx = dx + dw / 2 + 16;
-    for (const [cx, cy, s] of [[kx, gy - 5, 18], [kx + 17, gy - 3.5, 15], [kx + 8, gy - 21, 14]] as [number, number, number][]) {
-      g.fillStyle = '#c98a4a';
-      g.fillRect(cx - s / 2, cy - s / 2, s, s);
-      g.strokeStyle = INK;
-      g.lineWidth = 2;
-      g.strokeRect(cx - s / 2, cy - s / 2, s, s);
-      g.beginPath();
-      g.moveTo(cx - s / 2, cy - s / 2);
-      g.lineTo(cx + s / 2, cy + s / 2);
-      g.stroke();
-    }
+    shadow(g, kx + 9, db, 30, 5);
+    crate(g, kx, db - 1, 20, false);
+    crate(g, kx + 20, db - 1, 16, true);
+    crate(g, kx + 7, db - 21, 15, true);
     // notice board
-    const nx = sw * 2.02;
-    g.fillStyle = '#8a5a3a';
-    g.fillRect(nx - 3, gy - 30, 6, 44);
-    g.fillRect(nx + 37, gy - 30, 6, 44);
-    g.fillStyle = '#e0c09a';
-    g.beginPath();
-    g.roundRect(nx - 6, gy - 46, 52, 30, 4);
-    g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 2.5;
-    g.stroke();
-    for (const [px, pyy, col] of [[nx + 2, gy - 42, '#fff'], [nx + 18, gy - 40, '#ffd166'], [nx + 30, gy - 43, '#9ff0ff']] as [number, number, string][]) {
-      g.fillStyle = col;
-      g.fillRect(px, pyy, 12, 16);
-      g.strokeStyle = 'rgba(29,20,51,0.5)';
-      g.lineWidth = 1;
-      g.strokeRect(px, pyy, 12, 16);
-    }
+    noticeBoard(g, sw * 2.02 + 20, gy + 12);
     // plaza with fountain
     const f = this.spots.fountain;
     g.fillStyle = '#d9cdb8';
@@ -2305,73 +2253,13 @@ function pot(g: Ctx, x: number, base: number) {
 
 // A home: either a round pod with a porthole and a solar panel, or a cottage with a gabled roof.
 function house(g: Ctx, cx: number, base: number, w: number, roof: string, wall: string, pod: boolean) {
+  if (pod) {
+    podHome(g, cx, base, w, roof, wall);
+    return;
+  }
   const hgt = w * 0.8;
   shadow(g, cx, base + 3, w * 0.62, 8);
-  if (pod) {
-    const pg = g.createRadialGradient(cx - w * 0.2, base - hgt * 0.7, 2, cx, base - hgt / 2, w * 0.6);
-    pg.addColorStop(0, '#ffffff');
-    pg.addColorStop(0.5, wall);
-    pg.addColorStop(1, shade(wall, -30));
-    g.fillStyle = pg;
-    g.beginPath();
-    g.ellipse(cx, base - hgt / 2, w / 2, hgt / 2, 0, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 3;
-    g.stroke();
-    // panel band and rivets
-    g.strokeStyle = 'rgba(29,20,51,0.25)';
-    g.lineWidth = 1.5;
-    g.beginPath();
-    g.ellipse(cx, base - hgt / 2, w / 2, hgt * 0.12, 0, 0, Math.PI);
-    g.stroke();
-    rivets(g, [cx - w * 0.3, cx - w * 0.1, cx + w * 0.1, cx + w * 0.3], base - hgt * 0.38);
-    // cap and solar panel
-    g.fillStyle = roof;
-    g.beginPath();
-    g.ellipse(cx, base - hgt * 0.84, w * 0.36, hgt * 0.18, 0, Math.PI, Math.PI * 2);
-    g.closePath();
-    g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 2.5;
-    g.stroke();
-    g.save();
-    g.translate(cx + w * 0.2, base - hgt * 0.98);
-    g.rotate(-0.35);
-    g.fillStyle = '#2a4a8c';
-    g.fillRect(-9, -4, 18, 8);
-    g.strokeStyle = '#7fd6ff';
-    g.lineWidth = 0.8;
-    for (const lx of [-3, 3]) {
-      g.beginPath();
-      g.moveTo(lx, -4);
-      g.lineTo(lx, 4);
-      g.stroke();
-    }
-    g.strokeStyle = INK;
-    g.lineWidth = 2;
-    g.strokeRect(-9, -4, 18, 8);
-    g.restore();
-    // porthole
-    const px = cx + w * 0.24;
-    const py = base - hgt * 0.62;
-    g.fillStyle = '#9aa1b5';
-    g.beginPath();
-    g.arc(px, py, 7, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 2;
-    g.stroke();
-    g.fillStyle = '#ffe3a0';
-    g.beginPath();
-    g.arc(px, py, 4.6, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.7)';
-    g.beginPath();
-    g.arc(px - 1.6, py - 1.6, 1.3, 0, Math.PI * 2);
-    g.fill();
-    windows.push([px, py]);
-  } else {
+  {
     // cottage: plank walls and a gabled shingle roof
     const x = cx - w / 2;
     const wgr = g.createLinearGradient(x, 0, x + w, 0);
@@ -2418,8 +2306,8 @@ function house(g: Ctx, cx: number, base: number, w: number, roof: string, wall: 
     gardenTools(g, x + w + 4, base);
   }
   // the door, set to one side so the window stays clear
-  const dx = cx - w * (pod ? 0.1 : 0.14);
-  g.fillStyle = shade(pod ? '#9aa1b5' : '#c98a4a', -25);
+  const dx = cx - w * 0.14;
+  g.fillStyle = shade('#c98a4a', -25);
   g.beginPath();
   g.roundRect(dx - 9, base - 24, 18, 24, [8, 8, 0, 0]);
   g.fill();
@@ -2606,80 +2494,771 @@ function awning(g: Ctx, x: number, y: number, w: number) {
   g.stroke();
 }
 
-// An outdoor cafe table on a pedestal with two stools and a little lamp.
-function cafeTable(g: Ctx, x: number, y: number) {
-  shadow(g, x, y + 14, 26, 5);
-  for (const sx of [x - 20, x + 20]) {
-    g.fillStyle = '#8a5a3a';
-    g.fillRect(sx - 1.5, y + 4, 3, 10);
-    g.fillStyle = '#ff7a5a';
+
+// A plank of wood: shaded top to bottom, inked, with a light top edge, grain and a nail at each end.
+function woodPlank(g: Ctx, x: number, y: number, w: number, h: number, light = '#e7b273', dark = '#a8683a', nails = true) {
+  const pg = g.createLinearGradient(0, y, 0, y + h);
+  pg.addColorStop(0, light);
+  pg.addColorStop(1, dark);
+  g.fillStyle = pg;
+  g.beginPath();
+  g.roundRect(x, y, w, h, Math.min(2, h / 3));
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.7;
+  g.stroke();
+  g.lineWidth = 0.8;
+  g.strokeStyle = 'rgba(255,240,210,0.4)';
+  g.beginPath();
+  g.moveTo(x + 2.5, y + 1.3);
+  g.lineTo(x + w - 2.5, y + 1.3);
+  g.stroke();
+  if (h > 4) {
+    g.strokeStyle = 'rgba(80,40,15,0.35)';
+    g.lineWidth = 0.7;
     g.beginPath();
-    g.ellipse(sx, y + 4, 7, 3, 0, 0, Math.PI * 2);
+    g.moveTo(x + w * 0.12, y + h * 0.6);
+    g.quadraticCurveTo(x + w * 0.35, y + h * 0.45, x + w * 0.55, y + h * 0.62);
+    g.moveTo(x + w * 0.66, y + h * 0.4);
+    g.lineTo(x + w * 0.85, y + h * 0.42);
+    g.stroke();
+  }
+  if (nails) {
+    g.fillStyle = 'rgba(40,30,50,0.75)';
+    for (const nx of [x + 3.5, x + w - 3.5]) {
+      g.beginPath();
+      g.arc(nx, y + h / 2, 0.9, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+}
+
+// An inked line drawn twice, dark then a lighter core, for iron and stems.
+function inkLine(g: Ctx, width: number, core: string, path: () => void) {
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  for (const [lw, col] of [[width + 2, INK], [width, core]] as [number, string][]) {
+    g.strokeStyle = col;
+    g.lineWidth = lw;
+    g.beginPath();
+    path();
+    g.stroke();
+  }
+}
+
+// A park bench seen from the front: two backrest slats, a seat with its front edge showing,
+// cast-iron sides with scrolled armrests and feet, and the back legs behind.
+function bench(g: Ctx, x: number, y: number) {
+  shadow(g, x, y + 12, 36, 5);
+  inkLine(g, 1.6, '#4c5068', () => {
+    for (const sd of [-1, 1]) {
+      g.moveTo(x + sd * 22, y - 2);
+      g.lineTo(x + sd * 22, y + 7);
+    }
+  });
+  woodPlank(g, x - 27, y - 26, 54, 6);
+  woodPlank(g, x - 27, y - 18, 54, 6);
+  // seat: planks seen from above, then the darker front edge
+  const st = g.createLinearGradient(0, y - 9, 0, y - 1);
+  st.addColorStop(0, '#c98a52');
+  st.addColorStop(1, '#eab57a');
+  g.fillStyle = st;
+  g.beginPath();
+  g.moveTo(x - 27, y - 9);
+  g.lineTo(x + 27, y - 9);
+  g.lineTo(x + 30, y - 1);
+  g.lineTo(x - 30, y - 1);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.7;
+  g.stroke();
+  g.strokeStyle = 'rgba(80,40,15,0.45)';
+  g.lineWidth = 0.9;
+  for (const k of [1 / 3, 2 / 3]) {
+    const yy = y - 9 + 8 * k;
+    const ex = 27 + 3 * k;
+    g.beginPath();
+    g.moveTo(x - ex + 1, yy);
+    g.lineTo(x + ex - 1, yy);
+    g.stroke();
+  }
+  woodPlank(g, x - 30, y - 1, 60, 4, '#b5763f', '#7e4a24', false);
+  // iron sides: post up to the backrest, an armrest that curls forward, a leg with a scrolled foot
+  inkLine(g, 1.8, '#4c5068', () => {
+    for (const sd of [-1, 1]) {
+      const sx = x + sd * 29;
+      g.moveTo(sx - sd * 1.5, y - 28);
+      g.lineTo(sx, y + 1);
+      g.quadraticCurveTo(sx + sd * 1, y + 7, sx + sd * 0.5, y + 11);
+      g.quadraticCurveTo(sx + sd * 0.5, y + 14, sx + sd * 4.5, y + 13);
+      g.moveTo(sx - sd * 1, y - 13);
+      g.quadraticCurveTo(sx + sd * 7, y - 14.5, sx + sd * 6.5, y - 8.5);
+      g.arc(sx + sd * 4.6, y - 8.5, 1.9, 0, Math.PI * 2 * (sd > 0 ? 1 : -1), sd < 0);
+    }
+  });
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  for (const sd of [-1, 1]) {
+    g.beginPath();
+    g.arc(x + sd * 29 - 0.6, y - 24, 0.9, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
+// An outdoor table for two: a round wooden top with its thickness showing, one pedestal, a
+// candle jar, and a bistro chair at each side with a curved back.
+function cafeTable(g: Ctx, x: number, y: number) {
+  shadow(g, x, y + 14, 30, 5);
+  for (const sd of [-1, 1]) {
+    const sx = x + sd * 22;
+    inkLine(g, 1.4, '#d8624a', () => {
+      g.moveTo(sx - sd * 4, y + 5);
+      g.lineTo(sx - sd * 5, y + 14);
+      g.moveTo(sx + sd * 4, y + 5);
+      g.lineTo(sx + sd * 5.5, y + 14);
+      g.moveTo(sx + sd * 5, y + 4);
+      g.quadraticCurveTo(sx + sd * 8.5, y - 4, sx + sd * 6, y - 9);
+      g.quadraticCurveTo(sx + sd * 3, y - 11, sx + sd * 1.5, y - 8);
+    });
+    const cs = g.createLinearGradient(0, y + 1, 0, y + 7);
+    cs.addColorStop(0, '#ff9a7a');
+    cs.addColorStop(1, '#d8624a');
+    g.fillStyle = cs;
+    g.beginPath();
+    g.ellipse(sx, y + 4, 7.5, 3, 0, 0, Math.PI * 2);
     g.fill();
     g.strokeStyle = INK;
     g.lineWidth = 1.5;
     g.stroke();
   }
-  g.fillStyle = '#6b4a35';
+  // pedestal and foot
+  g.fillStyle = '#4c5068';
   g.beginPath();
-  g.roundRect(x - 2.5, y, 5, 14, 2);
+  g.ellipse(x, y + 14, 8, 2.6, 0, 0, Math.PI * 2);
   g.fill();
   g.strokeStyle = INK;
   g.lineWidth = 1.5;
   g.stroke();
+  inkLine(g, 2.4, '#5d627c', () => {
+    g.moveTo(x, y + 2);
+    g.lineTo(x, y + 13);
+  });
+  // tabletop: the edge, then the top with plank seams
+  g.fillStyle = '#8a5530';
   g.beginPath();
-  g.ellipse(x, y + 14, 7, 2.5, 0, 0, Math.PI * 2);
-  g.fill();
-  g.stroke();
-  const tg = g.createLinearGradient(0, y - 5, 0, y + 3);
-  tg.addColorStop(0, '#e0a868');
-  tg.addColorStop(1, '#a8683a');
-  g.fillStyle = tg;
-  g.beginPath();
-  g.ellipse(x, y, 16, 5, 0, 0, Math.PI * 2);
+  g.ellipse(x, y + 2, 16, 5, 0, 0, Math.PI * 2);
   g.fill();
   g.strokeStyle = INK;
   g.lineWidth = 2;
   g.stroke();
-  g.fillStyle = '#fff1a8';
+  const tg = g.createLinearGradient(0, y - 5, 0, y + 4);
+  tg.addColorStop(0, '#eab57a');
+  tg.addColorStop(1, '#b5763f');
+  g.fillStyle = tg;
   g.beginPath();
-  g.roundRect(x - 2.5, y - 9, 5, 7, 2);
+  g.ellipse(x, y, 16, 5, 0, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  g.save();
+  g.clip();
+  g.strokeStyle = 'rgba(80,40,15,0.35)';
+  g.lineWidth = 0.8;
+  for (const k of [-6, 0, 6]) {
+    g.beginPath();
+    g.moveTo(x + k - 2, y - 6);
+    g.lineTo(x + k + 2, y + 6);
+    g.stroke();
+  }
+  g.restore();
+  // candle in a jar
+  g.fillStyle = 'rgba(255,241,168,0.85)';
+  g.beginPath();
+  g.roundRect(x - 3, y - 9, 6, 8, 2);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.2;
+  g.stroke();
+  g.fillStyle = '#ff9f43';
+  g.beginPath();
+  g.ellipse(x, y - 6.5, 1.1, 2, 0, 0, Math.PI * 2);
+  g.fill();
+}
+
+// A raised timber flower bed: soil over the back rim, a row of mixed flowers (daisies, tulips,
+// round clusters and bells) on leafy stems, corner posts and two front boards.
+function plantBed(g: Ctx, x: number, y: number, w: number, h: number, seed: number) {
+  const r = rng(seed * 101);
+  const s = w / 56;
+  shadow(g, x, y + h + 1, w * 0.62, 5);
+  g.fillStyle = '#4a3020';
+  g.beginPath();
+  g.roundRect(x - w / 2 + 2, y - 5, w - 4, 8, 3);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.5;
+  g.stroke();
+  g.fillStyle = 'rgba(160,110,70,0.6)';
+  for (let i = 0; i < 8; i++) {
+    g.beginPath();
+    g.arc(x - w / 2 + 5 + r() * (w - 10), y - 3 + r() * 3, 0.8, 0, Math.PI * 2);
+    g.fill();
+  }
+  const colors = ['#ff7ac6', '#ffd166', '#c49bff', '#ffffff', '#ff9f43', '#ff6b6b'];
+  const n = Math.round(w / 9);
+  const leaf = (lx: number, ly: number, a: number, len: number) => {
+    g.save();
+    g.translate(lx, ly);
+    g.rotate(a);
+    g.fillStyle = '#5fae55';
+    g.beginPath();
+    g.ellipse(len / 2, 0, len / 2, len / 5, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1;
+    g.stroke();
+    g.strokeStyle = 'rgba(220,255,200,0.5)';
+    g.lineWidth = 0.6;
+    g.beginPath();
+    g.moveTo(1, 0);
+    g.lineTo(len - 2, 0);
+    g.stroke();
+    g.restore();
+  };
+  for (let i = 0; i < n; i++) {
+    const px = x - w / 2 + 6 * s + (i / (n - 1)) * (w - 12 * s) + (r() - 0.5) * 3;
+    const tall = (12 + r() * 9) * s;
+    const lean = (r() - 0.5) * 5;
+    const fx = px + lean;
+    const fy = y - 2 - tall;
+    inkLine(g, 1.3, '#3f8f4a', () => {
+      g.moveTo(px, y);
+      g.quadraticCurveTo(px, y - tall * 0.5, fx, fy);
+    });
+    leaf(px, y - tall * 0.3, -Math.PI / 2 - 0.9 - r() * 0.4, 7 * s);
+    leaf(px, y - tall * 0.45, -Math.PI / 2 + 0.9 + r() * 0.4, 6 * s);
+    const col = colors[(i + seed) % colors.length];
+    const kind = (i + seed) % 4;
+    g.strokeStyle = INK;
+    g.lineWidth = 1;
+    if (kind === 0) {
+      // daisy
+      for (let k = 0; k < 7; k++) {
+        const a = (k / 7) * Math.PI * 2;
+        g.fillStyle = col;
+        g.beginPath();
+        g.ellipse(fx + Math.cos(a) * 2.6 * s, fy + Math.sin(a) * 2.6 * s, 2.2 * s, 1.2 * s, a, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      }
+      g.fillStyle = col === '#ffd166' ? '#ff9f43' : '#ffd166';
+      g.beginPath();
+      g.arc(fx, fy, 1.6 * s, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    } else if (kind === 1) {
+      // tulip: a cup of three petals
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(fx - 3.2 * s, fy - 3.5 * s);
+      g.lineTo(fx - 1.6 * s, fy - 1.5 * s);
+      g.lineTo(fx, fy - 4 * s);
+      g.lineTo(fx + 1.6 * s, fy - 1.5 * s);
+      g.lineTo(fx + 3.2 * s, fy - 3.5 * s);
+      g.quadraticCurveTo(fx + 3.4 * s, fy + 2 * s, fx, fy + 2 * s);
+      g.quadraticCurveTo(fx - 3.4 * s, fy + 2 * s, fx - 3.2 * s, fy - 3.5 * s);
+      g.fill();
+      g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.4)';
+      g.beginPath();
+      g.ellipse(fx - 1.2 * s, fy - 0.5 * s, 0.7 * s, 1.6 * s, 0.2, 0, Math.PI * 2);
+      g.fill();
+    } else if (kind === 2) {
+      // a round cluster of tiny blooms
+      for (const [ox, oy] of [[-1.8, 0.6], [1.8, 0.6], [0, -1.4], [0, 1.4], [0, 0]]) {
+        g.fillStyle = col;
+        g.beginPath();
+        g.arc(fx + ox * s, fy + oy * s, 1.7 * s, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      }
+      g.fillStyle = 'rgba(255,255,255,0.55)';
+      g.beginPath();
+      g.arc(fx - 0.6 * s, fy - 0.6 * s, 0.7 * s, 0, Math.PI * 2);
+      g.fill();
+    } else {
+      // bell hanging from a curved tip
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(fx - 2.6 * s, fy + 3 * s);
+      g.quadraticCurveTo(fx - 2.8 * s, fy - 2.5 * s, fx, fy - 2.5 * s);
+      g.quadraticCurveTo(fx + 2.8 * s, fy - 2.5 * s, fx + 2.6 * s, fy + 3 * s);
+      g.lineTo(fx + 1.3 * s, fy + 2.2 * s);
+      g.lineTo(fx, fy + 3.2 * s);
+      g.lineTo(fx - 1.3 * s, fy + 2.2 * s);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    }
+  }
+  // leaves spilling over the front
+  leaf(x - w * 0.3, y + 1, 2.6, 7 * s);
+  leaf(x + w * 0.22, y + 1, 0.5, 6 * s);
+  // front boards and corner posts with caps
+  const bh = h / 2;
+  woodPlank(g, x - w / 2, y + 1, w, bh, '#b77b46', '#8a5530');
+  woodPlank(g, x - w / 2, y + 1 + bh, w, bh - 1, '#a46c3c', '#764525');
+  for (const cx of [x - w / 2 - 1, x + w / 2 + 1]) {
+    woodPlank(g, cx - 3, y - 3, 6, h + 4, '#9a6538', '#6b3e20', false);
+    g.fillStyle = '#d29a62';
+    g.beginPath();
+    g.roundRect(cx - 3.8, y - 4.5, 7.6, 3, 1.5);
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.4;
+    g.stroke();
+  }
+}
+
+// A wooden shipping crate, bottom centre at (x, y): framed edges, a diagonal brace, nails and,
+// on some, a stencilled arrow.
+function crate(g: Ctx, x: number, y: number, s: number, stencil: boolean) {
+  const x0 = x - s / 2;
+  const y0 = y - s;
+  const bg = g.createLinearGradient(x0, y0, x0 + s, y);
+  bg.addColorStop(0, '#d9a066');
+  bg.addColorStop(1, '#a8683a');
+  g.fillStyle = bg;
+  g.beginPath();
+  g.roundRect(x0, y0, s, s, 1.5);
+  g.fill();
+  g.strokeStyle = 'rgba(80,40,15,0.35)';
+  g.lineWidth = 0.7;
+  for (const k of [0.33, 0.66]) {
+    g.beginPath();
+    g.moveTo(x0 + 2, y0 + s * k);
+    g.lineTo(x0 + s - 2, y0 + s * k);
+    g.stroke();
+  }
+  const f = Math.max(2.5, s * 0.16);
+  g.fillStyle = '#8a5530';
+  g.fillRect(x0, y0, s, f);
+  g.fillRect(x0, y - f, s, f);
+  g.fillRect(x0, y0, f, s);
+  g.fillRect(x0 + s - f, y0, f, s);
+  g.save();
+  g.beginPath();
+  g.rect(x0 + f, y0 + f, s - f * 2, s - f * 2);
+  g.clip();
+  g.strokeStyle = INK;
+  g.lineWidth = f + 1.4;
+  g.beginPath();
+  g.moveTo(x0, y);
+  g.lineTo(x0 + s, y0);
+  g.stroke();
+  g.strokeStyle = '#9a6538';
+  g.lineWidth = f;
+  g.stroke();
+  g.restore();
+  g.strokeStyle = INK;
+  g.lineWidth = 1;
+  g.strokeRect(x0 + f, y0 + f, s - f * 2, s - f * 2);
+  g.lineWidth = 1.8;
+  g.beginPath();
+  g.roundRect(x0, y0, s, s, 1.5);
+  g.stroke();
+  g.fillStyle = 'rgba(40,30,50,0.7)';
+  for (const [nx, ny] of [[x0 + f / 2, y0 + f / 2], [x0 + s - f / 2, y0 + f / 2], [x0 + f / 2, y - f / 2], [x0 + s - f / 2, y - f / 2]]) {
+    g.beginPath();
+    g.arc(nx, ny, 0.8, 0, Math.PI * 2);
+    g.fill();
+  }
+  if (stencil) {
+    g.fillStyle = 'rgba(40,30,50,0.45)';
+    const cx = x0 + s * 0.3;
+    const cy = y0 + s * 0.36;
+    g.beginPath();
+    g.moveTo(cx, cy - 2.2);
+    g.lineTo(cx + 2, cy);
+    g.lineTo(cx + 0.7, cy);
+    g.lineTo(cx + 0.7, cy + 2);
+    g.lineTo(cx - 0.7, cy + 2);
+    g.lineTo(cx - 0.7, cy);
+    g.lineTo(cx - 2, cy);
+    g.closePath();
+    g.fill();
+  }
+}
+
+// The colony notice board, centred on x with its posts standing in the grass at y: a small
+// shingled roof, a framed cork board and pinned-up notes, a poster and a sticky note.
+function noticeBoard(g: Ctx, x: number, y: number) {
+  shadow(g, x, y + 2, 34, 5);
+  // posts
+  for (const px of [x - 22, x + 22]) woodPlank(g, px - 3, y - 58, 6, 60, '#9a6538', '#6b3e20', false);
+  // roof
+  g.fillStyle = '#ff7a5a';
+  g.beginPath();
+  g.moveTo(x - 36, y - 62);
+  g.lineTo(x, y - 76);
+  g.lineTo(x + 36, y - 62);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 2.5;
+  g.stroke();
+  g.save();
+  g.clip();
+  g.strokeStyle = shade('#ff7a5a', -45);
+  g.lineWidth = 1;
+  for (let yy = y - 72; yy < y - 62; yy += 4) {
+    g.beginPath();
+    g.moveTo(x - 40, yy);
+    g.lineTo(x + 40, yy);
+    g.stroke();
+  }
+  g.fillStyle = 'rgba(255,255,255,0.25)';
+  g.beginPath();
+  g.moveTo(x - 30, y - 63);
+  g.lineTo(x, y - 74);
+  g.lineTo(x - 2, y - 70);
+  g.closePath();
+  g.fill();
+  g.restore();
+  // frame and cork
+  woodPlank(g, x - 30, y - 60, 60, 38, '#c98a52', '#8a5530', false);
+  const cg = g.createLinearGradient(0, y - 56, 0, y - 26);
+  cg.addColorStop(0, '#d9a86c');
+  cg.addColorStop(1, '#b8844c');
+  g.fillStyle = cg;
+  g.beginPath();
+  g.roundRect(x - 26, y - 56, 52, 30, 2);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.3;
+  g.stroke();
+  const r = rng(77);
+  g.fillStyle = 'rgba(110,70,35,0.35)';
+  for (let i = 0; i < 40; i++) {
+    g.beginPath();
+    g.arc(x - 25 + r() * 50, y - 55 + r() * 28, 0.6, 0, Math.PI * 2);
+    g.fill();
+  }
+  const note = (nx: number, ny: number, w: number, h: number, a: number, paper: string, draw: () => void, pin: string) => {
+    g.save();
+    g.translate(nx, ny);
+    g.rotate(a);
+    g.fillStyle = 'rgba(40,25,10,0.25)';
+    g.fillRect(-w / 2 + 1, -h / 2 + 1.2, w, h);
+    g.fillStyle = paper;
+    g.fillRect(-w / 2, -h / 2, w, h);
+    g.strokeStyle = 'rgba(29,20,51,0.55)';
+    g.lineWidth = 0.8;
+    g.strokeRect(-w / 2, -h / 2, w, h);
+    draw();
+    g.fillStyle = pin;
+    g.beginPath();
+    g.arc(0, -h / 2 + 2, 1.6, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 0.7;
+    g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.7)';
+    g.beginPath();
+    g.arc(-0.5, -h / 2 + 1.5, 0.5, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  };
+  const lines = (w: number, h: number, n: number) => {
+    g.strokeStyle = 'rgba(60,60,90,0.55)';
+    g.lineWidth = 0.7;
+    for (let i = 0; i < n; i++) {
+      const yy = -h / 2 + 5 + i * 2.6;
+      g.beginPath();
+      g.moveTo(-w / 2 + 2, yy);
+      g.lineTo(w / 2 - 2 - (i % 2) * 3, yy);
+      g.stroke();
+    }
+  };
+  // a written notice with a curled corner
+  note(x - 15, y - 41, 14, 20, -0.07, '#fbf7ee', () => {
+    g.fillStyle = '#ff7a5a';
+    g.fillRect(-5, -6.5, 10, 2);
+    lines(14, 20, 5);
+    g.fillStyle = '#e3dccb';
+    g.beginPath();
+    g.moveTo(7, 10);
+    g.lineTo(3, 10);
+    g.lineTo(7, 6);
+    g.closePath();
+    g.fill();
+  }, '#ff5a5a');
+  // a poster of the planet with its ring
+  note(x + 2, y - 42, 15, 19, 0.04, '#9ff0ff', () => {
+    g.fillStyle = '#e8a07a';
+    g.beginPath();
+    g.arc(0, -1, 4, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = '#fff1c8';
+    g.lineWidth = 0.9;
+    g.beginPath();
+    g.ellipse(0, -1, 6.5, 1.8, -0.3, 0, Math.PI * 2);
+    g.stroke();
+    g.fillStyle = 'rgba(29,20,51,0.5)';
+    g.fillRect(-5, 5.5, 10, 1.2);
+  }, '#4e7bff');
+  // a sticky note
+  note(x + 17, y - 38, 11, 11, 0.12, '#ffd166', () => lines(11, 11, 2), '#8dff8a');
+  // a small tuft at the foot of each post
+  for (const px of [x - 22, x + 22]) {
+    inkLine(g, 1.2, '#5fae55', () => {
+      for (const [ox, len] of [[-4, 6], [0, 8], [4, 5]]) {
+        g.moveTo(px + ox, y + 2);
+        g.quadraticCurveTo(px + ox * 1.2, y - len * 0.5, px + ox * 1.6, y + 2 - len);
+      }
+    });
+  }
+}
+
+// A resident's dome home on a stone footing: a tinted cap, panel seams with rivets, a framed
+// porthole, an arched door with a step, a solar panel on a bracket, an antenna and a pot plant.
+function podHome(g: Ctx, cx: number, base: number, w: number, roof: string, wall: string) {
+  const rx = w / 2;
+  const foot = 7;
+  const fy = base - foot;
+  const ry = w * 0.95 - foot;
+  const top = fy - ry;
+  const surf = (x: number) => fy - ry * Math.sqrt(Math.max(0, 1 - ((x - cx) / rx) ** 2));
+  shadow(g, cx, base + 3, w * 0.7, 8);
+  const dome = new Path2D();
+  dome.ellipse(cx, fy, rx, ry, 0, Math.PI, Math.PI * 2);
+  dome.closePath();
+  const pg = g.createRadialGradient(cx - rx * 0.35, top + ry * 0.35, 2, cx, fy, w * 0.75);
+  pg.addColorStop(0, '#ffffff');
+  pg.addColorStop(0.45, wall);
+  pg.addColorStop(1, shade(wall, -45));
+  g.fillStyle = pg;
+  g.fill(dome);
+  g.save();
+  g.clip(dome);
+  // tinted cap, its lower edge following the curve of the dome
+  const capY = top + ry * 0.36;
+  const cg = g.createLinearGradient(0, top, 0, capY);
+  cg.addColorStop(0, shade(roof, 30));
+  cg.addColorStop(1, shade(roof, -25));
+  g.fillStyle = cg;
+  g.beginPath();
+  g.moveTo(cx + rx + 2, capY);
+  g.ellipse(cx, capY, rx + 2, ry * 0.12, 0, 0, Math.PI);
+  g.lineTo(cx - rx - 2, top - 4);
+  g.lineTo(cx + rx + 2, top - 4);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.ellipse(cx, capY, rx + 2, ry * 0.12, 0, 0, Math.PI);
+  g.stroke();
+  // panel seams: meridians and a ring at mid height
+  g.strokeStyle = 'rgba(29,20,51,0.2)';
+  g.lineWidth = 1.2;
+  for (const k of [0.45, 0.85]) {
+    g.beginPath();
+    g.ellipse(cx, fy, rx * k, ry, 0, Math.PI, Math.PI * 2);
+    g.stroke();
+  }
+  const ringY = fy - ry * 0.42;
+  g.beginPath();
+  g.ellipse(cx, ringY, rx, ry * 0.1, 0, 0, Math.PI);
+  g.stroke();
+  // shade where the dome meets the footing, and a bright rim on the lit side
+  const ao = g.createLinearGradient(0, fy - 10, 0, fy);
+  ao.addColorStop(0, 'rgba(29,20,51,0)');
+  ao.addColorStop(1, 'rgba(29,20,51,0.25)');
+  g.fillStyle = ao;
+  g.fillRect(cx - rx, fy - 10, w, 10);
+  g.strokeStyle = 'rgba(255,255,255,0.65)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.ellipse(cx, fy, rx - 3, ry - 3, 0, Math.PI * 1.1, Math.PI * 1.38);
+  g.stroke();
+  g.restore();
+  g.strokeStyle = INK;
+  g.lineWidth = 3;
+  g.stroke(dome);
+  rivets(g, [cx - rx * 0.78, cx + rx * 0.62, cx + rx * 0.88], ringY + ry * 0.08);
+  // antenna with a red tip
+  const ax = cx - rx * 0.42;
+  inkLine(g, 1, '#9aa1b5', () => {
+    g.moveTo(ax, surf(ax) + 2);
+    g.lineTo(ax - 2, surf(ax) - 11);
+  });
+  g.fillStyle = '#ff6b6b';
+  g.beginPath();
+  g.arc(ax - 2, surf(ax) - 12, 1.9, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1;
+  g.stroke();
+  // solar panel tilted on a bracket
+  const sx = cx + rx * 0.36;
+  inkLine(g, 1.4, '#9aa1b5', () => {
+    g.moveTo(sx, surf(sx) + 2);
+    g.lineTo(sx + 1, surf(sx) - 5);
+  });
+  g.save();
+  g.translate(sx + 1, surf(sx) - 6);
+  g.rotate(-0.32);
+  const sp = g.createLinearGradient(0, -5, 0, 5);
+  sp.addColorStop(0, '#3a64b8');
+  sp.addColorStop(1, '#1d3570');
+  g.fillStyle = '#c3cbd8';
+  g.beginPath();
+  g.roundRect(-12, -5.5, 24, 11, 1.5);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.8;
+  g.stroke();
+  g.fillStyle = sp;
+  g.fillRect(-10.5, -4, 21, 8);
+  g.strokeStyle = 'rgba(160,210,255,0.6)';
+  g.lineWidth = 0.6;
+  g.beginPath();
+  for (const lx of [-5.25, 0, 5.25]) {
+    g.moveTo(lx, -4);
+    g.lineTo(lx, 4);
+  }
+  g.moveTo(-10.5, 0);
+  g.lineTo(10.5, 0);
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.3)';
+  g.beginPath();
+  g.moveTo(-6, -4);
+  g.lineTo(-2, -4);
+  g.lineTo(-6, 4);
+  g.lineTo(-10, 4);
+  g.closePath();
+  g.fill();
+  g.restore();
+  // stone footing
+  g.fillStyle = '#6f7789';
+  g.beginPath();
+  g.roundRect(cx - rx - 3, fy - 1, w + 6, foot + 1, 3);
+  g.fill();
+  const sr = rng(Math.round(cx * 7));
+  for (let x = cx - rx - 2; x < cx + rx + 2; ) {
+    const sw = Math.min(cx + rx + 2 - x, 8 + sr() * 6);
+    const tone = 150 + Math.floor(sr() * 30);
+    const stg = g.createLinearGradient(0, fy, 0, base);
+    stg.addColorStop(0, `rgb(${tone + 25},${tone + 30},${tone + 45})`);
+    stg.addColorStop(1, `rgb(${tone - 30},${tone - 25},${tone - 10})`);
+    g.fillStyle = stg;
+    g.beginPath();
+    g.roundRect(x + 0.7, fy, sw - 1.4, foot - 1, 2);
+    g.fill();
+    x += sw;
+  }
+  g.strokeStyle = INK;
+  g.lineWidth = 2.2;
+  g.beginPath();
+  g.roundRect(cx - rx - 3, fy - 1, w + 6, foot + 1, 3);
+  g.stroke();
+  // porthole with a riveted frame
+  const px = cx + rx * 0.44;
+  const py = fy - ry * 0.58;
+  const fg = g.createLinearGradient(0, py - 8, 0, py + 8);
+  fg.addColorStop(0, '#d9dee8');
+  fg.addColorStop(1, '#7d8a99');
+  g.fillStyle = fg;
+  g.beginPath();
+  g.arc(px, py, 7.5, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 2;
+  g.stroke();
+  g.fillStyle = '#ffe3a0';
+  g.beginPath();
+  g.arc(px, py, 4.8, 0, Math.PI * 2);
   g.fill();
   g.lineWidth = 1.2;
   g.stroke();
-}
-
-// A park bench with wood grain on its planks and curled iron legs.
-function bench(g: Ctx, x: number, y: number) {
-  shadow(g, x, y + 12, 30, 5);
-  for (const [dy, hgt] of [[-18, 6], [-9, 6], [-1, 6]]) {
-    const wg = g.createLinearGradient(0, y + dy, 0, y + dy + hgt);
-    wg.addColorStop(0, '#e0a868');
-    wg.addColorStop(1, '#a8683a');
-    g.fillStyle = wg;
+  g.fillStyle = '#5f6878';
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2 + 0.3;
     g.beginPath();
-    g.roundRect(x - 28, y + dy, 56, hgt, 2);
+    g.arc(px + Math.cos(a) * 6.2, py + Math.sin(a) * 6.2, 0.7, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = 'rgba(255,255,255,0.75)';
+  g.beginPath();
+  g.ellipse(px - 1.6, py - 1.8, 1.6, 1, -0.6, 0, Math.PI * 2);
+  g.fill();
+  windows.push([px, py]);
+  // arched door in a metal frame, a small round window and a step
+  const dx = cx - rx * 0.28;
+  g.fillStyle = '#9aa1b5';
+  g.beginPath();
+  g.roundRect(dx - 9, fy - 23, 18, 23, [9, 9, 0, 0]);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 2;
+  g.stroke();
+  const dg = g.createLinearGradient(dx - 7, 0, dx + 7, 0);
+  dg.addColorStop(0, shade(roof, -40));
+  dg.addColorStop(1, shade(roof, -95));
+  g.fillStyle = dg;
+  g.beginPath();
+  g.roundRect(dx - 6.5, fy - 20.5, 13, 20.5, [6.5, 6.5, 0, 0]);
+  g.fill();
+  g.lineWidth = 1.3;
+  g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.18)';
+  g.lineWidth = 0.9;
+  g.beginPath();
+  g.roundRect(dx - 4, fy - 9, 8, 7, 1.5);
+  g.stroke();
+  g.fillStyle = '#ffe3a0';
+  g.beginPath();
+  g.arc(dx, fy - 14, 2.3, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1;
+  g.stroke();
+  g.fillStyle = '#ffd166';
+  g.beginPath();
+  g.arc(dx + 4, fy - 8, 1.1, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#b5bccb';
+  g.beginPath();
+  g.roundRect(dx - 8, base - 2, 16, 3.5, 1.5);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.4;
+  g.stroke();
+  // a pot plant beside the door
+  const ox = dx - 15;
+  g.fillStyle = '#c96a48';
+  g.beginPath();
+  g.moveTo(ox - 4, base - 8);
+  g.lineTo(ox + 4, base - 8);
+  g.lineTo(ox + 3, base);
+  g.lineTo(ox - 3, base);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.3;
+  g.stroke();
+  for (const [a, len] of [[-2.2, 7], [-1.6, 9], [-1.0, 7]]) {
+    g.save();
+    g.translate(ox, base - 8);
+    g.rotate(a);
+    g.fillStyle = '#5fae55';
+    g.beginPath();
+    g.ellipse(len / 2, 0, len / 2, 1.8, 0, 0, Math.PI * 2);
     g.fill();
     g.strokeStyle = INK;
-    g.lineWidth = 2;
+    g.lineWidth = 0.9;
     g.stroke();
-    g.strokeStyle = 'rgba(90,50,20,0.45)';
-    g.lineWidth = 0.7;
-    g.beginPath();
-    g.moveTo(x - 24, y + dy + hgt / 2);
-    g.quadraticCurveTo(x - 6, y + dy + hgt / 2 - 1.5, x + 10, y + dy + hgt / 2);
-    g.moveTo(x + 14, y + dy + 2);
-    g.lineTo(x + 24, y + dy + 2);
-    g.stroke();
-  }
-  g.strokeStyle = INK;
-  g.lineWidth = 3;
-  for (const lx of [x - 22, x + 22]) {
-    g.beginPath();
-    g.moveTo(lx, y - 18);
-    g.lineTo(lx, y + 10);
-    g.quadraticCurveTo(lx + (lx < x ? -4 : 4), y + 13, lx + (lx < x ? -6 : 6), y + 10);
-    g.stroke();
+    g.restore();
   }
 }
 
