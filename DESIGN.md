@@ -188,7 +188,7 @@ A seven-day calendar of rewards, one claim a day (days start at local midnight).
 - **Trade District** (right): Ondra's Supply Depot with her stall and crates, a notice board, a parked rover, and at the far edge the docks, where the fleet relocates.
 Residents (every pilot you own) each have a home stretch of the colony, so different people are found in different districts. Screen readers get the arrows as "Go left/right to the ..." buttons, the district name and description on arrival, a list of people and places, and a "What's happening" feed of what residents nearby say.
 
-**Ondra's crystal ration.** Ondra, the colony's quartermaster, hands out 5 Eon Crystals every 12 hours of real time. A glowing marker appears over her when a ration is ready; tapping her opens the Supply Depot at its Rewards section, with the Claim button or a countdown to the next ration. When a ration is ready, Ondra's supply shuttle lands on the dock pad in the Trade District and the dock sign switches from "DOCKS" to a green "ARRIVED!"; tapping the shuttle collects the crystals on the spot and it lifts off again. A shipment that comes in while you're watching descends and lands. Screen readers get a "Collect Ondra's shipment at the docks" button while one waits. Epic asteroids (from sector 10) drop 2 Eon Crystals and Legendary ones (from sector 25) drop 5; this ration is the first steady source of Eon Crystals: 10 a day at most, so they stay precious. The Colony button shows a glowing dot when a ration is ready.
+**Ondra's crystal ration.** Ondra, the colony's quartermaster, hands out 5 Eon Crystals every 12 hours of real time. A glowing marker appears over her when a ration is ready; tapping her opens the Supply Depot at its Rewards section, with the Claim button or a countdown to the next ration. When a ration is ready, Ondra's supply shuttle lands on the dock pad in the Trade District and the dock sign switches from "DOCKS" to a green "ARRIVED!"; tapping the shuttle collects the crystals on the spot and it lifts off again. A shipment that comes in while you're watching descends and lands. Screen readers get a "Collect Ondra's shipment at the docks" button while one waits. Epic asteroids (from sector 10) drop 2 Eon Crystals and Legendary ones (from sector 25) drop 5; this ration is the first steady source of Eon Crystals: 10 a day at most, so they stay precious. The Colony button shows a glowing dot when something new is waiting in the colony (see Colony button dot).
 
 ### Stations
 Tapping a station opens its own screen.
@@ -205,7 +205,7 @@ Weapons, ships and drones are crafted from **parts** instead of being found outr
 - Ships and drones can be crafted from parts in the Hangar, or bought with crystals as before.
 - Parts come from supply crates (2 to 3 parts of the rarity your progress has reached, sometimes one or two rarities better), asteroid drops, the trading post's parts offer (3 parts one rarity better than crates, Epic at most), Kip the scout and the Shop.
 - Each broken asteroid may drop one part: 1 in 20 a Common Part, 1 in 100 Rare, 1 in 250 Epic, 1 in 500 Legendary.
-- **Kip, the parts scout** (Supply Depot, Rewards; a young aviator in a leather flight cap and goggles) finds one part every 8 hours. Base odds: Common 60%, Rare 28%, Epic 10%, Legendary 2%. Each day in a row you claim moves them towards the rarer parts (Common -4, Rare +2, Epic +1.5, Legendary +0.5 points a day), up to a 7-day streak: Common 36%, Rare 40%, Epic 19%, Legendary 5%. Missing a day starts the streak again. The Colony button glows when Kip or Ondra has something ready.
+- **Kip, the parts scout** (Supply Depot, Rewards; a young aviator in a leather flight cap and goggles) finds one part every 8 hours. Base odds: Common 60%, Rare 28%, Epic 10%, Legendary 2%. Each day in a row you claim moves them towards the rarer parts (Common -4, Rare +2, Epic +1.5, Legendary +0.5 points a day), up to a 7-day streak: Common 36%, Rare 40%, Epic 19%, Legendary 5%. Missing a day starts the streak again. The Colony button's dot covers Kip too.
 
 ### Feel
 A busy little space village. Residents walk between buildings, chat in pairs, eat at the cantina, tend plants, fix things and wave at you. Small events: a cargo ship docks, a kid chases a floating space jellyfish, sparks fly at the workshop. Soft ambient music. Nothing to fail. A small counter shows credits coming in from the fleet.
@@ -265,6 +265,19 @@ Planned:
 - Seeds come from crates, side modes and rare asteroid drops.
 - "Water all" and "Harvest all" buttons.
 - Decorations: lights, pots, furniture.
+
+### Colony button dot
+A blue dot on the Colony button marks a reward that became ready since the last visit: Ondra's ration, Kip's part or the daily supplies. Opening the colony clears it, whether or not they're claimed; it comes back when the next one becomes ready. The button's spoken label always lists what's ready.
+
+## First-time pop-ups
+A short pop-up (an icon, a title, a few lines and "Got it") explains things the first time they come up, once per save:
+- **Intro**, on the very first start: the fleet mines on its own, tap to fire, steer under the weak spot, buy upgrades, 10 asteroids then a giant one per sector.
+- **The Hangar** and **the Shop**, the first time each opens.
+- **The colony is open!** on reaching sector 10, and **Welcome home** on the first visit.
+- **The Greenhouse**, **Supply Depot**, **Cantina** and **Docks**, the first time each opens.
+- **Relocation unlocked** on reaching sector 50.
+
+Pop-ups wait for the welcome-back box and daily supplies, and daily supplies wait for them. A pop-up about a menu shows over that menu.
 
 ## Relocation (the reset system)
 

@@ -3,7 +3,7 @@ import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
 import './fonts.css';
-import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, COMETS, DAILY, RARITY, RELOCATION, TIERS, UPGRADES, UpgradeId, WEAK_SPOT } from './balance';
+import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, RELOCATION, TIERS, UPGRADES, UpgradeId, WEAK_SPOT } from './balance';
 import { fmt, say, sayDuration, money, setExactMoney } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
@@ -19,6 +19,7 @@ import { partName, partRarity } from './partArt';
 import { Renderer } from './render';
 import * as sfx from './audio';
 import * as music from './music';
+import { initTips } from './tips';
 
 const SAVE_KEY = 'orbit-homestead-save';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -258,7 +259,13 @@ function refreshHud() {
   const gifts = [game.rationReadyIn() === 0 && 'crystal ration ready', game.scoutReadyIn() === 0 && 'a part from the scout', game.dailyReady() && 'daily supplies']
     .filter(Boolean).join(', ');
   setAttr(colBtn, 'aria-label', open ? (gifts ? `Colony, ${gifts}` : 'Colony') : `Colony, opens at sector ${COLONY.unlockSector}`);
-  colBtn.classList.toggle('ready', open && !!gifts);
+  // the dot marks something that became ready since the last visit, and clears on the next one
+  const readySince = Math.max(
+    game.rationReadyIn() === 0 ? game.s.rationClaimedAt + COLONY.rationHours * 3600e3 : 0,
+    game.scoutReadyIn() === 0 ? game.s.scout.claimedAt + PARTS.scoutHours * 3600e3 : 0,
+    game.dailyReady() ? new Date().setHours(0, 0, 0, 0) : 0,
+  );
+  colBtn.classList.toggle('ready', open && !!gifts && readySince > game.s.colonySeenAt);
   // Running meal boosts, with the time left.
   const now = Date.now();
   const on = (Object.keys(BOOSTS) as BoostKind[]).filter((k) => game.s.home.boosts[k] > now);
@@ -372,13 +379,11 @@ game.on((e: GameEvent) => {
       const t = ASTEROID_TYPES[e.typeIndex].name.toLowerCase();
       announcer.say(e.newType ? `Sector ${e.sector} reached. ${t} asteroids ahead.` : `Sector ${e.sector} reached.`);
       if (e.sector === COLONY.unlockSector && game.s.maxSector === e.sector) {
-        announcer.say('The colony is open! Visit it from the Colony button.');
-        toast('The colony is open!');
+        tips.show('colony-open');
         sfx.sfxCollect();
       }
       if (e.sector === RELOCATION.unlockSector && (game.s.maxSector === e.sector || game.s.relocations > 0)) {
-        announcer.say(`Relocation is ready. Visit the Docks in the colony to relocate the fleet for Star Charts.`);
-        toast('Relocation ready at the Docks');
+        tips.show('relocation-open');
         sfx.sfxCollect();
       }
       save();
@@ -533,6 +538,7 @@ $('open-hangar').addEventListener('click', () => {
   sfx.unlockAudio();
   log.event('open-hangar');
   menus.openHangar();
+  tips.show('hangar');
 });
 const shop = initShop({
   game,
@@ -549,6 +555,7 @@ const shop = initShop({
 $('open-shop').addEventListener('click', () => {
   sfx.unlockAudio();
   shop.open();
+  tips.show('shop');
 });
 const home = new Homestead(game);
 const notify = initNotify(game, home);
@@ -586,6 +593,7 @@ const colony = initColony({
   openStation: (which, section) => {
     sfx.unlockAudio();
     stations.open(which, section);
+    tips.show(which);
   },
   speak: (t) => announcer.say(t),
   toast,
@@ -593,12 +601,15 @@ const colony = initColony({
   save,
   log: (k, data) => log.event(k, data),
   onEnter: () => {
+    game.s.colonySeenAt = Date.now();
+    tips.show('colony');
     $('app').classList.add('in-colony');
     renderer.setShown(false);
     sfx.setBeltMuted(true);
     music.setScene('colony');
   },
   onLeave: () => {
+    game.s.colonySeenAt = Date.now();
     $('app').classList.remove('in-colony');
     renderer.setShown(true);
     sfx.setBeltMuted(false);
@@ -818,7 +829,7 @@ let dailyShownDay = -1;
 function offerDaily() {
   const today = game.dayOf(Date.now());
   if (!game.dailyReady() || dailyShownDay === today || dailyDlg.open) return;
-  if (welcome.open || document.querySelector('dialog.sheet[open]')) return;
+  if (welcome.open || tips.isOpen() || document.querySelector('dialog.sheet[open]')) return;
   dailyShownDay = today;
   const idx = game.dailyIndex();
   const cal = $('daily-cal');
@@ -849,7 +860,26 @@ $('daily-claim').addEventListener('click', () => {
   dailyDlg.close();
 });
 $('daily-later').addEventListener('click', () => dailyDlg.close());
-welcome.addEventListener('close', () => setTimeout(offerDaily, 400));
+
+// ---------- one-time pop-ups
+// They wait for the welcome-back box and daily supplies; daily supplies wait for them in turn.
+const tips = initTips({
+  dlg: $<HTMLDialogElement>('tip'),
+  seen: () => game.s.seen,
+  markSeen: (id) => {
+    game.s.seen.push(id);
+    log.event('tip', { id });
+    save();
+  },
+  busy: () => welcome.open || dailyDlg.open,
+  closed: () => setTimeout(offerDaily, 400),
+});
+welcome.addEventListener('close', () => {
+  tips.pump();
+  setTimeout(offerDaily, 400);
+});
+dailyDlg.addEventListener('close', () => setTimeout(tips.pump, 300));
+tips.show('intro');
 
 // ---------- gem comets
 // The wait counts only time spent watching the Belt: at least COMETS.minMinutes, plus a random

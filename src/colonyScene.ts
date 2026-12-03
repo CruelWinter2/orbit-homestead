@@ -39,8 +39,8 @@ const NAMES: Record<string, string> = {
 };
 // Where the Cantina stands (in screen widths from the colony's left edge) and how wide it is.
 // drop: how far below the ground line the building's footing sits, so it settles into a dip.
-const CANTINA = { x: 0.4, w: 0.4, drop: 0 };
-const DEPOT = { x: 2.36, w: 0.4, drop: 8 };
+const CANTINA = { x: 0.4, w: 0.4, drop: 4 };
+const DEPOT = { x: 2.385, w: 0.4, drop: 8 };
 // The lantern string between two lamp posts: attached at the lamp tops, sagging in the middle.
 const ROPE_SAG = 16;
 function ropeY(py: number, t: number) {
@@ -170,7 +170,7 @@ export class ColonyScene {
     const w = this.w;
     const gy = this.groundY();
     this.spots.greenhouse = { x: w * 1.42, y: gy, r: w * 0.3 };
-    this.spots.ondra = { x: w * 2.24, y: gy + 40 };
+    this.spots.ondra = { x: w * 2.265, y: gy + 40 };
     this.spots.fountain = { x: w * 0.7, y: this.pathY() + 70 };
     this.spots.docks = { x: w * 2.86, y: gy };
     const prx = w * 0.16;
@@ -178,7 +178,7 @@ export class ColonyScene {
     this.pondWater = null;
     // the Cantina's chimney top (see paintLeisure)
     const cw = w * CANTINA.w;
-    this.spots.steam = { x: w * CANTINA.x + cw * 0.26, y: gy + 4 - cw * 0.62 - 36 };
+    this.spots.steam = { x: w * CANTINA.x + cw * 0.26, y: gy + 4 + CANTINA.drop - cw * 0.62 - 36 };
     const py = this.pathY();
     this.posts = Array.from({ length: 9 }, (_, i) => w * (0.12 + i * 0.33));
     this.lanterns = [];
@@ -436,21 +436,37 @@ export class ColonyScene {
     trail();
     g.stroke();
     // edge stones along the lower border
+    // (their shapes and tints come from a second generator, so the scenery after them stays put)
+    const er = rng(31);
+    const pebble = (x: number, y: number, rx: number, ry: number, tone: number, rot: number) => {
+      g.fillStyle = 'rgba(29,20,51,0.18)';
+      g.beginPath();
+      g.ellipse(x + 0.6, y + ry * 0.7, rx, ry * 0.5, 0, 0, Math.PI * 2);
+      g.fill();
+      const eg = g.createLinearGradient(0, y - ry, 0, y + ry);
+      eg.addColorStop(0, `rgb(${236 + tone},${230 + tone},${218 + tone})`);
+      eg.addColorStop(1, `rgb(${150 + tone},${144 + tone},${132 + tone})`);
+      g.fillStyle = eg;
+      g.beginPath();
+      g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = 'rgba(29,20,51,0.5)';
+      g.lineWidth = 1;
+      g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.55)';
+      g.beginPath();
+      g.ellipse(x - rx * 0.3, y - ry * 0.35, rx * 0.35, ry * 0.25, rot, 0, Math.PI * 2);
+      g.fill();
+    };
     for (let x = 6; x < w; x += 14 + r() * 10) {
       const t = (x / w) * DISTRICTS.length * 2;
       const k = t - Math.floor(t);
       const bump = (Math.floor(t) % 2 ? -12 : 12) * 4 * k * (1 - k) * 0.5;
-      const ey = py + 16 + bump;
-      const eg = g.createLinearGradient(0, ey - 3, 0, ey + 3);
-      eg.addColorStop(0, '#e9e4da');
-      eg.addColorStop(1, '#9a9488');
-      g.fillStyle = eg;
-      g.beginPath();
-      g.ellipse(x, ey, 4 + r() * 2, 2.6, 0, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = 'rgba(29,20,51,0.45)';
-      g.lineWidth = 1;
-      g.stroke();
+      const ey = py + 16 + bump + (er() - 0.5) * 2;
+      const rx = 4 + r() * 2;
+      const tone = Math.round((er() - 0.5) * 24);
+      pebble(x, ey, rx * (0.8 + er() * 0.45), 2.2 + er() * 1.2, tone, (er() - 0.5) * 0.5);
+      if (er() < 0.3) pebble(x + rx + 2.5, ey + 1.2, 2 + er(), 1.5, tone - 10, 0);
     }
 
     // grass tufts and flowers
@@ -595,13 +611,55 @@ export class ColonyScene {
     rivets(g, [gh.x - gh.r * 0.8, gh.x - gh.r * 0.4, gh.x, gh.x + gh.r * 0.4, gh.x + gh.r * 0.8], gy - 2, '#5f6878');
     // planter boxes along the front
     for (const k of [-0.6, 0.6]) plantBed(g, gh.x + gh.r * k, gy - 1, 44, 11, k < 0 ? 3 : 7);
-    // door
-    g.fillStyle = 'rgba(58,49,80,0.85)';
+    // glazed double door in a metal frame, a crossbar, handles and a stone step
+    g.fillStyle = '#c3cbd8';
     g.beginPath();
-    g.roundRect(gh.x - 14, gy - 44, 28, 36, [12, 12, 0, 0]);
+    g.roundRect(gh.x - 16, gy - 47, 32, 39, [15, 15, 0, 0]);
     g.fill();
     g.strokeStyle = INK;
     g.lineWidth = 2.5;
+    g.stroke();
+    const dgl = g.createLinearGradient(0, gy - 44, 0, gy - 8);
+    dgl.addColorStop(0, '#6fa79a');
+    dgl.addColorStop(1, '#2f5058');
+    g.fillStyle = dgl;
+    g.beginPath();
+    g.roundRect(gh.x - 12, gy - 43, 24, 35, [11, 11, 0, 0]);
+    g.fill();
+    g.lineWidth = 1.6;
+    g.stroke();
+    g.save();
+    g.clip();
+    g.fillStyle = 'rgba(255,255,255,0.22)';
+    g.beginPath();
+    g.moveTo(gh.x - 10, gy - 20);
+    g.lineTo(gh.x - 2, gy - 40);
+    g.lineTo(gh.x + 3, gy - 40);
+    g.lineTo(gh.x - 5, gy - 20);
+    g.closePath();
+    g.fill();
+    g.restore();
+    inkLine(g, 1.6, '#c3cbd8', () => {
+      g.moveTo(gh.x, gy - 43);
+      g.lineTo(gh.x, gy - 8);
+      g.moveTo(gh.x - 12, gy - 27);
+      g.lineTo(gh.x + 12, gy - 27);
+    });
+    g.fillStyle = '#ffd166';
+    for (const hx of [gh.x - 3, gh.x + 3]) {
+      g.beginPath();
+      g.roundRect(hx - 0.9, gy - 23, 1.8, 6, 0.9);
+      g.fill();
+      g.strokeStyle = INK;
+      g.lineWidth = 0.8;
+      g.stroke();
+    }
+    g.fillStyle = '#b5bccb';
+    g.beginPath();
+    g.roundRect(gh.x - 17, gy - 9, 34, 4, 1.5);
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.4;
     g.stroke();
     sign(g, gh.x, gy - gh.r * 0.95 - 6, 'GREENHOUSE', '#8dff8a');
 
@@ -626,7 +684,7 @@ export class ColonyScene {
     crate(g, kx + 20, db - 1, 16, true);
     crate(g, kx + 7, db - 21, 15, true);
     // notice board
-    noticeBoard(g, sw * 2.02 + 20, gy + 12);
+    noticeBoard(g, sw * 2.02 + 30, gy + 12);
     // plaza with fountain
     const f = this.spots.fountain;
     g.fillStyle = '#d9cdb8';
@@ -704,14 +762,14 @@ export class ColonyScene {
     // Cantina, with a striped awning over each window and tables out front
     const cx = sw * CANTINA.x;
     const cw = sw * CANTINA.w;
-    const base = gy + 4;
+    const base = gy + 4 + CANTINA.drop;
     const hgt = cw * 0.62;
     building(g, cx, base, cw, '#ffe1b0', '#ff7a5a', 'CANTINA', '#ffd166');
     for (const wx of [cx - cw * 0.3, cx + cw * 0.3]) awning(g, wx, base - hgt * 0.55 - 12, 32);
     for (const tx of [cx - cw * 0.36, cx + cw * 0.38]) cafeTable(g, tx, gy + 26);
     // residents' homes: round pods with porthole windows
-    house(g, sw * 0.74, gy + 2, sw * 0.13, '#c49bff', '#f0e0ff', true);
-    house(g, sw * 0.88, gy + 2, sw * 0.12, '#7fd6ff', '#e0f6ff', true);
+    house(g, sw * 0.725, gy + 5, sw * 0.125, '#c49bff', '#f0e0ff', true);
+    house(g, sw * 0.88, gy + 5, sw * 0.125, '#7fd6ff', '#e0f6ff', true);
     // the docks at the far edge: a landing pad, a beacon mast and the sign
     const dk = this.spots.docks;
     const pg = g.createRadialGradient(dk.x - 10, gy + 16, 2, dk.x, gy + 20, sw * 0.09);
@@ -2144,25 +2202,49 @@ function building(g: Ctx, cx: number, base: number, w: number, wall: string, roo
   g.beginPath();
   g.roundRect(x - 10, ry, w + 20, 22, 10);
   g.clip();
-  for (let row = 0; row < 2; row++) {
-    for (let tx = x - 10 + (row % 2) * 7; tx < x + w + 10; tx += 14) {
-      // each tile: a darker underside, a lit upper edge
-      g.fillStyle = shade(roof, -18);
+  // scalloped tiles in whole numbers per row, kept clear of the rounded ends; each row
+  // overlaps the one above and alternate rows are offset by half a tile
+  const left = x - 4;
+  const span = w + 8;
+  const n = Math.max(4, Math.round(span / 14));
+  const tw = span / n;
+  // ridge cap along the top
+  g.fillStyle = shade(roof, 25);
+  g.fillRect(x - 10, ry, w + 20, 4);
+  for (let row = 0; row < 3; row++) {
+    const top = ry + 3 + row * 5;
+    const odd = row % 2 === 1;
+    const count = odd ? n - 1 : n;
+    for (let i = 0; i < count; i++) {
+      const tx = left + (odd ? tw / 2 : 0) + i * tw;
+      const tg = g.createLinearGradient(0, top, 0, top + 7);
+      tg.addColorStop(0, shade(roof, 8));
+      tg.addColorStop(1, shade(roof, -22));
+      g.fillStyle = tg;
       g.beginPath();
-      g.arc(tx + 7, ry + 6 + row * 9, 7, 0, Math.PI);
+      g.moveTo(tx, top);
+      g.lineTo(tx + tw, top);
+      g.lineTo(tx + tw, top + 1.5);
+      g.ellipse(tx + tw / 2, top + 1.5, tw / 2, 5, 0, 0, Math.PI);
+      g.closePath();
       g.fill();
-      g.strokeStyle = shade(roof, -45);
-      g.lineWidth = 1.4;
-      g.stroke();
-      g.strokeStyle = shade(roof, 40);
-      g.lineWidth = 1;
+      g.strokeStyle = shade(roof, -50);
+      g.lineWidth = 1.2;
       g.beginPath();
-      g.arc(tx + 7, ry + 6 + row * 9, 5, Math.PI * 0.15, Math.PI * 0.55);
+      g.ellipse(tx + tw / 2, top + 1.5, tw / 2, 5, 0, 0, Math.PI);
+      g.stroke();
+      g.strokeStyle = shade(roof, 45);
+      g.lineWidth = 0.9;
+      g.beginPath();
+      g.ellipse(tx + tw / 2, top + 1.5, tw / 2 - 2.2, 3.2, 0, Math.PI * 0.2, Math.PI * 0.6);
       g.stroke();
     }
   }
-  g.fillStyle = 'rgba(255,255,255,0.25)';
-  g.fillRect(x - 10, ry + 2, w + 20, 3);
+  // eave strip under the last row
+  g.fillStyle = shade(roof, -40);
+  g.fillRect(x - 10, ry + 19, w + 20, 3);
+  g.fillStyle = 'rgba(255,255,255,0.3)';
+  g.fillRect(x - 10, ry + 1, w + 20, 1.5);
   g.restore();
   // antenna dish on the roof
   const ax = cx - w * 0.3;
@@ -2898,9 +2980,9 @@ function noticeBoard(g: Ctx, x: number, y: number) {
   // roof
   g.fillStyle = '#ff7a5a';
   g.beginPath();
-  g.moveTo(x - 36, y - 62);
+  g.moveTo(x - 34, y - 62);
   g.lineTo(x, y - 76);
-  g.lineTo(x + 36, y - 62);
+  g.lineTo(x + 34, y - 62);
   g.closePath();
   g.fill();
   g.strokeStyle = INK;
@@ -3195,9 +3277,11 @@ function podHome(g: Ctx, cx: number, base: number, w: number, roof: string, wall
   windows.push([px, py]);
   // arched door in a metal frame, a small round window and a step
   const dx = cx - rx * 0.28;
+  // the door stands on the footing, its step just below
+  const dy = fy - 3;
   g.fillStyle = '#9aa1b5';
   g.beginPath();
-  g.roundRect(dx - 9, fy - 23, 18, 23, [9, 9, 0, 0]);
+  g.roundRect(dx - 9, dy - 23, 18, 23, [9, 9, 0, 0]);
   g.fill();
   g.strokeStyle = INK;
   g.lineWidth = 2;
@@ -3207,29 +3291,29 @@ function podHome(g: Ctx, cx: number, base: number, w: number, roof: string, wall
   dg.addColorStop(1, shade(roof, -95));
   g.fillStyle = dg;
   g.beginPath();
-  g.roundRect(dx - 6.5, fy - 20.5, 13, 20.5, [6.5, 6.5, 0, 0]);
+  g.roundRect(dx - 6.5, dy - 20.5, 13, 20.5, [6.5, 6.5, 0, 0]);
   g.fill();
   g.lineWidth = 1.3;
   g.stroke();
   g.strokeStyle = 'rgba(255,255,255,0.18)';
   g.lineWidth = 0.9;
   g.beginPath();
-  g.roundRect(dx - 4, fy - 9, 8, 7, 1.5);
+  g.roundRect(dx - 4, dy - 9, 8, 7, 1.5);
   g.stroke();
   g.fillStyle = '#ffe3a0';
   g.beginPath();
-  g.arc(dx, fy - 14, 2.3, 0, Math.PI * 2);
+  g.arc(dx, dy - 14, 2.3, 0, Math.PI * 2);
   g.fill();
   g.strokeStyle = INK;
   g.lineWidth = 1;
   g.stroke();
   g.fillStyle = '#ffd166';
   g.beginPath();
-  g.arc(dx + 4, fy - 8, 1.1, 0, Math.PI * 2);
+  g.arc(dx + 4, dy - 8, 1.1, 0, Math.PI * 2);
   g.fill();
   g.fillStyle = '#b5bccb';
   g.beginPath();
-  g.roundRect(dx - 8, base - 2, 16, 3.5, 1.5);
+  g.roundRect(dx - 9, dy - 0.5, 18, 3.5, 1.5);
   g.fill();
   g.strokeStyle = INK;
   g.lineWidth = 1.4;

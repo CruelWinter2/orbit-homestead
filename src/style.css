@@ -215,6 +215,12 @@ dialog h2 { margin: 0 0 8px; font-family: var(--display); font-weight: 400; font
 dialog p { line-height: 1.45; text-align: center; font-size: 1.1rem; }
 .dlg-coin { margin: 0; }
 .dlg-coin svg { width: 64px; height: 64px; }
+.tip-lines { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.tip-lines li { position: relative; padding-left: 22px; line-height: 1.4; font-size: 1.05rem; }
+.tip-lines li::before {
+  content: ""; position: absolute; left: 2px; top: 0.45em; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--gold); border: 2px solid var(--ink);
+}
 .primary {
   width: 100%; margin-top: 12px; min-height: 52px; border: 3px solid var(--ink); border-radius: 16px;
   background: linear-gradient(#ffe08a, var(--gold)); color: var(--ink);

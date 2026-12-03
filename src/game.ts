@@ -83,6 +83,10 @@ export interface SaveData {
   // Shop purchases made, by product id, with how many times each was bought.
   purchases: Record<string, number>;
   lastSeen: number;
+  // One-time pop-ups already shown (see tips.ts), and when the colony was last visited (for the
+  // Colony button's dot).
+  seen: string[];
+  colonySeenAt: number;
   settings: Settings;
 }
 
@@ -173,6 +177,8 @@ export function freshSave(): SaveData {
     scout: { claimedAt: 0, day: 0, streak: 0 },
     offlineHours: 0,
     purchases: {},
+    seen: [],
+    colonySeenAt: 0,
     lastSeen: Date.now(),
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoMerge: true, autoEquip: true,
@@ -209,6 +215,7 @@ export function normalizeSave(data: Partial<SaveData>): SaveData {
     maxSector: Math.max(data.maxSector ?? 1, data.bestSector ?? 1),
     daily: { ...base.daily, ...data.daily },
     purchases: { ...data.purchases },
+    seen: [...(data.seen ?? [])],
   };
 }
 
