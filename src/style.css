@@ -739,10 +739,11 @@ dialog.station.closing::backdrop { animation: backdrop-in 0.3s ease-in reverse f
 .craft .chip { border-color: var(--rar-deep, var(--ink)); }
 .craft-list { display: grid; gap: 6px; }
 .craft-row {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 8px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 10px;
   border: 2px solid var(--ink); border-radius: 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--rar, #fff) 30%, #fff), #fff 70%);
 }
 .craft-text { display: grid; gap: 1px; min-width: 0; }
+.craft-row .craft-btn { width: 96px; height: 40px; padding: 0 6px; white-space: nowrap; }
 .craft-text b { font-family: var(--display); font-weight: 400; }
 .craft-text small { color: #5b4f7a; font-size: 0.8rem; line-height: 1.2; }
 .part-icon { display: block; flex: none; }

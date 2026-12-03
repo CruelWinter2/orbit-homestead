@@ -406,12 +406,10 @@ export function initMenus(d: MenuDeps) {
       const row = el('div', { cls: 'craft-row' });
       tint(row, r);
       const what = code === null ? 'Out of reach for now: own a stronger weapon or reach a further sector' : `Makes ${markName(code)} · ${fmt(weaponDamage(code))} dmg`;
-      row.append(
-        partIcon(rec.id, 26),
-        el('span', { cls: 'craft-text' }, el('b', {}, name), el('small', {}, wt.role), traits(f), el('small', {}, `${rec.n} ${partName(rec.id, rec.n)} · you have ${n}`), el('small', {}, what)),
-      );
+      row.append(el('span', { cls: 'craft-text' }, el('b', {}, name), el('small', {}, wt.role), traits(f), el('small', {}, what)));
       const ok = code !== null && n >= rec.n;
-      const b = el('button', { type: 'button', cls: 'mini' + (ok ? ' hot' : '') }, 'Craft');
+      // the button carries the cost: the part's gear, then how many you have of how many it takes
+      const b = el('button', { type: 'button', cls: 'mini craft-btn' + (ok ? ' hot' : '') }, partIcon(rec.id, 20), `${n}/${rec.n}`);
       b.setAttribute('aria-label', `Craft ${name}, ${RARITY[r].name}, from ${rec.n} ${partName(rec.id, rec.n)}. You have ${n}. ${traitsSaid(f)}. ${code === null ? 'Out of reach for now.' : `It would be a ${weaponName(code)}, ${say(weaponDamage(code))} damage.`}`);
       if (!ok) b.setAttribute('aria-disabled', 'true');
       b.onclick = () => {
