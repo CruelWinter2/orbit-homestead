@@ -42,10 +42,16 @@ const NAMES: Record<string, string> = {
 // drop: how far below the ground line the building's footing sits, so it settles into a dip.
 const CANTINA = { x: 0.4, w: 0.4, drop: 4 };
 const DEPOT = { x: 2.385, w: 0.4, drop: 8 };
-// The lantern string between two lamp posts: attached at the lamp tops, sagging in the middle.
-const ROPE_SAG = 16;
+// Street lamps stand this far above the path line. The lantern string between two of them is
+// tied to the sides of the lamp roofs and sags ROPE_SAG in the middle.
+const LAMP_LIFT = 26;
+const ROPE_SAG = 11;
+const ROPE_TIE = 7;
 function ropeY(py: number, t: number) {
-  return py - 103 + ROPE_SAG * 4 * t * (1 - t);
+  return py - LAMP_LIFT - 76.5 + ROPE_SAG * 4 * t * (1 - t);
+}
+function ropeX(x0: number, x1: number, t: number) {
+  return x0 + ROPE_TIE + (x1 - x0 - ROPE_TIE * 2) * t;
 }
 
 // Per-face head sizing on a resident's body, for any face drawn at an unusual size.
@@ -214,7 +220,7 @@ export class ColonyScene {
       for (const t of [0.25, 0.5, 0.75]) {
         const n = this.lanterns.length;
         this.lanterns.push({
-          x: this.posts[i] + (this.posts[i + 1] - this.posts[i]) * t, y: ropeY(py, t),
+          x: ropeX(this.posts[i], this.posts[i + 1], t), y: ropeY(py, t),
           phase: n * 1.3, speed: 0.6 + (n % 3) * 0.2, hue: ['#ffd166', '#ff9f6b', '#9ff0ff'][n % 3],
         });
       }
@@ -530,7 +536,7 @@ export class ColonyScene {
     this.paintGarden(g, sw, gy, py, r);
     this.paintCentre(g, sw, gy, py);
     this.paintLeisure(g, sw, gy, py);
-    for (const x of this.posts) lampPost(g, x, py - 22);
+    for (const x of this.posts) lampPost(g, x, py - LAMP_LIFT);
     // lantern strings between the lamps
     g.strokeStyle = 'rgba(29,20,51,0.7)';
     g.lineWidth = 1.3;
@@ -538,8 +544,8 @@ export class ColonyScene {
       const x0 = this.posts[i];
       const x1 = this.posts[i + 1];
       g.beginPath();
-      g.moveTo(x0, ropeY(py, 0));
-      g.quadraticCurveTo((x0 + x1) / 2, ropeY(py, 0) + ROPE_SAG * 2, x1, ropeY(py, 1));
+      g.moveTo(ropeX(x0, x1, 0), ropeY(py, 0));
+      g.quadraticCurveTo((x0 + x1) / 2, ropeY(py, 0) + ROPE_SAG * 2, ropeX(x0, x1, 1), ropeY(py, 1));
       g.stroke();
     }
     this.windows = windows.slice();
@@ -2603,7 +2609,7 @@ function gardenTools(g: Ctx, x: number, top: number, base: number, ground: (x: n
   g.fillRect(cx - 3.3, cy - 7.5, 1.5, 5.5);
 }
 
-// An ornate street lamp: footed base, fluted post, curled bracket and a glass lantern.
+// An ornate street lamp: footed base, fluted post and a glass lantern.
 function lampPost(g: Ctx, x: number, y: number) {
   shadow(g, x, y + 3, 14, 4);
   g.strokeStyle = INK;
@@ -2626,12 +2632,6 @@ function lampPost(g: Ctx, x: number, y: number) {
   g.beginPath();
   g.moveTo(x, y - 56);
   g.lineTo(x, y - 6);
-  g.stroke();
-  g.strokeStyle = INK;
-  g.lineWidth = 2;
-  g.beginPath();
-  g.moveTo(x, y - 52);
-  g.quadraticCurveTo(x + 8, y - 54, x + 6, y - 46);
   g.stroke();
   const glow = g.createRadialGradient(x, y - 66, 0, x, y - 66, 38);
   glow.addColorStop(0, 'rgba(255,241,168,0.5)');
