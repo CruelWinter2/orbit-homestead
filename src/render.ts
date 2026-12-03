@@ -393,11 +393,22 @@ export class Renderer {
     return moved;
   }
 
+  // The weak spot's angle as shown and played: the game's own angle, pulled in when the ship
+  // could not get far enough across to line up with it (a narrow screen, drones at the
+  // edges, or the side menu taking room), so the spot can always be hit.
+  private weakAngle(angle: number) {
+    const dy = Math.max(1, this.homeY() - this.ay);
+    const room = 6;
+    const lo = Math.atan((this.inset + this.shipEdge(0) + room - this.ax) / dy);
+    const hi = Math.atan((this.w - this.shipEdge(1) - room - this.ax) / dy);
+    return Math.max(Math.min(lo, 0), Math.min(Math.max(hi, 0), angle));
+  }
+
   // Moves the ship to where its shots land on the weak spot.
   lineUp() {
     const a = this.game.asteroid;
     if (!a) return;
-    this.aimX = this.ax + Math.tan(a.weakAngle) * (this.aimY - this.ay);
+    this.aimX = this.ax + Math.tan(this.weakAngle(a.weakAngle)) * (this.aimY - this.ay);
     this.clampShip();
   }
 
@@ -974,7 +985,7 @@ export class Renderer {
     c.restore();
     c.restore();
     this.hitFlash = Math.max(0, this.hitFlash - dt * 8);
-    if (this.game.arriveLeft <= 0) this.drawWeakSpot(dt, R, a.weakAngle);
+    if (this.game.arriveLeft <= 0) this.drawWeakSpot(dt, R, this.weakAngle(a.weakAngle));
 
     // health bar
     const bw = Math.max(110, R * 1.3);
@@ -1235,7 +1246,7 @@ export class Renderer {
     const a = this.game.asteroid;
     if (a && this.game.arriveLeft <= 0) {
       const hit = this.shipImpact();
-      const spot = this.weakSpotPoint(a.weakAngle);
+      const spot = this.weakSpotPoint(this.weakAngle(a.weakAngle));
       this.weakDistance = Math.hypot(hit.x - spot.x, hit.y - spot.y) / (this.ar || 1);
       this.game.weakAligned = this.weakDistance <= WEAK_SPOT.hitRadius;
     } else {

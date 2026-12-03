@@ -2319,63 +2319,155 @@ function building(g: Ctx, cx: number, base: number, w: number, wall: string, roo
   // windows
   windowFrame(g, cx - w * 0.3, base - hgt * 0.55, 20, 18);
   windowFrame(g, cx + w * 0.3, base - hgt * 0.55, 20, 18);
-  // door with frame, small round window and a mat
-  g.fillStyle = shade(wall, -40);
-  g.beginPath();
-  g.roundRect(cx - 17, base - 46, 34, 46, [14, 14, 0, 0]);
-  g.fill();
-  g.strokeStyle = INK;
-  g.lineWidth = 2.5;
-  g.stroke();
-  const dg = g.createLinearGradient(cx - 13, 0, cx + 13, 0);
-  dg.addColorStop(0, '#4a3f6b');
-  dg.addColorStop(1, '#2a2148');
-  g.fillStyle = dg;
-  g.beginPath();
-  g.roundRect(cx - 13, base - 42, 26, 42, [11, 11, 0, 0]);
-  g.fill();
-  g.stroke();
-  g.strokeStyle = 'rgba(255,255,255,0.12)';
-  g.lineWidth = 1;
-  for (const px of [cx - 6.5, cx, cx + 6.5]) {
+  if (label.includes('DEPOT')) depotDoor(g, cx, base);
+  else {
+    // door with frame, small round window and a mat
+    g.fillStyle = shade(wall, -40);
     g.beginPath();
-    g.moveTo(px, base - 38);
-    g.lineTo(px, base - 1);
+    g.roundRect(cx - 17, base - 46, 34, 46, [14, 14, 0, 0]);
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 2.5;
     g.stroke();
+    const dg = g.createLinearGradient(cx - 13, 0, cx + 13, 0);
+    dg.addColorStop(0, '#4a3f6b');
+    dg.addColorStop(1, '#2a2148');
+    g.fillStyle = dg;
+    g.beginPath();
+    g.roundRect(cx - 13, base - 42, 26, 42, [11, 11, 0, 0]);
+    g.fill();
+    g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.12)';
+    g.lineWidth = 1;
+    for (const px of [cx - 6.5, cx, cx + 6.5]) {
+      g.beginPath();
+      g.moveTo(px, base - 38);
+      g.lineTo(px, base - 1);
+      g.stroke();
+    }
+    g.fillStyle = '#8d97a8';
+    for (const hy of [base - 34, base - 10]) g.fillRect(cx - 13, hy, 5, 2.5);
+    g.fillStyle = '#ffe3a0';
+    g.beginPath();
+    g.arc(cx, base - 30, 5, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    windows.push([cx, base - 30]);
+    g.fillStyle = '#ffd166';
+    g.beginPath();
+    g.arc(cx + 8, base - 16, 2, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#c96a4a';
+    g.beginPath();
+    g.roundRect(cx - 16, base + 1, 32, 5, 2);
+    g.fill();
   }
-  g.fillStyle = '#8d97a8';
-  for (const hy of [base - 34, base - 10]) g.fillRect(cx - 13, hy, 5, 2.5);
-  g.fillStyle = '#ffe3a0';
-  g.beginPath();
-  g.arc(cx, base - 30, 5, 0, Math.PI * 2);
-  g.fill();
-  g.stroke();
-  windows.push([cx, base - 30]);
-  g.fillStyle = '#ffd166';
-  g.beginPath();
-  g.arc(cx + 8, base - 16, 2, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = '#c96a4a';
-  g.beginPath();
-  g.roundRect(cx - 16, base + 1, 32, 5, 2);
-  g.fill();
   // potted plants by the door
   for (const px of [cx - 26, cx + 26]) pot(g, px, base);
   sign(g, cx, base - hgt + 14, label, labelColor);
 }
 
+// The depot's entrance: a glazed double door in a metal frame with a crossbar, handles, a
+// kick plate, a warning stripe on the threshold and a small status light above.
+function depotDoor(g: Ctx, cx: number, base: number) {
+  g.fillStyle = '#c3cbd8';
+  g.beginPath();
+  g.roundRect(cx - 18, base - 47, 36, 47, [8, 8, 0, 0]);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 2.5;
+  g.stroke();
+  const dgl = g.createLinearGradient(0, base - 44, 0, base);
+  dgl.addColorStop(0, '#6f97a7');
+  dgl.addColorStop(1, '#2f4658');
+  g.fillStyle = dgl;
+  g.beginPath();
+  g.roundRect(cx - 14, base - 43, 28, 43, [5, 5, 0, 0]);
+  g.fill();
+  g.lineWidth = 1.6;
+  g.stroke();
+  g.save();
+  g.clip();
+  g.fillStyle = 'rgba(255,255,255,0.2)';
+  g.beginPath();
+  g.moveTo(cx - 12, base - 18);
+  g.lineTo(cx - 3, base - 42);
+  g.lineTo(cx + 2, base - 42);
+  g.lineTo(cx - 7, base - 18);
+  g.closePath();
+  g.fill();
+  // kick plate
+  g.fillStyle = '#8d97a8';
+  g.fillRect(cx - 14, base - 9, 28, 9);
+  g.fillStyle = 'rgba(29,20,51,0.35)';
+  g.fillRect(cx - 14, base - 9.8, 28, 1.2);
+  g.restore();
+  inkLine(g, 1.6, '#c3cbd8', () => {
+    g.moveTo(cx, base - 43);
+    g.lineTo(cx, base);
+    g.moveTo(cx - 14, base - 26);
+    g.lineTo(cx + 14, base - 26);
+  });
+  rivets(g, [cx - 10, cx - 4, cx + 4, cx + 10], base - 4.5, '#5f6878');
+  g.fillStyle = '#ffd166';
+  for (const hx of [cx - 3.2, cx + 3.2]) {
+    g.beginPath();
+    g.roundRect(hx - 0.9, base - 22, 1.8, 7, 0.9);
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 0.8;
+    g.stroke();
+  }
+  // threshold with a hazard stripe
+  g.beginPath();
+  g.roundRect(cx - 19, base, 38, 5, 1.5);
+  g.fillStyle = '#ffc93c';
+  g.fill();
+  g.save();
+  g.clip();
+  g.fillStyle = '#2a2148';
+  for (let x = cx - 22; x < cx + 22; x += 7) {
+    g.beginPath();
+    g.moveTo(x, base + 5);
+    g.lineTo(x + 3, base);
+    g.lineTo(x + 6, base);
+    g.lineTo(x + 3, base + 5);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.4;
+  g.stroke();
+  // status light over the frame
+  g.beginPath();
+  g.roundRect(cx - 4, base - 53, 8, 4.5, 2);
+  g.fillStyle = '#8dff8a';
+  g.fill();
+  g.lineWidth = 1.2;
+  g.stroke();
+}
+
 function pot(g: Ctx, x: number, base: number) {
+  const leaves = [[-4, -16, 5], [3, -18, 5.5], [0, -22, 4.5]];
+  // every clump is inked first and filled after, so only the bush's outer edge keeps a thin line
+  g.strokeStyle = INK;
+  g.lineWidth = 2.4;
+  for (const [dx, dy, rr] of leaves) {
+    g.beginPath();
+    g.arc(x + dx, base + dy, rr, 0, Math.PI * 2);
+    g.stroke();
+  }
   g.fillStyle = '#5aa86a';
-  for (const [dx, dy, rr] of [[-4, -16, 5], [3, -18, 5.5], [0, -22, 4.5]]) {
+  for (const [dx, dy, rr] of leaves) {
     g.beginPath();
     g.arc(x + dx, base + dy, rr, 0, Math.PI * 2);
     g.fill();
   }
-  g.strokeStyle = 'rgba(29,20,51,0.5)';
-  g.lineWidth = 1.2;
+  g.fillStyle = 'rgba(255,255,255,0.22)';
   g.beginPath();
-  g.arc(x, base - 19, 9, Math.PI * 1.1, Math.PI * 1.9);
-  g.stroke();
+  g.arc(x - 2, base - 21, 2.2, 0, Math.PI * 2);
+  g.fill();
   g.fillStyle = '#c96a4a';
   g.beginPath();
   g.moveTo(x - 7, base - 12);
