@@ -12,3 +12,4 @@ docker exec -u www-data cruelwinter_site find /var/www/html/orbit -mindepth 1 -d
 tar -C dist -cf - . | docker exec -i -u www-data cruelwinter_site tar -C /var/www/html/orbit --no-same-owner -xf -
 echo "Published to https://cruelwinter.org/orbit/"
 bash scripts/deploy-api.sh
+if [ -f release/orbit-homestead.apk ]; then bash scripts/deploy-app.sh; fi

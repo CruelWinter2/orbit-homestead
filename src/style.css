@@ -878,3 +878,5 @@ dialog.station.closing::backdrop { animation: backdrop-in 0.3s ease-in reverse f
 }
 .rank-opt:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .rank-opt:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.get-app .hint { margin: 0 0 2px; }
+.get-btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }

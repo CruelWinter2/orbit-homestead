@@ -15,6 +15,7 @@ import { Homestead } from './homestead';
 import { dailyText, dayCell, initStations } from './stations';
 import { warp } from './warp';
 import { initNotify } from './notify';
+import { Capacitor } from '@capacitor/core';
 import { initShop } from './shop';
 import { partName, partRarity } from './partArt';
 import { Renderer } from './render';
@@ -808,6 +809,9 @@ const dev = initDevPanel({
     },
   },
 });
+// only the browser version offers the app download
+if (!Capacitor.isNativePlatform()) $('get-app').hidden = false;
+
 $('open-dev').addEventListener('click', () => {
   settingsDlg.close();
   dev.open();
