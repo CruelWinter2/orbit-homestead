@@ -3677,8 +3677,8 @@ function porterDroid(g: Ctx, x: number, y: number) {
   g.moveTo(x - 12.4, y - 45.5);
   g.lineTo(x + 12.4, y - 45.5);
   g.stroke();
-  // the eye: a metal rim around a glossy dark eye with a soft blue glow low down and a big
-  // shine, the same friendly look as the pilots' eyes
+  // the eye: a metal rim around a glossy dark eye with a big shine, the same friendly look
+  // as the pilots' eyes
   g.beginPath();
   g.arc(x + 1, y - 51, 4.2, 0, Math.PI * 2);
   g.fillStyle = '#8d98a7';
@@ -3691,13 +3691,6 @@ function porterDroid(g: Ctx, x: number, y: number) {
   g.arc(x + 1, y - 51, 3, 0, Math.PI * 2);
   g.fillStyle = eye;
   g.fill();
-  g.save();
-  g.clip();
-  g.beginPath();
-  g.ellipse(x + 1, y - 48.6, 2.4, 1.4, 0, 0, Math.PI * 2);
-  g.fillStyle = 'rgba(90,224,255,0.55)';
-  g.fill();
-  g.restore();
   g.fillStyle = '#ffffff';
   g.beginPath();
   g.ellipse(x - 0.1, y - 52.2, 1.2, 1, -0.4, 0, Math.PI * 2);
