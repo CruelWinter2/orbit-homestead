@@ -11,3 +11,4 @@ docker exec -u www-data cruelwinter_site mkdir -p /var/www/html/orbit
 docker exec -u www-data cruelwinter_site find /var/www/html/orbit -mindepth 1 -delete
 tar -C dist -cf - . | docker exec -i -u www-data cruelwinter_site tar -C /var/www/html/orbit --no-same-owner -xf -
 echo "Published to https://cruelwinter.org/orbit/"
+bash scripts/deploy-api.sh
