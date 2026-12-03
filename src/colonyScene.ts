@@ -3677,27 +3677,33 @@ function porterDroid(g: Ctx, x: number, y: number) {
   g.moveTo(x - 12.4, y - 45.5);
   g.lineTo(x + 12.4, y - 45.5);
   g.stroke();
-  // the lens: a dark socket, a glowing iris and a glint
+  // the eye: a metal rim around a glossy dark eye with a soft blue glow low down and a big
+  // shine, the same friendly look as the pilots' eyes
   g.beginPath();
   g.arc(x + 1, y - 51, 4.2, 0, Math.PI * 2);
-  g.fillStyle = '#1d2a3a';
+  g.fillStyle = '#8d98a7';
   g.fill();
-  ink(1.8);
-  const lens = g.createRadialGradient(x + 0.4, y - 51.6, 0.3, x + 1, y - 51, 3);
-  lens.addColorStop(0, '#e8fbff');
-  lens.addColorStop(0.45, '#5ae0ff');
-  lens.addColorStop(1, '#1f7fa8');
+  ink(1.6);
+  const eye = g.createRadialGradient(x, y - 52.2, 0.2, x + 1, y - 51, 3.2);
+  eye.addColorStop(0, '#4a3f6b');
+  eye.addColorStop(1, '#1d1433');
   g.beginPath();
-  g.arc(x + 1, y - 51, 2.8, 0, Math.PI * 2);
-  g.fillStyle = lens;
+  g.arc(x + 1, y - 51, 3, 0, Math.PI * 2);
+  g.fillStyle = eye;
   g.fill();
+  g.save();
+  g.clip();
   g.beginPath();
-  g.arc(x + 1.4, y - 50.8, 1, 0, Math.PI * 2);
-  g.fillStyle = '#12303f';
+  g.ellipse(x + 1, y - 48.6, 2.4, 1.4, 0, 0, Math.PI * 2);
+  g.fillStyle = 'rgba(90,224,255,0.55)';
   g.fill();
-  g.beginPath();
-  g.arc(x, y - 52.1, 0.7, 0, Math.PI * 2);
+  g.restore();
   g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.ellipse(x - 0.1, y - 52.2, 1.2, 1, -0.4, 0, Math.PI * 2);
+  g.fill();
+  g.beginPath();
+  g.arc(x + 2.1, y - 49.9, 0.45, 0, Math.PI * 2);
   g.fill();
   // ear bolts and an antenna with a light
   for (const sx of [-1, 1]) {
