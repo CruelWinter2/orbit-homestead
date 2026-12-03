@@ -50,26 +50,49 @@ function ropeY(py: number, t: number) {
 // Per-face head sizing on a resident's body, for any face drawn at an unusual size.
 const HEAD_FIT: Record<string, { size: number; dy: number }> = {};
 
-// A small fanned, inked clump of grass rooted at (x, y), built like the pond reeds.
-function clump(g: Ctx, x: number, y: number, size: number, seed: number) {
+// Soft grass painted over the roots of a plant so its base melts into the meadow: a faint
+// contact shadow under it, then a flattened glow of grass colour fading out to nothing.
+function rootFade(g: Ctx, x: number, y: number, rx: number, col = '116,190,112', alpha = 0.7) {
+  g.save();
+  g.translate(x, y);
+  g.scale(1, 0.3);
+  const rg = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+  rg.addColorStop(0, `rgba(${col},${alpha})`);
+  rg.addColorStop(0.55, `rgba(${col},${alpha * 0.55})`);
+  rg.addColorStop(1, `rgba(${col},0)`);
+  g.fillStyle = rg;
+  g.beginPath();
+  g.arc(0, 0, rx, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+
+// A small fanned, inked clump of grass rooted at (x, y), built like the pond reeds. `spread`
+// widens the base; the roots fade into the meadow.
+function clump(g: Ctx, x: number, y: number, size: number, seed: number, spread = 1) {
   const r = rng(seed);
   const n = 4 + Math.floor(r() * 2);
   const skew = (r() - 0.5) * 0.6;
+  g.fillStyle = 'rgba(30,70,40,0.2)';
+  g.beginPath();
+  g.ellipse(x, y + 0.5, size * 0.6 * spread, size * 0.16, 0, 0, Math.PI * 2);
+  g.fill();
   for (const pass of [0, 1]) {
     const rr = rng(seed + 1);
     for (let i = 0; i < n; i++) {
       const u = i / (n - 1) - 0.5;
       const len = size * (0.6 + (1 - Math.abs(u) * 1.6) * 0.45 + rr() * 0.15);
-      const lean = u * 0.9 + skew + (rr() - 0.5) * 0.2;
-      const bx = x + u * size * 0.45;
+      const lean = u * 0.9 * spread + skew + (rr() - 0.5) * 0.2;
+      const bx = x + u * size * 0.45 * spread;
       g.strokeStyle = pass ? (i % 2 ? '#6cbf5c' : '#4f9e4a') : INK;
       g.lineWidth = pass ? 1.3 : 2.6;
       g.beginPath();
-      g.moveTo(bx, y);
+      g.moveTo(bx, y + 1);
       g.quadraticCurveTo(bx + lean * len * 0.3, y - len * 0.6, bx + lean * len, y - len);
       g.stroke();
     }
   }
+  rootFade(g, x, y + 0.5, size * (1 + spread * 0.4), '116,190,112', 0.8);
 }
 
 const SUITS = ['#ff9f43', '#4ecdc4', '#c49bff', '#ff7ac6', '#ffd166', '#7fd6ff', '#8ee07a', '#ff6b6b'];
@@ -1981,6 +2004,13 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
     }
   }
 
+  // the reed and grass roots fade into the damp grass
+  for (let ox = -11; ox <= 9; ox += 4) rootFade(g, reedBase.x + ox, backY(reedBase.x + ox) + 0.5, 6, '72,140,86', 0.6);
+  for (let ox = -9; ox <= 6; ox += 5) {
+    const p = edge(Math.PI + 0.5 + ox / (0.48 * rx), 1.2);
+    rootFade(g, p.x, p.y + 0.5, 5.5, '72,140,86', 0.6);
+  }
+
   // loose stones of mixed sizes, bunched at the sides and front with gaps between
   const stones: { x: number; y: number; s: number }[] = [];
   const spans: [number, number, number][] = [[2.6, 3.5, 4], [-0.2, 0.5, 3], [0.7, 2.35, 7]];
@@ -2797,12 +2827,12 @@ function cafeTable(g: Ctx, x: number, y: number) {
       g.moveTo(sx + sd * 4, y + 5);
       g.lineTo(sx + sd * 5.5, y + 14);
       // straight back post, leaning out from the rear of the seat
-      g.moveTo(sx + sd * 5, y + 4);
-      g.lineTo(sx + sd * 8.5, y - 10);
+      g.moveTo(sx + sd * 6, y + 4);
+      g.lineTo(sx + sd * 9.5, y - 10);
     });
     // backrest slat across the top of the post
     g.save();
-    g.translate(sx + sd * 7.6, y - 6.5);
+    g.translate(sx + sd * 8.6, y - 6.5);
     g.rotate(sd * 0.24);
     g.fillStyle = '#ff9a7a';
     g.beginPath();
@@ -3215,8 +3245,9 @@ function noticeBoard(g: Ctx, x: number, y: number) {
   // a sticky note
   note(x + 17, y - 38, 11, 11, 0.12, '#ffd166', () => lines(11, 11, 2), '#8dff8a');
   // a small clump of grass at the foot of each post
-  clump(g, x - 23, y + 3, 7.5, 81);
-  clump(g, x + 21.5, y + 3, 5.5, 85);
+  // grass at the foot of each post, a little off centre
+  clump(g, x - 23, y + 3, 6, 87, 1.3);
+  clump(g, x + 22.8, y + 3, 4.8, 89, 1.1);
 }
 
 // A resident's dome home on a stone footing: a tinted cap, panel seams with rivets, a framed
