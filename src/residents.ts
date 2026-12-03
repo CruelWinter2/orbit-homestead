@@ -1,0 +1,964 @@
+// Residents' bodies in the colony: an athletic build with jointed, tapered limbs, a shaped
+// torso and hands and feet to suit each pilot, wearing that pilot's outfit, with a walk cycle.
+import { INK } from './sprites';
+
+type C = CanvasRenderingContext2D;
+type P = { x: number; y: number };
+
+function shade(hex: string, amt: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v: number) => Math.max(0, Math.min(255, v + amt));
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+
+function tube(c: C, x0: number, y0: number, x1: number, y1: number, w: number, col: string) {
+  c.lineCap = 'round';
+  c.strokeStyle = INK;
+  c.lineWidth = w + 2.5;
+  c.beginPath();
+  c.moveTo(x0, y0);
+  c.lineTo(x1, y1);
+  c.stroke();
+  c.strokeStyle = col;
+  c.lineWidth = w;
+  c.stroke();
+}
+export function dot(c: C, x: number, y: number, r: number, col: string, lw = 1.4) {
+  c.fillStyle = col;
+  c.strokeStyle = INK;
+  c.lineWidth = lw;
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+}
+function fillPath(c: C, path: () => void, fill: string | CanvasGradient, lw = 2.4) {
+  c.beginPath();
+  path();
+  c.fillStyle = fill;
+  c.fill();
+  c.strokeStyle = INK;
+  c.lineWidth = lw;
+  c.stroke();
+}
+function hgrad(c: C, col: string, x0: number, x1: number) {
+  const g = c.createLinearGradient(x0, 0, x1, 0);
+  g.addColorStop(0, shade(col, 35));
+  g.addColorStop(0.45, col);
+  g.addColorStop(1, shade(col, -45));
+  return g;
+}
+function clipTo(c: C, path: () => void, inner: () => void) {
+  c.save();
+  c.beginPath();
+  path();
+  c.clip();
+  inner();
+  c.restore();
+}
+export function star(c: C, x: number, y: number, r: number, col: string) {
+  c.fillStyle = col;
+  c.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    const rr = i % 2 ? r * 0.45 : r;
+    c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  c.closePath();
+  c.fill();
+}
+
+// Torso outline in body space (feet at 0,0): shoulders at y -39.5, hips at y -15.
+let torsoShape: (c: C, wide: number, low: number) => void = (c, wide, low) => torsoPathBase(c, wide, low);
+export function setTorso(f: typeof torsoShape | null) {
+  torsoShape = f ?? ((c, wide, low) => torsoPathBase(c, wide, low));
+}
+function torsoPath(c: C, wide = 0, low = 0) {
+  torsoShape(c, wide, low);
+}
+function torsoPathBase(c: C, wide = 0, low = 0) {
+  const sh = 10.5 + wide;
+  const hp = 8.5 + wide * 0.6;
+  c.moveTo(-6, -39.5);
+  c.lineTo(6, -39.5);
+  c.quadraticCurveTo(sh, -39.5, sh, -34.5);
+  c.lineTo(hp, -17.5 + low);
+  c.quadraticCurveTo(hp, -15 + low, hp - 2.5, -15 + low);
+  c.lineTo(-hp + 2.5, -15 + low);
+  c.quadraticCurveTo(-hp, -15 + low, -hp, -17.5 + low);
+  c.lineTo(-sh, -34.5);
+  c.quadraticCurveTo(-sh, -39.5, -6, -39.5);
+  c.closePath();
+}
+// Long flaring garment from the shoulders to near the feet.
+function gownPath(c: C, hem: number, flare: number) {
+  c.moveTo(-10, -40);
+  c.quadraticCurveTo(0, -41.5, 10, -40);
+  c.quadraticCurveTo(13, -39, 13, -33);
+  c.quadraticCurveTo(flare - 2, -18, flare, hem);
+  c.quadraticCurveTo(0, hem + 3.5, -flare, hem);
+  c.quadraticCurveTo(-flare + 2, -18, -13, -33);
+  c.quadraticCurveTo(-13, -39, -10, -40);
+  c.closePath();
+}
+
+export interface Look {
+  legs?: string; boots?: string; sole?: string; hands?: string; sleeve?: string;
+  under?: (c: C) => void; // behind the body (capes, hoods, backpacks)
+  body: (c: C) => void;
+  over?: (c: C) => void; // after the head (mantles over the hood)
+  collar?: (c: C) => void; // after the arms, under the head
+  staff?: boolean; // a staff with a glowing orb, held in the right hand
+  noLegs?: boolean; armW?: number; shoulderX?: number; handY?: number;
+}
+
+
+// ---------------------------------------------------------------- outfits
+const belt = (c: C, y: number, col = '#3a2f48', buckle = '#ffd166', w = 10) => {
+  c.fillStyle = col;
+  c.fillRect(-w, y, w * 2, 3.2);
+  c.fillStyle = buckle;
+  c.fillRect(-2, y - 0.4, 4, 4);
+  c.strokeStyle = INK;
+  c.lineWidth = 0.7;
+  c.strokeRect(-2, y - 0.4, 4, 4);
+};
+const scarf = (c: C, col: string, tail = 1) => {
+  fillPath(c, () => {
+    c.ellipse(0, -39, 8, 3.4, 0, 0, Math.PI * 2);
+  }, col, 1.5);
+  fillPath(c, () => {
+    c.moveTo(tail * 3, -38);
+    c.quadraticCurveTo(tail * 9, -32, tail * 7, -24);
+    c.lineTo(tail * 3.5, -25);
+    c.quadraticCurveTo(tail * 5, -31, tail * 0.5, -37);
+    c.closePath();
+  }, col, 1.4);
+  c.strokeStyle = shade(col, -50);
+  c.lineWidth = 0.7;
+  for (const yy of [-26.5, -28]) {
+    c.beginPath();
+    c.moveTo(tail * 3.8, yy);
+    c.lineTo(tail * 7.2, yy + 0.6);
+    c.stroke();
+  }
+};
+
+const LOOKS: Record<string, Look> = {
+  zib: {
+    legs: '#4b4f73', boots: '#f4f1ea', sole: '#ff6b6b', sleeve: '#ff9f43', hands: '#f4f1ea',
+    under: (c) => {
+      fillPath(c, () => {
+        c.ellipse(0, -41, 11, 5, 0, 0, Math.PI * 2);
+      }, shade('#ff9f43', -30), 2);
+    },
+    body: (c) => {
+      fillPath(c, () => torsoPath(c, 1, 1), hgrad(c, '#ff9f43', -11, 11));
+      clipTo(c, () => torsoPath(c, 1, 1), () => {
+        // ribbed hem, kangaroo pocket, stars
+        c.fillStyle = shade('#ff9f43', -35);
+        c.fillRect(-11, -17, 22, 3);
+        fillPath(c, () => {
+          c.moveTo(-6, -26);
+          c.lineTo(6, -26);
+          c.lineTo(8, -19);
+          c.lineTo(-8, -19);
+          c.closePath();
+        }, shade('#ff9f43', -12), 1.1);
+        star(c, -4, -34, 1.8, '#fff3c4');
+        star(c, 5, -31, 1.3, '#fff3c4');
+        star(c, -6.5, -29.5, 1, '#fff3c4');
+      });
+      // drawstrings
+      for (const s of [-1, 1]) tube(c, s * 2, -38, s * 2.3, -32, 0.6, '#f4f1ea');
+    },
+  },
+  pip: {
+    legs: '#8d97a8', boots: '#5a6372', sleeve: '#9aa6b8', hands: '#ffd166', armW: 4.2,
+    body: (c) => {
+      const box = () => c.roundRect(-11, -40, 22, 25, 4);
+      fillPath(c, box, hgrad(c, '#4ecdc4', -11, 11));
+      clipTo(c, box, () => {
+        c.strokeStyle = shade('#4ecdc4', -50);
+        c.lineWidth = 0.8;
+        c.beginPath();
+        c.moveTo(-11, -22);
+        c.lineTo(11, -22);
+        c.stroke();
+      });
+      // chest screen with a heartbeat, rivets
+      fillPath(c, () => c.roundRect(-6.5, -36, 13, 8, 2), '#16324a', 1.2);
+      c.strokeStyle = '#8dff8a';
+      c.lineWidth = 0.9;
+      c.beginPath();
+      c.moveTo(-5, -32);
+      c.lineTo(-2, -32);
+      c.lineTo(-1, -34.5);
+      c.lineTo(0.5, -29.5);
+      c.lineTo(1.8, -32);
+      c.lineTo(5, -32);
+      c.stroke();
+      for (const [rx, ry] of [[-9, -38], [9, -38], [-9, -24], [9, -24]]) dot(c, rx, ry, 0.8, '#c7ced8', 0.6);
+      // tool belt with a wrench and a screwdriver
+      belt(c, -21, '#6b4a2a', '#c7ced8', 11.5);
+      fillPath(c, () => c.roundRect(-10, -19, 5, 4.5, 1), '#8a5a3a', 1);
+      fillPath(c, () => c.roundRect(5, -19, 5, 4.5, 1), '#8a5a3a', 1);
+      tube(c, -7.5, -19, -8, -25, 1.3, '#c7ced8');
+      tube(c, 7.5, -19, 7.5, -24, 1.2, '#ff6b6b');
+    },
+  },
+  mora: {
+    legs: '#2a2f45', boots: '#1e1a24', sole: '#000', sleeve: '#2f3f6e', hands: '#f4f1ea',
+    body: (c) => {
+      const coat = () => {
+        c.moveTo(-6, -40);
+        c.lineTo(6, -40);
+        c.quadraticCurveTo(11, -40, 11, -35);
+        c.lineTo(11.5, -8);
+        c.lineTo(1, -7);
+        c.lineTo(0, -12);
+        c.lineTo(-1, -7);
+        c.lineTo(-11.5, -8);
+        c.lineTo(-11, -35);
+        c.quadraticCurveTo(-11, -40, -6, -40);
+        c.closePath();
+      };
+      fillPath(c, coat, hgrad(c, '#2f3f6e', -11, 11));
+      // lapels, double row of gold buttons, belt
+      fillPath(c, () => {
+        c.moveTo(-5, -40);
+        c.lineTo(0, -31);
+        c.lineTo(5, -40);
+        c.lineTo(2.5, -40);
+        c.lineTo(0, -35);
+        c.lineTo(-2.5, -40);
+        c.closePath();
+      }, '#f4f1ea', 1);
+      for (const yy of [-30, -26, -22]) for (const s of [-1, 1]) dot(c, s * 3.6, yy, 0.95, '#ffd166', 0.7);
+      belt(c, -19, '#1e1a24', '#ffd166', 11.2);
+    },
+    collar: (c) => {
+      // epaulettes with fringe
+      for (const s of [-1, 1]) {
+        fillPath(c, () => c.ellipse(s * 9.5, -38.5, 4.2, 2, 0, 0, Math.PI * 2), '#ffd166', 1.2);
+        c.strokeStyle = '#e0a93a';
+        c.lineWidth = 0.7;
+        for (let k = -2; k <= 2; k++) {
+          c.beginPath();
+          c.moveTo(s * 9.5 + k * 1.4, -36.8);
+          c.lineTo(s * 9.5 + k * 1.5, -34.8);
+          c.stroke();
+        }
+      }
+    },
+  },
+  quill: {
+    legs: '#b89a6a', boots: '#6b7484', sole: '#3a3f4a', sleeve: '#c8ab78', hands: '#6b7484', armW: 6.2,
+    body: (c) => {
+      fillPath(c, () => torsoPath(c, 1.5, 0), hgrad(c, '#c8ab78', -12, 12));
+      // brass breastplate with bolts and a pressure gauge
+      fillPath(c, () => {
+        c.moveTo(-10, -39);
+        c.quadraticCurveTo(0, -42, 10, -39);
+        c.lineTo(8.5, -31);
+        c.quadraticCurveTo(0, -28, -8.5, -31);
+        c.closePath();
+      }, hgrad(c, '#e0a93a', -10, 10), 1.6);
+      for (const bx of [-7, -3.5, 0, 3.5, 7]) dot(c, bx, -31.3 + Math.abs(bx) * 0.12, 0.7, '#8a6a2a', 0.5);
+      dot(c, 3.5, -23.5, 3, '#f4f1ea', 1.2);
+      c.strokeStyle = INK;
+      c.lineWidth = 0.7;
+      c.beginPath();
+      c.moveTo(3.5, -23.5);
+      c.lineTo(5, -25);
+      c.stroke();
+      // air hose
+      c.strokeStyle = INK;
+      c.lineWidth = 3.6;
+      c.beginPath();
+      c.moveTo(-6, -24);
+      c.quadraticCurveTo(-14, -20, -12, -12);
+      c.stroke();
+      c.strokeStyle = '#4a4f5c';
+      c.lineWidth = 1.8;
+      c.stroke();
+      belt(c, -18.5, '#6b4a2a', '#c7ced8', 11.4);
+    },
+  },
+  grizz: {
+    legs: '#4a4f73', boots: '#3a2418', sole: '#1e1a24', sleeve: '#7a4a2a', hands: '#3a2418',
+    body: (c) => {
+      fillPath(c, () => torsoPath(c, 1, 0), hgrad(c, '#8a5530', -11, 11));
+      clipTo(c, () => torsoPath(c, 1, 0), () => {
+        c.fillStyle = '#5a3a22';
+        c.fillRect(-12, -18.5, 24, 3.5);
+        c.strokeStyle = 'rgba(255,255,255,0.5)';
+        c.lineWidth = 0.9;
+        c.beginPath();
+        c.moveTo(0, -37);
+        c.lineTo(0, -18.5);
+        c.stroke();
+      });
+      // wings patch
+      fillPath(c, () => c.ellipse(-5, -29, 3.2, 2.2, 0, 0, Math.PI * 2), '#2f3f6e', 0.9);
+      c.strokeStyle = '#ffd166';
+      c.lineWidth = 0.8;
+      c.beginPath();
+      c.moveTo(-7.5, -29.5);
+      c.quadraticCurveTo(-5, -27.5, -2.5, -29.5);
+      c.stroke();
+    },
+    collar: (c) => {
+      // shearling collar
+      fillPath(c, () => {
+        c.moveTo(-9, -40.5);
+        c.quadraticCurveTo(0, -44, 9, -40.5);
+        c.lineTo(5, -34.5);
+        c.lineTo(0, -38);
+        c.lineTo(-5, -34.5);
+        c.closePath();
+      }, '#f1e3c8', 1.4);
+      scarf(c, '#f4f1ea', 1);
+    },
+  },
+  lumi: {
+    legs: '#f4f1ea', boots: '#ffd166', sleeve: '#f7f2ff', hands: '#fff6c4',
+    under: (c) => {
+      // comet tail scarf streaming behind
+      const g = c.createLinearGradient(-26, -38, 0, -38);
+      g.addColorStop(0, 'rgba(127,214,255,0)');
+      g.addColorStop(1, '#7fd6ff');
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(0, -41);
+      c.quadraticCurveTo(-14, -46, -28, -38);
+      c.quadraticCurveTo(-14, -38, 0, -35);
+      c.closePath();
+      c.fill();
+      for (const [sx, sy] of [[-20, -40], [-13, -41], [-24, -38]]) star(c, sx, sy, 1.2, '#ffffff');
+    },
+    body: (c) => {
+      fillPath(c, () => torsoPath(c, 0.5, -2), hgrad(c, '#f7f2ff', -11, 11));
+      clipTo(c, () => torsoPath(c, 0.5, -2), () => {
+        c.strokeStyle = '#ffd166';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(-10, -18.5);
+        c.lineTo(10, -18.5);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(0, -38);
+        c.lineTo(0, -17);
+        c.stroke();
+      });
+      dot(c, 0, -30, 2.4, '#7fd6ff', 1.1);
+    },
+    over: (c) => {
+      for (const [sx, sy] of [[13, -44], [-12, -48], [15, -30]]) star(c, sx, sy, 1.6, '#fff6c4');
+    },
+  },
+  vex: {
+    legs: '#3b4a6e', boots: '#1e1a24', sole: '#000', sleeve: '#2a2430', hands: '#e8b48a',
+    body: (c) => {
+      fillPath(c, () => torsoPath(c, 0.5, 0), hgrad(c, '#2a2430', -11, 11));
+      // red lining showing at the open front, silver zips
+      fillPath(c, () => {
+        c.moveTo(-3, -39);
+        c.lineTo(3, -39);
+        c.lineTo(2, -15);
+        c.lineTo(-2, -15);
+        c.closePath();
+      }, '#f4f1ea', 1);
+      for (const s of [-1, 1]) {
+        c.strokeStyle = '#d63a3a';
+        c.lineWidth = 1.2;
+        c.beginPath();
+        c.moveTo(s * 3.3, -38);
+        c.lineTo(s * 2.4, -16);
+        c.stroke();
+      }
+      c.strokeStyle = '#c7ced8';
+      c.lineWidth = 0.8;
+      c.beginPath();
+      c.moveTo(-8, -27);
+      c.lineTo(-4.5, -25);
+      c.moveTo(8, -27);
+      c.lineTo(4.5, -25);
+      c.stroke();
+    },
+    collar: (c) => {
+      // popped collar and a red aviator scarf
+      for (const s of [-1, 1]) {
+        fillPath(c, () => {
+          c.moveTo(s * 4, -40);
+          c.lineTo(s * 10, -44);
+          c.lineTo(s * 9.5, -37.5);
+          c.closePath();
+        }, '#3a3240', 1.2);
+      }
+      scarf(c, '#d63a3a', -1);
+    },
+  },
+  navigator: {
+    noLegs: true, boots: '#2a2148', sleeve: '#3a2460', hands: '#c9faff', armW: 7, shoulderX: 11.5,
+    staff: true,
+    body: (c) => {
+      const g = c.createLinearGradient(-16, 0, 16, 0);
+      g.addColorStop(0, '#5a3a90');
+      g.addColorStop(0.45, '#3a2460');
+      g.addColorStop(1, '#1c1036');
+      fillPath(c, () => gownPath(c, -1.5, 16), g);
+      clipTo(c, () => gownPath(c, -1.5, 16), () => {
+        // glowing rune band
+        c.fillStyle = 'rgba(127,227,255,0.18)';
+        c.fillRect(-18, -12, 36, 5);
+        c.strokeStyle = '#7fe3ff';
+        c.lineWidth = 0.8;
+        for (let k = -12; k <= 12; k += 4) {
+          c.beginPath();
+          c.moveTo(k - 1, -8);
+          c.lineTo(k, -11);
+          c.lineTo(k + 1.2, -8);
+          c.moveTo(k - 0.6, -9.3);
+          c.lineTo(k + 0.8, -9.3);
+          c.stroke();
+        }
+      });
+    },
+    over: (c) => {
+      fillPath(c, () => {
+        c.moveTo(-15, -44);
+        c.quadraticCurveTo(-17, -39, -14, -35);
+        c.lineTo(0, -28);
+        c.lineTo(14, -35);
+        c.quadraticCurveTo(17, -39, 15, -44);
+        c.closePath();
+      }, '#24163f', 1.7);
+      c.strokeStyle = '#7fe3ff';
+      c.lineWidth = 0.9;
+      c.beginPath();
+      c.moveTo(-13, -36);
+      c.lineTo(0, -29.5);
+      c.lineTo(13, -36);
+      c.stroke();
+      dot(c, 0, -31, 1.8, '#7fe3ff', 1);
+    },
+  },
+};
+function mix(hex: string, amt: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v: number) => Math.max(0, Math.min(255, Math.round(v + amt)));
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+function hexOf(col: string) {
+  if (col.startsWith('#')) return col;
+  const m = col.match(/\d+/g);
+  if (!m) return '#888888';
+  return '#' + m.slice(0, 3).map((v) => (+v).toString(16).padStart(2, '0')).join('');
+}
+
+// A tapered capsule from a (width wa) to b (width wb).
+function capsule(c: C, a: P, b: P, wa: number, wb: number) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const L = Math.hypot(dx, dy) || 1;
+  const nx = -dy / L;
+  const ny = dx / L;
+  const ang = Math.atan2(dy, dx);
+  c.beginPath();
+  c.moveTo(a.x + (nx * wa) / 2, a.y + (ny * wa) / 2);
+  c.lineTo(b.x + (nx * wb) / 2, b.y + (ny * wb) / 2);
+  c.arc(b.x, b.y, wb / 2, ang + Math.PI / 2, ang - Math.PI / 2, true);
+  c.lineTo(a.x - (nx * wa) / 2, a.y - (ny * wa) / 2);
+  c.arc(a.x, a.y, wa / 2, ang - Math.PI / 2, ang + Math.PI / 2, true);
+  c.closePath();
+}
+
+// A limb as a chain of joints: one ink silhouette, then the cloth, a shadow down the right
+// side, a highlight down the left, a crease at each bend and a cuff at the end.
+function limb(c: C, pts: P[], ws: number[], col: string, ink: number, cuff?: string) {
+  const base = hexOf(col);
+  c.fillStyle = INK;
+  for (let i = 0; i < pts.length - 1; i++) {
+    capsule(c, pts[i], pts[i + 1], ws[i] + ink, ws[i + 1] + ink);
+    c.fill();
+  }
+  for (let i = 0; i < pts.length - 1; i++) {
+    capsule(c, pts[i], pts[i + 1], ws[i], ws[i + 1]);
+    c.fillStyle = base;
+    c.fill();
+    c.save();
+    c.clip();
+    const off = (ws[i] + ws[i + 1]) * 0.17;
+    capsule(c, { x: pts[i].x + off, y: pts[i].y }, { x: pts[i + 1].x + off, y: pts[i + 1].y }, ws[i] * 0.55, ws[i + 1] * 0.55);
+    c.fillStyle = mix(base, -45);
+    c.globalAlpha = 0.55;
+    c.fill();
+    c.globalAlpha = 1;
+    c.strokeStyle = mix(base, 70);
+    c.globalAlpha = 0.45;
+    c.lineWidth = 0.9;
+    c.beginPath();
+    c.moveTo(pts[i].x - ws[i] * 0.28, pts[i].y + 0.5);
+    c.lineTo(pts[i + 1].x - ws[i + 1] * 0.28, pts[i + 1].y - 0.5);
+    c.stroke();
+    c.globalAlpha = 1;
+    c.restore();
+  }
+  // creases at the bends
+  c.strokeStyle = mix(base, -40);
+  c.globalAlpha = 0.45;
+  c.lineWidth = 0.6;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p = pts[i];
+    c.beginPath();
+    c.moveTo(p.x - ws[i] * 0.3, p.y - 0.8);
+    c.quadraticCurveTo(p.x, p.y + 0.4, p.x + ws[i] * 0.3, p.y - 0.8);
+    c.stroke();
+  }
+  c.globalAlpha = 1;
+  if (cuff) {
+    const a = pts[pts.length - 2];
+    const b = pts[pts.length - 1];
+    const t = 0.78;
+    const m = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    const w = ws[ws.length - 1] + 0.8;
+    capsule(c, m, b, w, w);
+    c.fillStyle = cuff;
+    c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = 1;
+    c.stroke();
+  }
+}
+
+// ---------------------------------------------------------------- hands and feet
+type HandKind = 'mitten' | 'claw3' | 'paw' | 'clamp' | 'tentacle' | 'glow';
+function hand(c: C, p: P, dir: number, r: number, kind: HandKind, col: string) {
+  c.save();
+  c.translate(p.x, p.y);
+  c.rotate(dir);
+  c.strokeStyle = INK;
+  c.lineWidth = 1.4;
+  c.fillStyle = col;
+  if (kind === 'glow') {
+    const g = c.createRadialGradient(0, r * 0.6, 0, 0, r * 0.6, r * 3);
+    g.addColorStop(0, 'rgba(255,250,210,0.8)');
+    g.addColorStop(1, 'rgba(255,250,210,0)');
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(0, r * 0.6, r * 3, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = col;
+  }
+  if (kind === 'clamp') {
+    for (const s of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(s * 1, 0);
+      c.quadraticCurveTo(s * r * 1.3, r * 0.8, s * r * 0.5, r * 1.9);
+      c.lineTo(s * r * 0.15, r * 1.5);
+      c.quadraticCurveTo(s * r * 0.6, r * 0.8, 0, r * 0.4);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    }
+    c.fillStyle = '#8d97a8';
+    c.beginPath();
+    c.arc(0, 0, r * 0.75, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+  } else if (kind === 'tentacle') {
+    c.lineCap = 'round';
+    for (const [lw, cc] of [[r * 1.2 + 2.4, INK], [r * 1.2, col]] as [number, string][]) {
+      c.strokeStyle = cc;
+      c.lineWidth = lw;
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.quadraticCurveTo(r * 0.4, r * 2.2, r * 1.6, r * 1.8);
+      c.quadraticCurveTo(r * 2.2, r * 1.2, r * 1.4, r * 1.1);
+      c.stroke();
+    }
+    c.fillStyle = 'rgba(255,255,255,0.6)';
+    for (const [sx, sy] of [[0.4, 1.4], [1.1, 1.85]]) {
+      c.beginPath();
+      c.arc(sx * r, sy * r, 0.45, 0, Math.PI * 2);
+      c.fill();
+    }
+  } else {
+    // palm, with a thumb on the inner side
+    c.beginPath();
+    c.ellipse(0, r * 0.7, r * 0.95, r * 1.05, 0, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    if (kind === 'claw3') {
+      for (const fx of [-0.6, 0, 0.6]) {
+        c.beginPath();
+        c.ellipse(fx * r, r * 1.75, r * 0.32, r * 0.55, fx * 0.4, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
+    } else if (kind === 'paw') {
+      c.fillStyle = '#3a2418';
+      for (const fx of [-0.45, 0, 0.45]) {
+        c.beginPath();
+        c.arc(fx * r, r * 1.35, r * 0.2, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.beginPath();
+      c.ellipse(0, r * 0.75, r * 0.38, r * 0.3, 0, 0, Math.PI * 2);
+      c.fill();
+    } else {
+      c.beginPath();
+      c.ellipse(-r * 0.85, r * 0.45, r * 0.35, r * 0.55, -0.5, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.strokeStyle = 'rgba(29,20,51,0.4)';
+      c.lineWidth = 0.6;
+      for (const fx of [-0.15, 0.25]) {
+        c.beginPath();
+        c.moveTo(fx * r, r * 1.2);
+        c.lineTo(fx * r, r * 1.65);
+        c.stroke();
+      }
+    }
+    c.fillStyle = 'rgba(255,255,255,0.45)';
+    c.beginPath();
+    c.ellipse(-r * 0.3, r * 0.4, r * 0.25, r * 0.4, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
+}
+
+type FootKind = 'boot' | 'robot' | 'paw';
+function foot(c: C, p: P, side: number, size: number, kind: FootKind, col: string, sole: string) {
+  c.save();
+  c.translate(p.x, p.y);
+  c.scale(side, 1);
+  c.strokeStyle = INK;
+  c.lineWidth = 1.5;
+  const base = hexOf(col);
+  if (kind === 'robot') {
+    c.fillStyle = base;
+    c.beginPath();
+    c.roundRect(-size * 0.7, -size * 0.85, size * 1.9, size * 0.85, [size * 0.3, size * 0.5, 1, 1]);
+    c.fill();
+    c.stroke();
+    c.fillStyle = '#ffd166';
+    c.fillRect(size * 0.6, -size * 0.6, size * 0.35, size * 0.25);
+  } else {
+    // shoe seen three-quarter: heel, rounded toe pointing outward, sole, a lace or seam
+    c.fillStyle = base;
+    c.beginPath();
+    c.moveTo(-size * 0.75, -size * 0.2);
+    c.quadraticCurveTo(-size * 0.8, -size * 1.15, 0, -size * 1.1);
+    c.quadraticCurveTo(size * 0.5, -size * 1.05, size * 0.75, -size * 0.7);
+    c.quadraticCurveTo(size * 1.35, -size * 0.6, size * 1.3, -size * 0.15);
+    c.lineTo(-size * 0.75, -size * 0.15);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.fillStyle = sole || mix(base, -50);
+    c.beginPath();
+    c.roundRect(-size * 0.85, -size * 0.3, size * 2.25, size * 0.38, size * 0.18);
+    c.fill();
+    c.stroke();
+    if (kind === 'paw') {
+      c.strokeStyle = 'rgba(29,20,51,0.55)';
+      c.lineWidth = 0.7;
+      for (const fx of [0.6, 0.95]) {
+        c.beginPath();
+        c.moveTo(fx * size, -size * 0.75);
+        c.lineTo(fx * size, -size * 0.35);
+        c.stroke();
+      }
+    } else {
+      c.strokeStyle = mix(base, 70);
+      c.globalAlpha = 0.7;
+      c.lineWidth = 0.7;
+      for (const k of [0, 1]) {
+        c.beginPath();
+        c.moveTo(-size * 0.05 + k * size * 0.3, -size * 0.95 + k * size * 0.12);
+        c.lineTo(size * 0.25 + k * size * 0.3, -size * 0.8 + k * size * 0.12);
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+    }
+    c.fillStyle = 'rgba(255,255,255,0.35)';
+    c.beginPath();
+    c.ellipse(-size * 0.1, -size * 0.85, size * 0.35, size * 0.12, -0.2, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
+}
+
+// Quill stands on four curling tentacles.
+function tentacles(c: C, hipY: number, col: string, spread: number, phase = 0) {
+  const base = hexOf(col);
+  const legs: [number, number, number][] = [[-1, 1, 0.9], [-0.35, 0.5, 1], [0.35, -0.5, 1], [1, -1, 0.9]];
+  c.lineCap = 'round';
+  for (const [lw, cc] of [[5.4, INK], [3.2, base]] as [number, string][]) {
+    for (const [ox, curl, k] of legs) {
+      c.strokeStyle = cc;
+      c.lineWidth = lw * k;
+      c.beginPath();
+      // each tentacle rolls its tip in turn as it steps
+      const w = Math.sin(phase + ox * 2.4);
+      const up = Math.max(0, w) * 2.2;
+      c.moveTo(ox * 4, hipY);
+      c.bezierCurveTo(ox * 5, hipY * 0.5, ox * spread, -1 - up, ox * spread + curl * -3, -2.5 - up);
+      c.quadraticCurveTo(ox * spread + curl * (-6 - w), -4.5 - up, ox * spread + curl * (-4.5 - w * 0.8), -6 - up * 0.6);
+      c.stroke();
+    }
+  }
+  c.fillStyle = 'rgba(255,220,240,0.8)';
+  for (const [ox] of legs) {
+    for (const t of [0.45, 0.7]) {
+      c.beginPath();
+      c.arc(ox * (4 + (spread - 4) * t), hipY * (1 - t) - 1, 0.6, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+}
+
+// ---------------------------------------------------------------- species and builds
+const SPECIES: Record<string, { hand: HandKind; skin: string | null; feet: FootKind | 'tentacles'; handR?: number }> = {
+  zib: { hand: 'claw3', skin: '#8ee07a', feet: 'boot' },
+  pip: { hand: 'clamp', skin: '#c7ced8', feet: 'robot' },
+  mora: { hand: 'mitten', skin: '#e8b48a', feet: 'boot' },
+  quill: { hand: 'tentacle', skin: '#b48be8', feet: 'tentacles' },
+  grizz: { hand: 'paw', skin: '#8a5a3a', feet: 'paw', handR: 1.15 },
+  lumi: { hand: 'glow', skin: '#fff6c4', feet: 'boot' },
+  vex: { hand: 'mitten', skin: null, feet: 'boot' },
+  navigator: { hand: 'glow', skin: '#c9faff', feet: 'boot' },
+};
+
+interface Build {
+  name: string;
+  about: string;
+  ink: number;
+  top: number; // torso top (y)
+  bottom: number; // torso bottom
+  half: number; // shoulder half-width
+  waist: number; // waist as a share of the shoulders
+  hip: number;
+  chest: number; // chest fullness, a share of the shoulders
+  legs: { hip: P; knee: P; ankle: P; ws: number[] }[];
+  arms: { sh: P; el: P; wr: P; ws: number[]; dir: number }[];
+  head: number; // head centre y
+  lift?: number[]; // how high each foot is raised mid-step
+  phase?: number;
+  footSize: number;
+  handR: number;
+}
+
+const BUILDS: Build[] = [
+  {
+    name: 'Build 3: Heroic',
+    about: 'Taller and athletic, broad shoulders to a narrow waist',
+    ink: 2.2, top: -47, bottom: -20.5, half: 12.5, waist: 0.62, hip: 0.7, chest: 1.06,
+    legs: [
+      { hip: { x: -4.6, y: -21 }, knee: { x: -5.2, y: -11.2 }, ankle: { x: -5.8, y: -2.6 }, ws: [6.6, 5.2, 4.2] },
+      { hip: { x: 4.6, y: -21 }, knee: { x: 5.2, y: -11.2 }, ankle: { x: 5.8, y: -2.6 }, ws: [6.6, 5.2, 4.2] },
+    ],
+    arms: [
+      { sh: { x: -11.6, y: -42.5 }, el: { x: -14.6, y: -33.5 }, wr: { x: -15, y: -25 }, ws: [6, 5, 4.2], dir: 0.05 },
+      { sh: { x: 11.6, y: -42.5 }, el: { x: 14.6, y: -33.5 }, wr: { x: 15, y: -25 }, ws: [6, 5, 4.2], dir: -0.05 },
+    ],
+    head: -58, footSize: 5, handR: 2.7,
+  },
+];
+
+// The build's torso in the outfits' own space (shoulders ±10.5 at y -39.5, hips at y -15):
+// sloped shoulders, a fuller chest, a waist and hips, all curves.
+function organicTorso(b: Build) {
+  return (c: C, wide: number, low: number) => {
+    const sh = 10.5 + wide;
+    const ch = sh * b.chest;
+    const wa = sh * b.waist;
+    const hp = sh * b.hip + wide * 0.3;
+    const bot = -15 + low;
+    c.moveTo(-4.5, -39.5);
+    c.quadraticCurveTo(0, -40.6, 4.5, -39.5);
+    c.bezierCurveTo(7.5, -39.4, sh, -38.6, sh, -35.5);
+    c.bezierCurveTo(ch, -32, ch, -30, wa + 0.6, -25.5);
+    c.bezierCurveTo(wa - 0.3, -22.5, hp, -19, hp, bot + 1.5);
+    c.quadraticCurveTo(hp - 0.4, bot, hp - 2.6, bot);
+    c.quadraticCurveTo(0, bot + 0.9, -hp + 2.6, bot);
+    c.quadraticCurveTo(-hp + 0.4, bot, -hp, bot + 1.5);
+    c.bezierCurveTo(-hp, -19, -wa + 0.3, -22.5, -wa - 0.6, -25.5);
+    c.bezierCurveTo(-ch, -30, -ch, -32, -sh, -35.5);
+    c.bezierCurveTo(-sh, -38.6, -7.5, -39.4, -4.5, -39.5);
+    c.closePath();
+  };
+}
+
+function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement) {
+  const sp = SPECIES[id];
+  // outfit space (shoulders ±10.5, y -39.5 to -15) mapped onto this build's torso
+  const sx = b.half / 10.5;
+  const gown = !!look.noLegs;
+  const sy = gown ? (-2 - b.top) / 37.5 : (b.bottom - b.top) / 24.5;
+  const inOutfit = (f: () => void) => {
+    c.save();
+    c.translate(0, b.top);
+    c.scale(sx, sy);
+    c.translate(0, 39.5);
+    f();
+    c.restore();
+  };
+  setTorso(organicTorso(b));
+  c.lineJoin = 'round';
+  c.fillStyle = 'rgba(20,40,30,0.25)';
+  c.beginPath();
+  c.ellipse(0, 0.5, b.half + 3, 3.4, 0, 0, Math.PI * 2);
+  c.fill();
+  if (look.under) inOutfit(() => look.under!(c));
+
+  // legs and feet
+  if (!gown) {
+    if (sp.feet === 'tentacles') tentacles(c, b.legs[0].hip.y + 2, sp.skin!, b.half * 0.62, b.phase ?? 0);
+    else {
+      for (const [i, L] of b.legs.entries()) {
+        const side = i ? 1 : -1;
+        limb(c, [L.hip, L.knee, L.ankle], L.ws, look.legs ?? '#3a3f5c', b.ink);
+        foot(c, { x: L.ankle.x, y: -(b.lift?.[i] ?? 0) }, side, b.footSize, sp.feet === 'robot' ? 'robot' : sp.feet === 'paw' ? 'paw' : 'boot', look.boots ?? '#4a3328', look.sole ?? '');
+      }
+    }
+  } else {
+    for (const [i, s] of [-1, 1].entries()) foot(c, { x: s * 4.5, y: -(b.lift?.[i] ?? 0) * 0.6 }, s, b.footSize * 0.85, 'boot', look.boots ?? '#2a2148', '');
+  }
+
+  // torso in the outfit, then shading over it: a shadow down the right side, light on the left
+  inOutfit(() => {
+    look.body(c);
+    c.save();
+    c.beginPath();
+    gown ? gownShape(c) : organicTorso(b)(c, 0, 0);
+    c.clip();
+    const sh = c.createLinearGradient(-12, 0, 12, 0);
+    sh.addColorStop(0, 'rgba(255,255,255,0.16)');
+    sh.addColorStop(0.35, 'rgba(255,255,255,0)');
+    sh.addColorStop(0.62, 'rgba(29,20,51,0)');
+    sh.addColorStop(1, 'rgba(29,20,51,0.3)');
+    c.fillStyle = sh;
+    c.fillRect(-20, -45, 40, 50);
+    // shade under the chest and a fold at each side of the waist
+    c.strokeStyle = 'rgba(29,20,51,0.25)';
+    c.lineWidth = 0.8;
+    for (const s of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(s * 7.5, -29);
+      c.quadraticCurveTo(s * 5.5, -25.5, s * 6.5, -21.5);
+      c.stroke();
+    }
+    c.restore();
+  });
+
+  // arms, cuffs and hands
+  const hr = b.handR * (sp.handR ?? 1);
+  for (const A of b.arms) {
+    const sleeve = look.sleeve ?? '#888888';
+    limb(c, [A.sh, A.el, A.wr], A.ws, sleeve, b.ink, hexOf(sleeve) === '#888888' ? undefined : mix(hexOf(sleeve), -35));
+    const col = sp.hand === 'mitten' && !sp.skin ? look.hands ?? '#f4f1ea' : sp.skin ?? look.hands ?? '#f4f1ea';
+    hand(c, A.wr, A.dir, hr, sp.hand, col);
+  }
+  // shoulder caps so the arm joins the torso cleanly
+  for (const A of b.arms) {
+    c.fillStyle = look.sleeve ?? '#888888';
+    c.strokeStyle = INK;
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.ellipse(A.sh.x, A.sh.y + 0.4, A.ws[0] * 0.62, A.ws[0] * 0.55, 0, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+  }
+  if (look.collar) inOutfit(() => look.collar!(c));
+  c.drawImage(head, -36, b.head - 36, 72, 72);
+  if (look.over) inOutfit(() => look.over!(c));
+  // the staff and the hand gripping it go over the mantle
+  if (look.staff) {
+    const A = b.arms[1];
+    staff(c, A.wr);
+    hand(c, A.wr, A.dir, hr, sp.hand, sp.skin ?? look.hands ?? '#f4f1ea');
+  }
+  setTorso(null);
+}
+
+// A wooden staff gripped at p, its foot near the ground and a glowing orb above the hand.
+function staff(c: C, p: P) {
+  const top = { x: p.x + 1.2, y: p.y - 34 };
+  tube(c, p.x - 0.4, Math.min(-1.5, p.y + 22), top.x, top.y, 2.2, '#8a5a3a');
+  const og = c.createRadialGradient(top.x, top.y - 3, 0, top.x, top.y - 3, 9);
+  og.addColorStop(0, 'rgba(201,250,255,0.9)');
+  og.addColorStop(1, 'rgba(201,250,255,0)');
+  c.fillStyle = og;
+  c.beginPath();
+  c.arc(top.x, top.y - 3, 9, 0, Math.PI * 2);
+  c.fill();
+  fillPath(c, () => {
+    c.moveTo(top.x - 4, top.y + 0.5);
+    c.quadraticCurveTo(top.x, top.y + 3.5, top.x + 4, top.y + 0.5);
+    c.lineTo(top.x + 3, top.y + 2.5);
+    c.quadraticCurveTo(top.x, top.y + 4.5, top.x - 3, top.y + 2.5);
+    c.closePath();
+  }, '#ffd166', 1);
+  dot(c, top.x, top.y - 3, 3.6, '#9ff0ff', 1.3);
+}
+
+function gownShape(c: C) {
+  c.moveTo(-10, -40);
+  c.quadraticCurveTo(0, -41.5, 10, -40);
+  c.quadraticCurveTo(13, -39, 13, -33);
+  c.quadraticCurveTo(15, -18, 17, -1.5);
+  c.quadraticCurveTo(0, 2, -17, -1.5);
+  c.quadraticCurveTo(-15, -18, -13, -33);
+  c.quadraticCurveTo(-13, -39, -10, -40);
+  c.closePath();
+}
+
+// The build mid-walk at phase (radians, one full step per 2π): each foot lifts in turn with the
+// knee bending and turning out a little, the arms swing opposite the legs, and the body bobs.
+function walkPose(b: Build, phase: number): Build {
+  const bob = -Math.abs(Math.sin(phase)) * 1.3;
+  const legLen = -b.legs[0].hip.y;
+  const lift: number[] = [];
+  const legs = b.legs.map((L, i) => {
+    const s = i ? 1 : -1;
+    const up = Math.max(0, Math.sin(phase + (i ? Math.PI : 0))) * legLen * 0.26;
+    lift.push(up);
+    return {
+      ...L,
+      hip: { x: L.hip.x, y: L.hip.y + bob },
+      knee: { x: L.knee.x + s * up * 0.25, y: L.knee.y + bob * 0.5 - up * 0.55 },
+      ankle: { x: L.ankle.x + s * up * 0.08, y: L.ankle.y - up },
+    };
+  });
+  const arms = b.arms.map((A, i) => {
+    const s = i ? 1 : -1;
+    const sw = Math.sin(phase + (i ? 0 : Math.PI));
+    return {
+      ...A,
+      sh: { x: A.sh.x, y: A.sh.y + bob },
+      el: { x: A.el.x - s * sw * 0.4, y: A.el.y + bob - sw * 0.9 },
+      wr: { x: A.wr.x - s * sw * 1.6, y: A.wr.y + bob - sw * 2.4 },
+    };
+  });
+  return { ...b, legs, arms, top: b.top + bob, bottom: b.bottom + bob, head: b.head + bob, lift, phase };
+}
+
+
+// A resident at the origin, feet on y = 0. `phase` drives the walk; `wave` (0 to 1.2) raises
+// the left hand. Returns false for anyone without an outfit here.
+export function hasOutfit(id: string) {
+  return id in LOOKS && id in SPECIES;
+}
+export function drawResident(c: C, id: string, head: HTMLCanvasElement, phase: number, moving: boolean, wave: number) {
+  let b = moving ? walkPose(BUILDS[0], phase) : BUILDS[0];
+  if (wave > 0) {
+    const w = Math.sin(wave * 9) * 2.5;
+    const arms = b.arms.slice();
+    arms[0] = { ...arms[0], el: { x: -17, y: -45 }, wr: { x: -18 + w, y: -58 }, dir: 0.6 };
+    b = { ...b, arms };
+  }
+  figure(c, id, LOOKS[id], b, head);
+}

@@ -2,6 +2,7 @@
 // districts wide (leisure, greenhouse, trade). The world is painted once; the sky
 // scrolls slower than the ground for depth; residents, lights, steam and water animate on top.
 import { drawPilot } from './art';
+import { drawResident, hasOutfit } from './residents';
 import { INK, offscreen, rng, sparkle } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
@@ -1668,8 +1669,15 @@ export class ColonyScene {
     const c = this.c;
     c.save();
     c.translate(x, y);
-    c.scale(flip ? -scale : scale, scale);
-    this.body(0, 0, suit, step, wave, faceId, step !== 0);
+    if (hasOutfit(faceId)) {
+      // the fuller body stands a little taller, so it's drawn a touch smaller
+      const k = scale * 0.9;
+      c.scale(flip ? -k : k, k);
+      drawResident(c, faceId, this.head(faceId), step * 0.5, step !== 0, wave);
+    } else {
+      c.scale(flip ? -scale : scale, scale);
+      this.body(0, 0, suit, step, wave, faceId, step !== 0);
+    }
     c.restore();
   }
 
@@ -1728,7 +1736,7 @@ export class ColonyScene {
       if (!this.visible(r.x)) continue;
       const yy = py + 8 + r.lane;
       const step = r.pause > 0 ? 0 : this.time * 9;
-      this.person(r.x, yy - (r.pause > 0 ? 0 : Math.abs(Math.sin(step)) * 2), r.suit, step, r.wave, r.id, 1.35, r.dir < 0);
+      this.person(r.x, yy - (r.pause > 0 || hasOutfit(r.id) ? 0 : Math.abs(Math.sin(step)) * 2), r.suit, step, r.wave, r.id, 1.35, r.dir < 0);
       if (r.sayFor > 0) this.bubble(r.x, yy - 100, r.say);
     }
   }
