@@ -50,25 +50,8 @@ function ropeY(py: number, t: number) {
 // Per-face head sizing on a resident's body, for any face drawn at an unusual size.
 const HEAD_FIT: Record<string, { size: number; dy: number }> = {};
 
-// Soft grass painted over the roots of a plant so its base melts into the meadow: a faint
-// contact shadow under it, then a flattened glow of grass colour fading out to nothing.
-function rootFade(g: Ctx, x: number, y: number, rx: number, col = '116,190,112', alpha = 0.7) {
-  g.save();
-  g.translate(x, y);
-  g.scale(1, 0.3);
-  const rg = g.createRadialGradient(0, 0, 0, 0, 0, rx);
-  rg.addColorStop(0, `rgba(${col},${alpha})`);
-  rg.addColorStop(0.55, `rgba(${col},${alpha * 0.55})`);
-  rg.addColorStop(1, `rgba(${col},0)`);
-  g.fillStyle = rg;
-  g.beginPath();
-  g.arc(0, 0, rx, 0, Math.PI * 2);
-  g.fill();
-  g.restore();
-}
-
 // A small fanned, inked clump of grass rooted at (x, y), built like the pond reeds. `spread`
-// widens the base; the roots fade into the meadow.
+// widens the base.
 function clump(g: Ctx, x: number, y: number, size: number, seed: number, spread = 1) {
   const r = rng(seed);
   const n = 4 + Math.floor(r() * 2);
@@ -92,7 +75,6 @@ function clump(g: Ctx, x: number, y: number, size: number, seed: number, spread 
       g.stroke();
     }
   }
-  rootFade(g, x, y + 0.5, size * (1 + spread * 0.4), '116,190,112', 0.8);
 }
 
 const SUITS = ['#ff9f43', '#4ecdc4', '#c49bff', '#ff7ac6', '#ffd166', '#7fd6ff', '#8ee07a', '#ff6b6b'];
@@ -2002,13 +1984,6 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
       g.quadraticCurveTo(p.x + lean * len * 0.3, p.y - len * 0.6, p.x + lean * len, p.y - len);
       g.stroke();
     }
-  }
-
-  // the reed and grass roots fade into the damp grass
-  for (let ox = -11; ox <= 9; ox += 4) rootFade(g, reedBase.x + ox, backY(reedBase.x + ox) + 0.5, 6, '72,140,86', 0.6);
-  for (let ox = -9; ox <= 6; ox += 5) {
-    const p = edge(Math.PI + 0.5 + ox / (0.48 * rx), 1.2);
-    rootFade(g, p.x, p.y + 0.5, 5.5, '72,140,86', 0.6);
   }
 
   // loose stones of mixed sizes, bunched at the sides and front with gaps between
