@@ -13,89 +13,61 @@ export const TIPS: Record<TipId, Tip> = {
     title: 'Welcome, Commander!',
     icon: 'i-coin',
     lines: [
-      'Your fleet mines asteroids on its own and earns credits, even while the game is closed.',
-      'Tap to fire extra shots. Drag your ship under the glowing weak spot for bonus damage.',
-      'Spend credits on the upgrades below to mine faster.',
-      'Each sector has 10 asteroids, then a giant one to break in 30 seconds.',
+      'Your fleet mines asteroids for credits, even while you’re away.',
+      'Tap to fire. Steer under the weak spot for extra damage.',
+      'Buy upgrades below to mine faster.',
     ],
   },
   hangar: {
     title: 'The Hangar',
     icon: 'i-hangar',
     lines: [
-      'Equip weapons on your ship and drones. Two of the same weapon merge into a stronger one.',
-      'Supply crates cost credits and hold crafting parts. Craft weapons, ships and drones from parts.',
-      'Drones join your fleet for Eon Crystals. Turn on Auto-merge and Auto-equip best to let the Hangar run itself.',
+      'Equip weapons. Two of the same merge into a stronger one.',
+      'Open supply crates for parts, and craft weapons from them.',
     ],
   },
   shop: {
     title: 'The Shop',
     icon: 'i-shop',
-    lines: [
-      'Get Eon Crystals, crafting parts and longer offline storage here.',
-      'Everything in the Shop is optional. You can earn crystals and parts by playing too.',
-    ],
+    lines: ['Eon Crystals, parts and longer offline storage. All optional.'],
   },
   'colony-open': {
     title: 'The colony is open!',
     icon: 'i-colony',
-    lines: [
-      'Your home station is ready. Tap the Colony button to visit.',
-      'Grow crops, meet residents and collect Eon Crystals there. Your fleet keeps mining while you visit.',
-    ],
+    lines: ['Tap the Colony button to visit your new home.'],
   },
   colony: {
     title: 'Welcome home',
     icon: 'i-colony',
     lines: [
-      'Swipe left and right, or use the arrows, to move between the three districts.',
-      'Tap a building to go inside: the Greenhouse, the Supply Depot, the Cantina and the Docks.',
-      'Ondra has free Eon Crystals every 12 hours. Her shuttle lands at the Docks when they arrive.',
-      'A blue dot on the Colony button means something new is waiting here.',
+      'Swipe to explore. Tap a building to go inside.',
+      'A blue dot on the Colony button means something new is waiting.',
     ],
   },
   greenhouse: {
     title: 'The Greenhouse',
     icon: 'i-leaf',
-    lines: [
-      'Plant seeds, water them when thirsty and harvest the crops. Watering makes them grow faster and gives more.',
-      'Plants grow in real time, even while the game is closed.',
-      'Sell crops at the Supply Depot, or bring them to residents in the Cantina.',
-    ],
+    lines: ['Plant seeds, water them and harvest crops. They grow even while you’re away.'],
   },
   depot: {
     title: 'The Supply Depot',
     icon: 'i-coin',
-    lines: [
-      "Sell crops for credits. Prices change every 4 hours, so watch for good ones.",
-      'Special offers trade crops for Eon Crystals or crafting parts.',
-      'Under Rewards: daily supplies, Ondra’s crystal ration, and Kip, who finds a crafting part every 8 hours.',
-    ],
+    lines: ['Sell crops for credits. Free rewards wait under Rewards.'],
   },
   cantina: {
     title: 'The Cantina',
     icon: 'i-bolt',
-    lines: [
-      'Residents ask for crops. Bring them for credits and friendship, and hear their stories.',
-      'The kitchen cooks crops into meals that boost your fleet for 30 minutes.',
-    ],
+    lines: ['Bring residents the crops they ask for. Cook meals to boost your fleet.'],
   },
   docks: {
     title: 'The Docks',
     icon: 'i-colony',
-    lines: [
-      'From sector 50 you can relocate the fleet here to earn Star Charts.',
-      'Each Star Chart makes all your credits worth 10% more, forever.',
-    ],
+    lines: ['From sector 50, relocate here for Star Charts: more credits forever.'],
   },
   'relocation-open': {
     title: 'Relocation unlocked',
     icon: 'i-crystal',
-    lines: [
-      'You can now relocate the fleet from the Docks in the colony.',
-      'The Belt starts over at sector 1, but you earn Star Charts: each one makes all credits worth 10% more, forever.',
-      'You keep your weapons, drones, crystals, parts and the whole colony.',
-    ],
+    lines: ['Start over at sector 1 for Star Charts, which raise all credits for good. You keep your gear and colony.'],
   },
 };
 

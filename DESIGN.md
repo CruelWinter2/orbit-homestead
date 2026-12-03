@@ -271,7 +271,7 @@ A blue dot on the Colony button marks a reward that became ready since the last 
 
 ## First-time pop-ups
 A short pop-up (an icon, a title, a few lines and "Got it") explains things the first time they come up, once per save:
-- **Intro**, on the very first start: the fleet mines on its own, tap to fire, steer under the weak spot, buy upgrades, 10 asteroids then a giant one per sector.
+- **Intro**, on the very first start: the fleet mines on its own, tap to fire, steer under the weak spot, buy upgrades.
 - **The Hangar** and **the Shop**, the first time each opens.
 - **The colony is open!** on reaching sector 10, and **Welcome home** on the first visit.
 - **The Greenhouse**, **Supply Depot**, **Cantina** and **Docks**, the first time each opens.
