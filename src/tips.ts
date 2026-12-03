@@ -22,7 +22,7 @@ export const TIPS: Record<TipId, Tip> = {
     title: 'The Hangar',
     icon: 'i-hangar',
     lines: [
-      'Equip weapons. Two of the same merge into a stronger one.',
+      'Tap your weapon to open your weapons. Two of the same merge into a stronger one.',
       'Open supply crates for parts, and craft weapons from them.',
     ],
   },

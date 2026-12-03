@@ -89,6 +89,8 @@ export function initMenus(d: MenuDeps) {
   let armed: string | null = null;
   // Weapons whose marks are shown in storage (by weapon family).
   const openFamilies = new Set<number>();
+  // The weapons (crate, crafting and storage) open under the equipped weapon when it's tapped.
+  let weaponsOpen = false;
   let armTimer = 0;
   const confirmSpend = (key: string, crystals: number, what: string) => {
     if (!crystals || !game.s.settings.confirmCrystals || armed === key) {
@@ -121,7 +123,7 @@ export function initMenus(d: MenuDeps) {
     const tier = game.s.slots[slot];
     const card = el('div', { cls: 'wslot' });
     if (tier === null) {
-      card.append(el('p', { cls: 'empty' }, 'No weapon. Equip one from storage below.'));
+      card.append(el('p', { cls: 'empty' }, 'No weapon. Tap to open your weapons and equip one.'));
       return card;
     }
     const r = weaponRarity(tier);
@@ -138,6 +140,26 @@ export function initMenus(d: MenuDeps) {
     card.setAttribute('role', 'group');
     card.setAttribute('aria-label', `Equipped: ${weaponName(tier)}, ${RARITY[r].name}, rank ${tier + 1} of ${MAX_WEAPON_TIER + 1}, ${say(weaponDamage(tier))} base damage.`);
     return card;
+  }
+
+  // The equipped weapon as a button that opens the weapons beneath it.
+  function weaponPanel(slot: number, targetName: string): Node[] {
+    const card = slotWeapon(slot);
+    const said = card.getAttribute('aria-label') ?? 'No weapon equipped.';
+    card.removeAttribute('role');
+    card.removeAttribute('aria-label');
+    card.setAttribute('aria-hidden', 'true');
+    const more = el('span', { cls: 'w-open' }, weaponsOpen ? 'Hide weapons ▴' : 'Weapons ▾');
+    more.setAttribute('aria-hidden', 'true');
+    const btn = el('button', { type: 'button', cls: 'wslot-btn' }, card, more);
+    btn.setAttribute('aria-expanded', String(weaponsOpen));
+    btn.setAttribute('aria-label', `${said} Weapons, crates and crafting.`);
+    btn.onclick = () => {
+      weaponsOpen = !weaponsOpen;
+      render();
+      (body.querySelector('.wslot-btn') as HTMLElement)?.focus();
+    };
+    return weaponsOpen ? [btn, armory(slot, targetName)] : [btn];
   }
 
   function armory(target: number, targetName: string) {
@@ -492,9 +514,8 @@ export function initMenus(d: MenuDeps) {
     hero.setAttribute('aria-label', `Your ship: ${skin.name}. ${say(game.shipVolley())} damage a shot, ${game.shipRate().toFixed(2)} shots a second, ${fm.name}.`);
     return [
       hero,
-      section('Ship weapon', slotWeapon(0)),
+      section('Ship weapon', ...weaponPanel(0, 'ship')),
       section('Ships', el('p', { cls: 'hint' }, 'Ships boost damage and fire rate. The best ones change how you fire.'), skinGrid('ship')),
-      section('Weapons', armory(0, 'ship')),
     ];
   }
 
@@ -592,10 +613,9 @@ export function initMenus(d: MenuDeps) {
     if (s.drones > 0) {
       if (droneSlot > s.drones) droneSlot = 1;
       out.push(renameRow(droneSlot));
-      out.push(section(`${game.droneName(droneSlot)}'s weapon`, slotWeapon(droneSlot)));
+      out.push(section(`${game.droneName(droneSlot)}'s weapon`, ...weaponPanel(droneSlot, game.droneName(droneSlot))));
     }
     out.push(section('Drone skins', el('p', { cls: 'hint' }, 'One skin for all your drones, including any you unlock later.'), skinGrid('drone')));
-    if (s.drones > 0) out.push(section('Weapons', armory(droneSlot, game.droneName(droneSlot))));
     return out;
   }
 

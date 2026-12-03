@@ -371,8 +371,9 @@ game.on((e: GameEvent) => {
     case 'part':
       if (e.source === 'drop') {
         sfx.sfxCrate();
-        toast(['Found ', { text: partName(e.id), color: RARITY[partRarity(e.id)].color }, '!']);
-        announcer.say(`The asteroid dropped ${/^[AEIOU]/.test(partName(e.id)) ? 'an' : 'a'} ${partName(e.id)}.`);
+        const article = /^[AEIOU]/.test(partName(e.id)) ? 'an' : 'a';
+        toast([`Found ${article} `, { text: partName(e.id), color: RARITY[partRarity(e.id)].color }, '!']);
+        announcer.say(`The asteroid dropped ${article} ${partName(e.id)}.`);
       }
       menus.refresh();
       break;
