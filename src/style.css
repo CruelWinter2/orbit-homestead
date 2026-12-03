@@ -346,14 +346,16 @@ dialog.sheet[open] { display: flex; }
 /* Every card in a row shares the row's lines (tag, picture, name, bonuses, fire method, buy,
    craft), so pictures, text and buttons line up across the row whatever each card holds. */
 .skin-grid .skin {
-  grid-row: span 7; grid-template-rows: subgrid; row-gap: 6px; align-items: center;
+  grid-row: span 7; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); row-gap: 6px; align-items: center;
   padding: 12px 6px 10px; margin-bottom: 10px; min-width: 0;
 }
 .skin-grid.pilots .skin { grid-row: span 6; }
 .skin-grid .skin canvas { width: min(84px, 100%); height: auto; aspect-ratio: 1; }
 .skin-grid .skin b { font-size: 0.95rem; overflow-wrap: anywhere; line-height: 1.15; }
 .skin-grid .skin .buff { font-size: 0.75rem; align-self: start; }
-.skin-grid .skin .method { font-size: 0.7rem; padding: 2px 8px; }
+.skin-grid .skin .method { font-size: clamp(0.55rem, 2.9vw, 0.7rem); padding: 2px clamp(4px, 1.6vw, 8px); max-width: 100%; box-sizing: border-box; }
+.skin-grid .skin .rarity { font-size: clamp(0.62rem, 3vw, 0.75rem); padding: 2px clamp(5px, 2vw, 10px); max-width: 100%; box-sizing: border-box; }
+@media (max-width: 380px) { .skin-grid { column-gap: 6px; } .skin-grid .skin { padding-left: 4px; padding-right: 4px; } .skin-grid .skin b { font-size: 0.85rem; } }
 .skin-grid .mini {
   width: 100%; max-width: 108px; height: 40px; min-height: 40px; padding: 0 6px; font-size: 0.9rem;
   white-space: nowrap; box-sizing: border-box;
@@ -501,7 +503,7 @@ dialog.sheet[open] { display: flex; }
 }
 .wslot .w-art { width: 90px; height: 56px; flex: none; }
 .wslot-btn {
-  display: grid; justify-items: center; gap: 6px; width: 100%; padding: 0; border: 0; background: none;
+  display: grid; justify-items: center; gap: 14px; width: 100%; padding: 0 0 4px; border: 0; background: none;
   font: inherit; color: inherit; text-align: inherit; cursor: pointer;
 }
 .wslot-btn .wslot { width: 100%; box-sizing: border-box; }
@@ -511,12 +513,14 @@ dialog.sheet[open] { display: flex; }
   font-family: var(--display); font-size: 0.95rem; color: var(--ink); background: var(--gold);
   border: 3px solid var(--ink); border-radius: 999px; padding: 2px 14px; box-shadow: 0 3px 0 var(--ink);
 }
-.w-meta { display: grid; gap: 2px; justify-items: start; flex: 1; min-width: 0; }
+.w-meta { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; justify-items: start; flex: 1; min-width: 0; }
+.wslot .mk { flex-wrap: wrap; row-gap: 2px; }
+@media (max-width: 380px) { .wslot { gap: 8px; padding: 10px; } .wslot .w-art { width: 58px; height: 36px; } }
 .w-meta b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; }
-.mk { display: inline-flex; align-items: center; gap: 6px; font-family: var(--display); color: var(--rar-deep, #5b4f7a); }
+.mk { display: inline-flex; align-items: center; gap: 6px; font-family: var(--display); color: color-mix(in srgb, var(--rar-deep, #5b4f7a) 65%, var(--ink)); white-space: nowrap; }
 .pips { display: inline-flex; gap: 2px; }
-.pips i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--ink); background: #e6e2f2; }
-.pips i.on { background: var(--rar-deep, #c98a12); box-shadow: 0 0 4px var(--rar, transparent); }
+.pips i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid #b3adc6; background: #fff; }
+.pips i.on { border-color: var(--ink); background: color-mix(in srgb, var(--rar-deep, #c98a12) 80%, var(--ink)); }
 .w-rank { font-size: 0.8rem; color: #5b4f7a; }
 /* The number sits centred over the word "damage", whatever its length. */
 .w-dmg { display: grid; justify-items: center; text-align: center; min-width: 4.5em; flex: none; }
@@ -527,12 +531,12 @@ dialog.sheet[open] { display: flex; }
 
 /* storage grid */
 .armory { display: grid; gap: 10px; }
-.w-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-.w-btns .mini { padding: 4px 10px; min-height: 36px; font-size: 0.9rem; }
+.w-btns { display: flex; gap: 6px; justify-content: flex-end; }
+.w-btns .mini { padding: 4px 6px; min-height: 40px; width: 84px; font-size: 0.9rem; }
 .crate { background: linear-gradient(90deg, color-mix(in srgb, var(--rar, #7ee8c9) 45%, #a6f5dc), #7ee8c9); }
 
 /* drone slots */
-.dslots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dslots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .dslot {
   display: grid; justify-items: center; gap: 4px; padding: 10px 6px; min-height: 140px; border: 3px solid var(--ink);
   border-radius: 16px; background: #e8f6ff; box-shadow: 0 4px 0 var(--ink); color: var(--ink); font-family: var(--body);
@@ -547,11 +551,11 @@ dialog.sheet[open] { display: flex; }
 }
 
 /* renaming a drone */
-.rename { display: grid; gap: 6px; }
+.rename { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .rename label { font-weight: 700; color: var(--ink); }
 .rename-row { display: flex; gap: 8px; }
 .rename-row input {
-  flex: 1; min-width: 0; font: inherit; font-weight: 700; padding: 8px 12px; border: 3px solid var(--ink);
+  flex: 1; width: 0; min-width: 0; font: inherit; font-weight: 700; padding: 8px 12px; border: 3px solid var(--ink);
   border-radius: 12px; background: #fff; color: var(--ink);
 }
 .dname { max-width: 100%; overflow-wrap: anywhere; }
@@ -655,7 +659,7 @@ dialog.sheet[open] { display: flex; }
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%;
   padding: 8px 12px; border: 0; background: none; text-align: left; color: var(--ink); font-family: var(--body);
 }
-.wfam-head .w-art { width: 64px; height: 40px; }
+.wfam-head .w-art { width: 64px; height: 40px; align-self: start; margin-top: 4px; }
 .wfam-text { display: grid; gap: 3px; min-width: 0; }
 .wfam-text b { font-family: var(--display); font-weight: 400; font-size: 1.1rem; }
 .wfam-text small { color: #5b4f7a; font-size: 0.85rem; }
@@ -666,10 +670,14 @@ dialog.sheet[open] { display: flex; }
 .chev { font-size: 1.3rem; color: var(--ink); }
 .wmarks { display: grid; gap: 6px; padding: 0 10px 10px; }
 .wmark {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px;
-  padding: 6px 8px; background: #fff; border: 2px solid var(--ink); border-radius: 12px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  padding: 8px 10px; background: #fff; border: 2px solid var(--ink); border-radius: 12px;
 }
-.wmark-dmg { font-variant-numeric: tabular-nums; color: #5b4f7a; white-space: nowrap; }
+.wmark-text { display: grid; gap: 2px; min-width: 0; justify-items: start; overflow: hidden; }
+@media (max-width: 380px) {
+  .w-btns .mini { width: 72px; }
+}
+.wmark-dmg { font-variant-numeric: tabular-nums; color: #5b4f7a; font-size: 0.85rem; }
 .wmark-dmg b { font-family: var(--display); font-weight: 400; color: var(--ink); font-size: 1.05rem; }
 
 /* Station screens zoom and fade in, and back out when closed. */
@@ -865,7 +873,6 @@ dialog.station.closing::backdrop { animation: backdrop-in 0.3s ease-in reverse f
 .w-traits .perk::before { content: "▲ " / ""; font-size: 0.8em; }
 .w-traits .drawback { color: #9a3442; }
 .w-traits .drawback::before { content: "▼ " / ""; font-size: 0.8em; }
-.wmarks > .w-traits { padding: 2px 2px 0; }
 
 /* rank-up choices under a Mk X */
 .rank-pick {

@@ -28,7 +28,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') 
 async function call(action: string, init?: { body?: unknown; query?: Record<string, string> }) {
   const q = new URLSearchParams({ a: action, ...(init?.query ?? {}) });
   const res = await fetch(`${API}?${q}`, init?.body === undefined ? { cache: 'no-store' } : {
-    method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(init.body),
+    method: 'POST', cache: 'no-store', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(init.body),
   });
   const data = await res.json().catch(() => ({}));
   return { status: res.status, data };
@@ -86,7 +86,7 @@ export function initLeaderboard(o: {
     input.spellcheck = false;
     input.id = 'lb-name';
     label.htmlFor = 'lb-name';
-    const rules = el('small', 'lb-rules', '3 to 16 letters, numbers, spaces or _');
+    const rules = el('small', 'lb-rules', '3 to 16 letters, numbers, spaces or _. Keep it friendly: rude names are refused.');
     rules.id = 'lb-rules';
     input.setAttribute('aria-describedby', 'lb-rules lb-msg');
     const msg = el('p', 'lb-msg');
@@ -114,7 +114,7 @@ export function initLeaderboard(o: {
           return;
         }
         msg.textContent = r.data.error === 'taken' ? `${name} is taken. Try another name.`
-          : r.data.error === 'blocked_name' ? 'That name isn’t allowed. Try another.'
+          : r.data.error === 'blocked_name' ? 'That name isn’t allowed. Pick one without rude words.'
             : r.data.error === 'slow_down' ? 'Too many new names from here. Try again in an hour.'
               : 'Couldn’t join right now. Try again in a moment.';
       } catch {

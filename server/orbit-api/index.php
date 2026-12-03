@@ -17,7 +17,28 @@ const BOARDS = [
 const TOP = 50;
 const SUBMIT_GAP = 20;        // seconds between submissions from one player
 const JOINS_PER_HOUR = 5;     // new names per address per hour
-const BLOCKED = ['fuck', 'shit', 'cunt', 'nigg', 'fag', 'rape', 'nazi', 'hitler', 'whore', 'slut', 'retard', 'admin', 'moderator', 'official'];
+// Names holding any of these are refused, however they are spaced, cased, stretched
+// ("fuuuck") or spelled with digits ("sh1t"). Keep entries lower-case letters only.
+const BLOCKED = [
+    'fuck', 'fuk', 'fck', 'phuck', 'shit', 'sht', 'bitch', 'biatch', 'cunt', 'kunt', 'dick', 'cock', 'penis', 'vagina',
+    'pussy', 'puss', 'asshole', 'arsehole', 'bastard', 'wanker', 'wank', 'twat', 'prick', 'dildo', 'boob', 'tits',
+    'titties', 'nipple', 'porn', 'sex', 'anal', 'anus', 'blowjob', 'handjob', 'jizz', 'semen', 'sperm', 'orgasm', 'horny',
+    'whore', 'slut', 'skank', 'hooker', 'rape', 'rapist', 'molest', 'pedo', 'paedo', 'incest', 'nazi', 'hitler', 'kkk',
+    'nigg', 'niga', 'nigr', 'negro', 'chink', 'gook', 'spic', 'kike', 'wetback', 'beaner', 'coon', 'paki', 'tranny',
+    'fag', 'dyke', 'homo', 'retard', 'tard', 'spastic', 'cripple', 'suicide', 'killyourself', 'kys', 'piss', 'crap',
+    'bollock', 'bugger', 'damn', 'douche', 'jackass', 'dumbass', 'badass', 'smartass', 'fatass', 'motherf', 'mofo',
+    'stfu', 'gtfo', 'milf', 'thot', 'cum', 'fap', 'admin', 'moderator', 'official', 'developer', 'staff',
+];
+// Short words that sit inside harmless ones ("class", "shoe"): refused only as a whole word.
+const BLOCKED_WORDS = ['ass', 'arse', 'hoe', 'tit', 'hell', 'gay', 'lesbo', 'nig', 'jew', 'mod', 'dev', 'god', 'sexy', 'butt'];
+// Harmless words a blocked entry sits inside; they are taken out before the check.
+const ALLOWED = [
+    'cockpit', 'cocktail', 'peacock', 'hancock', 'cockatoo', 'scrap', 'scrape', 'grape', 'drape', 'trapeze', 'analog',
+    'analy', 'canal', 'banal', 'essex', 'sussex', 'middlesex', 'sextant', 'sextet', 'unisex', 'document', 'cucumber',
+    'circum', 'accum', 'vacuum', 'cumul', 'raccoon', 'cocoon', 'tycoon', 'pakist', 'custard', 'mustard', 'bastion',
+    'homonym', 'homogen', 'homestead', 'homeo', 'staffor', 'dickens', 'dickson', 'pussycat', 'titan', 'title',
+    'spicy', 'spice', 'despic', 'auspic', 'conspic', 'suspic', 'hospic', 'niger', 'scunthorpe', 'therapist',
+];
 
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
@@ -25,6 +46,31 @@ header('Access-Control-Allow-Headers: Content-Type');
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') exit;
+
+// Whether a lower-case name holds a blocked word.
+function rude(string $key): bool
+{
+    // digits read as letters; 1 can stand for i or l
+    foreach (['i', 'l'] as $one) {
+        $spelled = strtr($key, ['0' => 'o', '1' => $one, '3' => 'e', '4' => 'a', '5' => 's', '7' => 't', '8' => 'b', '9' => 'g']);
+        $words = preg_split('/[ _]+/', $spelled, -1, PREG_SPLIT_NO_EMPTY);
+        $joined = implode('', $words);
+        foreach (BLOCKED_WORDS as $b) {
+            $whole = '/^' . stretchy($b) . '$/';
+            if (preg_match($whole, $joined)) return true;
+            foreach ($words as $w) if (preg_match($whole, $w)) return true;
+        }
+        $flat = str_replace(ALLOWED, ' ', $joined);
+        foreach (BLOCKED as $b) if (preg_match('/' . stretchy($b) . '/', $flat)) return true;
+    }
+    return false;
+}
+
+// A pattern for a word with any of its letters held down: "fuck" also finds "fuuuck".
+function stretchy(string $word): string
+{
+    return implode('+', str_split($word)) . '+';
+}
 
 function out(int $code, array $body): never {
     http_response_code($code);
@@ -70,8 +116,7 @@ try {
         $name = preg_replace('/\s+/', ' ', $name);
         if (!preg_match('/^[A-Za-z0-9_ ]{3,16}$/', $name)) out(400, ['error' => 'bad_name']);
         $key = strtolower($name);
-        $flat = str_replace([' ', '_'], '', strtr($key, '013457', 'oieast'));
-        foreach (BLOCKED as $w) if (str_contains($flat, $w)) out(400, ['error' => 'blocked_name']);
+        if (rude($key)) out(400, ['error' => 'blocked_name']);
         $addr = hash('sha256', ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '') . 'orbit');
         $now = time();
         $pdo->prepare('DELETE FROM joins WHERE at < ?')->execute([$now - 3600]);

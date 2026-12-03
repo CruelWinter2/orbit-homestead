@@ -176,7 +176,7 @@ export function initMenus(d: MenuDeps) {
   function armory(target: number, targetName: string) {
     const s = game.s;
     const wrap = el('div', { cls: 'armory' });
-    // switches and the supply crate
+    // switches, then the weapons in storage, then the supply crate and crafting
     const sw = el('div', { cls: 'switches' });
     for (const [key, label] of [['autoMerge', 'Auto-merge'], ['autoEquip', 'Auto-equip best']] as const) {
       const input = el('input', { type: 'checkbox', checked: s.settings[key] });
@@ -189,38 +189,6 @@ export function initMenus(d: MenuDeps) {
       sw.append(el('label', { cls: 'switch' }, input, label));
     }
     wrap.append(sw);
-
-    const price = game.cratePrice();
-    const pr0 = game.partRarity();
-    const [plo, phi] = PARTS.perCrate;
-    const crate = el('button', { type: 'button', cls: 'crate' });
-    tint(crate, pr0);
-    crate.append(
-      el('span', { cls: 'crate-box' }),
-      el('span', { cls: 'crate-text' }, el('b', {}, 'Supply Crate'), el('small', {}, `${plo} to ${phi} parts, mostly ${RARITY[pr0].name}`)),
-    );
-    const pr = el('span', { cls: 'price' });
-    pr.innerHTML = `<svg aria-hidden="true"><use href="#i-coin"/></svg>${money(price)}`;
-    crate.append(pr);
-    crate.setAttribute('aria-label', `Buy a supply crate for ${say(price)} credits. Holds ${plo} to ${phi} crafting parts, mostly ${RARITY[pr0].name}, sometimes rarer.${s.credits < price ? ' Not enough credits.' : ''}`);
-    if (s.credits < price) crate.setAttribute('aria-disabled', 'true');
-    crate.onclick = () => {
-      const t = game.buyCrate();
-      if (t === null) {
-        d.sound.no();
-        d.speak(`You need ${say(price - s.credits)} more credits.`);
-        return;
-      }
-      d.sound.crate();
-      d.log('crate', { parts: t.map((x) => `${x.n} ${x.id}`).join(', '), price });
-      const said = t.map((x) => `${x.n} ${partName(x.id, x.n)}`).join(' and ');
-      d.speak(`The crate held ${said}.`);
-      d.toast(t.flatMap((x, i) => [i ? ' + ' : '', { text: `${x.n} ${partName(x.id, x.n)}`, color: RARITY[partRarity(x.id)].color }]));
-      d.save();
-      render();
-    };
-    wrap.append(crate);
-    wrap.append(crafting());
 
     // storage, strongest first
     const codes = Object.keys(s.weapons).map(Number).sort((a, b) => wTier(b) - wTier(a) || a - b);
@@ -245,7 +213,7 @@ export function initMenus(d: MenuDeps) {
 
     // One row per weapon; tapping it opens the marks you own of that weapon.
     const list = el('div', { cls: 'wfams' });
-    if (!codes.length) list.append(el('p', { cls: 'empty' }, 'No spare weapons. Craft one from parts above.'));
+    if (!codes.length) list.append(el('p', { cls: 'empty' }, 'No spare weapons. Craft one from parts below.'));
     const types = [...new Set(codes.map(wType))];
     const current = s.slots[target];
     for (const f of types) {
@@ -266,7 +234,7 @@ export function initMenus(d: MenuDeps) {
       if (mergeable) tags.append(el('span', { cls: 'tag merge' }, 'Merge ready'));
       fh.append(
         weaponArt(best, 40),
-        el('span', { cls: 'wfam-text' }, el('b', {}, name), tags, el('small', {}, `${WEAPON_TYPES[f].role} · best ${fmt(weaponDamage(best))} dmg · ${total} owned`)),
+        el('span', { cls: 'wfam-text' }, el('b', {}, name), tags, el('small', {}, WEAPON_TYPES[f].role), traits(f), el('small', {}, `Best ${fmt(weaponDamage(best))} dmg · ${total} owned`)),
         el('span', { cls: 'chev', textContent: isOpen ? '▴' : '▾' }),
       );
       fh.setAttribute('aria-label', `${name}, ${RARITY[r].name}, ${total} owned, best ${say(weaponDamage(best))} damage${upgrade ? ', an upgrade for the ' + targetName : ''}${mergeable ? ', merge ready' : ''}. ${traitsSaid(f)}. ${isOpen ? 'Close' : 'Open'} to see each mark.`);
@@ -280,13 +248,13 @@ export function initMenus(d: MenuDeps) {
       fam.append(fh);
       if (isOpen) {
         const rows = el('div', { cls: 'wmarks' });
-        rows.append(traits(f));
         for (const c of marks) {
           const n = s.weapons[c];
           const row = el('div', { cls: 'wmark' });
           row.append(
-            el('span', { cls: 'mk' }, markName(c), pips(c)),
-            el('span', { cls: 'wmark-dmg' }, el('b', {}, fmt(weaponDamage(c))), ` x${n}`),
+            el('span', { cls: 'wmark-text' },
+              el('span', { cls: 'mk' }, markName(c)),
+              el('span', { cls: 'wmark-dmg' }, el('b', {}, fmt(weaponDamage(c))), ` dmg · x${n}`)),
           );
           const btns = el('div', { cls: 'w-btns' });
           const better = current === null || wTier(c) > wTier(current);
@@ -337,6 +305,38 @@ export function initMenus(d: MenuDeps) {
     }
     wrap.append(list);
     wrap.append(el('p', { cls: 'hint' }, `Tap a weapon to see its marks. Two of the same mark merge into the next, 1.6 times the damage. Two at Mk X rank up into the next rarity: you choose which weapon.`));
+    const price = game.cratePrice();
+    const pr0 = game.partRarity();
+    const [plo, phi] = PARTS.perCrate;
+    const crate = el('button', { type: 'button', cls: 'crate' });
+    tint(crate, pr0);
+    crate.append(
+      el('span', { cls: 'crate-box' }),
+      el('span', { cls: 'crate-text' }, el('b', {}, 'Supply Crate'), el('small', {}, `${plo} to ${phi} parts, mostly ${RARITY[pr0].name}`)),
+    );
+    const pr = el('span', { cls: 'price' });
+    pr.innerHTML = `<svg aria-hidden="true"><use href="#i-coin"/></svg>${money(price)}`;
+    crate.append(pr);
+    crate.setAttribute('aria-label', `Buy a supply crate for ${say(price)} credits. Holds ${plo} to ${phi} crafting parts, mostly ${RARITY[pr0].name}, sometimes rarer.${s.credits < price ? ' Not enough credits.' : ''}`);
+    if (s.credits < price) crate.setAttribute('aria-disabled', 'true');
+    crate.onclick = () => {
+      const t = game.buyCrate();
+      if (t === null) {
+        d.sound.no();
+        d.speak(`You need ${say(price - s.credits)} more credits.`);
+        return;
+      }
+      d.sound.crate();
+      d.log('crate', { parts: t.map((x) => `${x.n} ${x.id}`).join(', '), price });
+      const said = t.map((x) => `${x.n} ${partName(x.id, x.n)}`).join(' and ');
+      d.speak(`The crate held ${said}.`);
+      d.toast(t.flatMap((x, i) => [i ? ' + ' : '', { text: `${x.n} ${partName(x.id, x.n)}`, color: RARITY[partRarity(x.id)].color }]));
+      d.save();
+      render();
+    };
+    wrap.append(crate);
+    wrap.append(crafting());
+
     return wrap;
   }
 

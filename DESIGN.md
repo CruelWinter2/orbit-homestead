@@ -54,8 +54,8 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 
 ### The Hangar screen
 One screen with three tabs (the separate Skins menu is gone):
-- **Ship:** a big preview of your ship with its damage, fire rate and fire method; its equipped weapon; and the ship skins. Tapping the equipped weapon opens the weapons beneath it (switches, supply crate, crafting and storage); tapping again closes them.
-- **Weapon storage** lists one row per weapon (Railgun, Graviton Lance...) with its rarity, what it's for, best damage, how many you own and "Upgrade" or "Merge ready" tags. Tap a row to open it: its perk and drawback, then each mark you own of that weapon, with its damage, count, Equip and Merge.
+- **Ship:** a big preview of your ship with its damage, fire rate and fire method; its equipped weapon; and the ship skins. Tapping the equipped weapon opens the weapons beneath it (switches, storage, then the supply crate and crafting); tapping again closes them.
+- **Weapon storage** lists one row per weapon (Railgun, Graviton Lance...) with its rarity, what it's for, its perk and drawback, best damage, how many you own and "Upgrade" or "Merge ready" tags. Tap a row to open it: each mark you own of that weapon, with its damage, count, Equip and Merge. The buttons are one size on every row.
 - **Drones:** the two drone slots (or their unlock buttons) with each drone's weapon; a field to rename the selected drone (up to 16 characters; blank goes back to "Drone 1" or "Drone 2"), its name used everywhere it appears; the selected drone's weapon, which opens the weapons beneath it the same way, equipping onto that drone; and the drone skins.
 - **Pilot:** your pilot, then every pilot.
 Every card is tinted and framed in its rarity colour. Weapons show their rarity as a star badge (1 grey star Common, 2 blue Rare, 3 purple Epic, 4 gold Legendary arranged like the ship), their mark as ten pips, a big damage number, their rank out of 40, and their perk (▲, green) and drawback (▼, red), with "Equip ▲" when it's an upgrade and a "Merge" button when you have two ("Rank up" at Mk X, which opens the choice of next-rarity weapons with their perks and drawbacks).
@@ -330,7 +330,7 @@ Nothing happens live and players never connect to each other. Each phone uploads
 
 The **Ranks** button (under Shop on the Belt) opens five online leaderboards: Furthest sector, Credits earned, Strongest weapon (its rank), Star Charts and Crops harvested. Each shows the top 50 and, if you're outside them, your own place.
 
-- To appear, you pick a username once: 3 to 16 letters, numbers, spaces or underscores. No two players can share a name, ignoring capitals. Names with rude or staff-sounding words are refused. A name can't be changed yet.
+- To appear, you pick a username once: 3 to 16 letters, numbers, spaces or underscores. No two players can share a name, ignoring capitals. Names with rude or staff-sounding words are refused, including ones spelled with digits ("sh1t"), stretched letters or gaps between letters; the word lists are at the top of `server/orbit-api/index.php`. A name can't be changed yet.
 - No account or password. Joining hands the phone a secret key, kept with the save, so only that phone can post scores under the name. Starting a new game keeps the name.
 - Scores post when the board is opened, every 5 minutes while playing, and when the game goes into the background. Only a better score replaces an older one. Saves changed with the developer panel never post.
 - Offline, the boards say they couldn't load and offer Try again; the game itself doesn't need them.
