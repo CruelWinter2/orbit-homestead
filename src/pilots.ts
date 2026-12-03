@@ -78,6 +78,143 @@ function shine(g: Ctx, x: number, y: number, rx: number, ry: number, rot = -0.6,
   g.fill();
 }
 
+type P = [number, number];
+
+// A smooth closed outline through the points, for heads and features that aren't plain ovals.
+function shape(g: Ctx, pts: P[], t = 1) {
+  const n = pts.length;
+  g.beginPath();
+  g.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n];
+    const p1 = pts[i];
+    const p2 = pts[(i + 1) % n];
+    const p3 = pts[(i + 2) % n];
+    g.bezierCurveTo(
+      p1[0] + ((p2[0] - p0[0]) * t) / 6, p1[1] + ((p2[1] - p0[1]) * t) / 6,
+      p2[0] - ((p3[0] - p1[0]) * t) / 6, p2[1] - ((p3[1] - p1[1]) * t) / 6,
+      p2[0], p2[1],
+    );
+  }
+  g.closePath();
+}
+
+// Mirrors a half outline that runs from the top centre down the right side to the bottom centre.
+function sym(half: P[]): P[] {
+  return [...half, ...half.slice(1, -1).reverse().map(([x, y]) => [-x, y] as P)];
+}
+
+// A soft-edged patch of colour (`rgb` as "r,g,b"), for shading, cheeks and glows.
+function soft(g: Ctx, x: number, y: number, rx: number, ry: number, rgb: string, a: number) {
+  g.save();
+  g.translate(x, y);
+  g.scale(1, ry / rx);
+  const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+  gr.addColorStop(0, `rgba(${rgb},${a})`);
+  gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(0, 0, rx, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+
+// Shading for a small round part centred at (x, y): lit from the upper left.
+function ball(g: Ctx, light: string, mid: string, dark: string, r: number, x: number, y: number) {
+  const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.05, x, y, r);
+  gr.addColorStop(0, light);
+  gr.addColorStop(0.55, mid);
+  gr.addColorStop(1, dark);
+  return gr;
+}
+
+// A coloured line with an ink edge.
+function cord(g: Ctx, w: number, color: string) {
+  stroke(g, w + 1.1);
+  stroke(g, w, color);
+}
+
+// The glossy dark eye with a glow of colour low in the iris, an upper lid, and lashes if wanted.
+function orb(g: Ctx, x: number, y: number, rx: number, ry: number, tint: string, lash = false, look = 0) {
+  const w = rx * 0.78;
+  const h = ry * 0.85;
+  eye(g, x, y, rx, ry, tint, look);
+  g.save();
+  g.beginPath();
+  g.ellipse(x + look, y, w, h, 0, 0, Math.PI * 2);
+  g.clip();
+  g.globalAlpha = 0.5;
+  g.fillStyle = tint;
+  g.beginPath();
+  g.ellipse(x + look, y + h * 1.05, w * 0.8, h * 0.5, 0, 0, Math.PI * 2);
+  g.fill();
+  g.globalAlpha = 1;
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.ellipse(x + look - w * 0.3, y - h * 0.35, w * 0.38, h * 0.32, -0.3, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  g.beginPath();
+  g.moveTo(x + look - w * 1.15, y - h * 0.25);
+  g.quadraticCurveTo(x + look, y - h * 1.5, x + look + w * 1.15, y - h * 0.25);
+  stroke(g, 0.55);
+  if (lash) {
+    const side = x < 0 ? -1 : 1;
+    for (const k of [0.75, 1.15]) {
+      g.beginPath();
+      g.moveTo(x + look + side * w * k, y - h * (1.05 - k * 0.5));
+      g.lineTo(x + look + side * w * (k + 0.45), y - h * (1.45 - k * 0.45));
+      stroke(g, 0.45);
+    }
+  }
+}
+
+// A four-point sparkle.
+function twinkle(g: Ctx, x: number, y: number, r: number, color = '#ffffff') {
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(x, y - r);
+  g.quadraticCurveTo(x, y, x + r, y);
+  g.quadraticCurveTo(x, y, x, y + r);
+  g.quadraticCurveTo(x, y, x - r, y);
+  g.quadraticCurveTo(x, y, x, y - r);
+  g.fill();
+}
+
+// A brass-rimmed goggle lens with a tinted glass and reflections.
+function goggle(g: Ctx, x: number, y: number, r: number) {
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fillStyle = ball(g, '#ffe9a8', '#d9a233', '#8a5a12', r, x, y);
+  g.fill();
+  stroke(g, 1);
+  g.beginPath();
+  g.arc(x, y, r * 0.68, 0, Math.PI * 2);
+  const lens = g.createLinearGradient(x, y - r, x, y + r);
+  lens.addColorStop(0, '#c9f1ff');
+  lens.addColorStop(0.5, '#4aa8e0');
+  lens.addColorStop(1, '#1f5f9c');
+  g.fillStyle = lens;
+  g.fill();
+  stroke(g, 0.7);
+  g.save();
+  g.clip();
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  g.beginPath();
+  g.moveTo(x - r, y - r * 0.1);
+  g.lineTo(x - r * 0.1, y - r);
+  g.lineTo(x + r * 0.3, y - r);
+  g.lineTo(x - r, y + r * 0.35);
+  g.fill();
+  g.restore();
+  g.fillStyle = 'rgba(29,20,51,0.55)';
+  for (const a of [0.6, 2.2, 3.8, 5.4]) {
+    g.beginPath();
+    g.arc(x + Math.cos(a) * r * 0.84, y + Math.sin(a) * r * 0.84, r * 0.07, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
 export function drawPilot(g: Ctx, id: string, x: number, y: number, r: number) {
   g.save();
   g.translate(x, y);
@@ -89,645 +226,1135 @@ export function drawPilot(g: Ctx, id: string, x: number, y: number, r: number) {
 }
 
 const FACES: Record<string, (g: Ctx) => void> = {
-  // Zib: round green alien with freckle spots, bobbly glowing antennae and a big grin.
+  // Zib: a green alien with a wide brow and a narrow chin, mottled skin, little ear fins,
+  // segmented antennae with glowing bulbs, big eyes and a toothy grin.
   zib(g) {
     for (const s of [-1, 1]) {
       g.beginPath();
-      g.moveTo(s * 2.5, -6.5);
-      g.quadraticCurveTo(s * 5.5, -11, s * 6.5, -14);
-      stroke(g, 1.6);
+      g.moveTo(s * 2.6, -6.4);
+      g.bezierCurveTo(s * 3, -10, s * 6.6, -9.6, s * 6.6, -13.4);
+      cord(g, 1.1, '#6fc060');
+      g.strokeStyle = 'rgba(29,20,51,0.5)';
+      g.lineWidth = 0.4;
+      for (const [tx, ty] of [[3.3, -8.6], [4.6, -10.2], [6.1, -11.4]]) {
+        g.beginPath();
+        g.moveTo(s * (tx - 0.6), ty - 0.3);
+        g.lineTo(s * (tx + 0.6), ty + 0.3);
+        g.stroke();
+      }
       g.save();
       g.shadowColor = '#ff7ab0';
-      g.shadowBlur = 3;
+      g.shadowBlur = 3.5;
       g.beginPath();
-      g.arc(s * 6.5, -14.2, 2.1, 0, Math.PI * 2);
-      g.fillStyle = radial(g, '#ffd1e4', '#ff7ab0', '#d9447a', 2.1, -0.6, -0.6);
+      g.arc(s * 6.6, -14.2, 2.1, 0, Math.PI * 2);
+      g.fillStyle = ball(g, '#ffe3ee', '#ff7ab0', '#c93a70', 2.1, s * 6.6, -14.2);
       g.fill();
       g.restore();
-      stroke(g, 1);
+      stroke(g, 0.9);
+      shine(g, s * 6.6 - 0.7, -14.9, 0.7, 0.4, -0.5, 0.9);
+      // ear fin
+      shape(g, [[s * 7.4, -2.8], [s * 10.8, -3.6], [s * 10.2, 0.4], [s * 7.8, 1.6]]);
+      g.fillStyle = '#74c868';
+      g.fill();
+      stroke(g, 1.2);
+      g.beginPath();
+      g.moveTo(s * 8.2, -1.8);
+      g.lineTo(s * 9.8, -2.4);
+      stroke(g, 0.5, 'rgba(29,20,51,0.5)');
     }
-    g.beginPath();
-    g.ellipse(0, 0, 8.4, 7.8, 0, 0, Math.PI * 2);
-    g.fillStyle = radial(g, '#d4ffb8', '#8ee07a', '#4fa648');
+    const head = () => shape(g, sym([[0, -8.2], [4.8, -7.5], [8.2, -4], [8.7, 0.4], [7.1, 4.4], [3.8, 7.2], [0, 7.9]]));
+    head();
+    g.fillStyle = radial(g, '#e2ffc9', '#93e07e', '#4a9c46', 9);
     g.fill();
-    stroke(g, 1.7);
-    g.fillStyle = 'rgba(60,140,60,0.35)';
-    for (const [sx, sy, sr] of [[-5.5, -3, 1], [-6, 0.5, 0.7], [5.8, -2.5, 0.9], [6.2, 1, 0.6], [0, -6, 0.8]]) {
+    g.save();
+    g.clip();
+    soft(g, 0, -8.5, 8, 3.4, '50,140,70', 0.4);
+    soft(g, 0, 9, 7, 3.2, '30,90,50', 0.45);
+    soft(g, 8.5, 1, 3.4, 7, '30,100,60', 0.35);
+    // mottled spots: a darker ring with a pale middle
+    for (const [sx, sy, sr] of [[-5.6, -3.6, 1.1], [-6.6, 0.4, 0.7], [5.9, -3.2, 1], [6.5, 0.8, 0.6], [0.2, -6.4, 0.9], [-2.6, -6.2, 0.5], [3, -6.6, 0.45]]) {
       g.beginPath();
       g.arc(sx, sy, sr, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(50,130,60,0.5)';
+      g.fill();
+      g.beginPath();
+      g.arc(sx - sr * 0.2, sy - sr * 0.2, sr * 0.45, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(220,255,200,0.5)';
       g.fill();
     }
-    eye(g, -3, -1, 2.5, 2.9, '#3aa0ff', 0.2);
-    eye(g, 3, -1, 2.5, 2.9, '#3aa0ff', 0.2);
-    blush(g, 5, 2.4);
-    smile(g, 3.2, 2.2);
-    shine(g, -3.8, -5, 2, 1, -0.5, 0.5);
+    g.restore();
+    head();
+    stroke(g, 1.7);
+    // brow ridges
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(s * 1.6, -4.6);
+      g.quadraticCurveTo(s * 3.2, -5.6, s * 5, -4.7);
+      stroke(g, 0.6, 'rgba(40,110,50,0.8)');
+    }
+    orb(g, -3.1, -0.9, 2.6, 3, '#7fe3ff', false, 0.2);
+    orb(g, 3.1, -0.9, 2.6, 3, '#7fe3ff', false, 0.2);
+    g.fillStyle = 'rgba(30,90,50,0.8)';
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(s * 0.6, 2.3, 0.28, 0.4, s * 0.3, 0, Math.PI * 2);
+      g.fill();
+    }
+    blush(g, 5.1, 2.6);
+    smile(g, 3.5, 2.5, true);
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.roundRect(-0.9, 3.55, 1.8, 1.25, 0.4);
+    g.fill();
+    stroke(g, 0.5);
+    shine(g, -3.9, -5.4, 2.1, 0.9, -0.5, 0.5);
   },
 
-  // Pip-9: a little repair robot with a screen face, rivets, an ear antenna and a blinking light.
+  // Pip-9: a repair robot. A chamfered head casing with panel seams, ear dials, a bezelled
+  // screen showing its face, a chin grille and a sprung antenna with a warning light.
   pip(g) {
     g.beginPath();
-    g.moveTo(0, -8);
-    g.lineTo(0, -12.5);
-    stroke(g, 1.4);
+    g.moveTo(0, -8.2);
+    g.lineTo(0, -11.8);
+    cord(g, 0.9, '#9aa4b5');
+    g.strokeStyle = INK;
+    g.lineWidth = 0.45;
+    for (const y of [-9.2, -10, -10.8]) {
+      g.beginPath();
+      g.moveTo(-0.9, y + 0.25);
+      g.lineTo(0.9, y - 0.25);
+      g.stroke();
+    }
     g.save();
     g.shadowColor = '#ff6b6b';
     g.shadowBlur = 4;
     g.beginPath();
     g.arc(0, -13.2, 1.8, 0, Math.PI * 2);
-    g.fillStyle = '#ff6b6b';
+    g.fillStyle = ball(g, '#ffd0d0', '#ff6b6b', '#c23a3a', 1.8, 0, -13.2);
     g.fill();
     g.restore();
-    stroke(g, 1);
+    stroke(g, 0.9);
+    shine(g, -0.6, -13.8, 0.6, 0.35, -0.5, 0.9);
     for (const s of [-1, 1]) {
       g.beginPath();
-      g.roundRect(s * 9.2 - 1.6, -3.5, 3.2, 6, 1.2);
-      g.fillStyle = '#7d8a99';
+      g.roundRect(s * 9.4 - 1.9, -4.2, 3.8, 7.4, 1.4);
+      g.fillStyle = ball(g, '#d5dbe3', '#8d98a7', '#55606d', 4, s * 9.4, -0.5);
       g.fill();
-      stroke(g, 1.1);
+      stroke(g, 1.2);
+      g.beginPath();
+      g.arc(s * 9.5, -0.5, 1.1, 0, Math.PI * 2);
+      g.fillStyle = '#ff9f43';
+      g.fill();
+      stroke(g, 0.6);
     }
-    g.beginPath();
-    g.roundRect(-8.5, -8, 17, 15.5, 4.5);
+    const casing = () => {
+      g.beginPath();
+      g.moveTo(-5.6, -8.4);
+      g.lineTo(5.6, -8.4);
+      g.quadraticCurveTo(8.8, -8.2, 8.8, -5);
+      g.lineTo(8.8, 3.8);
+      g.quadraticCurveTo(8.6, 7.6, 4.8, 7.8);
+      g.lineTo(-4.8, 7.8);
+      g.quadraticCurveTo(-8.6, 7.6, -8.8, 3.8);
+      g.lineTo(-8.8, -5);
+      g.quadraticCurveTo(-8.8, -8.2, -5.6, -8.4);
+      g.closePath();
+    };
+    casing();
     const body = g.createLinearGradient(-8, -8, 8, 8);
-    body.addColorStop(0, '#e6ecf2');
-    body.addColorStop(0.5, '#b5c0cc');
-    body.addColorStop(1, '#7d8a99');
+    body.addColorStop(0, '#f1f5f9');
+    body.addColorStop(0.5, '#b9c4d0');
+    body.addColorStop(1, '#75828f');
     g.fillStyle = body;
     g.fill();
-    stroke(g, 1.7);
+    g.save();
+    g.clip();
+    g.fillStyle = 'rgba(29,20,51,0.14)';
+    g.fillRect(-9, -9, 18, 2.6);
+    g.fillRect(-9, 5, 18, 4);
+    g.strokeStyle = 'rgba(29,20,51,0.4)';
+    g.lineWidth = 0.5;
     g.beginPath();
-    g.roundRect(-6.4, -5, 12.8, 8.5, 2.5);
-    g.fillStyle = '#1d2a3a';
+    g.moveTo(-9, -6.4); g.lineTo(9, -6.4);
+    g.moveTo(-9, 5); g.lineTo(9, 5);
+    g.moveTo(-7.6, -6.4); g.lineTo(-7.6, 5);
+    g.moveTo(7.6, -6.4); g.lineTo(7.6, 5);
+    g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.5)';
+    g.fillRect(-8.3, -6, 0.5, 10.6);
+    g.restore();
+    casing();
+    stroke(g, 1.7);
+    // bezel and screen
+    g.beginPath();
+    g.roundRect(-6.8, -5.5, 13.6, 9.6, 2.8);
+    g.fillStyle = '#3a4456';
     g.fill();
     stroke(g, 1.1);
+    const screen = () => {
+      g.beginPath();
+      g.roundRect(-6, -4.7, 12, 8, 2.2);
+    };
+    screen();
+    g.fillStyle = radial(g, '#2c4560', '#182536', '#0c121c', 7, 0, -1);
+    g.fill();
     g.save();
-    g.beginPath();
-    g.roundRect(-6.4, -5, 12.8, 8.5, 2.5);
     g.clip();
     g.strokeStyle = 'rgba(90,224,255,0.12)';
-    g.lineWidth = 0.5;
-    for (let yy = -4.5; yy < 3.5; yy += 1) {
+    g.lineWidth = 0.4;
+    for (let yy = -4.4; yy < 3.4; yy += 0.9) {
       g.beginPath();
-      g.moveTo(-6.4, yy);
-      g.lineTo(6.4, yy);
+      g.moveTo(-6, yy);
+      g.lineTo(6, yy);
       g.stroke();
     }
+    g.fillStyle = 'rgba(255,255,255,0.1)';
+    g.beginPath();
+    g.moveTo(-6, -1);
+    g.lineTo(-1.5, -4.7);
+    g.lineTo(1, -4.7);
+    g.lineTo(-6, 1);
+    g.fill();
     g.restore();
     g.save();
     g.shadowColor = '#5ae0ff';
     g.shadowBlur = 3;
-    g.fillStyle = '#5ae0ff';
     for (const s of [-1, 1]) {
+      g.fillStyle = '#5ae0ff';
       g.beginPath();
-      g.roundRect(s * 2.6 - 1.2, -3, 2.4, 3, 1);
+      g.roundRect(s * 2.7 - 1.25, -3.2, 2.5, 3.2, 1.05);
+      g.fill();
+      g.fillStyle = '#d6f8ff';
+      g.beginPath();
+      g.roundRect(s * 2.7 - 0.75, -2.8, 0.9, 1.1, 0.4);
       g.fill();
     }
     g.beginPath();
-    g.moveTo(-1.8, 1.3);
-    g.quadraticCurveTo(0, 2.6, 1.8, 1.3);
+    g.moveTo(-1.9, 1.2);
+    g.quadraticCurveTo(0, 2.7, 1.9, 1.2);
     g.strokeStyle = '#5ae0ff';
     g.lineWidth = 0.8;
     g.stroke();
     g.restore();
-    g.fillStyle = '#5f6878';
-    for (const [rx, ry] of [[-7, -6.6], [7, -6.6], [-7, 6], [7, 6]]) {
+    g.fillStyle = 'rgba(255,122,176,0.65)';
+    for (const s of [-1, 1]) g.fillRect(s * 4.6 - 0.5, 0.4, 1, 0.7);
+    // bolts with a slot
+    for (const [rx, ry] of [[-7.4, -7.3], [7.4, -7.3], [-7.4, 6.4], [7.4, 6.4]]) {
       g.beginPath();
-      g.arc(rx, ry, 0.7, 0, Math.PI * 2);
+      g.arc(rx, ry, 0.75, 0, Math.PI * 2);
+      g.fillStyle = '#e6ecf2';
       g.fill();
+      stroke(g, 0.45);
+      g.beginPath();
+      g.moveTo(rx - 0.4, ry + 0.3);
+      g.lineTo(rx + 0.4, ry - 0.3);
+      stroke(g, 0.35);
     }
-    g.fillStyle = '#ffc93c';
+    // chin grille and a power light
     g.beginPath();
-    g.roundRect(-2.2, 4.4, 4.4, 1.6, 0.6);
+    g.roundRect(-3.2, 5.5, 4.4, 1.7, 0.6);
+    g.fillStyle = '#2b3442';
     g.fill();
-    shine(g, -5, -6.6, 2.2, 0.8, 0, 0.6);
+    stroke(g, 0.5);
+    g.strokeStyle = 'rgba(255,255,255,0.35)';
+    g.lineWidth = 0.3;
+    for (const x of [-2.3, -1.4, -0.5, 0.4]) {
+      g.beginPath();
+      g.moveTo(x, 5.8);
+      g.lineTo(x, 6.9);
+      g.stroke();
+    }
+    g.beginPath();
+    g.arc(2.6, 6.3, 0.7, 0, Math.PI * 2);
+    g.fillStyle = '#ffc93c';
+    g.fill();
+    stroke(g, 0.45);
+    shine(g, -4.6, -7.4, 2.4, 0.5, 0, 0.7);
   },
 
-  // Mason: a grizzled captain. Fuller face, salt-and-pepper sideburns, a short trimmed beard
-  // along the jaw with a mustache (his smile shows), thick grey brows, a cheek scar and a
-  // peaked cap with a gold badge.
+  // Mason: a grizzled captain. Square jaw, a trimmed grey beard drawn in strands, a full
+  // mustache, heavy brows, crow's feet, a stitched cheek scar and a peaked cap with gold
+  // braid and a star badge.
   mora(g) {
-    // ears
     for (const s of [-1, 1]) {
       g.beginPath();
-      g.ellipse(s * 8.6, 1, 1.6, 2.3, 0, 0, Math.PI * 2);
+      g.ellipse(s * 8.5, 0.9, 1.6, 2.4, s * 0.1, 0, Math.PI * 2);
       g.fillStyle = '#e8a985';
       g.fill();
       stroke(g, 1.2);
-    }
-    const face = () => {
       g.beginPath();
-      g.ellipse(0, 0.8, 8.4, 8.9, 0, 0, Math.PI * 2);
-    };
+      g.moveTo(s * 8.9, -0.4);
+      g.quadraticCurveTo(s * 8, 0.8, s * 8.8, 2);
+      stroke(g, 0.45, 'rgba(120,60,40,0.7)');
+    }
+    const face = () => shape(g, sym([[0, -8], [5.2, -7.4], [8.2, -3.6], [8.4, 1.6], [7.2, 5.8], [4, 8.9], [0, 9.7]]));
     face();
-    g.fillStyle = radial(g, '#ffe0c4', '#f2c19a', '#c98f66', 9);
+    g.fillStyle = radial(g, '#ffe3c9', '#f2c19a', '#c58a62', 9.5);
     g.fill();
     g.save();
-    face();
     g.clip();
-    // sideburns and a short beard hugging the jaw, leaving the mouth and cheeks clear
+    soft(g, 8, 2, 3, 7, '150,90,60', 0.35);
+    // sideburns and beard hugging the jaw
     g.beginPath();
-    g.moveTo(-9, -2.4);
-    g.lineTo(-7.5, -2.4);
-    g.quadraticCurveTo(-7.2, 4, -3.8, 6.9);
-    g.quadraticCurveTo(0, 8.2, 3.8, 6.9);
-    g.quadraticCurveTo(7.2, 4, 7.5, -2.4);
-    g.lineTo(9, -2.4);
-    g.lineTo(9, 11);
-    g.lineTo(-9, 11);
+    g.moveTo(-9.4, -2.6);
+    g.lineTo(-7.4, -2.6);
+    g.quadraticCurveTo(-7.2, 3.8, -3.9, 6.7);
+    g.quadraticCurveTo(0, 8, 3.9, 6.7);
+    g.quadraticCurveTo(7.2, 3.8, 7.4, -2.6);
+    g.lineTo(9.4, -2.6);
+    g.lineTo(9.4, 11);
+    g.lineTo(-9.4, 11);
     g.closePath();
-    g.fillStyle = radial(g, '#b3a9a2', '#958a83', '#6b625d', 9, 0, 4);
+    g.fillStyle = radial(g, '#c2b9b2', '#978c85', '#665d58', 9, 0, 4);
     g.fill();
-    // stubble flecks
-    g.fillStyle = 'rgba(70,64,84,0.55)';
-    for (const [fx, fy] of [[-6.2, 4.6], [-3.6, 7.8], [-1, 8.8], [1.6, 8.7], [4.2, 7.4], [6.4, 4.2], [-7.8, 1], [7.8, 1.1], [0.2, 9.4]]) {
+    // beard strands, light and dark
+    for (let i = 0; i < 26; i++) {
+      const a = Math.PI * (0.06 + (i / 25) * 0.88);
+      const r0 = 7.2 + (i % 3) * 0.5;
+      const x0 = Math.cos(a) * r0;
+      const y0 = 0.6 + Math.sin(a) * (r0 + 0.6);
       g.beginPath();
-      g.arc(fx, fy, 0.35, 0, Math.PI * 2);
-      g.fill();
+      g.moveTo(x0, y0);
+      g.quadraticCurveTo(x0 * 1.02, y0 + 0.9, x0 * 0.98 + (i % 2 ? 0.3 : -0.3), y0 + 1.7);
+      stroke(g, 0.35, i % 2 ? 'rgba(240,235,230,0.7)' : 'rgba(70,62,60,0.6)');
     }
     g.restore();
     face();
     stroke(g, 1.6);
-    // beard's inner edge
     g.beginPath();
-    g.moveTo(-7.5, -2.4);
-    g.quadraticCurveTo(-7.2, 4, -3.8, 6.9);
-    g.quadraticCurveTo(0, 8.2, 3.8, 6.9);
-    g.quadraticCurveTo(7.2, 4, 7.5, -2.4);
-    stroke(g, 0.8, 'rgba(70,58,54,0.7)');
-    // smile
+    g.moveTo(-7.4, -2.6);
+    g.quadraticCurveTo(-7.2, 3.8, -3.9, 6.7);
+    g.quadraticCurveTo(0, 8, 3.9, 6.7);
+    g.quadraticCurveTo(7.2, 3.8, 7.4, -2.6);
+    stroke(g, 0.7, 'rgba(70,58,54,0.75)');
+    // smile under the mustache
     g.beginPath();
-    g.moveTo(-1.8, 5);
-    g.quadraticCurveTo(0, 6, 1.8, 5);
+    g.moveTo(-1.9, 5.1);
+    g.quadraticCurveTo(0, 6.2, 1.9, 5.1);
     stroke(g, 0.8);
-    // mustache: two neat rounded lobes under the nose
     for (const s of [-1, 1]) {
       g.beginPath();
-      g.moveTo(0, 3.1);
-      g.quadraticCurveTo(s * 2.6, 2.3, s * 3.6, 4.1);
-      g.quadraticCurveTo(s * 2, 4.5, 0, 4);
+      g.moveTo(0, 3);
+      g.quadraticCurveTo(s * 2.4, 2.1, s * 4, 3.9);
+      g.quadraticCurveTo(s * 4.3, 4.6, s * 3.6, 4.6);
+      g.quadraticCurveTo(s * 1.8, 4.7, 0, 4);
       g.closePath();
-      g.fillStyle = '#857a74';
+      g.fillStyle = '#8f847e';
       g.fill();
       stroke(g, 0.7);
+      for (const k of [1.2, 2.2, 3.1]) {
+        g.beginPath();
+        g.moveTo(s * k, 2.9 + k * 0.12);
+        g.lineTo(s * (k + 0.3), 4.3);
+        stroke(g, 0.3, 'rgba(240,235,230,0.65)');
+      }
     }
-    // nose, eyes and thick brows
+    // nose with a shaded side
     g.beginPath();
-    g.ellipse(0, 1.5, 1.5, 1.2, 0, 0, Math.PI * 2);
-    g.fillStyle = '#e8a07a';
+    g.moveTo(-0.5, -1.4);
+    g.quadraticCurveTo(-1.9, 1.2, -1.5, 2);
+    g.quadraticCurveTo(0, 3.1, 1.5, 2);
+    g.quadraticCurveTo(1.9, 1.2, 0.5, -1.4);
+    g.fillStyle = '#eaa580';
     g.fill();
-    stroke(g, 0.8);
-    eye(g, -3, -1.2, 1.5, 1.5, '#5a8fd6');
-    eye(g, 3, -1.2, 1.5, 1.5, '#5a8fd6');
+    stroke(g, 0.7);
+    soft(g, 0.9, 1.4, 1.1, 1.2, '150,80,60', 0.4);
+    shine(g, -0.5, 0.9, 0.4, 0.6, 0, 0.5);
+    orb(g, -3.2, -1.2, 1.6, 1.6, '#7fb0e8');
+    orb(g, 3.2, -1.2, 1.6, 1.6, '#7fb0e8');
     for (const s of [-1, 1]) {
+      // bags and crow's feet
       g.beginPath();
-      g.moveTo(s * 1.3, -3.4);
-      g.quadraticCurveTo(s * 3, -4.6, s * 4.9, -3.9);
-      g.lineTo(s * 4.7, -3.1);
-      g.quadraticCurveTo(s * 3, -3.7, s * 1.4, -2.7);
+      g.moveTo(s * 2, 0.5);
+      g.quadraticCurveTo(s * 3.2, 1.1, s * 4.4, 0.4);
+      stroke(g, 0.35, 'rgba(120,70,50,0.6)');
+      for (const dy of [-0.5, 0.3]) {
+        g.beginPath();
+        g.moveTo(s * 5, -1.2 + dy * 0.6);
+        g.lineTo(s * 5.9, -1.5 + dy * 1.6);
+        stroke(g, 0.3, 'rgba(120,70,50,0.6)');
+      }
+      // bushy brow
+      g.beginPath();
+      g.moveTo(s * 1.2, -3.2);
+      g.quadraticCurveTo(s * 3, -4.9, s * 5.3, -3.9);
+      g.lineTo(s * 5.5, -3.3);
+      g.lineTo(s * 4.7, -3.2);
+      g.quadraticCurveTo(s * 3, -3.7, s * 1.3, -2.5);
       g.closePath();
-      g.fillStyle = '#8a8696';
+      g.fillStyle = '#938f9e';
       g.fill();
       stroke(g, 0.6);
     }
-    // a small scar across the left cheek
+    // scar with stitches
     g.beginPath();
     g.moveTo(5, -0.2);
-    g.lineTo(6.1, 2.2);
-    stroke(g, 0.7, 'rgba(160,70,60,0.7)');
-    // cap: crown, band, peak and gold badge
+    g.lineTo(6.3, 2.6);
+    stroke(g, 0.6, 'rgba(160,70,60,0.8)');
+    for (const k of [0.25, 0.55, 0.85]) {
+      g.beginPath();
+      g.moveTo(5 + 1.3 * k - 0.45, -0.2 + 2.8 * k + 0.2);
+      g.lineTo(5 + 1.3 * k + 0.45, -0.2 + 2.8 * k - 0.2);
+      stroke(g, 0.3, 'rgba(120,50,45,0.8)');
+    }
+    // cap: crown, braided band, glossy peak and a star badge
     g.beginPath();
-    g.moveTo(-9, -4.2);
-    g.quadraticCurveTo(-9.6, -10.8, 0, -11.6);
-    g.quadraticCurveTo(9.6, -10.8, 9, -4.2);
+    g.moveTo(-9.2, -4.2);
+    g.bezierCurveTo(-11, -10.4, -5, -11.8, 0, -11.8);
+    g.bezierCurveTo(5, -11.8, 11, -10.4, 9.2, -4.2);
     g.closePath();
-    g.fillStyle = radial(g, '#4a5a9c', '#2a3a6b', '#16204a', 10, -2, -10);
+    g.fillStyle = radial(g, '#5265ad', '#2a3a6b', '#141d44', 11, -3, -10.5);
     g.fill();
     stroke(g, 1.5);
     g.beginPath();
-    g.roundRect(-9.2, -6, 18.4, 2.4, 1);
-    g.fillStyle = '#16204a';
+    g.moveTo(-9.4, -8.2);
+    g.quadraticCurveTo(0, -10, 9.4, -8.2);
+    stroke(g, 0.4, 'rgba(255,255,255,0.22)');
+    g.beginPath();
+    g.roundRect(-9.3, -6.1, 18.6, 2.5, 1);
+    g.fillStyle = '#141d44';
     g.fill();
     stroke(g, 1.1);
+    g.fillStyle = '#ffc93c';
+    for (let x = -8; x <= 8; x += 1.6) {
+      if (Math.abs(x) < 2.4) continue;
+      g.beginPath();
+      g.ellipse(x, -4.85, 0.55, 0.32, 0.5, 0, Math.PI * 2);
+      g.fill();
+    }
     g.beginPath();
-    g.moveTo(-8.4, -4.1);
-    g.quadraticCurveTo(0, -1.6, 8.4, -4.1);
-    g.quadraticCurveTo(0, -2.9, -8.4, -4.1);
-    g.fillStyle = '#10163a';
+    g.moveTo(-8.6, -4);
+    g.quadraticCurveTo(0, -1.2, 8.6, -4);
+    g.quadraticCurveTo(0, -3, -8.6, -4);
+    g.fillStyle = '#0d1232';
     g.fill();
     stroke(g, 1);
     g.beginPath();
-    g.arc(0, -8.2, 1.7, 0, Math.PI * 2);
-    g.fillStyle = radial(g, '#fff3b0', '#ffc93c', '#c98a12', 1.7, -0.5, -0.5);
+    g.moveTo(-5.5, -3.3);
+    g.quadraticCurveTo(-2, -2.5, 1, -2.5);
+    stroke(g, 0.4, 'rgba(255,255,255,0.45)');
+    g.beginPath();
+    g.arc(0, -8, 2, 0, Math.PI * 2);
+    g.fillStyle = ball(g, '#fff6c4', '#ffc93c', '#b97c0e', 2, 0, -8);
     g.fill();
     stroke(g, 0.7);
-    shine(g, -4.8, -9.4, 1.8, 0.7, -0.3, 0.35);
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rad = i % 2 ? 0.55 : 1.3;
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+      if (i) g.lineTo(Math.cos(a) * rad, -8 + Math.sin(a) * rad);
+      else g.moveTo(Math.cos(a) * rad, -8 + Math.sin(a) * rad);
+    }
+    g.closePath();
+    g.fillStyle = '#7a4d05';
+    g.fill();
+    shine(g, -5, -9.8, 2, 0.6, -0.25, 0.4);
   },
 
-  // Quill: a squid navigator with a spotted mantle, curling tentacles with suckers and a monocle.
+  // Quill: a squid navigator. A tall mantle with side fins and ringed spots, four curling
+  // tentacles with suckers, heavy-lidded eyes and a gold monocle on a chain.
   quill(g) {
-    for (const [tx, rot] of [[-5.5, 0.35], [-2, 0.1], [2, -0.1], [5.5, -0.35]]) {
-      g.save();
-      g.translate(tx, 5);
-      g.rotate(rot);
+    for (const [tx, ex, ey, c1, c2] of [[-5.4, -8.6, 12.6, -8, -5], [-2, -3.6, 13.6, -4, 0], [2, 3.6, 13.6, 4, 0], [5.4, 8.6, 12.6, 8, 5]]) {
       g.beginPath();
-      g.moveTo(-1.6, 0);
-      g.quadraticCurveTo(-2, 5, 0.6, 7.2);
-      g.quadraticCurveTo(2.2, 6.6, 1.2, 5.6);
-      g.quadraticCurveTo(1.6, 3, 1.6, 0);
-      g.closePath();
-      g.fillStyle = '#9a62d6';
-      g.fill();
-      stroke(g, 1);
-      g.fillStyle = '#f0d8ff';
-      for (const sy of [2, 3.8, 5.4]) {
+      g.moveTo(tx, 4.6);
+      g.bezierCurveTo(tx + c1 * 0.3, 8.5, ex - c2 * 0.5, 10, ex, ey);
+      g.quadraticCurveTo(ex + (tx < 0 ? 1.6 : -1.6), ey + 1.8, ex + (tx < 0 ? 2.2 : -2.2), ey - 0.4);
+      stroke(g, 3.5);
+      stroke(g, 2.3, '#a77de8');
+      stroke(g, 0.7, 'rgba(255,255,255,0.3)');
+      g.fillStyle = '#f0e0ff';
+      for (const k of [0.3, 0.5, 0.7, 0.88]) {
+        const u = 1 - k;
+        const bx = u * u * u * tx + 3 * u * u * k * (tx + c1 * 0.3) + 3 * u * k * k * (ex - c2 * 0.5) + k * k * k * ex;
+        const by = u * u * u * 4.6 + 3 * u * u * k * 8.5 + 3 * u * k * k * 10 + k * k * k * ey;
         g.beginPath();
-        g.arc(0.2, sy, 0.45, 0, Math.PI * 2);
+        g.arc(bx, by, 0.5, 0, Math.PI * 2);
         g.fill();
       }
-      g.restore();
     }
-    g.beginPath();
-    g.moveTo(0, -11);
-    g.bezierCurveTo(8, -10, 9, 0, 7.5, 5);
-    g.quadraticCurveTo(0, 7.5, -7.5, 5);
-    g.bezierCurveTo(-9, 0, -8, -10, 0, -11);
-    g.fillStyle = radial(g, '#ead6ff', '#c49bff', '#7d4ac0', 10, -2, -6);
-    g.fill();
-    stroke(g, 1.7);
-    g.fillStyle = 'rgba(120,60,180,0.35)';
-    for (const [sx, sy, sr] of [[-4, -7, 1.2], [3.5, -8, 0.9], [5.5, -4, 1.1], [-5.8, -3, 0.8], [0, -9, 0.7]]) {
-      g.beginPath();
-      g.arc(sx, sy, sr, 0, Math.PI * 2);
-      g.fill();
-    }
-    eye(g, -3, 0, 2.4, 2.7, '#ffb43c', -0.2);
-    eye(g, 3, 0, 2.4, 2.7, '#ffb43c', -0.2);
-    g.beginPath();
-    g.arc(3, 0, 3.3, 0, Math.PI * 2);
-    stroke(g, 0.9, '#c98a12');
-    g.beginPath();
-    g.moveTo(6.2, 1);
-    g.quadraticCurveTo(7.5, 4, 6.4, 6);
-    stroke(g, 0.5, '#c98a12');
-    g.beginPath();
-    g.ellipse(0, 4, 1.4, 0.9, 0, 0, Math.PI * 2);
-    g.fillStyle = '#5a1f50';
-    g.fill();
-    shine(g, -3.5, -8, 2.2, 1, -0.4, 0.5);
-  },
-
-  // Barry: a space bear with textured fur, round ears, a snout and reflective goggles.
-  grizz(g) {
     for (const s of [-1, 1]) {
-      g.beginPath();
-      g.arc(s * 6.3, -6.5, 3.2, 0, Math.PI * 2);
-      g.fillStyle = radial(g, '#c8926a', '#9a6844', '#6b4428', 3.2, 0, 0);
+      shape(g, [[s * 7.4, -6.4], [s * 10.8, -7.4], [s * 11, -3.4], [s * 8.2, -2]]);
+      g.fillStyle = '#b48cf0';
       g.fill();
       stroke(g, 1.3);
       g.beginPath();
-      g.arc(s * 6.3, -6.5, 1.7, 0, Math.PI * 2);
-      g.fillStyle = '#e0b48c';
+      g.moveTo(s * 8.6, -4.6);
+      g.lineTo(s * 10.2, -5.4);
+      stroke(g, 0.45, 'rgba(60,30,110,0.6)');
+    }
+    const mantle = () => shape(g, sym([[0, -12.8], [4.6, -11.5], [7.8, -7], [8.7, -1.4], [7.8, 3.4], [5, 6], [0, 6.9]]));
+    mantle();
+    g.fillStyle = radial(g, '#ecdcff', '#b993f2', '#7848c4', 11, -3, -7);
+    g.fill();
+    g.save();
+    g.clip();
+    soft(g, 0, 8, 8, 4, '70,30,130', 0.5);
+    soft(g, 8.5, -3, 3.5, 9, '80,40,150', 0.35);
+    for (const [sx, sy, sr] of [[-3.6, -9.4, 1.2], [1.6, -10.4, 0.9], [4.6, -7.8, 1.1], [-6.2, -5.4, 0.9], [6.6, -3.4, 0.7], [-0.6, -7.2, 0.6], [-6.8, -1, 0.6]]) {
+      g.beginPath();
+      g.arc(sx, sy, sr, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(110,60,190,0.5)';
+      g.fill();
+      g.beginPath();
+      g.arc(sx, sy, sr * 0.5, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(245,230,255,0.55)';
       g.fill();
     }
-    g.beginPath();
-    g.ellipse(0, 0.5, 8.4, 7.8, 0, 0, Math.PI * 2);
-    g.fillStyle = radial(g, '#d6a47a', '#a8724a', '#6b4428');
-    g.fill();
+    g.restore();
+    mantle();
     stroke(g, 1.7);
-    g.strokeStyle = 'rgba(80,50,30,0.45)';
-    g.lineWidth = 0.6;
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      const rr = 6.8 + (i % 2) * 0.6;
-      g.beginPath();
-      g.moveTo(Math.cos(a) * rr, Math.sin(a) * rr * 0.92 + 0.5);
-      g.lineTo(Math.cos(a) * (rr - 1.3), Math.sin(a) * (rr - 1.3) * 0.92 + 0.5);
-      g.stroke();
-    }
-    g.beginPath();
-    g.ellipse(0, 3.4, 4.2, 3.2, 0, 0, Math.PI * 2);
-    g.fillStyle = radial(g, '#fff0dc', '#ecc89c', '#c79a6a', 4, 0, 2);
-    g.fill();
-    stroke(g, 1.1);
-    g.beginPath();
-    g.ellipse(0, 2.2, 1.6, 1.1, 0, 0, Math.PI * 2);
-    g.fillStyle = INK;
-    g.fill();
-    shine(g, -0.5, 1.8, 0.6, 0.3, 0, 0.8);
-    g.beginPath();
-    g.moveTo(0, 3.3);
-    g.lineTo(0, 4.3);
-    g.moveTo(-1.6, 5);
-    g.quadraticCurveTo(0, 5.8, 1.6, 5);
-    stroke(g, 0.9);
-    // goggles with strap, rims and sky reflections
-    g.beginPath();
-    g.moveTo(-8.4, -2.2);
-    g.lineTo(8.4, -2.2);
-    stroke(g, 2.4, '#3a3150');
+    orb(g, -3, -0.6, 2.5, 2.9, '#ffd166', false, 0.15);
+    orb(g, 3.2, -0.6, 2.5, 2.9, '#ffd166', false, 0.15);
+    // heavy lids
     for (const s of [-1, 1]) {
       g.beginPath();
-      g.arc(s * 3.4, -2.2, 2.9, 0, Math.PI * 2);
-      g.fillStyle = '#9aa4b5';
+      g.moveTo(s * 3.1 - 2.3, -2);
+      g.quadraticCurveTo(s * 3.1, -4.6, s * 3.1 + 2.3, -2);
+      g.quadraticCurveTo(s * 3.1, -3.2, s * 3.1 - 2.3, -2);
+      g.fillStyle = '#9a6fe0';
       g.fill();
-      stroke(g, 1.1);
+      stroke(g, 0.5);
+    }
+    blush(g, 5.2, 2.6, 'rgba(255,120,190,0.4)');
+    g.beginPath();
+    g.moveTo(-1.5, 3.3);
+    g.quadraticCurveTo(0, 4.6, 1.5, 3.3);
+    stroke(g, 0.9);
+    // monocle: gold rim, faint glass, a glint and a chain down to the mantle's edge
+    g.beginPath();
+    g.arc(3.2, -0.6, 3.3, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(200,240,255,0.16)';
+    g.fill();
+    stroke(g, 1.5);
+    stroke(g, 0.8, '#ffc93c');
+    g.beginPath();
+    g.arc(3.2, -0.6, 2.6, 3.6, 4.6);
+    stroke(g, 0.45, 'rgba(255,255,255,0.8)');
+    g.beginPath();
+    g.moveTo(6.2, 0.8);
+    g.bezierCurveTo(8.4, 2.4, 8.6, 5, 6.4, 5.4);
+    g.setLineDash([0.5, 0.5]);
+    stroke(g, 0.55, '#d9a233');
+    g.setLineDash([]);
+    shine(g, -3.6, -9.6, 2.4, 1, -0.6, 0.45);
+  },
+
+  // Barry: a space bear. A furry outline, layered fur, pink-lined ears, a pale muzzle with a
+  // glossy nose, and brass goggles on a strap.
+  grizz(g) {
+    for (const s of [-1, 1]) {
       g.beginPath();
-      g.arc(s * 3.4, -2.2, 2.1, 0, Math.PI * 2);
-      const lens = g.createLinearGradient(0, -4.3, 0, 0);
-      lens.addColorStop(0, '#bff0ff');
-      lens.addColorStop(1, '#3a8fe0');
-      g.fillStyle = lens;
+      g.arc(s * 6.5, -6.6, 3.3, 0, Math.PI * 2);
+      g.fillStyle = ball(g, '#b98050', '#7a4a26', '#4a2a14', 3.3, s * 6.5, -6.6);
       g.fill();
+      stroke(g, 1.5);
       g.beginPath();
-      g.moveTo(s * 3.4 - 1.4, -3);
-      g.lineTo(s * 3.4 + 0.2, -4.1);
-      stroke(g, 0.7, 'rgba(255,255,255,0.9)');
+      g.arc(s * 6.5, -6.4, 1.8, 0, Math.PI * 2);
+      g.fillStyle = '#e8b08a';
+      g.fill();
+      stroke(g, 0.5, 'rgba(90,45,30,0.7)');
+    }
+    // a scalloped outline reads as fur
+    const fur: P[] = [];
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2 - Math.PI / 2;
+      const cheek = Math.max(0, Math.cos(a)) ** 2 + Math.max(0, -Math.cos(a)) ** 2;
+      const rad = (i % 2 ? 8.75 : 8.3) + cheek * 0.5;
+      fur.push([Math.cos(a) * rad, 0.3 + Math.sin(a) * rad * 0.95]);
+    }
+    shape(g, fur, 1);
+    g.fillStyle = radial(g, '#c08a54', '#8a5730', '#553018', 9.5);
+    g.fill();
+    g.save();
+    g.clip();
+    soft(g, 0, 8.5, 8, 3.5, '50,25,10', 0.5);
+    // fur strokes
+    for (let i = 0; i < 46; i++) {
+      const a = i * 2.399;
+      const rad = 3.4 + ((i * 37) % 50) / 10;
+      const fx = Math.cos(a) * rad;
+      const fy = Math.sin(a) * rad * 0.95;
+      g.beginPath();
+      g.moveTo(fx, fy);
+      g.lineTo(fx + Math.cos(a) * 0.9, fy + Math.sin(a) * 0.9 + 0.3);
+      stroke(g, 0.32, i % 2 ? 'rgba(230,180,120,0.5)' : 'rgba(60,30,15,0.45)');
+    }
+    // goggle strap
+    g.fillStyle = '#3a3150';
+    g.fillRect(-10, -3.4, 20, 2.6);
+    g.fillStyle = 'rgba(255,255,255,0.18)';
+    g.fillRect(-10, -3.1, 20, 0.5);
+    g.restore();
+    shape(g, fur, 1);
+    stroke(g, 1.6);
+    // muzzle
+    shape(g, sym([[0, 0.4], [3.2, 1.2], [4.4, 3.8], [2.8, 6.4], [0, 7]]));
+    g.fillStyle = radial(g, '#f6dcbb', '#e2bb8e', '#b98a5e', 5, -1, 2.4);
+    g.fill();
+    stroke(g, 0.8, 'rgba(70,35,20,0.8)');
+    g.beginPath();
+    g.moveTo(-1.9, 1.5);
+    g.quadraticCurveTo(0, 0.9, 1.9, 1.5);
+    g.quadraticCurveTo(1.6, 3.2, 0, 3.6);
+    g.quadraticCurveTo(-1.6, 3.2, -1.9, 1.5);
+    g.fillStyle = ball(g, '#5a4a6b', '#2a2148', INK, 2, 0, 2.2);
+    g.fill();
+    shine(g, -0.6, 1.8, 0.7, 0.35, -0.2, 0.75);
+    g.beginPath();
+    g.moveTo(0, 3.6);
+    g.lineTo(0, 4.8);
+    g.moveTo(-1.9, 4.7);
+    g.quadraticCurveTo(-0.8, 5.9, 0, 4.8);
+    g.quadraticCurveTo(0.8, 5.9, 1.9, 4.7);
+    stroke(g, 0.75);
+    g.fillStyle = 'rgba(70,35,20,0.6)';
+    for (const [wx, wy] of [[-2.9, 3.4], [-3.3, 4.4], [2.9, 3.4], [3.3, 4.4]]) {
+      g.beginPath();
+      g.arc(wx, wy, 0.22, 0, Math.PI * 2);
+      g.fill();
+    }
+    goggle(g, -3.5, -2, 3.2);
+    goggle(g, 3.5, -2, 3.2);
+    g.beginPath();
+    g.roundRect(-1, -2.8, 2, 1.6, 0.6);
+    g.fillStyle = '#d9a233';
+    g.fill();
+    stroke(g, 0.6);
+    // tuft between the ears
+    for (const dx of [-1.2, 0, 1.2]) {
+      g.beginPath();
+      g.moveTo(dx - 0.6, -7.6);
+      g.quadraticCurveTo(dx, -10.2, dx + 0.7, -7.6);
+      g.fillStyle = '#9a6436';
+      g.fill();
+      stroke(g, 0.7);
     }
   },
 
-  // Lumi: a glowing star spirit with an inner gradient, rosy cheeks and orbiting sparkles.
+  // Lumi: a star spirit. Soft rounded points, a bright core with facets, happy closed eyes
+  // with lashes, rosy cheeks and a drift of sparkles.
   lumi(g) {
+    const star = (ro: number, ri: number) => {
+      const pts: P[] = [];
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+        const rad = i % 2 ? ri : ro;
+        pts.push([Math.cos(a) * rad, Math.sin(a) * rad]);
+      }
+      shape(g, pts, 0.45);
+    };
+    soft(g, 0, 0, 14, 14, '255,224,138', 0.4);
     g.save();
     g.shadowColor = '#ffe08a';
-    g.shadowBlur = 10;
-    g.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const rad = i % 2 ? 4.6 : 10;
-      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
-      const px = Math.cos(a) * rad;
-      const py = Math.sin(a) * rad;
-      if (i) g.lineTo(px, py);
-      else g.moveTo(px, py);
-    }
-    g.closePath();
-    g.fillStyle = radial(g, '#ffffff', '#ffe08a', '#ffb43c', 10, 0, -1);
+    g.shadowBlur = 8;
+    star(10.2, 5);
+    g.fillStyle = radial(g, '#ffffff', '#ffe08a', '#ff9f2e', 10.5, 0, -1);
     g.fill();
     g.restore();
-    stroke(g, 1.5);
     g.save();
     g.clip();
-    g.fillStyle = 'rgba(255,255,255,0.35)';
-    g.beginPath();
-    g.ellipse(-2.5, -4, 3, 1.5, -0.6, 0, Math.PI * 2);
-    g.fill();
+    // facets from the core out to each point
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(Math.cos(a - 0.63) * 5, Math.sin(a - 0.63) * 5);
+      g.lineTo(Math.cos(a) * 10.4, Math.sin(a) * 10.4);
+      g.closePath();
+      g.fillStyle = 'rgba(255,255,255,0.22)';
+      g.fill();
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(Math.cos(a) * 10.4, Math.sin(a) * 10.4);
+      stroke(g, 0.3, 'rgba(210,120,20,0.35)');
+    }
+    soft(g, 0, 0.5, 6.4, 5.6, '255,255,255', 0.85);
     g.restore();
+    star(10.2, 5);
+    stroke(g, 1.5);
+    star(7.6, 3.9);
+    stroke(g, 0.35, 'rgba(255,255,255,0.6)');
     for (const s of [-1, 1]) {
       g.beginPath();
-      g.moveTo(s * 2.4 - 1, 0);
-      g.quadraticCurveTo(s * 2.4, -1.4, s * 2.4 + 1, 0);
-      stroke(g, 1.1);
+      g.moveTo(s * 2.5 - 1.2, 0.1);
+      g.quadraticCurveTo(s * 2.5, -1.7, s * 2.5 + 1.2, 0.1);
+      stroke(g, 1);
+      for (const k of [-0.9, 0, 0.9]) {
+        g.beginPath();
+        g.moveTo(s * 2.5 + k, -0.8 - (k ? 0 : 0.2));
+        g.lineTo(s * 2.5 + k * 1.3, -1.7 - (k ? 0 : 0.3));
+        stroke(g, 0.35);
+      }
     }
-    blush(g, 3.8, 1.8, 'rgba(255,140,90,0.55)');
-    smile(g, 2.3, 1.6, true);
+    blush(g, 4, 1.9, 'rgba(255,130,90,0.55)');
+    smile(g, 2.2, 1.6, true);
+    twinkle(g, -9.4, -6.4, 2);
+    twinkle(g, 9.8, 2.8, 1.5);
+    twinkle(g, -8.2, 7, 1.2);
+    twinkle(g, 7.4, -8.6, 1, '#fff3c4');
     g.fillStyle = '#ffffff';
-    for (const [sx, sy, ss] of [[-9, -6, 0.9], [9.5, 3, 0.7], [-8, 7, 0.6]]) {
+    for (const [sx, sy] of [[-11, 0.5], [10.6, -3.4], [3.5, 10.6], [-4.6, -10.6]]) {
       g.beginPath();
-      g.moveTo(sx, sy - ss * 2);
-      g.quadraticCurveTo(sx, sy, sx + ss * 2, sy);
-      g.quadraticCurveTo(sx, sy, sx, sy + ss * 2);
-      g.quadraticCurveTo(sx, sy, sx - ss * 2, sy);
-      g.quadraticCurveTo(sx, sy, sx, sy - ss * 2);
+      g.arc(sx, sy, 0.35, 0, Math.PI * 2);
       g.fill();
     }
   },
 
-  // Vex: a hotshot ace in a racing helmet with a centre stripe and a mirrored visor.
+  // Vex: a hotshot ace in a racing helmet. A shaped shell with a centre stripe, a mirrored
+  // visor reflecting a horizon, pivot bolts, cheek flashes and a vented chin bar.
   vex(g) {
-    g.beginPath();
-    g.ellipse(0, 0, 8.6, 8.2, 0, 0, Math.PI * 2);
-    g.fillStyle = radial(g, '#ffd3a8', '#ff9f43', '#c9611a');
+    const shell = () => shape(g, sym([[0, -9], [5.2, -8.3], [8.5, -4.6], [9, 0.6], [7.7, 5.2], [4.4, 8], [0, 8.5]]));
+    shell();
+    g.fillStyle = radial(g, '#ffd9b0', '#ff8f3a', '#b3460f', 9.5);
     g.fill();
-    stroke(g, 1.7);
     g.save();
-    g.beginPath();
-    g.ellipse(0, 0, 8.6, 8.2, 0, 0, Math.PI * 2);
     g.clip();
+    soft(g, 0, 9.5, 8, 4, '90,30,5', 0.5);
     g.fillStyle = '#ffffff';
-    g.fillRect(-1.4, -9, 2.8, 18);
-    g.fillStyle = '#1d1433';
-    g.fillRect(-0.5, -9, 1, 18);
-    g.restore();
-    g.beginPath();
-    g.roundRect(-7.2, -2.6, 14.4, 6.4, 3.2);
-    const visor = g.createLinearGradient(0, -2.6, 0, 3.8);
-    visor.addColorStop(0, '#5a6ab5');
-    visor.addColorStop(0.5, '#1d1a40');
-    visor.addColorStop(1, '#3a2f6b');
-    g.fillStyle = visor;
-    g.fill();
-    stroke(g, 1.3);
-    // one soft glare across the top of the visor
-    g.beginPath();
-    g.roundRect(-5.6, -1.8, 9, 1.3, 0.65);
-    g.fillStyle = 'rgba(200,230,255,0.45)';
-    g.fill();
-    g.beginPath();
-    g.roundRect(-3, 5, 6, 2, 1);
-    g.fillStyle = '#3a3150';
-    g.fill();
-    shine(g, -4.5, -5.2, 2.4, 1.1, -0.5, 0.5);
-  },
-
-  // The Navigator: an ancient hooded being. Folds in the robe, a starfield inside the hood
-  // and two calm glowing eyes.
-  navigator(g) {
-    g.beginPath();
-    g.moveTo(0, -12);
-    g.bezierCurveTo(9, -11, 11, -2, 10, 9);
-    g.lineTo(-10, 9);
-    g.bezierCurveTo(-11, -2, -9, -11, 0, -12);
-    g.fillStyle = radial(g, '#5753a3', '#2e2b57', '#16142e', 13, -2, -8);
-    g.fill();
-    stroke(g, 1.7);
-    g.strokeStyle = 'rgba(10,8,30,0.6)';
-    g.lineWidth = 0.8;
-    for (const [x0, x1] of [[-7, -8.5], [7, 8.5], [-3.5, -4.5], [3.5, 4.5]]) {
+    g.fillRect(-1.7, -10, 3.4, 20);
+    g.fillStyle = '#2a2148';
+    g.fillRect(-2.4, -10, 0.7, 20);
+    g.fillRect(1.7, -10, 0.7, 20);
+    // cheek flashes
+    for (const s of [-1, 1]) {
+      g.fillStyle = '#2a2148';
       g.beginPath();
-      g.moveTo(x0, 2);
-      g.quadraticCurveTo(x0 + (x1 - x0) * 0.5, 6, x1, 9);
+      g.moveTo(s * 4.4, 4);
+      g.lineTo(s * 8.6, 2.4);
+      g.lineTo(s * 8.6, 3.6);
+      g.lineTo(s * 5, 5.4);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.moveTo(s * 5.2, 5.9);
+      g.lineTo(s * 8.2, 4.5);
+      g.lineTo(s * 8, 5.4);
+      g.lineTo(s * 5.8, 6.6);
+      g.closePath();
+      g.fill();
+    }
+    // brow vent
+    g.fillStyle = 'rgba(29,20,51,0.7)';
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.roundRect(s * 4.4 - 1.2, -7, 2.4, 0.7, 0.3);
+      g.fill();
+    }
+    g.restore();
+    shell();
+    stroke(g, 1.7);
+    const visor = () => {
+      g.beginPath();
+      g.moveTo(-7.7, -3.3);
+      g.quadraticCurveTo(0, -5.7, 7.7, -3.3);
+      g.quadraticCurveTo(8.9, -0.5, 7.3, 2.3);
+      g.quadraticCurveTo(0, 4.1, -7.3, 2.3);
+      g.quadraticCurveTo(-8.9, -0.5, -7.7, -3.3);
+      g.closePath();
+    };
+    visor();
+    stroke(g, 2.4);
+    const vg = g.createLinearGradient(0, -5.5, 0, 4);
+    vg.addColorStop(0, '#1b2350');
+    vg.addColorStop(0.5, '#3b2f7a');
+    vg.addColorStop(0.52, '#ff8fb0');
+    vg.addColorStop(0.7, '#5a3f96');
+    vg.addColorStop(1, '#14183a');
+    g.fillStyle = vg;
+    g.fill();
+    g.save();
+    g.clip();
+    // the reflected horizon: a low sun, its glow and a few stars
+    soft(g, 3, -0.4, 4, 2, '255,210,150', 0.7);
+    g.beginPath();
+    g.arc(3, -0.5, 1.1, Math.PI, Math.PI * 2);
+    g.fillStyle = '#fff3c4';
+    g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    for (const [sx, sy] of [[-4.6, -3], [-1.6, -3.8], [5.4, -3.2], [-6.2, -1.4]]) {
+      g.beginPath();
+      g.arc(sx, sy, 0.22, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = 'rgba(255,255,255,0.28)';
+    g.beginPath();
+    g.moveTo(-8, -1);
+    g.lineTo(-4, -5.5);
+    g.lineTo(-2, -5.5);
+    g.lineTo(-8, 1.4);
+    g.fill();
+    g.restore();
+    visor();
+    stroke(g, 0.5, 'rgba(255,255,255,0.35)');
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.arc(s * 8.3, -0.6, 1.15, 0, Math.PI * 2);
+      g.fillStyle = ball(g, '#f1f5f9', '#9aa4b5', '#55606d', 1.15, s * 8.3, -0.6);
+      g.fill();
+      stroke(g, 0.6);
+    }
+    // chin bar vent
+    g.beginPath();
+    g.roundRect(-3, 5.1, 6, 2.2, 1);
+    g.fillStyle = '#2a2148';
+    g.fill();
+    stroke(g, 0.7);
+    g.strokeStyle = 'rgba(255,255,255,0.4)';
+    g.lineWidth = 0.35;
+    for (const x of [-1.8, -0.6, 0.6, 1.8]) {
+      g.beginPath();
+      g.moveTo(x - 0.25, 5.6);
+      g.lineTo(x + 0.25, 6.8);
       g.stroke();
     }
-    g.beginPath();
-    g.ellipse(0, 0, 6, 6.6, 0, 0, Math.PI * 2);
-    g.fillStyle = '#05040f';
+    shine(g, -4.4, -6.8, 2.6, 0.9, -0.55, 0.55);
+  },
+
+  // The Navigator: an ancient hooded being. A deep hood with lit folds and a gold-stitched
+  // rim, a starfield with drifting nebulae inside, two calm glowing eyes, a star at the peak
+  // and a gem clasp on a patterned hem.
+  navigator(g) {
+    const cloak = () => {
+      g.beginPath();
+      g.moveTo(0, -12.4);
+      g.bezierCurveTo(8.6, -11.6, 10.6, -3, 10.4, 9);
+      g.lineTo(-10.4, 9);
+      g.bezierCurveTo(-10.6, -3, -8.6, -11.6, 0, -12.4);
+      g.closePath();
+    };
+    cloak();
+    g.fillStyle = radial(g, '#6a65bd', '#322e63', '#141230', 13.5, -3, -8);
     g.fill();
-    stroke(g, 1.2, '#8a84d6');
     g.save();
-    g.beginPath();
-    g.ellipse(0, 0, 6, 6.6, 0, 0, Math.PI * 2);
     g.clip();
-    for (const [sx, sy, sr] of [[-3.5, -4, 0.35], [2.8, -4.6, 0.3], [4, 3.5, 0.3], [-4, 3, 0.25], [0.5, 4.8, 0.3], [-1, -5.5, 0.25]]) {
-      g.fillStyle = 'rgba(220,230,255,0.9)';
+    // folds: a dark crease with a lit edge beside it
+    for (const [x0, x1, y0] of [[-7.2, -9.2, 0], [7.2, 9.2, 0], [-4.6, -6, 5.4], [4.6, 6, 5.4], [-8.6, -10, -5], [8.6, 10, -5]]) {
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.quadraticCurveTo(x0 + (x1 - x0) * 0.3, y0 + 5, x1, 9.4);
+      stroke(g, 0.8, 'rgba(8,6,26,0.65)');
+      g.beginPath();
+      g.moveTo(x0 + Math.sign(x0) * 0.55, y0 + 0.4);
+      g.quadraticCurveTo(x0 + (x1 - x0) * 0.3 + Math.sign(x0) * 0.55, y0 + 5, x1 + Math.sign(x0) * 0.55, 9.4);
+      stroke(g, 0.3, 'rgba(170,160,255,0.4)');
+    }
+    // patterned hem
+    g.fillStyle = '#17153a';
+    g.fillRect(-11, 6.9, 22, 2.4);
+    g.fillStyle = '#7fe3ff';
+    for (let x = -9; x <= 9; x += 1.8) {
+      if (Math.abs(x) < 1.4) continue;
+      g.beginPath();
+      g.moveTo(x - 0.55, 8.6);
+      g.lineTo(x, 7.4);
+      g.lineTo(x + 0.55, 8.6);
+      g.closePath();
+      g.fill();
+    }
+    g.restore();
+    cloak();
+    stroke(g, 1.7);
+    g.beginPath();
+    g.moveTo(-10.3, 6.9);
+    g.lineTo(10.3, 6.9);
+    stroke(g, 0.5, '#d9a233');
+    const mouth = () => shape(g, sym([[0, -7.2], [4.2, -6], [6.2, -1], [5.2, 4], [0, 6]]));
+    mouth();
+    g.fillStyle = '#04030d';
+    g.fill();
+    g.save();
+    g.clip();
+    soft(g, 2.4, 2.8, 5, 4, '155,140,255', 0.45);
+    soft(g, -3, -3.4, 4, 3, '90,220,230', 0.28);
+    soft(g, 0, -8, 6, 3, '0,0,0', 0.8);
+    for (const [sx, sy, sr] of [[-3.6, -4.2, 0.35], [2.8, -4.8, 0.3], [4.2, 2.6, 0.3], [-4, 2.6, 0.25], [0.6, 4.4, 0.3], [-1, -5.6, 0.22], [1.6, 1.8, 0.18], [-2.2, 4.2, 0.18]]) {
+      g.fillStyle = 'rgba(225,235,255,0.95)';
       g.beginPath();
       g.arc(sx, sy, sr, 0, Math.PI * 2);
       g.fill();
     }
-    const neb = g.createRadialGradient(2, 3, 0, 2, 3, 5);
-    neb.addColorStop(0, 'rgba(155,140,255,0.35)');
-    neb.addColorStop(1, 'rgba(155,140,255,0)');
-    g.fillStyle = neb;
-    g.fillRect(-6, -7, 12, 14);
+    twinkle(g, -3.6, -4.2, 0.9, 'rgba(225,235,255,0.8)');
     g.restore();
-    g.save();
-    g.shadowColor = '#8ef0ff';
-    g.shadowBlur = 6;
-    g.fillStyle = '#c9faff';
+    mouth();
+    stroke(g, 2.2);
+    stroke(g, 1.1, '#8a84d6');
+    g.setLineDash([0.45, 0.75]);
+    stroke(g, 0.45, '#ffd98a');
+    g.setLineDash([]);
     for (const s of [-1, 1]) {
+      soft(g, s * 2.2, -0.5, 2.6, 3, '142,240,255', 0.55);
+      g.save();
+      g.shadowColor = '#8ef0ff';
+      g.shadowBlur = 5;
+      shape(g, [[s * 2.2, -2.3], [s * 3.3, -0.4], [s * 2.3, 1.3], [s * 1.2, -0.5]]);
+      g.fillStyle = '#d8fbff';
+      g.fill();
+      g.restore();
       g.beginPath();
-      g.ellipse(s * 2.2, -0.5, 1.1, 1.7, s * 0.15, 0, Math.PI * 2);
+      g.ellipse(s * 2.2, -0.9, 0.35, 0.7, 0, 0, Math.PI * 2);
+      g.fillStyle = '#ffffff';
       g.fill();
     }
-    g.restore();
     g.save();
     g.shadowColor = '#ffd166';
     g.shadowBlur = 5;
-    g.fillStyle = '#ffd166';
-    g.beginPath();
-    g.moveTo(0, -11);
-    g.quadraticCurveTo(0, -9, 1.6, -9);
-    g.quadraticCurveTo(0, -9, 0, -7);
-    g.quadraticCurveTo(0, -9, -1.6, -9);
-    g.quadraticCurveTo(0, -9, 0, -11);
-    g.fill();
+    twinkle(g, 0, -9.6, 2.1, '#ffd166');
     g.restore();
+    twinkle(g, 0, -9.6, 0.9, '#fff6d6');
+    // gem clasp
+    g.beginPath();
+    g.moveTo(0, 6.5);
+    g.lineTo(1.3, 8);
+    g.lineTo(0, 9.5);
+    g.lineTo(-1.3, 8);
+    g.closePath();
+    g.fillStyle = ball(g, '#e8fbff', '#5ae0ff', '#1f7fa8', 1.5, 0, 8);
+    g.fill();
+    stroke(g, 0.6);
+    stroke(g, 0.25, '#ffd98a');
   },
 
-  // Kip: the Supply Depot's young parts scout. Leather flight cap with ear flaps, brass
-  // goggles pushed up, a tuft of orange hair, freckles and a big grin.
+  // Kip: the Supply Depot's young parts scout. A stitched leather flight cap with buckled
+  // ear flaps, brass goggles pushed up, a tuft of orange hair, freckles and a wide grin.
   kip(g) {
-    // ear flaps hang below the cap on both sides
-    for (const sd of [-1, 1]) {
+    for (const s of [-1, 1]) {
       g.beginPath();
-      g.roundRect(sd > 0 ? 6.2 : -9.6, -3, 3.4, 8.6, 1.6);
-      g.fillStyle = radial(g, '#c08a5a', '#8a5a3a', '#5e3a22', 6, sd * 6, 0);
+      g.moveTo(s * 6.6, -4);
+      g.quadraticCurveTo(s * 10.4, -3, s * 9.8, 3.6);
+      g.quadraticCurveTo(s * 9.4, 6.2, s * 7.6, 5.6);
+      g.quadraticCurveTo(s * 6.4, 2, s * 6.6, -4);
+      g.closePath();
+      g.fillStyle = ball(g, '#a8703f', '#7a4a26', '#4a2a14', 5, s * 8.2, 0.6);
       g.fill();
-      stroke(g, 1.2);
+      stroke(g, 1.3);
+      g.beginPath();
+      g.moveTo(s * 9.1, -2);
+      g.quadraticCurveTo(s * 9.5, 2, s * 8.6, 4.6);
+      g.setLineDash([0.5, 0.5]);
+      stroke(g, 0.3, 'rgba(255,225,180,0.75)');
+      g.setLineDash([]);
+      g.beginPath();
+      g.roundRect(s * 8.5 - 0.8, 3.2, 1.6, 1.3, 0.3);
+      g.fillStyle = '#ffc93c';
+      g.fill();
+      stroke(g, 0.45);
     }
-    // face
-    g.beginPath();
-    g.ellipse(0, 1, 7.6, 8, 0, 0, Math.PI * 2);
-    g.fillStyle = radial(g, '#ffe2c4', '#f7c9a0', '#d49a6e');
+    const face = () => shape(g, sym([[0, -7], [5.2, -6.4], [7.7, -2.6], [7.7, 2], [6, 5.8], [3.1, 8.1], [0, 8.7]]));
+    face();
+    g.fillStyle = radial(g, '#fff0e0', '#f9cfa9', '#d79a70', 9);
     g.fill();
+    g.save();
+    g.clip();
+    soft(g, 0, -6.4, 8, 3, '150,90,60', 0.4);
+    soft(g, 7.6, 2, 2.6, 6, '170,100,70', 0.3);
+    g.restore();
+    face();
     stroke(g, 1.6);
-    // orange tuft under the cap
+    // hair tuft under the cap's edge
+    for (const [hx, hy, lean] of [[-2.6, -3.2, -0.9], [-0.6, -2.6, -0.2], [1.6, -3, 0.7]]) {
+      g.beginPath();
+      g.moveTo(hx - 1.1, -5.6);
+      g.quadraticCurveTo(hx + lean - 0.6, hy - 0.2, hx + lean, hy);
+      g.quadraticCurveTo(hx + lean + 0.4, hy - 1.6, hx + 1.2, -5.6);
+      g.closePath();
+      g.fillStyle = ball(g, '#ffb866', '#f08a2a', '#b85a10', 2.6, hx, -4.4);
+      g.fill();
+      stroke(g, 0.7);
+    }
+    // cap
     g.beginPath();
-    g.moveTo(-4, -4.4);
-    g.quadraticCurveTo(-2.4, -1.6, -0.6, -3.6);
-    g.quadraticCurveTo(0.6, -1.4, 2.6, -3.8);
-    g.quadraticCurveTo(3.6, -2.4, 4.6, -4.2);
-    g.lineTo(4.6, -5);
-    g.lineTo(-4, -5);
+    g.moveTo(-8.4, -2.2);
+    g.bezierCurveTo(-10, -9.8, -4.6, -11.2, 0, -11.2);
+    g.bezierCurveTo(4.6, -11.2, 10, -9.8, 8.4, -2.2);
+    g.quadraticCurveTo(7, -5.2, 0, -5.6);
+    g.quadraticCurveTo(-7, -5.2, -8.4, -2.2);
     g.closePath();
-    g.fillStyle = '#ff9f43';
-    g.fill();
-    stroke(g, 0.9);
-    // cap crown and band
-    g.beginPath();
-    g.moveTo(-8.6, -3.4);
-    g.quadraticCurveTo(-9.4, -11.6, 0, -12);
-    g.quadraticCurveTo(9.4, -11.6, 8.6, -3.4);
-    g.quadraticCurveTo(0, -5.6, -8.6, -3.4);
-    g.closePath();
-    g.fillStyle = radial(g, '#c08a5a', '#8a5a3a', '#5e3a22', 10, -2, -9);
+    g.fillStyle = radial(g, '#b98050', '#84522b', '#4f2d15', 11, -3, -10);
     g.fill();
     stroke(g, 1.5);
-    g.strokeStyle = 'rgba(60,30,15,0.5)';
-    g.lineWidth = 0.7;
+    g.setLineDash([0.5, 0.55]);
     g.beginPath();
-    g.moveTo(0, -11.6);
-    g.lineTo(0, -5.2);
-    g.stroke();
-    // goggles pushed up on the cap: brass rims, blue lenses, a strap
-    g.strokeStyle = '#3a2f48';
-    g.lineWidth = 1.4;
+    g.moveTo(0, -11);
+    g.lineTo(0, -5.8);
+    g.moveTo(-7.4, -4);
+    g.quadraticCurveTo(0, -6.8, 7.4, -4);
+    stroke(g, 0.32, 'rgba(255,225,180,0.75)');
+    g.setLineDash([]);
+    shine(g, -4.6, -9.4, 1.8, 0.6, -0.4, 0.3);
+    // goggles pushed up on the cap
     g.beginPath();
-    g.moveTo(-8.4, -7);
-    g.lineTo(8.4, -7);
-    g.stroke();
-    for (const gx of [-3.3, 3.3]) {
+    g.moveTo(-8.6, -6.4);
+    g.quadraticCurveTo(0, -8.4, 8.6, -6.4);
+    stroke(g, 2.3);
+    stroke(g, 1.3, '#3a3150');
+    goggle(g, -3.1, -7.4, 2.7);
+    goggle(g, 3.1, -7.4, 2.7);
+    g.beginPath();
+    g.roundRect(-0.9, -8, 1.8, 1.3, 0.5);
+    g.fillStyle = '#d9a233';
+    g.fill();
+    stroke(g, 0.5);
+    for (const s of [-1, 1]) {
       g.beginPath();
-      g.arc(gx, -7.4, 2.9, 0, Math.PI * 2);
-      g.fillStyle = '#d9a632';
-      g.fill();
-      stroke(g, 1);
+      g.moveTo(s * 1.6, -2.7);
+      g.quadraticCurveTo(s * 3.2, -3.7, s * 4.8, -2.9);
+      stroke(g, 0.75, '#c96a1a');
+    }
+    orb(g, -3, -0.6, 2, 2.3, '#8dff8a', false, 0.1);
+    orb(g, 3, -0.6, 2, 2.3, '#8dff8a', false, 0.1);
+    // nose and freckles
+    g.beginPath();
+    g.moveTo(-0.7, 1.6);
+    g.quadraticCurveTo(0, 2.5, 0.8, 1.6);
+    stroke(g, 0.6, 'rgba(150,80,50,0.85)');
+    g.fillStyle = 'rgba(190,100,60,0.65)';
+    for (const [fx, fy] of [[-4.6, 1.5], [-3.6, 2.2], [-5.4, 2.4], [-2.6, 1.6], [4.6, 1.5], [3.6, 2.2], [5.4, 2.4], [2.6, 1.6], [0, 0.6]]) {
       g.beginPath();
-      g.arc(gx, -7.4, 1.9, 0, Math.PI * 2);
-      g.fillStyle = radial(g, '#e8fbff', '#7fd6ff', '#2a8fc0', 2, -0.6, -0.6);
-      g.fill();
-      g.fillStyle = 'rgba(255,255,255,0.85)';
-      g.beginPath();
-      g.arc(gx - 0.7, -8.1, 0.55, 0, Math.PI * 2);
+      g.arc(fx, fy, 0.24, 0, Math.PI * 2);
       g.fill();
     }
-    // eyes, freckles, cheeks and a grin
-    eye(g, -2.8, 0.4, 1.6, 1.7, '#3a2f48');
-    eye(g, 2.8, 0.4, 1.6, 1.7, '#3a2f48');
-    g.fillStyle = 'rgba(170,90,50,0.6)';
-    for (const [fx, fy] of [[-4.6, 3], [-3.6, 3.7], [-5.2, 3.9], [4.6, 3], [3.6, 3.7], [5.2, 3.9]]) {
+    blush(g, 4.9, 3.1);
+    // a wide grin with a row of teeth and a tongue
+    const grin = () => {
       g.beginPath();
-      g.arc(fx, fy, 0.35, 0, Math.PI * 2);
-      g.fill();
+      g.moveTo(-3.2, 3.6);
+      g.quadraticCurveTo(0, 4.5, 3.2, 3.6);
+      g.quadraticCurveTo(2.2, 7.4, 0, 7.4);
+      g.quadraticCurveTo(-2.2, 7.4, -3.2, 3.6);
+      g.closePath();
+    };
+    grin();
+    g.fillStyle = '#5a1f33';
+    g.fill();
+    g.save();
+    g.clip();
+    g.fillStyle = '#ffffff';
+    g.fillRect(-3.4, 3.4, 6.8, 1.5);
+    g.fillStyle = '#ff7a8a';
+    g.beginPath();
+    g.ellipse(0, 7.2, 1.7, 1.1, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = 'rgba(29,20,51,0.3)';
+    g.lineWidth = 0.25;
+    for (const x of [-1.5, 0, 1.5]) {
+      g.beginPath();
+      g.moveTo(x, 3.6);
+      g.lineTo(x, 4.9);
+      g.stroke();
     }
-    blush(g, -4.6, 3.2);
-    blush(g, 4.6, 3.2);
-    smile(g, 4.4, 2.6, true);
+    g.restore();
+    grin();
+    stroke(g, 0.9);
   },
 
-  // Ondra: the quartermaster. Curly hair in a bun, warm brown skin, a headset with a mic, freckles.
+  // Ondra: the quartermaster. Warm brown skin, a crown of tight curls with a bun on top, a
+  // headset with a padded earcup and a boom mic, a hoop earring, lashes and an easy smile.
   ondra(g) {
+    const curl = (x: number, y: number, r: number) => {
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fillStyle = ball(g, '#6a4634', '#35211a', '#1c110d', r, x, y);
+      g.fill();
+      stroke(g, 0.9);
+      g.beginPath();
+      g.arc(x, y, r * 0.55, 3.6, 5.2);
+      stroke(g, 0.35, 'rgba(190,140,100,0.6)');
+    };
+    // bun, then the curls behind the face
+    for (const [x, y, r] of [[0, -12.4, 2.6], [-2.2, -11.2, 2], [2.2, -11.2, 2], [0, -10.4, 2.2]]) curl(x, y, r);
+    for (const [x, y, r] of [[-7.8, -3.4, 2.5], [7.8, -3.4, 2.5], [-8.4, 0.4, 2.1], [8.4, 0.4, 2.1], [-6.4, -6.6, 2.6], [6.4, -6.6, 2.6], [-3.6, -8.4, 2.6], [3.6, -8.4, 2.6], [0, -8.8, 2.6]]) curl(x, y, r);
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(s * 7.6, 1.2, 1.4, 2, s * 0.1, 0, Math.PI * 2);
+      g.fillStyle = '#a86a42';
+      g.fill();
+      stroke(g, 1.1);
+    }
+    const face = () => shape(g, sym([[0, -6.8], [5, -6.2], [7.5, -2.4], [7.5, 2.2], [5.8, 5.9], [3, 8.1], [0, 8.7]]));
+    face();
+    g.fillStyle = radial(g, '#dba77a', '#b0744a', '#7c482a', 9);
+    g.fill();
+    g.save();
+    g.clip();
+    soft(g, 0, -7, 8, 3.4, '60,30,15', 0.5);
+    soft(g, 7.4, 2, 2.6, 6, '70,35,20', 0.35);
+    soft(g, -2.6, 2.6, 2.4, 1.6, '255,200,150', 0.25);
+    g.restore();
+    face();
+    stroke(g, 1.6);
+    // curls falling over the hairline
+    for (const [x, y, r] of [[-5, -5.6, 1.7], [-2.6, -6.6, 1.8], [0, -6.9, 1.8], [2.6, -6.6, 1.8], [5, -5.6, 1.7]]) curl(x, y, r);
+    // hoop earring
     g.beginPath();
-    g.arc(0, -10, 4.4, 0, Math.PI * 2);
-    g.fillStyle = radial(g, '#6b4430', '#3a2418', '#1f120b', 4.4, -1, -1.5);
+    g.arc(7.9, 4.1, 1.2, 0, Math.PI * 2);
+    stroke(g, 1.1);
+    stroke(g, 0.5, '#ffc93c');
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(s * 1.5, -2.9);
+      g.quadraticCurveTo(s * 3.2, -4, s * 5, -2.9);
+      stroke(g, 0.8, '#2a1a14');
+    }
+    orb(g, -3, -0.7, 2, 2.2, '#c98a5e', true, 0.1);
+    orb(g, 3, -0.7, 2, 2.2, '#c98a5e', true, 0.1);
+    // nose
+    g.beginPath();
+    g.moveTo(-1, 1.7);
+    g.quadraticCurveTo(-0.5, 2.6, 0, 2.3);
+    g.quadraticCurveTo(0.5, 2.6, 1, 1.7);
+    stroke(g, 0.6, 'rgba(70,35,20,0.85)');
+    shine(g, -0.2, 1, 0.35, 0.7, 0, 0.3);
+    g.fillStyle = 'rgba(70,35,20,0.5)';
+    for (const [fx, fy] of [[-4.4, 1.6], [-3.4, 2.3], [-5.2, 2.5], [4.4, 1.6], [3.4, 2.3], [5.2, 2.5]]) {
+      g.beginPath();
+      g.arc(fx, fy, 0.22, 0, Math.PI * 2);
+      g.fill();
+    }
+    blush(g, 4.8, 3.2, 'rgba(230,90,80,0.4)');
+    // smile with a little lip colour and teeth showing
+    g.beginPath();
+    g.moveTo(-2.6, 4.2);
+    g.quadraticCurveTo(0, 5, 2.6, 4.2);
+    g.quadraticCurveTo(1.6, 6.8, 0, 6.8);
+    g.quadraticCurveTo(-1.6, 6.8, -2.6, 4.2);
+    g.closePath();
+    g.fillStyle = '#7a2a34';
+    g.fill();
+    g.save();
+    g.clip();
+    g.fillStyle = '#ffffff';
+    g.fillRect(-3, 4, 6, 1.3);
+    g.restore();
+    stroke(g, 0.8);
+    g.beginPath();
+    g.moveTo(-1.4, 7.2);
+    g.quadraticCurveTo(0, 7.7, 1.4, 7.2);
+    stroke(g, 0.4, 'rgba(60,25,20,0.5)');
+    // headset: band over the curls, a padded earcup and a boom mic
+    g.beginPath();
+    g.moveTo(-8.8, 0);
+    g.bezierCurveTo(-10.4, -12.6, 10.4, -12.6, 8.8, 0);
+    stroke(g, 2.2);
+    stroke(g, 1.2, '#5f6878');
+    g.beginPath();
+    g.roundRect(-11, -1.6, 3.6, 6, 1.5);
+    g.fillStyle = ball(g, '#7ff0e0', '#2a9d8f', '#17665c', 3.6, -9.2, 1.4);
     g.fill();
     stroke(g, 1.2);
     g.beginPath();
-    g.ellipse(0, 0.5, 7.6, 7.9, 0, 0, Math.PI * 2);
-    g.fillStyle = radial(g, '#c08a64', '#8a5a3c', '#5e3a24');
+    g.roundRect(-10.2, -0.4, 2, 3.6, 0.9);
+    g.fillStyle = '#17665c';
     g.fill();
-    stroke(g, 1.6);
-    g.fillStyle = '#2a1810';
     g.beginPath();
-    g.moveTo(-7.8, 1);
-    g.quadraticCurveTo(-8.4, -8, 0, -8.6);
-    g.quadraticCurveTo(8.4, -8, 7.8, 1);
-    g.quadraticCurveTo(6, -4, 2, -4.6);
-    g.quadraticCurveTo(-3, -3.6, -6, -3);
-    g.closePath();
+    g.moveTo(-9.2, 4.2);
+    g.quadraticCurveTo(-8.6, 7.6, -4.6, 6.6);
+    stroke(g, 1.3);
+    stroke(g, 0.6, '#9aa4b5');
+    g.beginPath();
+    g.ellipse(-4.2, 6.5, 1.1, 0.85, -0.2, 0, Math.PI * 2);
+    g.fillStyle = '#2b2540';
     g.fill();
-    stroke(g, 1.1);
-    g.fillStyle = '#3a2418';
-    for (const [cx, cy] of [[-6.5, -5.5], [-4, -7.5], [-1, -8.4], [2.2, -8.2], [5, -6.8], [6.8, -4], [-7.2, -2.5]]) {
-      g.beginPath();
-      g.arc(cx, cy, 1.5, 0, Math.PI * 2);
-      g.fill();
-    }
-    eye(g, -2.8, -0.5, 1.6, 1.8, '#6b3a1f');
-    eye(g, 2.8, -0.5, 1.6, 1.8, '#6b3a1f');
-    g.fillStyle = 'rgba(60,30,15,0.5)';
-    for (const [fx, fy] of [[-4.3, 2.2], [-3.4, 2.8], [3.4, 2.8], [4.3, 2.2]]) {
-      g.beginPath();
-      g.arc(fx, fy, 0.35, 0, Math.PI * 2);
-      g.fill();
-    }
-    blush(g, 4.8, 2.6, 'rgba(255,120,110,0.35)');
-    smile(g, 3.6, 2.4, true);
-    g.beginPath();
-    g.arc(0, 0.5, 8.8, Math.PI * 1.12, Math.PI * 1.88);
-    stroke(g, 1.7, '#3a3150');
-    g.beginPath();
-    g.roundRect(-10.2, -2.6, 3.4, 5.6, 1.5);
-    g.fillStyle = radial(g, '#9ff0ff', '#4ecdc4', '#2a9d8f', 3, -9, -1);
-    g.fill();
-    stroke(g, 1);
-    g.beginPath();
-    g.moveTo(-8.6, 3);
-    g.quadraticCurveTo(-7.4, 7.2, -2.6, 6.8);
-    stroke(g, 1.1);
-    g.beginPath();
-    g.arc(-2.3, 6.8, 1.3, 0, Math.PI * 2);
-    g.fillStyle = '#ffc93c';
-    g.fill();
-    stroke(g, 0.7);
-    shine(g, -3.8, -5.8, 2, 0.8, -0.3, 0.25);
+    stroke(g, 0.6);
   },
 };

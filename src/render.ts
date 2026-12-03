@@ -86,6 +86,9 @@ export class Renderer {
   private aim = 0;
   private dragFrom: { x: number; y: number; sx: number; sy: number; id: number } | null = null;
   private twinkles: Twinkle[] = [];
+  // the drifting aura around a legendary ship
+  private aura: AuraBit[] = [];
+  private auraIn = 0;
   private bolts: Bolt[] = [];
   private chips: Chip[] = [];
   private puffs: Puff[] = [];
@@ -1240,6 +1243,7 @@ export class Renderer {
       this.weakDistance = Infinity;
     }
 
+    this.drawShipAura(dt, scale);
     this.drawDrones(dt, scale);
     this.drawBeams(dt);
 
@@ -1286,6 +1290,114 @@ export class Renderer {
         c.fill();
       }
     }
+  }
+
+  // Legendary ships shed a themed aura: Solar Crown throws off embers and flares, Void Monarch
+  // draws dark wisps and stray starlight into itself, Celestine drifts in sparkles.
+  private drawShipAura(dt: number, scale: number) {
+    const kind = AURAS[this.game.s.shipSkin];
+    const c = this.c;
+    if (kind && !this.reduceMotion) {
+      this.auraIn -= dt;
+      const cap = this.game.s.settings.eco ? 20 : 40;
+      while (this.auraIn <= 0) {
+        this.auraIn += (this.game.s.settings.eco ? 2 : 1) * (kind === 'void' ? 0.04 : 0.05);
+        if (this.aura.length >= cap) continue;
+        const a = Math.random() * Math.PI * 2;
+        const x = this.shipX;
+        const y = this.shipY - 10 * scale;
+        if (kind === 'solar') {
+          // embers lift off the hull and curl upward; now and then a longer flare
+          const flare = Math.random() < 0.25;
+          const r = (18 + Math.random() * 26) * scale;
+          this.aura.push({ kind, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 1.3, vx: Math.cos(a) * 14 * scale, vy: (-22 - Math.random() * 26) * scale, life: 1, age: 0.9 + Math.random() * 0.7, size: (flare ? 4.6 : 2 + Math.random() * 2.4) * scale, spin: a, form: flare ? 1 : 0 });
+        } else if (kind === 'void') {
+          // half are smoky wisps trailing behind, half are motes of light pulled in from outside
+          const wisp = Math.random() < 0.5;
+          const r = (wisp ? 14 + Math.random() * 22 : 62 + Math.random() * 20) * scale;
+          this.aura.push({ kind, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * (wisp ? 1.4 : 1), vx: wisp ? (Math.random() - 0.5) * 8 * scale : 0, vy: wisp ? (16 + Math.random() * 18) * scale : 0, life: 1, age: wisp ? 1.3 + Math.random() * 0.8 : 1.1 + Math.random() * 0.5, size: (wisp ? 10 + Math.random() * 9 : 1.6 + Math.random() * 1.5) * scale, spin: a, form: wisp ? 0 : 1 });
+        } else {
+          // sparkles hang around the ship, twinkle and sink slowly
+          const r = (20 + Math.random() * 46) * scale;
+          this.aura.push({ kind, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 1.2, vx: (Math.random() - 0.5) * 6 * scale, vy: (5 + Math.random() * 9) * scale, life: 1, age: 0.9 + Math.random() * 0.9, size: (1.6 + Math.random() * 2.8) * scale, spin: Math.random() * 6, form: Math.floor(Math.random() * 3) });
+        }
+      }
+    }
+    if (!this.aura.length) return;
+    c.save();
+    for (const p of this.aura) {
+      p.life -= dt / p.age;
+      if (p.life <= 0) continue;
+      const t = 1 - p.life;
+      // fades in fast, out slowly
+      const fade = Math.min(1, t * 6) * Math.min(1, p.life * 1.6);
+      if (p.kind === 'void' && p.form === 1) {
+        // pulled toward the ship on a tightening spiral
+        const dx = this.shipX - p.x;
+        const dy = this.shipY - 10 * scale - p.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const pull = (40 + t * 120) * scale;
+        p.x += ((dx / d) * pull - (dy / d) * pull * 0.7) * dt;
+        p.y += ((dy / d) * pull + (dx / d) * pull * 0.7) * dt;
+        if (d < 14 * scale) p.life = 0;
+      } else {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+      }
+      if (p.kind === 'solar') {
+        p.vx *= 1 - dt * 1.5;
+        c.globalCompositeOperation = 'lighter';
+        c.globalAlpha = fade * 0.9;
+        if (p.form === 1) {
+          // a short curved flare
+          c.strokeStyle = t < 0.5 ? '#ffe9a8' : '#ff9f43';
+          c.lineWidth = p.size * 0.5;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.arc(p.x, p.y, p.size * 2.2, p.spin + t * 2, p.spin + t * 2 + 1.5);
+          c.stroke();
+        } else {
+          c.fillStyle = t < 0.35 ? '#fff6d0' : t < 0.7 ? '#ffc93c' : '#ff7a2a';
+          c.beginPath();
+          c.arc(p.x, p.y, p.size * (1 - t * 0.5), 0, Math.PI * 2);
+          c.fill();
+        }
+      } else if (p.kind === 'void') {
+        c.globalCompositeOperation = p.form === 1 ? 'lighter' : 'source-over';
+        if (p.form === 1) {
+          c.globalAlpha = fade;
+          c.fillStyle = t > 0.6 ? '#9b8cff' : '#8ef0ff';
+          c.beginPath();
+          c.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          c.fill();
+        } else {
+          const r = p.size * (0.7 + t * 0.9);
+          const gr = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+          gr.addColorStop(0, 'rgba(8,4,24,0.85)');
+          gr.addColorStop(0.55, 'rgba(70,45,160,0.5)');
+          gr.addColorStop(1, 'rgba(110,80,220,0)');
+          c.globalAlpha = fade;
+          c.fillStyle = gr;
+          c.beginPath();
+          c.arc(p.x, p.y, r, 0, Math.PI * 2);
+          c.fill();
+        }
+      } else {
+        c.globalCompositeOperation = 'source-over';
+        const tw = 0.6 + 0.4 * Math.sin(this.time * 9 + p.spin);
+        c.globalAlpha = fade * tw;
+        const col = p.form === 0 ? '#ffffff' : p.form === 1 ? '#ffd27a' : '#ff9ae0';
+        if (p.size > 2.3 * scale) sparkle(c, p.x, p.y, p.size * 0.9 * tw, col);
+        else {
+          c.fillStyle = col;
+          c.beginPath();
+          c.arc(p.x, p.y, p.size * 0.55, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+    }
+    c.restore();
+    prune(this.aura, lives);
   }
 
   // Drones fly in formation either side of the ship, a little behind, and aim for themselves.
@@ -1576,6 +1688,11 @@ export class Renderer {
 }
 
 // Drops finished effects in place, so the arrays aren't rebuilt every frame.
+// Which legendary ships carry an aura, and of what sort.
+const AURAS: Record<string, 'solar' | 'void' | 'celestine'> = { solar: 'solar', void: 'void', celestine: 'celestine' };
+// `form` picks a variant within the kind (ember or flare, wisp or mote, sparkle colour).
+interface AuraBit { kind: 'solar' | 'void' | 'celestine'; x: number; y: number; vx: number; vy: number; life: number; age: number; size: number; spin: number; form: number }
+
 function prune<T>(list: T[], alive: (x: T) => boolean) {
   let n = 0;
   for (let i = 0; i < list.length; i++) if (alive(list[i])) list[n++] = list[i];

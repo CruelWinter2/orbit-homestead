@@ -3471,39 +3471,40 @@ function podHome(g: Ctx, cx: number, base: number, w: number, roof: string, wall
   }
 }
 
-// The depot's porter droid, waiting by the bench: a tracked base, a barrel body with a chest
+// The depot's porter droid, waiting by the bench: a slim tracked base, a barrel body with a chest
 // panel, a domed head with one big lens and an antenna, and two arms carrying a parts crate.
 function porterDroid(g: Ctx, x: number, y: number) {
-  shadow(g, x, y + 11, 30, 5);
+  shadow(g, x, y + 10, 26, 4.5);
   const ink = (w: number) => { g.strokeStyle = INK; g.lineWidth = w; g.stroke(); };
   // tracks
   g.beginPath();
-  g.roundRect(x - 22, y - 4, 44, 15, 7.5);
+  g.roundRect(x - 17, y, 34, 10, 5);
   g.fillStyle = '#2a2148';
   g.fill();
   ink(2.6);
   g.strokeStyle = 'rgba(255,255,255,0.16)';
   g.lineWidth = 1.2;
-  for (let k = -19; k <= 19; k += 4.2) {
+  g.lineWidth = 0.9;
+  for (let k = -14; k <= 14; k += 3.5) {
     g.beginPath();
-    g.moveTo(x + k, y - 3);
-    g.lineTo(x + k - 1.5, y + 10);
+    g.moveTo(x + k, y + 0.8);
+    g.lineTo(x + k - 1, y + 9.2);
     g.stroke();
   }
-  for (const wx of [x - 14, x, x + 14]) {
+  for (const wx of [x - 10.5, x, x + 10.5]) {
     g.beginPath();
-    g.arc(wx, y + 3.5, 4.4, 0, Math.PI * 2);
+    g.arc(wx, y + 5, 2.9, 0, Math.PI * 2);
     g.fillStyle = '#8d98a7';
     g.fill();
     ink(1.6);
     g.beginPath();
-    g.arc(wx, y + 3.5, 1.4, 0, Math.PI * 2);
+    g.arc(wx, y + 5, 0.9, 0, Math.PI * 2);
     g.fillStyle = '#3a3150';
     g.fill();
   }
   // waist joint
   g.beginPath();
-  g.roundRect(x - 7, y - 10, 14, 8, 2);
+  g.roundRect(x - 6, y - 10, 12, 11, 2);
   g.fillStyle = '#5f6878';
   g.fill();
   ink(2);
@@ -3586,24 +3587,24 @@ function porterDroid(g: Ctx, x: number, y: number) {
   g.stroke();
   // the lens: a dark socket, a glowing iris and a glint
   g.beginPath();
-  g.arc(x + 1, y - 51, 6, 0, Math.PI * 2);
+  g.arc(x + 1, y - 51, 4.2, 0, Math.PI * 2);
   g.fillStyle = '#1d2a3a';
   g.fill();
   ink(1.8);
-  const lens = g.createRadialGradient(x, y - 52, 0.5, x + 1, y - 51, 4.4);
+  const lens = g.createRadialGradient(x + 0.4, y - 51.6, 0.3, x + 1, y - 51, 3);
   lens.addColorStop(0, '#e8fbff');
   lens.addColorStop(0.45, '#5ae0ff');
   lens.addColorStop(1, '#1f7fa8');
   g.beginPath();
-  g.arc(x + 1, y - 51, 4.2, 0, Math.PI * 2);
+  g.arc(x + 1, y - 51, 2.8, 0, Math.PI * 2);
   g.fillStyle = lens;
   g.fill();
   g.beginPath();
-  g.arc(x + 1.6, y - 50.6, 1.5, 0, Math.PI * 2);
+  g.arc(x + 1.4, y - 50.8, 1, 0, Math.PI * 2);
   g.fillStyle = '#12303f';
   g.fill();
   g.beginPath();
-  g.arc(x - 0.6, y - 52.8, 1, 0, Math.PI * 2);
+  g.arc(x, y - 52.1, 0.7, 0, Math.PI * 2);
   g.fillStyle = '#ffffff';
   g.fill();
   // ear bolts and an antenna with a light

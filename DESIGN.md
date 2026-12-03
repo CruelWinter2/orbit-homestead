@@ -77,6 +77,7 @@ One colour scheme ranks everything in the game: **Common** grey-white, **Rare** 
 
 Everything you can buy or collect carries a rarity, shown as a coloured frame and label:
 - Ships: Hauler, Patchwork, Prospector Common; Redline, Ironclad, Comet Rare; Aurora, Nebula Runner, Tempest Epic; Solar Crown, Void Monarch, Celestine Legendary.
+- Each Legendary ship carries a drifting aura in its own theme: Solar Crown throws off embers and curved flares, Void Monarch trails dark wisps and pulls motes of starlight into itself, Celestine floats in white, gold and pink sparkles. Eco mode halves the particles and reduced motion turns them off.
 - Drone skins: Scrap Drone, Tin Can, Buzzer Common; Scout, Hornet, Firefly Rare; Starling, Wraith, Valkyrie Epic; Seraph, Eon Sentinel, Halo Warden Legendary.
 - Three skins of each rarity, for ships and drones alike. A skin's rarity sets how it fires: Common Single Shot, Rare Twin Shot, Epic Triple Shot, Legendary the Eon Laser.
 - Pilots: Zib, Pip-9, Mason Common; Quill, Barry Rare; Lumi, Vex Epic; The Navigator Legendary.
