@@ -77,7 +77,10 @@ export class ColonyScene {
   private drag: { x: number; cam: number; t: number; moved: boolean } | null = null;
 
   // World positions of things the page needs to know about.
-  private spots = { ondra: { x: 0, y: 0 }, greenhouse: { x: 0, y: 0, r: 0 }, docks: { x: 0, y: 0 }, fountain: { x: 0, y: 0 }, steam: { x: 0, y: 0 } };
+  private spots = { ondra: { x: 0, y: 0 }, greenhouse: { x: 0, y: 0, r: 0 }, docks: { x: 0, y: 0 }, fountain: { x: 0, y: 0 }, steam: { x: 0, y: 0 }, pond: { x: 0, y: 0, rx: 0, ry: 0 } };
+  // The pond's water outline, for clipping ripples, and the ripples on it.
+  private pondWater: Path2D | null = null;
+  private ripples: { x: number; y: number; t: number }[] = [];
   // Street lamps along the path; strings of lanterns hang between them.
   private posts: number[] = [];
   rationReady = false;
@@ -169,6 +172,9 @@ export class ColonyScene {
     this.spots.ondra = { x: w * 2.24, y: gy + 40 };
     this.spots.fountain = { x: w * 0.7, y: this.pathY() + 70 };
     this.spots.docks = { x: w * 2.86, y: gy };
+    const prx = w * 0.16;
+    this.spots.pond = { x: w * 1.24, y: this.pathY() + 72, rx: prx, ry: prx * 0.34 };
+    this.pondWater = null;
     // the Cantina's chimney top (see paintLeisure)
     const cw = w * CANTINA.w;
     this.spots.steam = { x: w * CANTINA.x + cw * 0.26, y: gy + 4 - cw * 0.62 - 36 };
@@ -617,72 +623,7 @@ export class ColonyScene {
 
     // gardening shed
     house(g, sw * 1.84, gy + 2, sw * 0.13, '#c98a4a', '#e0c09a', false);
-    // pond with lily pads
-    const px = sw * 1.24;
-    const pyy = py + 70;
-    g.fillStyle = '#5ab8e0';
-    g.beginPath();
-    g.ellipse(px, pyy, sw * 0.14, 16, 0, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 2.5;
-    g.stroke();
-    g.strokeStyle = 'rgba(255,255,255,0.6)';
-    g.lineWidth = 1.2;
-    for (const k of [-0.5, 0.2]) {
-      g.beginPath();
-      g.moveTo(px + k * sw * 0.14 - 12, pyy - 3);
-      g.lineTo(px + k * sw * 0.14 + 12, pyy - 3);
-      g.stroke();
-    }
-    for (let i = 0; i < 12; i++) {
-      const a2 = (i / 12) * Math.PI * 2;
-      g.fillStyle = i % 2 ? '#9aa1b5' : '#b5c0cc';
-      g.beginPath();
-      g.ellipse(px + Math.cos(a2) * sw * 0.145, pyy + Math.sin(a2) * 17, 6, 4, a2, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = 'rgba(29,20,51,0.6)';
-      g.lineWidth = 1.2;
-      g.stroke();
-    }
-    for (let i = 0; i < 4; i++) {
-      const lx = px - sw * 0.08 + i * sw * 0.05;
-      const ly = pyy + (i % 2 ? 4 : -4);
-      const lg = g.createRadialGradient(lx - 2, ly - 1, 0, lx, ly, 6);
-      lg.addColorStop(0, '#9ee07a');
-      lg.addColorStop(1, '#3f8f5a');
-      g.fillStyle = lg;
-      g.beginPath();
-      g.ellipse(lx, ly, 6.5, 3.6, 0, 0.35, Math.PI * 2);
-      g.lineTo(lx, ly);
-      g.closePath();
-      g.fill();
-      g.strokeStyle = 'rgba(29,20,51,0.5)';
-      g.lineWidth = 0.9;
-      g.stroke();
-      g.strokeStyle = 'rgba(255,255,255,0.3)';
-      g.lineWidth = 0.6;
-      for (let v = 0; v < 4; v++) {
-        const a = 0.9 + v * 1.3;
-        g.beginPath();
-        g.moveTo(lx, ly);
-        g.lineTo(lx + Math.cos(a) * 5.5, ly + Math.sin(a) * 3);
-        g.stroke();
-      }
-      if (i === 1) {
-        g.fillStyle = '#ffc2e0';
-        for (let p2 = 0; p2 < 6; p2++) {
-          const a = (p2 / 6) * Math.PI * 2;
-          g.beginPath();
-          g.ellipse(lx + Math.cos(a) * 2, ly - 3 + Math.sin(a) * 1, 2.4, 1.4, a, 0, Math.PI * 2);
-          g.fill();
-        }
-        g.fillStyle = '#ffd166';
-        g.beginPath();
-        g.arc(lx, ly - 3, 1.2, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
+    this.pondWater = paintPond(g, this.spots.pond);
     // flower beds
     for (const fx of [sw * 1.72, sw * 1.58]) {
       g.fillStyle = '#8a5a3a';
@@ -884,6 +825,7 @@ export class ColonyScene {
     this.drawSlice(this.world, this.h);
     this.drawWindows();
     this.drawFountain(dt);
+    this.drawPond(dt);
     this.drawLanterns();
     this.drawBeacon();
     this.drawDock(dt);
@@ -1054,6 +996,49 @@ export class ColonyScene {
       const a = (Math.random() - 0.5) * 1.6;
       this.puffs.push({ x: f.x, y: f.y - 42, r: 2.2, life: 0.9, max: 0.9, vy: -60 + Math.random() * 20, vx: Math.sin(a) * 30, color: '#bfeaff' });
     }
+  }
+
+  // Rings that spread and fade on the pond now and then, and glints that shimmer.
+  private drawPond(dt: number) {
+    const pd = this.spots.pond;
+    if (!this.pondWater || !this.visible(pd.x, pd.rx + 40)) return;
+    const c = this.c;
+    c.save();
+    c.clip(this.pondWater);
+    if (!this.reduceMotion) {
+      if (this.ripples.length < 3 && Math.random() < dt * 0.7) {
+        const a = Math.random() * Math.PI * 2;
+        const k = Math.random() * 0.6;
+        this.ripples.push({ x: pd.x + Math.cos(a) * pd.rx * k, y: pd.y + pd.ry * 0.12 + Math.sin(a) * pd.ry * k, t: 0 });
+      }
+      for (const rp of this.ripples) {
+        rp.t += dt;
+        for (const lag of [0, 0.35]) {
+          const t = (rp.t - lag) / 1.8;
+          if (t <= 0 || t >= 1) continue;
+          c.strokeStyle = `rgba(225,248,255,${(0.55 * (1 - t)).toFixed(3)})`;
+          c.lineWidth = 1.2;
+          c.beginPath();
+          c.ellipse(rp.x, rp.y, 2 + t * 16, (2 + t * 16) * 0.34, 0, 0, Math.PI * 2);
+          c.stroke();
+        }
+      }
+      this.ripples = this.ripples.filter((rp) => rp.t < 2.2);
+    }
+    c.lineCap = 'round';
+    const glints = [[-0.55, 0.42, 9, 0], [0.18, 0.62, 6, 2.1], [0.62, 0.3, 7, 4.2]];
+    for (const [gx, gy, len, ph] of glints) {
+      const a = this.reduceMotion ? 0.5 : 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(this.time * 1.6 + ph));
+      const x = pd.x + gx * pd.rx;
+      const y = pd.y + gy * pd.ry;
+      c.strokeStyle = `rgba(255,255,255,${a.toFixed(3)})`;
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.moveTo(x - len / 2, y);
+      c.quadraticCurveTo(x, y - 1.2, x + len / 2, y);
+      c.stroke();
+    }
+    c.restore();
   }
 
   private drawLanterns() {
@@ -1758,6 +1743,244 @@ function ringedPlanet(g: Ctx, px: number, py: number, pr: number) {
 
 // Window positions painted this pass; the scene lights them up each frame.
 let windows: [number, number][] = [];
+
+// A garden pond seen from the front: an uneven shoreline, an earth bank showing at the back,
+// water that darkens with depth, lily pads, reeds and loose stones. Returns the water's
+// outline so the animated ripples can be clipped to it.
+function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number }): Path2D {
+  const { x, y, rx, ry } = pd;
+  const r = rng(23);
+  const wobble = (a: number) => 1 + 0.07 * Math.sin(2 * a + 0.6) + 0.05 * Math.sin(3 * a + 2.1) + 0.025 * Math.sin(5 * a + 1);
+  const shore = (k: number, dy = 0) => {
+    const path = new Path2D();
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
+      const m = wobble(a) * k;
+      const px = x + Math.cos(a) * rx * m;
+      const py = y + dy + Math.sin(a) * ry * m;
+      if (i === 0) path.moveTo(px, py);
+      else path.lineTo(px, py);
+    }
+    path.closePath();
+    return path;
+  };
+  const edge = (a: number, k = 1) => ({ x: x + Math.cos(a) * rx * wobble(a) * k, y: y + Math.sin(a) * ry * wobble(a) * k });
+
+  // damp, darker grass around the water
+  g.fillStyle = 'rgba(38,92,58,0.22)';
+  g.fill(shore(1.22, 2));
+  g.fillStyle = 'rgba(38,92,58,0.25)';
+  g.fill(shore(1.1, 1));
+
+  // the bank: earth shows where the far side drops to the water
+  const bank = shore(1);
+  const bg = g.createLinearGradient(0, y - ry, 0, y + ry);
+  bg.addColorStop(0, '#5c4330');
+  bg.addColorStop(1, '#8a6a4c');
+  g.fillStyle = bg;
+  g.fill(bank);
+
+  // water sits a little lower than the rim, so the back bank stays visible
+  const water = shore(0.93, ry * 0.12);
+  g.save();
+  g.clip(water);
+  const wg = g.createLinearGradient(0, y - ry, 0, y + ry);
+  wg.addColorStop(0, '#1d4f78');
+  wg.addColorStop(0.45, '#2f7fae');
+  wg.addColorStop(1, '#6cc8e6');
+  g.fillStyle = wg;
+  g.fill(water);
+  // deeper middle
+  const deep = g.createRadialGradient(x, y + ry * 0.1, 0, x, y + ry * 0.1, rx * 0.7);
+  deep.addColorStop(0, 'rgba(14,40,80,0.35)');
+  deep.addColorStop(1, 'rgba(14,40,80,0)');
+  g.fillStyle = deep;
+  g.fillRect(x - rx, y - ry, rx * 2, ry * 2.4);
+  // the bank's shadow across the back of the water
+  const sh = g.createLinearGradient(0, y - ry, 0, y);
+  sh.addColorStop(0, 'rgba(10,24,44,0.55)');
+  sh.addColorStop(1, 'rgba(10,24,44,0)');
+  g.fillStyle = sh;
+  g.fillRect(x - rx * 1.2, y - ry * 1.2, rx * 2.4, ry * 1.2);
+  // a soft band of reflected sky
+  g.fillStyle = 'rgba(214,200,255,0.18)';
+  g.beginPath();
+  g.ellipse(x - rx * 0.15, y + ry * 0.45, rx * 0.55, ry * 0.18, -0.04, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  // a pale line where the water meets the front edge
+  g.save();
+  g.clip(bank);
+  g.strokeStyle = 'rgba(190,236,250,0.55)';
+  g.lineWidth = 1.2;
+  g.beginPath();
+  for (let i = 0; i <= 20; i++) {
+    const a = 0.35 + (i / 20) * (Math.PI - 0.7);
+    const p = edge(a, 0.93);
+    if (i === 0) g.moveTo(p.x, p.y + ry * 0.12 - 1.5);
+    else g.lineTo(p.x, p.y + ry * 0.12 - 1.5);
+  }
+  g.stroke();
+  g.restore();
+  g.strokeStyle = INK;
+  g.lineWidth = 2.5;
+  g.stroke(bank);
+
+  // lily pads with a notch, a shadow beneath each, one in flower
+  const pads: [number, number, number, number][] = [
+    [-0.5, 0.05, 1.05, 0.4], [-0.22, 0.5, 0.7, 2.2], [0.28, -0.1, 0.85, 4.1], [0.52, 0.42, 1.15, 1.2], [0.05, 0.25, 0.55, 5.3],
+  ];
+  pads.forEach(([fx, fy, s, rot], i) => {
+    const lx = x + fx * rx;
+    const ly = y + ry * 0.12 + fy * ry;
+    const w = 8 * s;
+    const h = 4 * s;
+    g.fillStyle = 'rgba(8,30,50,0.35)';
+    g.beginPath();
+    g.ellipse(lx + 0.5, ly + 1.4, w, h, 0, 0, Math.PI * 2);
+    g.fill();
+    const lg = g.createLinearGradient(lx, ly - h, lx, ly + h);
+    lg.addColorStop(0, '#9fe07c');
+    lg.addColorStop(1, '#3d8a55');
+    g.fillStyle = lg;
+    g.beginPath();
+    g.ellipse(lx, ly, w, h, 0, rot + 0.32, rot + Math.PI * 2 - 0.02);
+    g.lineTo(lx, ly);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = 'rgba(29,20,51,0.7)';
+    g.lineWidth = 1.1;
+    g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.28)';
+    g.lineWidth = 0.6;
+    for (let v = 0; v < 5; v++) {
+      const a = rot + 0.9 + v * 1.1;
+      g.beginPath();
+      g.moveTo(lx, ly);
+      g.lineTo(lx + Math.cos(a) * w * 0.8, ly + Math.sin(a) * h * 0.8);
+      g.stroke();
+    }
+    if (i === 3) {
+      const fx2 = lx - w * 0.15;
+      const fy2 = ly - 2;
+      for (const [count, len, col] of [[7, 4.6, '#ff9fcf'], [5, 3.2, '#ffe1f0']] as [number, number, string][]) {
+        for (let k = 0; k < count; k++) {
+          const a = (k / count) * Math.PI * 2 + (count === 5 ? 0.3 : 0);
+          g.fillStyle = col;
+          g.beginPath();
+          g.ellipse(fx2 + Math.cos(a) * len * 0.55, fy2 + Math.sin(a) * len * 0.3 - 1, len * 0.5, len * 0.28, a, 0, Math.PI * 2);
+          g.fill();
+          g.strokeStyle = 'rgba(150,40,100,0.45)';
+          g.lineWidth = 0.6;
+          g.stroke();
+        }
+      }
+      g.fillStyle = '#ffd166';
+      g.beginPath();
+      g.arc(fx2, fy2 - 1.5, 1.6, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+
+  // reeds and cattails at the back right, tufts of grass at the back left
+  const reedBase = edge(-0.75, 1.02);
+  const blades = [[-7, 20, -0.25], [-3, 26, -0.08], [1, 30, 0.05], [5, 22, 0.22], [8, 17, 0.38], [-10, 14, -0.42]];
+  for (const pass of [0, 1]) {
+    for (const [ox, len, lean] of blades) {
+      const bx = reedBase.x + ox;
+      const by = reedBase.y + 2;
+      g.strokeStyle = pass ? (ox % 2 ? '#6cbf5c' : '#4f9e4a') : INK;
+      g.lineWidth = pass ? 2 : 4;
+      g.beginPath();
+      g.moveTo(bx, by);
+      g.quadraticCurveTo(bx + lean * len * 0.3, by - len * 0.6, bx + lean * len, by - len);
+      g.stroke();
+    }
+  }
+  for (const [ox, len] of [[-1, 34], [4, 28]]) {
+    const bx = reedBase.x + ox;
+    const top = reedBase.y + 2 - len;
+    g.strokeStyle = INK;
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(bx, reedBase.y + 2);
+    g.lineTo(bx, top - 4);
+    g.stroke();
+    g.strokeStyle = '#7aa85a';
+    g.lineWidth = 1.4;
+    g.stroke();
+    g.fillStyle = '#7a4a2a';
+    g.beginPath();
+    g.roundRect(bx - 2.2, top, 4.4, 9, 2.2);
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.2;
+    g.stroke();
+    g.fillStyle = 'rgba(255,220,190,0.35)';
+    g.fillRect(bx - 1.2, top + 1.5, 1, 5);
+  }
+  const tuft = edge(Math.PI + 0.55, 1.04);
+  for (const pass of [0, 1]) {
+    for (const [ox, len, lean] of [[-4, 9, -0.5], [0, 12, 0], [4, 8, 0.5], [8, 7, 0.7]]) {
+      g.strokeStyle = pass ? '#5fae55' : INK;
+      g.lineWidth = pass ? 1.6 : 3.2;
+      g.beginPath();
+      g.moveTo(tuft.x + ox, tuft.y + 2);
+      g.quadraticCurveTo(tuft.x + ox + lean * 3, tuft.y - len * 0.5, tuft.x + ox + lean * len * 0.6, tuft.y + 2 - len);
+      g.stroke();
+    }
+  }
+
+  // loose stones of mixed sizes, bunched at the sides and front with gaps between
+  const stones: { x: number; y: number; s: number }[] = [];
+  const spans: [number, number, number][] = [[2.6, 3.5, 4], [-0.2, 0.5, 3], [0.7, 2.35, 7]];
+  for (const [a0, a1, n] of spans) {
+    for (let i = 0; i < n; i++) {
+      const a = a0 + ((i + 0.2 + r() * 0.6) / n) * (a1 - a0);
+      const p = edge(a, 1 + r() * 0.06);
+      stones.push({ x: p.x, y: p.y, s: 3.6 + r() * 3.6 });
+    }
+  }
+  stones.sort((a, b) => a.y - b.y);
+  for (const st of stones) {
+    // corners smoothed by curving through the midpoints of an uneven heptagon
+    const pts = Array.from({ length: 7 }, (_, i) => {
+      const a = (i / 7) * Math.PI * 2;
+      const k = 0.8 + r() * 0.3;
+      return { x: st.x + Math.cos(a) * st.s * 1.25 * k, y: st.y + Math.sin(a) * st.s * 0.75 * k };
+    });
+    const mid = (i: number) => {
+      const p = pts[i % 7];
+      const q = pts[(i + 1) % 7];
+      return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+    };
+    const path = new Path2D();
+    const m0 = mid(6);
+    path.moveTo(m0.x, m0.y);
+    for (let i = 0; i < 7; i++) {
+      const m = mid(i);
+      path.quadraticCurveTo(pts[i].x, pts[i].y, m.x, m.y);
+    }
+    path.closePath();
+    g.fillStyle = 'rgba(29,20,51,0.25)';
+    g.beginPath();
+    g.ellipse(st.x + 1, st.y + st.s * 0.6, st.s * 1.2, st.s * 0.35, 0, 0, Math.PI * 2);
+    g.fill();
+    const sg = g.createLinearGradient(0, st.y - st.s, 0, st.y + st.s);
+    sg.addColorStop(0, '#d9dce6');
+    sg.addColorStop(1, '#868b9e');
+    g.fillStyle = sg;
+    g.fill(path);
+    g.strokeStyle = INK;
+    g.lineWidth = 1.5;
+    g.stroke(path);
+    g.fillStyle = 'rgba(255,255,255,0.45)';
+    g.beginPath();
+    g.ellipse(st.x - st.s * 0.35, st.y - st.s * 0.3, st.s * 0.35, st.s * 0.16, -0.2, 0, Math.PI * 2);
+    g.fill();
+  }
+  return water;
+}
 
 function sign(g: Ctx, x: number, y: number, text: string, color: string) {
   g.font = "12px 'Orbit Display', sans-serif";
