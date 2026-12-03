@@ -12,7 +12,7 @@ interface ShipArt {
   hull: string; hullLight: string; hullDark: string;
   stripe: string; wing: string; wingDark: string; trim: string; glass: string;
   patch?: number; racing?: string; cargo?: boolean; armor?: boolean; fins?: boolean;
-  drill?: boolean; glow?: string; crown?: boolean; stars?: boolean; hazard?: boolean;
+  glow?: string; crown?: boolean; stars?: boolean; hazard?: boolean;
   // a lightning bolt painted down the hull, and a glowing ring floating behind the ship
   bolt?: string; halo?: string;
 }
@@ -21,7 +21,7 @@ export const SHIP_ART: Record<string, ShipArt> = {
   rustbucket: { hull: '#f2e3c6', hullLight: '#fff8ea', hullDark: '#c9b28c', stripe: '#ff8a3d', wing: '#4ecdc4', wingDark: '#2a9d8f', trim: '#7d8a99', glass: '#7fe3ff', patch: 1 },
   patchwork: { hull: '#d9c7a5', hullLight: '#f3e6cc', hullDark: '#a8916a', stripe: '#6fb3e0', wing: '#e0a458', wingDark: '#b07a33', trim: '#8a8f99', glass: '#9fe8ff', patch: 3 },
   redline: { hull: '#ff5a5a', hullLight: '#ff9a9a', hullDark: '#c23a3a', stripe: '#ffffff', wing: '#ff7a5a', wingDark: '#c24a2a', trim: '#3a3150', glass: '#c9f6ff', racing: '#ffffff', fins: true },
-  prospector: { hull: '#8fa86b', hullLight: '#c3d79e', hullDark: '#5e7343', stripe: '#ffc93c', wing: '#a3865f', wingDark: '#6b5236', trim: '#c9a227', glass: '#bff5d0', drill: true },
+  prospector: { hull: '#8fa86b', hullLight: '#c3d79e', hullDark: '#5e7343', stripe: '#ffc93c', wing: '#a3865f', wingDark: '#6b5236', trim: '#c9a227', glass: '#bff5d0' },
   ironclad: { hull: '#7d8a99', hullLight: '#b5c0cc', hullDark: '#4e5865', stripe: '#c23a3a', wing: '#5f6b78', wingDark: '#3a434e', trim: '#3a3150', glass: '#ffb36b', armor: true },
   comet: { hull: '#e8f6ff', hullLight: '#ffffff', hullDark: '#9fc6e0', stripe: '#3aa0ff', wing: '#7fd6ff', wingDark: '#3a8fc9', trim: '#5f7fa0', glass: '#c9f6ff', fins: true, glow: '#7fe3ff' },
   aurora: { hull: '#7ee8c9', hullLight: '#c8fff0', hullDark: '#3aa889', stripe: '#ff7ac6', wing: '#c49bff', wingDark: '#8a5fd6', trim: '#ffffff', glass: '#fff0fa', glow: '#a8ffdf', fins: true },
@@ -207,6 +207,23 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
     g.restore();
   }
 
+  // the main engine's exhaust bell under the tail, where the centre flame comes out
+  g.beginPath();
+  g.moveTo(-7, 30);
+  g.lineTo(7, 30);
+  g.lineTo(9.5, 42);
+  g.lineTo(-9.5, 42);
+  g.closePath();
+  const eg = g.createLinearGradient(-9.5, 0, 9.5, 0);
+  eg.addColorStop(0, '#3a3150');
+  eg.addColorStop(0.35, '#7d8798');
+  eg.addColorStop(1, '#2b2540');
+  g.fillStyle = eg;
+  g.fill();
+  outline(2.5);
+  g.fillStyle = 'rgba(29,20,51,0.5)';
+  g.fillRect(-8.4, 37.6, 16.8, 1.4);
+
   // hull
   HULL(g);
   const hg = g.createLinearGradient(-22, 0, 22, 0);
@@ -307,27 +324,8 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
   HULL(g);
   outline(4);
 
-  // nose: a cannon, or a drill on the Prospector
-  if (a.drill) {
-    g.beginPath();
-    g.moveTo(-8, -54);
-    g.lineTo(0, -80);
-    g.lineTo(8, -54);
-    g.closePath();
-    g.fillStyle = '#c9a227';
-    g.fill();
-    outline(2.5);
-    g.strokeStyle = INK;
-    g.lineWidth = 1.5;
-    for (const y of [-60, -66, -72]) {
-      g.beginPath();
-      g.moveTo(-((y + 80) / 26) * 8, y);
-      g.lineTo(((y + 80) / 26) * 8, y + 3);
-      g.stroke();
-    }
-  } else {
-    drawGuns(g, method, a.glow ?? '#3a3150');
-  }
+  // nose guns
+  drawGuns(g, method, a.glow ?? '#3a3150');
 
   // cockpit with the pilot
   g.save();
@@ -381,12 +379,12 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
   g.fill();
   outline(1.5);
 
-  const gun = a.drill ? { muzzle: -80, xs: [0] } : GUNS[method];
+  const gun = GUNS[method];
   return {
     canvas: c, w, h,
     noseY: gun.muzzle * scale,
     barrels: gun.xs.map((x) => x * scale),
-    engines: [[-26 * scale, 36 * scale + h * 0.05], [26 * scale, 36 * scale + h * 0.05], [0, 40 * scale + h * 0.05]],
+    engines: [[-26 * scale, 36 * scale + h * 0.05], [26 * scale, 36 * scale + h * 0.05], [0, 41 * scale + h * 0.05]],
   };
 }
 

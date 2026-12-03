@@ -54,6 +54,7 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 
 ### The Hangar screen
 One screen with three tabs (the separate Skins menu is gone):
+- **Side menu:** Hangar, Colony, Shop and Ranks sit in a menu tucked into the left edge. A small tab slides it out; picking a menu, tapping the tab again or touching the scene slides it back, so the ship can steer across the whole width. The tab shows the Colony's blue dot while the menu is tucked away.
 - **Ship:** a big preview of your ship with its damage, fire rate and fire method; its equipped weapon; and the ship skins. Tapping the equipped weapon opens the weapons beneath it (switches, storage, then the supply crate and crafting); tapping again closes them.
 - **Weapon storage** lists one row per weapon (Railgun, Graviton Lance...) with its rarity, what it's for, its perk and drawback, best damage, how many you own and "Upgrade" or "Merge ready" tags. Tap a row to open it: each mark you own of that weapon, with its damage, count, Equip and Merge. The buttons are one size on every row.
 - **Drones:** the two drone slots (or their unlock buttons) with each drone's weapon; a field to rename the selected drone (up to 16 characters; blank goes back to "Drone 1" or "Drone 2"), its name used everywhere it appears; the selected drone's weapon, which opens the weapons beneath it the same way, equipping onto that drone; and the drone skins.

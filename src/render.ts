@@ -197,8 +197,7 @@ export class Renderer {
   private clampShip() {
     const s = this.shipScale();
     const a = this.area();
-    // Keep clear of the menu buttons on the left.
-    this.aimX = Math.max(90 + 40 * s, Math.min(this.w - 40 * s, this.aimX));
+    this.aimX = Math.max(40 * s, Math.min(this.w - 40 * s, this.aimX));
     this.aimY = Math.max(a.top + (a.bottom - a.top) * 0.6, Math.min(this.homeY() + 10, this.aimY));
   }
 
@@ -405,7 +404,7 @@ export class Renderer {
     const R = t.r * (a.boss ? BOSS_SCALE : 1);
     const k = 1 - Math.max(0, this.game.arriveLeft) / BALANCE.arriveSeconds;
     const e = 1 - (1 - k) * (1 - k);
-    const minX = 90 + R;
+    const minX = 12 + R;
     const maxX = this.w - 12 - R;
     const home = Math.max(minX, Math.min(maxX, t.x));
     const range = Math.max(0, Math.min(home - minX, maxX - home, this.w * 0.2));

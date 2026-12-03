@@ -285,7 +285,10 @@ function refreshHud() {
     game.scoutReadyIn() === 0 ? game.s.scout.claimedAt + PARTS.scoutHours * 3600e3 : 0,
     game.dailyReady() ? new Date().setHours(0, 0, 0, 0) : 0,
   );
-  colBtn.classList.toggle('ready', open && !!gifts && readySince > game.s.colonySeenAt);
+  const fresh = open && !!gifts && readySince > game.s.colonySeenAt;
+  colBtn.classList.toggle('ready', fresh);
+  // the tab carries the dot too, so it shows while the menu is tucked away
+  $('side-toggle').classList.toggle('ready', fresh);
   // Running meal boosts, with the time left.
   const now = Date.now();
   const on = (Object.keys(BOOSTS) as BoostKind[]).filter((k) => game.s.home.boosts[k] > now);
@@ -435,6 +438,7 @@ const local = (ev: PointerEvent) => {
 // Fingers on the scene right now: the Eon Laser stays boosted until the last one lifts.
 const touching = new Set<number>();
 canvas.addEventListener('pointerdown', (ev) => {
+  setSide(false);
   ev.preventDefault();
   sfx.unlockAudio();
   // a tap on a passing gem comet catches it instead of firing or steering
@@ -542,13 +546,32 @@ function toast(text: ToastPart | ToastPart[]) {
     else {
       const span = document.createElement('span');
       span.textContent = part.text;
-      span.style.color = part.color;
+      // Common's grey-white reads as plain white on the dark scene
+      span.style.color = part.color === RARITY.common.color ? '#ffffff' : part.color;
       t.append(span);
     }
   }
   $('app').appendChild(t);
   setTimeout(() => t.remove(), 1800);
 }
+
+// ---------- the side menu: a tab at the left edge slides the menu buttons out and back
+const sideNav = document.querySelector<HTMLElement>('.side')!;
+const sideList = $('side-list');
+const sideToggle = $('side-toggle');
+function setSide(open: boolean) {
+  sideNav.classList.toggle('shut', !open);
+  sideList.inert = !open;
+  sideToggle.setAttribute('aria-expanded', String(open));
+}
+sideToggle.addEventListener('click', () => {
+  sfx.sfxUpgrade();
+  setSide(sideNav.classList.contains('shut'));
+});
+// picking a menu or touching the scene tucks it away again
+sideList.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('.side-btn')) setSide(false);
+});
 
 // ---------- Hangar and Skins
 const menus = initMenus({

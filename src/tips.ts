@@ -16,6 +16,7 @@ export const TIPS: Record<TipId, Tip> = {
       'Your fleet mines asteroids for credits, even while you’re away.',
       'Tap to fire. Steer under the weak spot for extra damage.',
       'Buy upgrades below to mine faster.',
+      'The tab on the left opens the Hangar, Shop and Ranks.',
     ],
   },
   hangar: {
@@ -34,7 +35,7 @@ export const TIPS: Record<TipId, Tip> = {
   'colony-open': {
     title: 'The colony is open!',
     icon: 'i-colony',
-    lines: ['Tap the Colony button to visit your new home.'],
+    lines: ['Open the menu tab on the left and tap Colony to visit your new home.'],
   },
   colony: {
     title: 'Welcome home',
