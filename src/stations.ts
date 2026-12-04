@@ -207,12 +207,12 @@ export function initStations(d: StationDeps) {
       const ph = home.phase(p, now);
       const card = el('div', { cls: `plot ${ph}` });
       const cv = el('canvas', { cls: 'plot-art' });
-      cv.width = 120 * dpr;
-      cv.height = 104 * dpr;
+      cv.width = 88 * dpr;
+      cv.height = 84 * dpr;
       cv.setAttribute('aria-hidden', 'true');
       const g = cv.getContext('2d')!;
       g.scale(dpr, dpr);
-      drawPlot(g, p.crop, home.progress(p, now), ph === 'thirsty', 60, 100, 92);
+      drawPlot(g, p.crop, home.progress(p, now), ph === 'thirsty', 44, 78, 64);
       const name = p.crop ? crop(p.crop).name : 'Empty plot';
       const status = el('span', { cls: 'plot-status' });
       const title = el('b', {}, name);
@@ -564,17 +564,17 @@ export function initStations(d: StationDeps) {
       card.append(pic, text);
       const perksSpoken = i ? `Plus ${Math.round(regionCredits(i) * 100)} percent credits and ${regionLuck(i)} percent parts luck.` : 'No bonus.';
       if (i === here) {
-        card.append(el('span', { cls: 'region-state' }, 'Here'));
-        card.setAttribute('aria-label', `${r.name}, where the fleet is now. ${r.about} ${perksSpoken}`);
+        card.append(el('span', { cls: 'region-state here-badge' }, 'You Are Here'));
+        card.setAttribute('aria-label', `${r.name}, you are here. ${r.about} ${perksSpoken}`);
         card.setAttribute('role', 'group');
         list.append(card);
         return;
       }
       if (!open) {
         const need = regionUnlockSector(i);
-        card.append(el('span', { cls: 'region-state' }, `Sector ${need}`));
+        card.append(el('span', { cls: 'region-state' }, `Unlocked at Sector ${need}`));
         card.setAttribute('role', 'group');
-        card.setAttribute('aria-label', `${r.name}, locked. Opens at sector ${need}; your furthest is sector ${game.s.maxSector}. ${perksSpoken}`);
+        card.setAttribute('aria-label', `${r.name}, locked. Unlocked at sector ${need}; your furthest is sector ${game.s.maxSector}. ${perksSpoken}`);
         list.append(card);
         return;
       }

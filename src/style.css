@@ -639,16 +639,16 @@ dialog.sheet[open] { display: flex; }
 .st-depot .sheet-head { background: linear-gradient(#9ff0ff, #4ecdc4); }
 .st-cantina .sheet-head { background: linear-gradient(#ffc8a8, #ff8a5a); }
 .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.plots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.plots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .plot {
-  display: grid; justify-items: center; gap: 4px; padding: 8px 6px 10px; text-align: center;
+  display: grid; justify-items: center; align-content: start; gap: 3px; padding: 6px 4px 8px; text-align: center;
   background: linear-gradient(#f0fff4, #d6f5e0); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink);
 }
 .plot.thirsty { background: linear-gradient(#fff6e0, #ffe3b0); }
 .plot.ready { background: linear-gradient(#fffbe0, #ffe98a); }
-.plot-art { width: 120px; height: 104px; }
-.plot b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; }
-.plot-status { font-size: 0.85rem; font-weight: 700; color: #3b3160; min-height: 1.2em; font-variant-numeric: tabular-nums; }
+.plot-art { width: 88px; height: 84px; }
+.plot b { font-family: var(--display); font-weight: 400; font-size: 0.95rem; line-height: 1.1; }
+.plot-status { font-size: 0.78rem; font-weight: 700; color: #3b3160; min-height: 1.2em; font-variant-numeric: tabular-nums; }
 .seed-list, .offers, .residents { display: grid; gap: 8px; }
 .seed, .offer, .reward, .resident {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px;
@@ -872,7 +872,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .st-docks .sheet-head { background: linear-gradient(#c9c2ff, #8a7cf0); }
 .regions { display: grid; gap: 8px; }
 .region {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) 6.6rem; align-items: center; gap: 10px; padding: 8px 10px;
   background: #fff; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink);
 }
 .region.here { background: #fff3c4; }
@@ -884,9 +884,12 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .region-text small { color: #3b3160; }
 .region-perks { color: #1d6b4a; font-weight: 700; font-size: 0.85rem; }
 .region.locked .region-perks { color: #6b6488; }
-.region-state { font-family: var(--display); color: #3b3160; white-space: nowrap; }
-.region .mini { white-space: nowrap; }
-@media (max-width: 380px) { .region { grid-template-columns: 1fr auto; } .region-pic { grid-column: 1 / -1; width: 100%; height: auto; aspect-ratio: 112 / 70; } }
+.region-state { font-family: var(--display); color: #3b3160; text-align: center; justify-self: center; line-height: 1.15; }
+.here-badge {
+  padding: 6px 8px; background: #ffd166; color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink);
+}
+.region .mini { white-space: nowrap; justify-self: center; }
+@media (max-width: 380px) { .region { grid-template-columns: minmax(0, 1fr) 6.6rem; } .region-pic { grid-column: 1 / -1; width: 100%; height: auto; aspect-ratio: 112 / 70; } }
 .station .row-actions .primary { margin-top: 4px; }
 
 /* ---------- resident stories */

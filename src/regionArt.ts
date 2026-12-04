@@ -376,14 +376,55 @@ export function paintRegionSky(g: Ctx, w: number, h: number, i: number) {
   }
 }
 
-
-// A small picture of a region for the Docks: its sky and landmark with one of its planets.
+// A small picture of a region for the Docks: its sky and landmark, a couple of its nebula
+// clouds, twinkling stars, a few far-off rocks and one of its planets.
 export function regionPreview(i: number, w: number, h: number, dpr: number): HTMLCanvasElement {
   const { c, g } = offscreen(w, h, dpr);
+  const art = regionArt(i);
   // landmarks are laid out for a phone-shaped sky, so paint a tall one and show its top
   const tall = offscreen(w, w * 1.6, dpr);
   paintRegionSky(tall.g, w, w * 1.6, i);
   g.drawImage(tall.c, 0, 0, w, w * 1.6);
+  const r = rng(500 + i * 31);
+  for (let k = 0; k < 2; k++) {
+    const x = w * (0.15 + r() * 0.5), y = h * (0.2 + r() * 0.6), R = h * (0.35 + r() * 0.2);
+    const cg = g.createRadialGradient(x, y, 0, x, y, R);
+    cg.addColorStop(0, art.clouds[k]);
+    cg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = cg;
+    g.fillRect(x - R, y - R, R * 2, R * 2);
+  }
+  g.fillStyle = art.twinkle;
+  for (let k = 0; k < 26; k++) {
+    g.globalAlpha = 0.35 + r() * 0.6;
+    g.beginPath();
+    g.arc(r() * w, r() * h, 0.4 + r() * 0.8, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+  // two bright four-point stars
+  g.strokeStyle = art.twinkle;
+  g.lineWidth = 1;
+  for (let k = 0; k < 2; k++) {
+    const x = w * (0.08 + r() * 0.5), y = h * (0.12 + r() * 0.4), s = 2.5 + r() * 1.5;
+    g.beginPath();
+    g.moveTo(x - s, y);
+    g.lineTo(x + s, y);
+    g.moveTo(x, y - s);
+    g.lineTo(x, y + s);
+    g.stroke();
+  }
+  // far-off rocks
+  for (let k = 0; k < 3; k++) {
+    const x = w * (0.1 + r() * 0.5), y = h * (0.45 + r() * 0.45), s = 1.6 + r() * 2;
+    g.beginPath();
+    g.ellipse(x, y, s * 1.2, s, r() * 3, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(150,135,160,0.75)';
+    g.fill();
+    g.strokeStyle = 'rgba(30,20,50,0.8)';
+    g.lineWidth = 1;
+    g.stroke();
+  }
   const p = makePlanet(h * 0.2, regionArt(i).planets[0], dpr);
   g.drawImage(p.canvas, w * 0.78 - p.size / 2, h * 0.62 - p.size / 2, p.size, p.size);
   return c;

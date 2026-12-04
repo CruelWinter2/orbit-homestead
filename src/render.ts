@@ -1576,7 +1576,7 @@ export class Renderer {
     }
   }
 
-  // Legendary ships shed a themed aura: Solar Crown throws off embers and flares, Void Monarch
+  // Legendary ships shed a themed aura: Solar Crown throws off embers and licks of flame, Void Monarch
   // draws dark wisps and stray starlight into itself, Celestine drifts in sparkles.
   private drawShipAura(dt: number, scale: number) {
     const kind = AURAS[this.game.s.shipSkin];
@@ -1591,7 +1591,7 @@ export class Renderer {
         const x = this.shipX;
         const y = this.shipY - 10 * scale;
         if (kind === 'solar') {
-          // embers lift off the hull and curl upward; now and then a longer flare
+          // embers lift off the hull and drift upward; now and then a small lick of flame
           const flare = Math.random() < 0.25;
           const r = (18 + Math.random() * 26) * scale;
           this.aura.push({ kind, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 1.3, vx: Math.cos(a) * 14 * scale, vy: (-22 - Math.random() * 26) * scale, life: 1, age: 0.9 + Math.random() * 0.7, size: (flare ? 4.6 : 2 + Math.random() * 2.4) * scale, spin: a, form: flare ? 1 : 0 });
@@ -1633,13 +1633,19 @@ export class Renderer {
         c.globalCompositeOperation = 'lighter';
         c.globalAlpha = fade * 0.9;
         if (p.form === 1) {
-          // a short curved flare
-          c.strokeStyle = t < 0.5 ? '#ffe9a8' : '#ff9f43';
-          c.lineWidth = p.size * 0.5;
-          c.lineCap = 'round';
-          c.beginPath();
-          c.arc(p.x, p.y, p.size * 2.2, p.spin + t * 2, p.spin + t * 2 + 1.5);
-          c.stroke();
+          // a teardrop of flame, point up, that flickers and shrinks as it rises
+          const r = p.size * (1 - t * 0.6) * (0.9 + 0.1 * Math.sin(this.time * 30 + p.spin));
+          for (const [k, col] of [[1, '#ff8a2a'], [0.55, '#ffe9a8']] as [number, string][]) {
+            const rr = r * k;
+            const by = p.y + (1 - k) * r * 0.5;
+            c.fillStyle = col;
+            c.beginPath();
+            c.moveTo(p.x, by - rr * 2.4);
+            c.bezierCurveTo(p.x + rr * 0.5, by - rr * 1.2, p.x + rr, by - rr * 0.3, p.x + rr, by);
+            c.arc(p.x, by, rr, 0, Math.PI);
+            c.bezierCurveTo(p.x - rr, by - rr * 0.3, p.x - rr * 0.5, by - rr * 1.2, p.x, by - rr * 2.4);
+            c.fill();
+          }
         } else {
           c.fillStyle = t < 0.35 ? '#fff6d0' : t < 0.7 ? '#ffc93c' : '#ff7a2a';
           c.beginPath();
@@ -1977,7 +1983,7 @@ export class Renderer {
 // Drops finished effects in place, so the arrays aren't rebuilt every frame.
 // Which legendary ships carry an aura, and of what sort.
 const AURAS: Record<string, 'solar' | 'void' | 'celestine'> = { solar: 'solar', void: 'void', celestine: 'celestine' };
-// `form` picks a variant within the kind (ember or flare, wisp or mote, sparkle colour).
+// `form` picks a variant within the kind (ember or flame lick, wisp or mote, sparkle colour).
 interface AuraBit { kind: 'solar' | 'void' | 'celestine'; x: number; y: number; vx: number; vy: number; life: number; age: number; size: number; spin: number; form: number }
 
 function prune<T>(list: T[], alive: (x: T) => boolean) {
