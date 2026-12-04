@@ -811,6 +811,23 @@ dialog.station.closing::backdrop { animation: backdrop-in 0.3s ease-in reverse f
 
 /* ---------- daily supplies */
 .reward.daily-card { grid-template-columns: minmax(0, 1fr) auto; }
+/* Kip's card: name, status and Claim on top, then the streak and the odds, full width */
+.scout-card > .scout-streak, .scout-card > .scout-hint, .scout-card > .scout-odds { grid-column: 1 / -1; }
+.scout-streak { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 2px dashed #d9d2e8; }
+.scout-label { font-family: var(--display); font-size: 0.95rem; color: var(--ink); }
+.scout-streak .pips { display: flex; gap: 4px; }
+.scout-streak .pips i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink); background: #eee9f5; }
+.scout-streak .pips i.on { background: #ffc93c; box-shadow: inset 0 -2px 0 rgba(0,0,0,0.15); }
+.scout-hint { color: #5b4f7a; font-size: 0.82rem; line-height: 1.25; margin-top: -4px; }
+.scout-odds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.scout-odds .odd {
+  display: grid; justify-items: center; gap: 1px; padding: 5px 2px 4px;
+  border: 2px solid var(--ink); border-radius: 10px;
+  background: color-mix(in srgb, var(--rar) 18%, #fff);
+}
+.scout-odds canvas { width: 22px; height: 22px; border-radius: 0; }
+.scout-odds .odd-name { font-size: 0.72rem; font-weight: 700; color: #5b4f7a; line-height: 1.1; }
+.scout-odds b { font-family: var(--display); font-weight: 400; font-size: 1rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .reward.daily-card .cal { grid-column: 1 / -1; grid-row: 2; }
 /* four days on top, then days 5 and 6 and a wide day 7 */
 .cal { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }

@@ -468,23 +468,26 @@ export function initStations(d: StationDeps) {
         after(`Claimed ${COLONY.rationCrystals} Eon Crystals. The next ration is in ${COLONY.rationHours} hours.`, `+${COLONY.rationCrystals} Eon Crystals!`);
       }));
     rewards.append(ondra);
-    // Kip the scout finds a crafting part every few hours. Claiming on days in a row makes rarer parts likelier.
-    const scout = el('div', { cls: 'reward' });
+    // Kip the scout finds a crafting part every few hours. Claiming on days in a row makes rarer
+    // parts likelier. The card reads top to bottom: who and when, the streak, then the odds.
+    const scout = el('div', { cls: 'reward scout-card' });
     const cog = makePilotPortrait('kip', 56, dpr);
     cog.setAttribute('aria-hidden', 'true');
     const sLeft = game.scoutReadyIn(now);
     const streak = game.nextStreak(now);
     const odds = game.scoutOdds(now);
-    const oddsText = (['common', 'rare', 'epic', 'legendary'] as Rarity[]).map((r) => `${RARITY[r].name} ${Math.round(odds[r])}%`).join(' · ');
+    const rarities = ['common', 'rare', 'epic', 'legendary'] as Rarity[];
+    const oddsText = rarities.map((r) => `${RARITY[r].name} ${Math.round(odds[r])}%`).join(', ');
     const sStatus = el('small', {});
     const sText = () => (game.scoutReadyIn() > 0 ? `Back with a part in ${wait(game.scoutReadyIn()).short}` : 'Kip found a part for you!');
     sStatus.textContent = sText();
     timers.push({ node: sStatus, text: sText });
-    const streakLine = `Streak ${streak} day${streak === 1 ? '' : 's'}${streak >= PARTS.streakMaxDays ? ' (best odds)' : ''}`;
-    scout.append(cog, el('span', { cls: 'seed-text' }, el('b', {}, 'Kip, the parts scout'), sStatus, el('small', {}, `${streakLine} · ${oddsText}`)));
+    const best = streak >= PARTS.streakMaxDays;
+    const streakLine = `Streak ${Math.min(streak, PARTS.streakMaxDays)} of ${PARTS.streakMaxDays} days${best ? ', best odds' : ''}`;
+    scout.append(cog, el('span', { cls: 'seed-text' }, el('b', {}, 'Kip, the parts scout'), sStatus));
     scout.append(button('scout', 'Claim', sLeft > 0
       ? `Kip is out scouting. Back with a part in ${wait(sLeft).spoken}. ${streakLine}. Next part odds: ${oddsText}.`
-      : `Claim a crafting part from Kip. ${streakLine}, claiming on days in a row makes rarer parts likelier. Odds: ${oddsText}.`,
+      : `Claim a crafting part from Kip. ${streakLine}. Claiming on days in a row makes rarer parts likelier. Odds: ${oddsText}.`,
       sLeft === 0, () => {
         const id = game.claimScout();
         if (!id) return;
@@ -492,6 +495,29 @@ export function initStations(d: StationDeps) {
         d.sound.claim();
         after(`Kip found ${/^[AEIOU]/.test(partName(id)) ? 'an' : 'a'} ${partName(id)}! Streak ${game.s.scout.streak} day${game.s.scout.streak === 1 ? '' : 's'}.`, `+1 ${partName(id)}`);
       }));
+    // streak: one pip per day, lit up to today's count
+    const streakRow = el('div', { cls: 'scout-streak' });
+    streakRow.setAttribute('aria-hidden', 'true');
+    const pips = el('span', { cls: 'pips' });
+    for (let i = 0; i < PARTS.streakMaxDays; i++) pips.append(el('i', { cls: i < streak ? 'on' : '' }));
+    streakRow.append(el('span', { cls: 'scout-label' }, best ? 'Streak: best odds!' : `Streak: day ${streak} of ${PARTS.streakMaxDays}`), pips);
+    const hint = el('small', { cls: 'scout-hint' }, 'Claim every day to raise the odds of rarer parts.');
+    hint.setAttribute('aria-hidden', 'true');
+    // odds: one chip per rarity with its part icon
+    const oddsRow = el('div', { cls: 'scout-odds' });
+    oddsRow.setAttribute('aria-hidden', 'true');
+    for (const r of rarities) {
+      const chip = el('span', { cls: 'odd' });
+      chip.style.setProperty('--rar', RARITY[r].color);
+      const c = document.createElement('canvas');
+      c.width = c.height = 22 * dpr;
+      const g = c.getContext('2d')!;
+      g.scale(dpr, dpr);
+      drawPart(g, r, 11, 11, 8.5);
+      chip.append(c, el('span', { cls: 'odd-name' }, RARITY[r].name), el('b', {}, `${Math.round(odds[r])}%`));
+      oddsRow.append(chip);
+    }
+    scout.append(streakRow, hint, oddsRow);
     rewards.append(scout);
     body.append(rewards);
   }

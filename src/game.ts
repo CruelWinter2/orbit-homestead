@@ -1065,9 +1065,14 @@ export class Game {
     return this.s.daily.day !== this.dayOf(now);
   }
 
+  // A whole day went by without a claim: the calendar starts over at day 1.
+  dailyMissed(now = Date.now()): boolean {
+    return this.s.daily.claimed > 0 && this.s.daily.day < this.dayOf(now) - 1;
+  }
+
   // Which calendar day (0 to 6) the next claim is.
-  dailyIndex(): number {
-    return this.s.daily.claimed % DAILY.length;
+  dailyIndex(now = Date.now()): number {
+    return this.dailyMissed(now) ? 0 : this.s.daily.claimed % DAILY.length;
   }
 
   // What a daily reward is worth right now, in plain terms.
@@ -1084,7 +1089,7 @@ export class Game {
 
   claimDaily(now = Date.now()): DailyReward | null {
     if (!this.dailyReady(now)) return null;
-    const r = DAILY[this.dailyIndex()];
+    const r = DAILY[this.dailyIndex(now)];
     const v = this.dailyValue(r);
     if (v.credits) this.addCredits(v.credits);
     if (v.crystals) this.s.crystals += v.crystals;
@@ -1093,7 +1098,7 @@ export class Game {
       const b = this.s.home.boosts;
       b[r.boost] = Math.min(now + HOMESTEAD.boostMaxMinutes * 60e3, Math.max(now, b[r.boost]) + r.minutes * 60e3);
     }
-    this.s.daily = { day: this.dayOf(now), claimed: this.s.daily.claimed + 1 };
+    this.s.daily = { day: this.dayOf(now), claimed: (this.dailyMissed(now) ? 0 : this.s.daily.claimed) + 1 };
     return r;
   }
 
