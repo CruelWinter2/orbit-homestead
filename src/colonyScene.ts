@@ -891,30 +891,28 @@ export class ColonyScene {
     const d = this.droid;
     if (!d.homeX || !this.visible(d.homeX)) return;
     const moving = Math.hypot(d.tx - d.x, d.ty - d.y) > 0.6;
-    if (!this.reduceMotion) {
-      if (moving) {
-        // rolls at a steady pace, easing in over the last few pixels
-        const dx = d.tx - d.x;
-        const dy = d.ty - d.y;
-        const len = Math.hypot(dx, dy);
-        const step = Math.min(len, 22 * dt * Math.min(1, len / 6 + 0.3));
-        d.x += (dx / len) * step;
-        d.y += (dy / len) * step;
-        if (Math.abs(dx) > 1) d.face = dx > 0 ? 1 : -1;
-        d.lean += ((dx > 0 ? 1 : -1) * Math.min(1, Math.abs(dx) / 8) * 0.07 - d.lean) * Math.min(1, dt * 5);
-      } else {
-        d.lean += (0 - d.lean) * Math.min(1, dt * 6);
-        d.wait -= dt;
-        if (d.wait <= 0) {
-          // somewhere new in the patch: left of the bench, below the path
-          d.tx = -55 + Math.random() * 95;
-          d.ty = -4 + Math.random() * 14;
-          d.wait = 1.8 + Math.random() * 3;
-        }
+    if (moving) {
+      // rolls at a steady pace, easing in over the last few pixels
+      const dx = d.tx - d.x;
+      const dy = d.ty - d.y;
+      const len = Math.hypot(dx, dy);
+      const step = Math.min(len, 22 * dt * Math.min(1, len / 6 + 0.3));
+      d.x += (dx / len) * step;
+      d.y += (dy / len) * step;
+      if (Math.abs(dx) > 1) d.face = dx > 0 ? 1 : -1;
+      d.lean += ((dx > 0 ? 1 : -1) * Math.min(1, Math.abs(dx) / 8) * 0.07 - d.lean) * Math.min(1, dt * 5);
+    } else {
+      d.lean += (0 - d.lean) * Math.min(1, dt * 6);
+      d.wait -= dt;
+      if (d.wait <= 0) {
+        // somewhere new in the patch: left of the bench, below the path
+        d.tx = -55 + Math.random() * 95;
+        d.ty = -4 + Math.random() * 14;
+        d.wait = 1.8 + Math.random() * 3;
       }
-      // while parked it glances one way, then the other
-      d.look = moving ? 0 : Math.sin(this.time * 0.9) > 0.55 ? 1 : Math.sin(this.time * 0.9) < -0.55 ? -1 : 0;
     }
+    // while parked it glances one way, then the other
+    d.look = moving ? 0 : Math.sin(this.time * 0.9) > 0.55 ? 1 : Math.sin(this.time * 0.9) < -0.55 ? -1 : 0;
     const x = d.homeX + d.x;
     const y = d.homeY + d.y;
     const c = this.c;
@@ -1787,7 +1785,7 @@ export class ColonyScene {
         r.pause -= dt;
         r.wave = Math.max(0, r.wave - dt);
         r.sayFor = Math.max(0, r.sayFor - dt);
-      } else if (!this.reduceMotion) {
+      } else {
         r.x += r.dir * r.speed * dt;
         if (r.x < r.minX || r.x > r.maxX) {
           r.dir *= -1;

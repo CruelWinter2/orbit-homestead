@@ -1100,4 +1100,4 @@ refreshUpgrades(true);
 requestAnimationFrame(frame);
 
 // Exposed for testing in the browser console.
-(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music };
+(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony };
