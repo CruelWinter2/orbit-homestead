@@ -38,6 +38,8 @@ interface Drifter { sprite: AsteroidSprite; x: number; y: number; vx: number; vy
 const BOSS_SCALE = 1.2;
 // Room left between a giant's health bar and the rock for the countdown.
 const TIMER_ROOM = 40;
+// How much closer to a giant's centre its bar and countdown sit (0.15 = 15%).
+const GIANT_BAR_PULL = 0.15;
 // Rock chip sheets: spin angles per sheet, the chip sizes drawn, and each cell's size (px).
 const CHIP_SPINS = 32;
 const CHIP_SIZES = [4, 6, 8];
@@ -85,6 +87,8 @@ export class Renderer {
   private aimX = -1;
   // room kept clear on the left while the side menu is out; eases between 0 and SIDE_INSET
   private inset = 0;
+  private topFor: unknown = null;
+  private topCache = 0;
   // Where the space just under the asteroid's health bar is, for the giant timer.
   barBelow = { x: 0, y: 0 };
   private pushedFor: unknown = null;
@@ -496,9 +500,26 @@ export class Renderer {
   }
 
   // How far above the asteroid's centre its health bar starts. Crystal spikes stick out above
-  // the rock, so their bar sits higher; a giant's leaves room for the countdown under it.
-  private barOffset(a: { type: number; boss: boolean }, R: number) {
-    return R * (a.type % 6 === 3 ? 1.42 : 1) + (a.boss ? 16 + TIMER_ROOM + 6 : 26);
+  // the rock, so their bar sits higher. A giant's bar leaves room for the countdown under it
+  // and sits GIANT_BAR_PULL closer in, but never so close the countdown touches the rock's
+  // outline; its crystals go behind the bar and countdown.
+  private barOffset(a: { type: number; boss: boolean; seed: number }, R: number) {
+    if (a.boss) return Math.max((R + 16 + TIMER_ROOM + 6) * (1 - GIANT_BAR_PULL), this.rockTop(a.seed, R) + 16 + TIMER_ROOM + 6);
+    return R * (a.type % 6 === 3 ? 1.42 : 1) + 26;
+  }
+
+  // The highest point of the rock's outline above its centre, outline ink included, allowing
+  // for its gentle rocking.
+  private rockTop(seed: number, R: number) {
+    const sp = this.sprite;
+    if (!sp || !this.spriteKey.startsWith(seed + ':')) return R;
+    if (this.topFor !== sp) {
+      this.topFor = sp;
+      let top = 0;
+      for (const t of [-0.12, 0, 0.12]) for (const [x, y] of sp.shape) top = Math.max(top, -(y * Math.cos(t) + x * Math.sin(t)));
+      this.topCache = top;
+    }
+    return this.topCache * (R / sp.radius) + 5;
   }
 
   // Asteroids drift in from above, settle where they used to sit, then sway with the fleet.
