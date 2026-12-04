@@ -120,7 +120,8 @@ renderer.onCrystalLanded = () => {
 const log = new PlayLog(game);
 let bossStartedAt = 0;
 
-let buyAmount: number = 1;
+// levels bought per tap on an upgrade card (0 buys as many as you can afford), kept in settings
+let buyAmount: number = [1, 10, 0].includes(game.s.settings.buyAmount) ? game.s.settings.buyAmount : 1;
 
 const effectText: Record<UpgradeId, (lvl: number) => { short: string; spoken: string }> = {
   power: (lvl) => {
@@ -227,11 +228,15 @@ function refreshUpgrades(force = false) {
   }
 }
 
+const amountOf = (btn: HTMLButtonElement) => (btn.dataset.amount === 'max' ? 0 : Number(btn.dataset.amount));
 document.querySelectorAll<HTMLButtonElement>('.buy-amount button').forEach((btn) => {
+  btn.setAttribute('aria-checked', String(amountOf(btn) === buyAmount));
   btn.addEventListener('click', () => {
     document.querySelectorAll('.buy-amount button').forEach((o) => o.setAttribute('aria-checked', 'false'));
     btn.setAttribute('aria-checked', 'true');
-    buyAmount = btn.dataset.amount === 'max' ? 0 : Number(btn.dataset.amount);
+    buyAmount = amountOf(btn);
+    game.s.settings.buyAmount = buyAmount;
+    save();
     refreshUpgrades(true);
   });
 });

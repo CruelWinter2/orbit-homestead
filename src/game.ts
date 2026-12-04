@@ -36,6 +36,8 @@ export interface Settings {
   // fountain, birds, chatter and other colony sounds
   ambience: boolean;
   notifications: boolean;
+  // how many levels the upgrade cards buy per tap: 1, 10, or 0 for as many as you can afford
+  buyAmount: number;
 }
 
 export type SkinKind = 'ship' | 'drone' | 'pilot';
@@ -189,7 +191,7 @@ export function freshSave(): SaveData {
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
-      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false,
+      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1,
       music: true, ambience: true, notifications: true,
     },
   };
