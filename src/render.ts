@@ -6,6 +6,7 @@ import {
   ASTEROID_PALETTES, AsteroidSprite, INK, blob, drawEonCrystal, makeAsteroid, makeCloud, makePlanet, offscreen, sparkle,
 } from './sprites';
 import { paintRegionSky, regionArt } from './regionArt';
+import { Motes } from './motes';
 
 interface Twinkle { x: number; y: number; s: number; p: number }
 interface Bolt { x: number; y: number; ox: number; oy: number; tx: number; ty: number; t: number; dur: number; tap: boolean; damage: number; weak: boolean; drone: boolean }
@@ -77,6 +78,8 @@ export class Renderer {
   private clouds: Cloud[] = [];
   private planets: Planet[] = [];
   private streaks: Streak[] = [];
+  // the region's own drifting details (snow, embers, spores and so on)
+  private motes = new Motes();
   private planetIn = 20;
   private planetStyle = 0;
   // Where the current asteroid is drawn this frame.
@@ -185,11 +188,12 @@ export class Renderer {
     this.canvas.width = Math.round(r.width * this.dpr);
     this.canvas.height = Math.round(r.height * this.dpr);
     this.c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    // the region's sky, landmark, clouds, planets, rocks and star colour
+    // the region's sky, landmark, clouds, planets, drifting details and star colour
     const art = regionArt(this.region);
     const sky = offscreen(this.w, this.h, this.dpr);
     paintRegionSky(sky.g, this.w, this.h, this.region);
     this.sky = sky.c;
+    this.motes.reset(art.motes, this.w, this.h, art.hole, this.eco);
     this.stars = [];
     const layers: [number, number, number, number][] = [[70, 14, 0.8, STAR_ALPHAS[0]], [45, 38, 1.4, STAR_ALPHAS[1]], [18, 90, 2.1, STAR_ALPHAS[2]]];
     for (const [n, speed, size, alpha] of layers) {
@@ -442,7 +446,7 @@ export class Renderer {
     this.resize();
   }
 
-  // Moves the scene to another region: a fresh sky, clouds, planets and rocks.
+  // Moves the scene to another region: a fresh sky, clouds, planets and drifting details.
   setRegion(i: number) {
     if (i === this.region) return;
     this.region = i;
@@ -1007,7 +1011,9 @@ export class Renderer {
       c.drawImage(p.img, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
     }
     prune(this.planets, (p) => p.y - p.size / 2 < this.h);
-    // stars are drawn in one batch per brightness
+    // stars are drawn in one batch per brightness, never over a black hole
+    const hole = regionArt(this.region).hole;
+    const hx = hole ? hole[0] * this.w : 0, hy = hole ? hole[1] * this.h : 0, hr = hole ? hole[2] * this.w * 1.15 : 0;
     for (const alpha of STAR_ALPHAS) {
       c.beginPath();
       for (const st of this.stars) {
@@ -1017,11 +1023,13 @@ export class Renderer {
           st.y -= this.h + 4;
           st.x = Math.random() * this.w;
         }
+        if (hole && Math.hypot(st.x - hx, st.y - hy) < hr) continue;
         c.rect(st.x, st.y, st.size, st.speed > 60 ? st.size * 3 : st.size);
       }
       c.fillStyle = `rgba(235,240,255,${alpha})`;
       c.fill();
     }
+    this.motes.draw(c, dt, this.bgSpeed(), this.time, this.reduceMotion);
     if (!this.eco && !this.reduceMotion && Math.random() < dt * 1.2) {
       this.streaks.push({ x: Math.random() * this.w, y: -60, len: 40 + Math.random() * 50, speed: 500 + Math.random() * 300, life: 2 });
     }
@@ -1041,9 +1049,12 @@ export class Renderer {
 
   private drawTwinkles() {
     const m = this.bgSpeed() / 60;
+    const hole = regionArt(this.region).hole;
     for (const t of this.twinkles) {
       t.y += 0.0004 * m * 60;
       if (t.y > 1) t.y -= 1;
+      // no stars shine through a black hole
+      if (hole && Math.hypot((t.x - hole[0]) * this.w, (t.y - hole[1]) * this.h) < hole[2] * this.w * 1.3) continue;
       const a = 0.35 + 0.65 * Math.abs(Math.sin(this.time * 1.3 + t.p));
       this.c.globalAlpha = this.eco ? 0.8 : a;
       sparkle(this.c, t.x * this.w, t.y * this.h, t.s, regionArt(this.region).twinkle);

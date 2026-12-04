@@ -1,6 +1,7 @@
 // The look of each region of space (REGIONS in balance.ts, same order): the sky's colours,
 // the nebula clouds that drift down it, the planets that pass, the colour of the twinkling stars
 // and one landmark painted into the sky itself.
+import type { MoteKind } from './motes';
 import { makePlanet, offscreen, rng } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
@@ -13,6 +14,11 @@ export interface RegionArt {
   planets: PlanetStyle[];
   twinkle: string;
   // paints the region's landmark onto the sky, w by h, with a seeded random source
+  // a dark spot in the landmark (centre x and y as shares of the sky, radius as a share of its
+  // width) where no twinkling stars are drawn
+  hole?: [number, number, number];
+  // small moving details drifting over the sky (see motes.ts)
+  motes?: MoteKind;
   landmark?: (g: Ctx, w: number, h: number, r: () => number) => void;
 }
 
@@ -74,6 +80,7 @@ export const REGION_ART: RegionArt[] = [
       ['#d9763a', '#7a3418', '#ffd0a0', true, '#ff9a5a'],
       ['#a83a2c', '#4e1410', '#ff9b7a', false],
     ],
+    motes: 'ember',
     twinkle: '#ffb070',
     landmark: (g, w, h, r) => {
       const x = w * 0.92, y = h * 0.1, R = w * 0.55;
@@ -92,6 +99,7 @@ export const REGION_ART: RegionArt[] = [
       ['#c2c8ff', '#6a72c0', '#f2f4ff', false],
       ['#7fc9d9', '#2f6f86', '#d6f6ff', false],
     ],
+    motes: 'snow',
     twinkle: '#e8fbff',
     landmark: (g, w, h, r) => {
       const x = -w * 0.08, y = h * 0.62, R = w * 0.42;
@@ -133,6 +141,7 @@ export const REGION_ART: RegionArt[] = [
       ['#a7d65a', '#5a8a24', '#f0ffc6', false],
       ['#2f9a6a', '#0f4a34', '#a6f5cc', false],
     ],
+    motes: 'spore',
     twinkle: '#d8ffe0',
     landmark: (g, w, h, r) => {
       ribbon(g, w, h * 0.12, h * 0.06, w * 0.12, '#6dffb0', r);
@@ -150,6 +159,7 @@ export const REGION_ART: RegionArt[] = [
       ['#e0b84a', '#8a6414', '#fff0b0', false],
       ['#b8865a', '#5e3a1a', '#f0caa0', true, '#ffd98a'],
     ],
+    motes: 'dust',
     twinkle: '#fff0a0',
     landmark: (g, w, h, r) => {
       const x = w * 0.15, y = h * 0.08, R = w * 0.16;
@@ -180,32 +190,69 @@ export const REGION_ART: RegionArt[] = [
       ['#5b4880', '#221838', '#c9a6ff', true, '#9b8cff'],
       ['#2e2b57', '#0d0c20', '#8ef0ff', false],
     ],
+    motes: 'infall',
     twinkle: '#c9b8ff',
+    hole: [0.7, 0.28, 0.12],
     landmark: (g, w, h) => {
-      const x = w * 0.7, y = h * 0.28, R = w * 0.13;
-      glow(g, x, y, R * 4, [[0.2, 'rgba(150,90,255,0.35)'], [0.6, 'rgba(90,40,180,0.15)'], [1, 'rgba(40,10,80,0)']]);
-      for (const [lw, col] of [[R * 0.55, 'rgba(255,140,80,0.35)'], [R * 0.3, 'rgba(255,200,140,0.7)'], [R * 0.1, 'rgba(255,245,220,0.95)']] as [number, string][]) {
-        g.strokeStyle = col;
+      // An event horizon seen almost edge-on: a black shadow ringed by a thin, blazing photon
+      // ring; the far side of the hot disc is bent by gravity into a halo hugging the shadow
+      // above and below; the near side crosses in front as a thin bright band. The side
+      // turning towards us (left) burns brighter.
+      const x = w * 0.7, y = h * 0.28, R = w * 0.12;
+      const tilt = -0.12;
+      glow(g, x, y, R * 4.2, [[0.18, 'rgba(150,90,255,0.32)'], [0.55, 'rgba(90,40,180,0.14)'], [1, 'rgba(40,10,80,0)']]);
+      const hot = (a: number) => {
+        const lg = g.createLinearGradient(x - R * 2.6, y, x + R * 2.6, y);
+        lg.addColorStop(0, `rgba(255,250,235,${a})`);
+        lg.addColorStop(0.45, `rgba(255,200,130,${a * 0.9})`);
+        lg.addColorStop(1, `rgba(200,90,60,${a * 0.45})`);
+        return lg;
+      };
+      // the disc's flat band, seen nearly edge-on, from angle a0 to a1
+      const band = (a0: number, a1: number) => {
+        for (const [ry, lw, a] of [[0.2, R * 0.34, 0.18], [0.14, R * 0.14, 0.55], [0.1, R * 0.05, 1]] as [number, number, number][]) {
+          g.strokeStyle = hot(a);
+          g.lineWidth = lw;
+          g.beginPath();
+          g.ellipse(x, y + R * 0.02, R * 2.5, R * ry, tilt, a0, a1);
+          g.stroke();
+        }
+      };
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      // the lensed far side of the disc: a soft glowing collar around the shadow
+      for (const [rr, lw, a] of [[1.55, R * 0.9, 0.12], [1.35, R * 0.5, 0.22], [1.2, R * 0.22, 0.45]] as [number, number, number][]) {
+        g.strokeStyle = hot(a);
         g.lineWidth = lw;
         g.beginPath();
-        g.ellipse(x, y, R * 2.1, R * 0.55, -0.25, 0, Math.PI * 2);
+        g.ellipse(x, y, R * rr, R * rr * 0.96, tilt, 0, Math.PI * 2);
         g.stroke();
       }
-      g.fillStyle = '#000000';
+      // the far half of the disc's flat band, behind the shadow
+      band(Math.PI, Math.PI * 2);
+      g.restore();
+      // the shadow
+      const sh = g.createRadialGradient(x, y, R * 0.6, x, y, R * 1.04);
+      sh.addColorStop(0, '#000000');
+      sh.addColorStop(0.85, '#000000');
+      sh.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = sh;
       g.beginPath();
-      g.arc(x, y, R, 0, Math.PI * 2);
+      g.arc(x, y, R * 1.04, 0, Math.PI * 2);
       g.fill();
-      g.strokeStyle = 'rgba(255,220,180,0.8)';
-      g.lineWidth = 2;
-      g.stroke();
-      // the near side of the disc passes in front of the hole
-      for (const [lw, col] of [[R * 0.3, 'rgba(255,200,140,0.7)'], [R * 0.1, 'rgba(255,245,220,0.95)']] as [number, string][]) {
-        g.strokeStyle = col;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      // the photon ring: razor thin, with a soft bloom
+      for (const [lw, a] of [[R * 0.16, 0.25], [R * 0.06, 0.7], [Math.max(1.2, R * 0.022), 1]] as [number, number][]) {
+        g.strokeStyle = hot(a);
         g.lineWidth = lw;
         g.beginPath();
-        g.ellipse(x, y, R * 2.1, R * 0.55, -0.25, 0.05, Math.PI - 0.05);
+        g.arc(x, y, R * 1.03, 0, Math.PI * 2);
         g.stroke();
       }
+      // the near half of the band, crossing in front of the shadow
+      band(0, Math.PI);
+      g.restore();
     },
   },
   // Eon Core: a spiral galaxy turns behind everything
@@ -217,6 +264,7 @@ export const REGION_ART: RegionArt[] = [
       ['#ffc93c', '#b0781a', '#fff3c4', false],
       ['#b36bff', '#5a2aa0', '#f0e0ff', true, '#8ef0ff'],
     ],
+    motes: 'glint',
     twinkle: '#bff6ff',
     landmark: (g, w, h, r) => {
       const x = w * 0.5, y = h * 0.3, R = w * 0.55;
@@ -303,6 +351,8 @@ export function regionPreview(i: number, w: number, h: number, dpr: number): HTM
     g.stroke();
   }
   const p = makePlanet(h * 0.2, regionArt(i).planets[0], dpr);
-  g.drawImage(p.canvas, w * 0.78 - p.size / 2, h * 0.62 - p.size / 2, p.size, p.size);
+  // the planet keeps clear of a black hole on the right
+  const px = art.hole ? w * 0.18 : w * 0.78;
+  g.drawImage(p.canvas, px - p.size / 2, h * 0.62 - p.size / 2, p.size, p.size);
   return c;
 }
