@@ -423,9 +423,6 @@ dialog.sheet[open] { display: flex; }
 .pill svg { overflow: visible; }
 
 /* A counter pops when currency lands in it. */
-.pill.gain { animation: pill-gain 0.3s ease-out; }
-@keyframes pill-gain { 40% { transform: scale(1.12); } }
-@media (prefers-reduced-motion: reduce) { .pill.gain { animation: none; } }
 
 /* ---------- developer panel */
 .dev-sec { display: grid; gap: 8px; padding: 10px 12px; background: #fff; border: 3px solid var(--ink); border-radius: 14px; }

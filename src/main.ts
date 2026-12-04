@@ -90,17 +90,29 @@ const renderer = new Renderer($('space'), game, () => {
   return { top: hud.bottom - app.top + 30, bottom: cards.top - app.top };
 });
 const announcer = new Announcer($('announcer'));
-// Dropped Eon Crystals fly into the crystal counter, which pops and chimes as each lands.
+// Dropped Eon Crystals fly into the crystal counter, which pops and chimes as they land. The
+// counter's position is measured at most twice a second, and a burst of landings pops and
+// chimes at most every 90 ms, so a big drop doesn't force the page to re-measure every frame.
+let crystalAt = { x: 0, y: 0 };
+let crystalAtWhen = -1e9;
 renderer.crystalTarget = () => {
-  const app = $('app').getBoundingClientRect();
-  const icon = $('crystals').parentElement!.querySelector('svg')!.getBoundingClientRect();
-  return { x: icon.left - app.left + icon.width / 2, y: icon.top - app.top + icon.height / 2 };
+  const now = performance.now();
+  if (now - crystalAtWhen > 500) {
+    const app = $('app').getBoundingClientRect();
+    const icon = $('crystals').parentElement!.querySelector('svg')!.getBoundingClientRect();
+    crystalAt = { x: icon.left - app.left + icon.width / 2, y: icon.top - app.top + icon.height / 2 };
+    crystalAtWhen = now;
+  }
+  return crystalAt;
 };
+let crystalPopAt = 0;
 renderer.onCrystalLanded = () => {
-  const pill = $('crystals').parentElement!;
-  pill.classList.remove('gain');
-  void pill.offsetWidth;
-  pill.classList.add('gain');
+  const now = performance.now();
+  if (now - crystalPopAt < 90) return;
+  crystalPopAt = now;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    $('crystals').parentElement!.animate([{ transform: 'none' }, { transform: 'scale(1.12)', offset: 0.4 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
+  }
   sfx.sfxCrystal();
 };
 const log = new PlayLog(game);

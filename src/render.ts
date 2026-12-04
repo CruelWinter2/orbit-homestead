@@ -294,7 +294,54 @@ export class Renderer {
   }
 
   // The tier aura as one image per tier, scaled each frame for the pulse.
+  // Eon Crystals in flight are stamped from a drawing made once (with and without the glow),
+  // turned and scaled, instead of being drawn from scratch every frame.
+  private crystalImgs: Record<string, HTMLCanvasElement> = {};
+  private stampCrystal(x: number, y: number, size: number, rot: number, glow: boolean) {
+    const BASE = 16;
+    const key = glow ? 'g' : 'p';
+    let img = this.crystalImgs[key];
+    if (!img) {
+      const R = this.dpr * 1.5;
+      const half = BASE * 1.6;
+      img = document.createElement('canvas');
+      img.width = img.height = Math.ceil(half * 2 * R);
+      const g = img.getContext('2d')!;
+      g.scale(R, R);
+      drawEonCrystal(g, half, half, BASE, 0, glow);
+      this.crystalImgs[key] = img;
+    }
+    const c = this.c;
+    const half = BASE * 1.6 * (size / BASE);
+    c.save();
+    c.translate(x, y);
+    if (rot) c.rotate(rot);
+    c.drawImage(img, -half, -half, half * 2, half * 2);
+    c.restore();
+  }
+
   private auras: Record<number, HTMLCanvasElement> = {};
+  // The legendary field: four offset glows merged once into one uneven shape, which the game
+  // then turns and breathes, so it costs two stamps a frame instead of four.
+  private lumpy: Record<string, HTMLCanvasElement> = {};
+  private lumpySprite(tier: number, col: string) {
+    const hit = this.lumpy[col];
+    if (hit) return hit;
+    const base = this.auraSprite(tier, col);
+    const S = 320;
+    const img = document.createElement('canvas');
+    img.width = img.height = S;
+    const g = img.getContext('2d')!;
+    g.globalAlpha = 0.6;
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.7;
+      const k = (S / 2) * (0.74 + 0.08 * ((i * 7) % 3));
+      const dx = Math.cos(a) * S * 0.07;
+      const dy = Math.sin(a * 1.3) * S * 0.06;
+      g.drawImage(base, S / 2 + dx - k, S / 2 + dy - k, k * 2, k * 2);
+    }
+    return (this.lumpy[col] = img);
+  }
   private auraSprite(tier: number, col: string) {
     const hit = this.auras[tier];
     if (hit) return hit;
@@ -666,7 +713,7 @@ export class Renderer {
     }
     const pulse = 1 + Math.sin(k.t * 8) * 0.08;
     c.drawImage(this.glow('#8ef0ff'), k.x - 26 * pulse, k.y - 26 * pulse, 52 * pulse, 52 * pulse);
-    drawEonCrystal(c, k.x, k.y, 13, this.reduceMotion ? 0 : k.spin, true);
+    this.stampCrystal(k.x, k.y, 13, this.reduceMotion ? 0 : k.spin, true);
     const gone = k.vx > 0 ? k.x > this.w + 40 : k.x < -40;
     if (gone) {
       this.comet = null;
@@ -689,7 +736,6 @@ export class Renderer {
 
   private drawCrystals(dt: number) {
     if (!this.crystals.length) return;
-    const c = this.c;
     const keep: FlyingCrystal[] = [];
     const target = this.crystalTarget();
     for (const k of this.crystals) {
@@ -717,8 +763,8 @@ export class Renderer {
         rot *= 1 - e;
       }
       const size = 13 * (k.fly > 0 ? 1 - k.fly * 0.4 : 1);
-      drawEonCrystal(c, k.x, k.y, size, rot, true);
-      if (Math.random() < dt * 30) this.puffs.push({ x: k.x, y: k.y, r: 1.5, vr: 4, life: 0.35, max: 0.35, color: '#bfeaff' });
+      this.stampCrystal(k.x, k.y, size, rot, true);
+      if (Math.random() < dt * 12) this.puffs.push({ x: k.x, y: k.y, r: 1.5, vr: 4, life: 0.35, max: 0.35, color: '#bfeaff' });
       if (k.fly >= 1) this.onCrystalLanded();
       else keep.push(k);
     }
@@ -1037,19 +1083,21 @@ export class Renderer {
     const rad = R * (1.2 + pulse * (tier >= 3 ? 0.18 : 0.1));
     const out = rad * 1.3;
     if (tier >= 3) {
-      // legendary glow: a few overlapping lobes that drift and breathe out of step, so the
-      // field has an uneven, shifting edge instead of a clean circle
+      // legendary glow: an uneven field that turns and breathes, plus one lobe drifting
+      // against it, so the edge keeps shifting instead of being a clean circle
       const t = this.reduceMotion ? 0 : this.time;
-      const sprite = this.auraSprite(tier, col);
+      const field = this.lumpySprite(tier, col);
+      const k = out * 1.25 * (0.94 + 0.06 * Math.sin(t * 1.3));
       c.save();
-      c.globalAlpha = 0.6;
-      for (let i = 0; i < 4; i++) {
-        const a = i * 1.7 + t * (0.35 + i * 0.12);
-        const k = out * (0.78 + 0.14 * Math.sin(t * (1.3 + i * 0.4) + i * 2.1));
-        const dx = Math.cos(a) * R * 0.22;
-        const dy = Math.sin(a * 1.3) * R * 0.18;
-        c.drawImage(sprite, this.ax + dx - k, this.ay + dy - k, k * 2, k * 2);
-      }
+      c.translate(this.ax, this.ay);
+      c.rotate(t * 0.35);
+      c.drawImage(field, -k, -k, k * 2, k * 2);
+      c.restore();
+      const a = 1.7 + t * 0.6;
+      const k2 = out * (0.78 + 0.14 * Math.sin(t * 2.1 + 2.1));
+      c.save();
+      c.globalAlpha = 0.45;
+      c.drawImage(this.auraSprite(tier, col), this.ax + Math.cos(a) * R * 0.22 - k2, this.ay + Math.sin(a * 1.3) * R * 0.18 - k2, k2 * 2, k2 * 2);
       c.restore();
     } else c.drawImage(this.auraSprite(tier, col), this.ax - out, this.ay - out, out * 2, out * 2);
     // legendary sparks: uneven bursts at scattered distances, each drifting off its own way
@@ -1782,7 +1830,7 @@ export class Renderer {
         const tw = sp.tw * pop;
         const cr = size * 0.42;
         x = f.x + cr;
-        if (f.kind === 'crystal') drawEonCrystal(c, f.x - tw / 2 - cr * 0.2, f.y, cr * 1.1, 0, false);
+        if (f.kind === 'crystal') this.stampCrystal(f.x - tw / 2 - cr * 0.2, f.y, cr * 1.1, 0, false);
         else this.coin(f.x - tw / 2 - cr * 0.2, f.y, cr);
         c.globalAlpha = Math.max(0, Math.min(1, f.life * 3));
       }
