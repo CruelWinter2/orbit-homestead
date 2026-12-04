@@ -792,7 +792,7 @@ export class ColonyScene {
     // the spout ball sits in the middle of the top bowl's water
     g.fillStyle = '#d9dee8';
     g.beginPath();
-    g.arc(f.x, f.y - 31, 4, 0, Math.PI * 2);
+    g.arc(f.x, f.y - 33, 4, 0, Math.PI * 2);
     g.fill();
     g.stroke();
     // benches and the depot's porter droid
@@ -1110,7 +1110,7 @@ export class ColonyScene {
     if (!this.visible(f.x)) return;
     if (!this.reduceMotion && Math.random() < dt * 30) {
       const a = (Math.random() - 0.5) * 1.6;
-      this.puffs.push({ x: f.x, y: f.y - 34, r: 2.2, life: 0.9, max: 0.9, vy: -60 + Math.random() * 20, vx: Math.sin(a) * 30, color: '#bfeaff' });
+      this.puffs.push({ x: f.x, y: f.y - 36, r: 2.2, life: 0.9, max: 0.9, vy: -60 + Math.random() * 20, vx: Math.sin(a) * 30, color: '#bfeaff' });
     }
   }
 
