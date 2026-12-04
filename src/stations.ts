@@ -447,7 +447,7 @@ export function initStations(d: StationDeps) {
     status.textContent = statusText();
     timers.push({ node: status, text: statusText });
     ondra.append(portrait, el('span', { cls: 'seed-text' }, el('b', {}, 'Ondra’s crystal ration'), status));
-    ondra.append(button('ration', [gem(), `Claim ${COLONY.rationCrystals}`],
+    ondra.append(button('ration', [gem(), 'Claim'],
       left > 0 ? `Ondra's next crystal ration is ready in ${wait(left).spoken}.` : `Claim ${COLONY.rationCrystals} Eon Crystals from Ondra. She has more every ${COLONY.rationHours} hours.`,
       left === 0, () => {
         game.claimRation();

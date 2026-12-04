@@ -3,7 +3,7 @@ import {
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, HOMESTEAD, BOOSTS, BoostKind,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
-  RELOCATION, DAILY, DailyReward, PILOT_PART_LUCK, WEAPON_UPGRADE, UNLOCK_SHARE,
+  RELOCATION, DAILY, DailyReward, PILOT_PART_LUCK, WEAPON_UPGRADE, UNLOCK_SHARE, ECO,
 } from './balance';
 
 export interface Settings {
@@ -30,7 +30,7 @@ export interface Settings {
   // swipe-to-steer sensitivity in percent (100 = the ship moves exactly with the finger)
   swipeSensitivity: number;
   // Eco mode: 30 frames a second, a little lower resolution, calmer effects, and the fleet
-  // fires half as often for double damage (same damage per second).
+  // fires at a slow, calm pace with each shot hitting harder (same damage per second).
   eco: boolean;
   music: boolean;
   // fountain, birds, chatter and other colony sounds
@@ -564,8 +564,8 @@ export class Game {
           continue;
         }
         this.beamIn[sh.index] -= dt;
-        // the beam ticks at half the rate in eco mode, each tick worth two
-        const ticks = LASER_TICKS_PER_SECOND * (this.s.settings.eco ? 0.5 : 1);
+        // in eco mode the beam lands a few big hits a second instead of many small ones
+        const ticks = this.s.settings.eco ? ECO.laserTicks : LASER_TICKS_PER_SECOND;
         const tick = 1 / ticks;
         const perSecond = sh.boltDamage * sh.rate + (held ? sh.boltDamage * LASER_HOLD.boostPerSecond : 0);
         const dmg = perSecond / ticks;
@@ -577,8 +577,8 @@ export class Game {
         }
         continue;
       }
-      // eco mode: half as many shots, each worth two
-      const every = this.s.settings.eco ? 2 : 1;
+      // eco mode: a slow, steady pace, each shot worth the ones it skips
+      const every = this.s.settings.eco ? Math.max(1, sh.rate / ECO.shotsPerSecond) : 1;
       this.fireIn[sh.index] -= dt;
       while (this.fireIn[sh.index] <= 0 && this.asteroid) {
         this.fireIn[sh.index] += every / sh.rate;

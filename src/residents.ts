@@ -999,7 +999,8 @@ export function drawResident(c: C, id: string, head: HTMLCanvasElement, phase: n
   if (wave > 0) {
     const w = Math.sin(wave * 9) * 2.5;
     const arms = b.arms.slice();
-    arms[0] = { ...arms[0], el: { x: -17, y: -45 }, wr: { x: -18 + w, y: -58 }, dir: 0.6 };
+    // the hand turns to point up, fingers to the sky, and rocks with the wave
+    arms[0] = { ...arms[0], el: { x: -17, y: -45 }, wr: { x: -18 + w, y: -58 }, dir: Math.PI - 0.25 + w * 0.06 };
     b = { ...b, arms };
   }
   figure(c, id, LOOKS[id], b, head);

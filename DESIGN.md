@@ -57,7 +57,7 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 
 ### The Hangar screen
 One screen with three tabs (the separate Skins menu is gone):
-- **Side menu:** Hangar, Colony, Shop and Ranks sit in a menu tucked into the left edge. A small tab on the Hangar button slides it out and back; only the tab moves it. While the menu is out, only a ship or asteroid that would sit under it glides out to its right; anything already clear of it stays where it is. Tucking the menu away gives the whole width back. The tab shows the Colony's blue dot while the menu is tucked away.
+- **Side menu:** Hangar, Colony, Shop and Ranks sit in a menu tucked into the left edge. A small tab on the Hangar button slides it out and back; only the tab moves it. While the menu is out, only a ship or asteroid that would sit under it glides out to its right; anything already clear of it stays where it is. Tucking the menu away gives the whole width back, but nothing is pulled back: a pushed ship or asteroid stays where it went (the asteroid until it breaks). The tab shows the Colony's blue dot while the menu is tucked away.
 - **Weak spot always in reach:** when the ship can't get far enough across to line up (a narrow screen, drones at the edge, or the side menu out), the spot is drawn and counted closer to the middle, so it can always be hit.
 - **Drones at the edges:** a drone never leaves the screen. With a drone on that side, the ship stops a little short of the edge and the drone tucks in against the hull.
 - **Ship:** a big preview of your ship with its damage, fire rate and fire method; its equipped weapon; and the ship skins. Tapping the equipped weapon opens the weapons beneath it (the auto-equip switch, every weapon by rarity, then the supply crate and your parts); tapping again closes them.
@@ -419,7 +419,7 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 
 ## Eco mode
 
-A leaf "Eco" switch sits under the settings gear (and in Settings, Visuals). It saves battery while still looking finished: the game draws 30 frames a second instead of the screen's full rate, at a slightly lower resolution on sharp screens; the background drifts more slowly; fewer rock chips fly; the crystal icon stops twinkling; and the fleet fires half as often with each shot worth double, so damage and income don't change. Taps and the Eon Laser hold work as normal.
+A leaf "Eco" switch sits under the settings gear (and in Settings, Visuals). It saves battery while still looking finished: the game draws 30 frames a second instead of the screen's full rate, at a slightly lower resolution on sharp screens; the background drifts more slowly; fewer rock chips fly; the crystal icon stops twinkling; and every gun fires at a slow, zen pace of about 1.2 shots a second (Fire Rate level 2) with each shot carrying the damage of the shots it skips, so damage and income don't change. Eon Laser beams land 2 big hits a second instead of 20 small ones. Taps and the Eon Laser hold work as normal.
 
 ## Settings
 

@@ -81,6 +81,8 @@ export class Renderer {
   private aimX = -1;
   // room kept clear on the left while the side menu is out; eases between 0 and SIDE_INSET
   private inset = 0;
+  private pushedFor: unknown = null;
+  private pushedTo = 0;
   private sideOpen = false;
   private aimY = -1;
   private aim = 0;
@@ -501,7 +503,13 @@ export class Renderer {
     const sway = this.reduceMotion ? 0 : (Math.sin(this.time * 0.45 + this.swayPhase) + 0.4 * Math.sin(this.time * 0.21 + this.swayPhase * 2)) / 1.4;
     const bob = this.reduceMotion ? 0 : Math.sin(this.time * 0.9 + this.swayPhase) * 8;
     const startY = -R * 1.6;
-    this.ax = Math.max(clear, home + sway * range * e);
+    // once the menu has pushed an asteroid aside it stays there, even after the menu closes
+    if (this.pushedFor !== a) {
+      this.pushedFor = a;
+      this.pushedTo = 0;
+    }
+    this.pushedTo = Math.max(this.pushedTo, clear);
+    this.ax = Math.max(this.pushedTo, home + sway * range * e);
     this.ay = startY + (t.y + bob - startY) * e;
     this.ar = R;
   }
