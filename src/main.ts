@@ -3,7 +3,7 @@ import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
 import './fonts.css';
-import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_STEP, TIERS, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
+import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_STEP, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
 import { fmt, say, sayDuration, money, setExactMoney } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
@@ -978,8 +978,9 @@ tips.show('intro');
 if (game.s.maxSector >= REGION_STEP.sectors) tips.show('region-open');
 
 // ---------- gem comets
-// The wait counts only time spent watching the Belt: at least COMETS.minMinutes, plus a random
-// extra averaging COMETS.extraMeanMinutes.
+// Comets fly from the region named in COMETS.fromRegion outwards. The wait counts only time spent
+// watching those regions: at least COMETS.minMinutes, plus a random extra averaging
+// COMETS.extraMeanMinutes.
 const cometWait = () => (COMETS.minMinutes - Math.log(1 - Math.random()) * COMETS.extraMeanMinutes) * 60;
 let cometIn = cometWait();
 const catchBtn = $<HTMLButtonElement>('catch-comet');
@@ -1044,7 +1045,7 @@ function frame(now: number) {
     renderer.draw(dt);
     // the giant timer rides just under the giant's health bar
     if (game.inBoss()) bossTimer.style.translate = `${Math.round(renderer.barBelow.x)}px ${Math.round(renderer.barBelow.y)}px`;
-    cometIn -= dt;
+    if (regionHasComets(game.s.region)) cometIn -= dt;
     if (cometIn <= 0) {
       cometIn = cometWait();
       sendComet();

@@ -2,7 +2,7 @@
 // Cantina (residents and kitchen) and the Docks (regions of space). Each is a sheet like the Hangar. Screens
 // rebuild only when something changes state; countdowns tick in place so a screen reader's
 // focus is never thrown around.
-import { BOOSTS, COLONY, CROPS, DAILY, GREENHOUSE, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, REGIONS, REGION_STEP, regionCredits, regionLuck, regionUnlockSector, type BoostKind, type DailyReward, type Rarity } from './balance';
+import { BOOSTS, COLONY, CROPS, DAILY, GREENHOUSE, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, REGIONS, REGION_STEP, regionCredits, regionHasComets, regionLuck, regionUnlockSector, type BoostKind, type DailyReward, type Rarity } from './balance';
 import { drawPart, partName } from './partArt';
 import { drawCropIcon, drawPlot } from './cropArt';
 import { money, say, sayMoney } from './format';
@@ -559,10 +559,10 @@ export function initStations(d: StationDeps) {
       const pic = regionPreview(i, 96, 60, Math.min(window.devicePixelRatio || 1, 2));
       pic.className = 'region-pic';
       pic.setAttribute('aria-hidden', 'true');
-      const perks = i ? `+${Math.round(regionCredits(i) * 100)}% credits, +${regionLuck(i)}% parts luck` : 'No bonus';
+      const perks = (i ? `+${Math.round(regionCredits(i) * 100)}% credits, +${regionLuck(i)}% parts luck` : 'No bonus') + (regionHasComets(i) ? ', gem comets' : '');
       const text = el('div', { cls: 'region-text' }, el('b', {}, r.name), el('small', {}, r.about), el('span', { cls: 'region-perks' }, perks));
       card.append(pic, text);
-      const perksSpoken = i ? `Plus ${Math.round(regionCredits(i) * 100)} percent credits and ${regionLuck(i)} percent parts luck.` : 'No bonus.';
+      const perksSpoken = (i ? `Plus ${Math.round(regionCredits(i) * 100)} percent credits and ${regionLuck(i)} percent parts luck.` : 'No bonus.') + (regionHasComets(i) ? ' Gem comets with Eon Crystals fly past.' : '');
       if (i === here) {
         card.append(el('span', { cls: 'region-state here-badge' }, 'You Are Here'));
         card.setAttribute('aria-label', `${r.name}, you are here. ${r.about} ${perksSpoken}`);

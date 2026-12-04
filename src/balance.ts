@@ -474,10 +474,12 @@ export const SHOP_STORAGE: (ShopItem & { hours: number })[] = [
 
 // ---------------------------------------------------------------- gem comets
 
-// Small comets with an Eon Crystal head cross the Belt now and then; tapping one shatters it
-// for a few crystals. They only come while you're watching the Belt: the timer counts Belt
-// time, at least minMinutes apart (so 6 an hour at most), about 3 to 4 an hour on average.
+// Small comets with an Eon Crystal head cross the sky now and then, from the region with the id
+// in `fromRegion` outwards; tapping one shatters it for a few crystals. They only come while
+// you're flying in one of those regions: the timer counts time watching them, at least
+// minMinutes apart (so 6 an hour at most), about 3 to 4 an hour on average.
 export const COMETS = {
+  fromRegion: 'coral',
   minMinutes: 10,
   // average extra wait on top of the minimum (random, so arrivals stay unpredictable)
   extraMeanMinutes: 7,
@@ -509,6 +511,8 @@ export const REGIONS: RegionDef[] = [
 export const regionUnlockSector = (i: number) => i * REGION_STEP.sectors;
 export const regionCredits = (i: number) => i * REGION_STEP.credits;
 export const regionLuck = (i: number) => i * REGION_STEP.luck;
+// whether gem comets fly in region i (COMETS.fromRegion and every region past it)
+export const regionHasComets = (i: number) => i >= REGIONS.findIndex((r) => r.id === COMETS.fromRegion);
 
 // ---------------------------------------------------------------- daily supplies
 
