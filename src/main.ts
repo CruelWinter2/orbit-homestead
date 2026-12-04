@@ -474,7 +474,7 @@ game.on((e: GameEvent) => {
       break;
     case 'break':
       renderer.broke(e.reward, e.boss, e.type);
-      sfx.sfxBreak(e.type, e.boss);
+      sfx.sfxBreak(e.type, e.boss, e.tier);
       if (e.close) {
         sfx.sfxCloseWin();
         caption('Close-call fanfare: giant broken!');
