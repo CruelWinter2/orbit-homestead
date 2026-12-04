@@ -243,11 +243,11 @@ const FACES: Record<string, (g: Ctx) => void> = {
         g.stroke();
       }
       g.save();
-      g.shadowColor = '#ff7ab0';
+      g.shadowColor = '#ffd23c';
       g.shadowBlur = 3.5;
       g.beginPath();
       g.arc(s * 6.6, -14.2, 2.1, 0, Math.PI * 2);
-      g.fillStyle = ball(g, '#ffe3ee', '#ff7ab0', '#c93a70', 2.1, s * 6.6, -14.2);
+      g.fillStyle = ball(g, '#fff6c4', '#ffc93c', '#c9861a', 2.1, s * 6.6, -14.2);
       g.fill();
       g.restore();
       stroke(g, 0.9);
@@ -285,22 +285,25 @@ const FACES: Record<string, (g: Ctx) => void> = {
     g.restore();
     head();
     stroke(g, 1.7);
-    // brow ridges
+    // heavier, flatter brow ridges
     for (const s of [-1, 1]) {
       g.beginPath();
-      g.moveTo(s * 1.6, -4.6);
-      g.quadraticCurveTo(s * 3.2, -5.6, s * 5, -4.7);
-      stroke(g, 0.6, 'rgba(40,110,50,0.8)');
+      g.moveTo(s * 1.3, -4.5);
+      g.quadraticCurveTo(s * 3.2, -5.2, s * 5.3, -4.4);
+      stroke(g, 1.1, 'rgba(35,100,45,0.9)');
     }
-    orb(g, -3.1, -0.9, 2.6, 3, '#7fe3ff', false, 0.2);
-    orb(g, 3.1, -0.9, 2.6, 3, '#7fe3ff', false, 0.2);
+    // rounder, smaller eyes, set a little lower
+    orb(g, -3.1, -0.5, 2.3, 2.45, '#7fe3ff', false, 0.2);
+    orb(g, 3.1, -0.5, 2.3, 2.45, '#7fe3ff', false, 0.2);
     g.fillStyle = 'rgba(30,90,50,0.8)';
     for (const s of [-1, 1]) {
       g.beginPath();
       g.ellipse(s * 0.6, 2.3, 0.28, 0.4, s * 0.3, 0, Math.PI * 2);
       g.fill();
     }
-    blush(g, 5.1, 2.6);
+    // a little cheek shading instead of a blush
+    soft(g, -5.2, 2.8, 1.8, 1.1, '40,120,55', 0.35);
+    soft(g, 5.2, 2.8, 1.8, 1.1, '40,120,55', 0.35);
     smile(g, 3.5, 2.5, true);
     g.fillStyle = '#ffffff';
     g.beginPath();

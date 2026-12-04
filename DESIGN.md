@@ -81,7 +81,7 @@ Everything you can buy or collect carries a rarity, shown as a coloured frame an
 - Each Legendary ship carries a drifting aura in its own theme: Solar Crown throws off embers and curved flares, Void Monarch trails dark wisps and pulls motes of starlight into itself, Celestine floats in white, gold and pink sparkles. Behind each, a light breathes in size and brightness while flying: Celestine's gem ring, Solar Crown's corona with slowly turning rays, Void Monarch's dark eclipse ring (which swells as it dims). Eco mode halves the particles and reduced motion turns them off.
 - Drone skins: Scrap Drone, Tin Can, Buzzer Common; Scout, Hornet, Firefly Rare; Starling, Wraith, Valkyrie Epic; Seraph, Eon Sentinel, Halo Warden Legendary.
 - Three skins of each rarity, for ships and drones alike. A skin's rarity sets how it fires: Common Single Shot, Rare Twin Shot, Epic Triple Shot, Legendary the Eon Laser.
-- Pilots: Zib, Pip-9, Mason Common; Quill, Barry, Fenn Rare; Lumi, Vex, The Navigator Epic. Legendary pilots come later.
+- Pilots: Zib, Pip-9, Barry Common; Quill, Mason, Fenn Rare; Lumi, Vex, The Navigator Epic. Legendary pilots come later.
 - Weapon damage by rarity: Common up to about 343 (Mk X), Rare up to about 37.7K, Epic up to about 4.1M, Legendary up to about 455M.
 
 ### Weapons
@@ -144,9 +144,9 @@ The pilot sits in the cockpit, visible on screen, and reacts to the game (cheers
 |---|---|---|---|
 | Zib, the green alien | free | none | +3% |
 | Pip-9, a small repair robot | 20,000 credits | +5% | +3% |
-| Mason, a grizzled human captain | 400,000 credits | +10% | +3% |
+| Barry, a space bear in goggles | 400,000 credits | +10% | +3% |
 | Quill, a squid-like navigator | 75 | +15% | +8% |
-| Barry, a space bear in goggles | 250 | +25% | +8% |
+| Mason, a grizzled human captain | 250 | +25% | +8% |
 | Fenn, a fox salvager with a welding visor | 450 | +30% | +8% |
 | Lumi, a glowing star spirit | 700 | +40% | +15% |
 | Vex, a hotshot ace | 2,000 | +60% | +15% |

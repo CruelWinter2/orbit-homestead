@@ -306,9 +306,9 @@ export const PILOT_PART_LUCK: Record<Rarity, number> = { common: 3, rare: 8, epi
 export const PILOTS: PilotDef[] = [
   { id: 'zib', name: 'Zib', rarity: 'common', about: 'a cheerful green alien', price: {}, credits: 0 },
   { id: 'pip', name: 'Pip-9', rarity: 'common', about: 'a small repair robot', price: { credits: 20000 }, credits: 5 },
-  { id: 'mora', name: 'Mason', rarity: 'common', about: 'a grizzled human captain', price: { credits: 400000 }, credits: 10 },
+  { id: 'grizz', name: 'Barry', rarity: 'common', about: 'a space bear in goggles', price: { credits: 400000 }, credits: 10 },
   { id: 'quill', name: 'Quill', rarity: 'rare', about: 'a squid-like navigator', price: { crystals: 75 }, credits: 15 },
-  { id: 'grizz', name: 'Barry', rarity: 'rare', about: 'a space bear in goggles', price: { crystals: 250 }, credits: 25 },
+  { id: 'mora', name: 'Mason', rarity: 'rare', about: 'a grizzled human captain', price: { crystals: 250 }, credits: 25 },
   { id: 'fenn', name: 'Fenn', rarity: 'rare', about: 'a fox salvager with a welding visor', price: { crystals: 450 }, credits: 30 },
   { id: 'lumi', name: 'Lumi', rarity: 'epic', about: 'a glowing star spirit', price: { crystals: 700 }, credits: 40 },
   { id: 'vex', name: 'Vex', rarity: 'epic', about: 'a hotshot ace pilot', price: { crystals: 2000 }, credits: 60 },
