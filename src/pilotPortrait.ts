@@ -12,7 +12,7 @@ export const PORTRAIT_FIT: Record<string, Partial<Fit>> = {
   // the wide hood needs more room from the rim
   navigator: { fill: 0.62, dy: -0.03 },
   // the antenna makes Pip-9 tall, so centring by its outline sits the head low
-  pip: { dy: -0.07 },
+  pip: { dy: -0.035 },
 };
 
 // Finds the drawn edges of a pilot by rendering it once on a scratch canvas.
