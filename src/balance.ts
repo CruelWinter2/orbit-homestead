@@ -20,6 +20,9 @@ export const BALANCE = {
   hpBase: 20,
   // Matched to weapon growth: a weapon at the usual tier for its sector breaks asteroids as fast at every sector.
   hpGrowth: 1.34,
+  // Past the sector where the top weapon (Legendary Mk X) is the usual tier, health grows only as
+  // fast as Laser Power and Cargo upgrades keep up with.
+  hpLateGrowth: 1.21,
   rewardBase: 3.75,
   rewardGrowth: 1.18,
   respawnSeconds: 0.3,
@@ -90,8 +93,15 @@ export function bulkCost(def: UpgradeDef, level: number, want: number, credits: 
   return { total, count };
 }
 
+// The sector where the top weapon becomes the usual tier (200).
+export function weaponCapSector(): number {
+  return MARKS * 4 * CRATES.sectorsPerTier;
+}
+
 export function asteroidHp(sector: number, boss: boolean): number {
-  const hp = BALANCE.hpBase * Math.pow(BALANCE.hpGrowth, sector - 1);
+  const knee = weaponCapSector();
+  const hp = BALANCE.hpBase * Math.pow(BALANCE.hpGrowth, Math.min(sector, knee) - 1)
+    * Math.pow(BALANCE.hpLateGrowth, Math.max(0, sector - knee));
   return Math.ceil(boss ? hp * BALANCE.bossHpMult : hp);
 }
 

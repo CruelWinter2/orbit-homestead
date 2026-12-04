@@ -53,7 +53,7 @@ Each level costs 30% more than the last. The x1, x10 and Max buttons pick how ma
 - You own each weapon once. It's built from parts at Mk I and upgraded with credits one mark at a time up to Mk X. An upgrade costs what a number of asteroids in your best sector pay you (with every credit bonus): 40 for a Common weapon's first upgrade, 150 Rare, 500 Epic, 1,500 Legendary, and 1.55x more for each mark the weapon already has (a Legendary's last upgrade is about 50,000 asteroids' pay). Because the price follows your sector's pay, an upgrade never becomes trivial.
 - A rarity unlocks for building once half the rarity below is built: 3 of the 5 Common weapons unlock Rare, 2 of the 4 Rare unlock Epic, 2 of the 3 Epic unlock Legendary. Owning any weapon of a rarity also counts as unlocked.
 - Weapons are built from parts (see Parts and crafting). Supply crates (credits: at least a minute of what you're earning, or 20 asteroids' pay with every bonus; the price rises a little with each one bought) and rare asteroid drops give parts.
-- Asteroid health grows 1.34x per sector, matched to weapon growth (1.6x every 5 sectors), so a weapon at its usual tier breaks asteroids as fast at every sector.
+- Asteroid health grows 1.34x per sector, matched to weapon growth (1.6x every 5 sectors), so a weapon at its usual tier breaks asteroids as fast at every sector. From sector 200, where Legendary Mk X becomes the usual tier and weapons stop climbing, it grows 1.21x per sector (`hpLateGrowth`), about what Laser Power and Cargo upgrades add each sector, so the late regions stay reachable.
 - The "Auto-equip best" switch puts the strongest weapons on the ship and drones.
 - Upgrades multiply every ship; the weapon sets each ship's base damage.
 
