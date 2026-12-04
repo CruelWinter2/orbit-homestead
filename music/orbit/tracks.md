@@ -14,3 +14,5 @@ Title and artist for each file in this folder.
 | nostalgia.mp3 | Nostalgia | Aiyo |
 | orbit.mp3 | Orbit | Van Sandano |
 | pink-lotus.mp3 | Pink Lotus | Resonant Circuits |
+| soft-pine.mp3 | Soft Pine | Jobii |
+| sloth.mp3 | Sloth | Auxjack |
