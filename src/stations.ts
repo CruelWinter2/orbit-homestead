@@ -59,7 +59,7 @@ export function dayCell(game: Game, r: DailyReward, k: number, cls: string): HTM
   } else ic.innerHTML = '<svg><use href="#i-bolt"/></svg>';
   const what = document.createElement('span');
   what.className = 'day-what';
-  what.textContent = v.credits ? money(v.credits) : v.crystals ? `${v.crystals}` : v.part ? `${v.n} ${partName(v.part, v.n)}` : v.crop ? `${v.n} ${plural(v.crop, v.n!)}` : r.kind === 'boost' ? `2x credits ${r.minutes}m` : t.short;
+  what.textContent = v.credits || v.crystals ? t.short : v.part ? `${v.n} ${partName(v.part, v.n)}` : v.crop ? `${v.n} ${plural(v.crop, v.n!)}` : r.kind === 'boost' ? `2x credits ${r.minutes}m` : t.short;
   li.append(b, ic, what);
   li.setAttribute('aria-label', `Day ${k + 1}, ${t.spoken}${cls === 'done' ? ', claimed' : cls === 'today' ? ', today' : ''}`);
   return li;
