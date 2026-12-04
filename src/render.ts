@@ -1,4 +1,4 @@
-import { BALANCE, RARITY, SHIP_SKINS, TIERS, WEAK_SPOT } from './balance';
+import { BALANCE, LANDMARKS, MODIFIERS, RARITY, SHIP_SKINS, TIERS, WEAK_SPOT } from './balance';
 import { DroneSprite, ShipSprite, HALO_FRONT_ALPHA, HALO_TILT, drawHalo, makeDrone, makeShip, orbitRing } from './art';
 import { fmt, money } from './format';
 import type { Game } from './game';
@@ -38,6 +38,9 @@ interface Floater { x: number; y: number; vy: number; text: string; life: number
 interface Shard { a0: number; a1: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number }
 
 const BOSS_SCALE = 1.2;
+// a splitter's pieces are smaller than the rock they came from
+const PIECE_SCALE = 0.7;
+const sizeOf = (a: { boss: boolean; piece?: boolean }) => (a.boss ? BOSS_SCALE : 1) * (a.piece ? PIECE_SCALE : 1);
 // Room left between a giant's health bar and the rock for the countdown.
 const TIMER_ROOM = 40;
 // How much closer to a giant's centre its bar and countdown sit (0.15 = 15%).
@@ -359,7 +362,7 @@ export class Renderer {
     c.restore();
   }
 
-  private auras: Record<number, HTMLCanvasElement> = {};
+  private auras: Record<string, HTMLCanvasElement> = {};
   // The legendary field: four offset glows merged once into one uneven shape, which the game
   // then turns and breathes, so it costs two stamps a frame instead of four.
   private lumpy: Record<string, HTMLCanvasElement> = {};
@@ -382,7 +385,7 @@ export class Renderer {
     return (this.lumpy[col] = img);
   }
   private auraSprite(tier: number, col: string) {
-    const hit = this.auras[tier];
+    const hit = this.auras[tier + col];
     if (hit) return hit;
     const S = 256;
     const img = document.createElement('canvas');
@@ -396,7 +399,7 @@ export class Renderer {
     gr.addColorStop(1, hexA(col, 0));
     g.fillStyle = gr;
     g.fillRect(0, 0, S, S);
-    return (this.auras[tier] = img);
+    return (this.auras[tier + col] = img);
   }
 
   // Soft round glows (hits, breaks, the beam's contact point) stamped from one image per colour.
@@ -560,7 +563,7 @@ export class Renderer {
     const a = this.game.asteroid;
     const t = this.target();
     if (!a) return;
-    const R = t.r * (a.boss ? BOSS_SCALE : 1);
+    const R = t.r * sizeOf(a);
     const k = 1 - Math.max(0, this.game.arriveLeft) / BALANCE.arriveSeconds;
     const e = 1 - (1 - k) * (1 - k);
     const maxX = this.w - 12 - R;
@@ -1066,10 +1069,10 @@ export class Renderer {
     const a = this.game.asteroid;
     if (!a) return;
     const t = this.target();
-    const R = t.r * (a.boss ? BOSS_SCALE : 1);
-    const key = `${a.seed}:${a.tier}:${Math.round(R)}`;
+    const R = t.r * sizeOf(a);
+    const key = `${a.seed}:${a.tier}:${Math.round(R)}:${a.golden ? 'g' : ''}`;
     if (key !== this.spriteKey) {
-      this.sprite = makeAsteroid(a.type, a.seed, R, a.boss, this.dpr, a.tier);
+      this.sprite = makeAsteroid(a.type, a.seed, R, a.boss, this.dpr, a.tier, a.golden);
       this.spriteKey = key;
     }
     const sp = this.sprite!;
@@ -1077,7 +1080,11 @@ export class Renderer {
     this.wobble = Math.max(0, this.wobble - dt * 8);
 
     const c = this.c;
-    if (a.tier >= 1) this.drawAura(R, a.tier);
+    const mark = a.landmark !== undefined ? LANDMARKS.list[a.landmark] : null;
+    if (mark) this.drawAura(R, 3, mark.color);
+    else if (a.golden) this.drawAura(R, 3);
+    else if (a.tier >= 1) this.drawAura(R, a.tier);
+    if (a.mod === 'racer') this.drawRacerTrail(R);
     c.save();
     c.translate(this.ax, this.ay);
     // a gentle rock from side to side, half as far and slower with reduced motion
@@ -1113,7 +1120,10 @@ export class Renderer {
     c.restore();
     // crystals in front of the rock stay clear of the flash and cracks
     if (sp.front) c.drawImage(sp.front, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
+    if (a.mod === 'armoured') drawArmour(c, R);
+    if (a.mod === 'splitter') drawSplitLine(c, R, a.seed, this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.time * 5));
     c.restore();
+    if (a.mod === 'racer') this.drawRacerClock(R, (a.modLeft ?? 0) / MODIFIERS.racerSeconds);
     this.hitFlash = Math.max(0, this.hitFlash - dt * 8);
     if (this.game.arriveLeft <= 0) this.drawWeakSpot(dt, R, this.weakAngle(a.weakAngle));
 
@@ -1142,25 +1152,26 @@ export class Renderer {
       c.roundRect(bx + 3, by + 2, Math.max(0, bw * frac - 6), bh * 0.3, 3);
       c.fill();
     }
-    if (a.tier > 0) {
-      const label = TIERS[a.tier].name.toUpperCase();
-      c.font = `${(a.tier === 3 ? 22 : 18) * this.textScale}px 'Orbit Display', 'Arial Rounded MT Bold', sans-serif`;
+    const modName = a.mod === 'armoured' ? 'ARMOURED' : a.mod === 'racer' ? 'RACER' : a.mod === 'splitter' ? 'SPLITTER' : '';
+    const label = mark ? mark.name.toUpperCase() : a.golden ? 'GOLDEN GIANT' : [a.tier > 0 ? TIERS[a.tier].name.toUpperCase() : '', modName].filter(Boolean).join(' · ');
+    if (label) {
+      c.font = `${(a.tier === 3 || mark || a.golden ? 22 : 18) * this.textScale}px 'Orbit Display', 'Arial Rounded MT Bold', sans-serif`;
       c.textAlign = 'center';
       c.textBaseline = 'bottom';
       c.lineJoin = 'round';
       c.strokeStyle = INK;
       c.lineWidth = 6;
       c.strokeText(label, this.ax, by - 6);
-      c.fillStyle = RARITY[TIERS[a.tier].id].color;
+      c.fillStyle = mark ? mark.color : a.golden ? RARITY.legendary.color : a.tier > 0 ? RARITY[TIERS[a.tier].id].color : MOD_COLOR;
       c.fillText(label, this.ax, by - 6);
     }
   }
 
   // Rare asteroids glow; legendary ones pulse with a shifting rainbow halo and shed sparkles.
   // Rare, epic and legendary asteroids glow in their rarity colour; legendary ones pulse harder and shed sparkles.
-  private drawAura(R: number, tier: number) {
+  private drawAura(R: number, tier: number, colour?: string) {
     const c = this.c;
-    const col = RARITY[TIERS[tier].id].color;
+    const col = colour ?? RARITY[TIERS[tier].id].color;
     const pulse = this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.time * (tier >= 3 ? 4 : 3));
     const rad = R * (1.2 + pulse * (tier >= 3 ? 0.18 : 0.1));
     const out = rad * 1.3;
@@ -1200,6 +1211,46 @@ export class Renderer {
         });
       }
     }
+  }
+
+  // A racer streaks: fading speed lines trail above it.
+  private drawRacerTrail(R: number) {
+    const c = this.c;
+    c.save();
+    c.lineCap = 'round';
+    for (let i = 0; i < 5; i++) {
+      const x = this.ax + (i - 2) * R * 0.35;
+      const len = R * (0.9 + ((i * 37) % 5) * 0.15) * (this.reduceMotion ? 1 : 0.85 + 0.15 * Math.sin(this.time * 9 + i));
+      const g = c.createLinearGradient(x, this.ay - R * 0.6, x, this.ay - R * 0.6 - len);
+      g.addColorStop(0, 'rgba(255,170,80,0.75)');
+      g.addColorStop(1, 'rgba(255,170,80,0)');
+      c.strokeStyle = g;
+      c.lineWidth = 5 - Math.abs(i - 2);
+      c.beginPath();
+      c.moveTo(x, this.ay - R * 0.6);
+      c.lineTo(x, this.ay - R * 0.6 - len);
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  // A racer's time left, as a ring that empties round the rock.
+  private drawRacerClock(R: number, left: number) {
+    const c = this.c;
+    const r = R * 1.14;
+    c.save();
+    c.lineCap = 'round';
+    c.strokeStyle = INK;
+    c.lineWidth = 9;
+    c.beginPath();
+    c.arc(this.ax, this.ay, r, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = left > 0.34 ? MOD_COLOR : '#ff5a5a';
+    c.lineWidth = 5;
+    c.beginPath();
+    c.arc(this.ax, this.ay, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, left));
+    c.stroke();
+    c.restore();
   }
 
   // A glowing cracked spot on the asteroid's lower edge. It lights up and gets a lock ring
@@ -2059,4 +2110,64 @@ function beamShape(c: CanvasRenderingContext2D, mx: number, my: number, tx: numb
   c.arc(mx, my, h, a - Math.PI / 2, a + Math.PI / 2, true);
   c.closePath();
   c.fill();
+}
+
+// Asteroid modifier labels and the racer's ring.
+const MOD_COLOR = '#ffaa50';
+
+// Armour: riveted steel plates round the rock's rim, leaving its middle and weak spot showing.
+function drawArmour(c: CanvasRenderingContext2D, R: number) {
+  c.save();
+  c.lineCap = 'butt';
+  const plates = 7;
+  for (let i = 0; i < plates; i++) {
+    const a0 = (i / plates) * Math.PI * 2 + 0.08;
+    const a1 = a0 + (Math.PI * 2) / plates - 0.16;
+    c.strokeStyle = INK;
+    c.lineWidth = R * 0.3;
+    c.beginPath();
+    c.arc(0, 0, R * 0.86, a0 - 0.03, a1 + 0.03);
+    c.stroke();
+    c.strokeStyle = '#8f9aa6';
+    c.lineWidth = R * 0.22;
+    c.beginPath();
+    c.arc(0, 0, R * 0.86, a0, a1);
+    c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.45)';
+    c.lineWidth = R * 0.05;
+    c.beginPath();
+    c.arc(0, 0, R * 0.93, a0 + 0.02, a1 - 0.02);
+    c.stroke();
+    // a rivet at each end
+    for (const a of [a0 + 0.12, a1 - 0.12]) {
+      c.fillStyle = '#dfe6ee';
+      c.beginPath();
+      c.arc(Math.cos(a) * R * 0.86, Math.sin(a) * R * 0.86, R * 0.035, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+  c.restore();
+}
+
+// A splitter: a bright fault line right across the rock, pulsing.
+function drawSplitLine(c: CanvasRenderingContext2D, R: number, seed: number, glow: number) {
+  const tilt = ((seed % 100) / 100 - 0.5) * 1.2;
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= 6; i++) {
+    const t = -1 + (i / 6) * 2;
+    const jag = i % 2 ? 0.12 : -0.1;
+    pts.push([t * R * 0.85, (jag + t * Math.sin(tilt) * 0.4) * R]);
+  }
+  c.save();
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  c.beginPath();
+  pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y)));
+  c.strokeStyle = INK;
+  c.lineWidth = 8;
+  c.stroke();
+  c.strokeStyle = `rgba(140,240,255,${0.55 + glow * 0.45})`;
+  c.lineWidth = 3.5;
+  c.stroke();
+  c.restore();
 }

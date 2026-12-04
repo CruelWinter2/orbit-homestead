@@ -126,6 +126,7 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 | Solar Crown | 2,000 | +75% | +30% | **Eon Laser** |
 | Void Monarch | 5,000 | +100% | +40% | Eon Laser |
 | Celestine | 10,000 | +100% | +50% | Eon Laser |
+| Horizon | reward for breaking the sector 2000 giant | +125% | +50% | Eon Laser |
 
 #### Drone skins (one skin for all drones)
 | Skin | Price | Damage | Fire rate |
@@ -142,6 +143,7 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 | Seraph | 2,000 | +150% | +25%, and the Eon Laser |
 | Eon Sentinel | 5,000 | +200% | +40%, and the Eon Laser |
 | Halo Warden | 10,000 | +200% | +50%, and the Eon Laser |
+| Farlight | reward for breaking the sector 2000 giant | +250% | +50%, and the Eon Laser |
 
 #### Pilots
 The pilot sits in the cockpit, visible on screen, and reacts to the game (cheers when a giant asteroid breaks, looks worried when time runs low). Every pilot you own also moves into the colony as a resident with their own requests and stories.
@@ -173,6 +175,43 @@ Most asteroids are ordinary, but now and then a richer one drifts in, so mining 
 | Legendary | 1% (1 in 100) | 25 | x3 | x50, plus 20 Eon Crystals that burst out and fly into the counter | gold veins, nuggets and sheen, embedded glowing Eon Crystals, pulsing gold aura, trailing sparkles |
 
 Tiers only replace ordinary asteroids, never the giant one, and they count toward the sector's 10 like any other.
+
+### The late game (sector 1000 onwards)
+Everything here lives in the late-game block at the end of balance.ts.
+
+**Landmark giants.** Every 100th sector from 1000 to 2000 the giant is a named landmark with its own colour, a glowing aura and its name over the health bar. Each pays out once per journey, on top of its usual credits. Health and timer are a normal giant's.
+
+| Sector | Landmark | Reward |
+|---|---|---|
+| 1000 | Old Titan | 100 Eon Crystals, 10 Legendary Parts |
+| 1100 | Ironheart | same |
+| 1200 | Frostjaw | same |
+| 1300 | Cinder King | same |
+| 1400 | Glass Leviathan | same |
+| 1500 | The Hollow | same |
+| 1600 | Starbiter | same |
+| 1700 | Thunder Moon | same |
+| 1800 | Ashen Crown | same |
+| 1900 | Eclipse | same |
+| 2000 | The Edge Warden | 500 Eon Crystals, 25 Legendary Parts |
+
+**Golden giants.** From sector 1000, any other giant has a 5% chance to be golden: a gold rock with a gold aura and "GOLDEN GIANT" over it. It pays 10x a giant's credits, plus 3 Legendary Parts and 10 Eon Crystals.
+
+**Asteroid modifiers.** From sector 1000, an ordinary asteroid has a 20% chance to carry a modifier, but only while someone is playing: the app is on screen and was touched, clicked or keyed in the last 45 seconds. Idle play and offline earnings never meet them. Each is named over its health bar, chimes, shows a caption and is spoken.
+- **Armoured:** riveted steel plates round its rim. Only weak-spot hits hurt it (steer under the spot, or use Line up). The armour falls off by itself after 12 seconds, or at once when nobody is playing.
+- **Splitter:** a glowing fault line across it. It breaks into 2 smaller pieces, one after another; the rock and each piece pay 60% of an asteroid's credits (1.8x in all), and the three count as one asteroid toward the sector.
+- **Racer:** speed streaks and a ring that empties round it. Break it within 6 seconds for 3x the credits; otherwise it gets away (it still counts toward the sector).
+
+**Blitz.** When the fleet would break an asteroid within a tenth of a second, asteroids arrive and respawn 3 times as fast (`BLITZ`), so an overpowered fleet races through sectors.
+
+**The edge.** Breaking the sector 2000 giant (The Edge Warden) finishes the journey and, the first time, gives the Horizon ship and the Farlight drone skin. In the Hangar they show a lock and "Sector 2000" until then, and can't be bought or crafted.
+
+**New Journey.** From sector 500, the Journey panel at the top of the Ranks screen offers a New Journey: back to sector 1 for Journey Stars. Reaching sector 500 for the first time pops a toast saying so.
+- Stars earned: one per 100 sectors of the journey's furthest sector, plus 10 for breaking the final giant (5 at sector 500, 10 at 1000, 30 for a finished journey).
+- Each star multiplies damage and credits by 10, up to 100 stars (x1e100). Prices counted in asteroid pays scale with it, so crates and seeds keep their place.
+- Starts over: credits, Laser Power, Fire Rate and Cargo levels, the sector and the journey's furthest sector, and crate prices. Stays: Eon Crystals, weapons and their marks, parts, drones, skins, pilots, the colony, and everything opened by the furthest sector ever (regions, songs, crops). Landmark giants pay out again on every journey.
+- The button needs two presses ("Tap again to start"). The panel also shows the stars so far and "Captain of the Edge" with how many times the final giant has been broken.
+- Why it's worth it: with 30 stars a fleet that took about a week of play to finish runs sectors 1 to 2000 in a few hours, blitzing most of the way, and every journey pays the landmark crystals and parts again.
 
 ### Side modes (Eon Crystals)
 - **Meteor Shower:** protect the station for 60 seconds.
@@ -347,7 +386,7 @@ Nothing happens live and players never connect to each other. Each phone uploads
 
 ## Leaderboards
 
-The **Ranks** button (under Shop on the Belt) opens four online leaderboards: Furthest sector, Credits earned, Strongest weapon (its rank) and Crops harvested. Each shows the top 50 and, if you're outside them, your own place.
+The **Ranks** button (under Shop on the Belt) opens the Journey panel (see The late game) and, below it, four online leaderboards: Furthest sector, Credits earned, Strongest weapon (its rank) and Crops harvested. Each shows the top 50 and, if you're outside them, your own place.
 
 - To appear, you pick a username once: 3 to 16 letters, numbers, spaces or underscores. No two players can share a name, ignoring capitals. Names with rude or staff-sounding words are refused, including ones spelled with digits ("sh1t"), stretched letters or gaps between letters; the word lists are at the top of `server/orbit-api/index.php`. A name can't be changed yet.
 - No account or password. Joining hands the phone a secret key, kept with the save, so only that phone can post scores under the name. Starting a new game keeps the name.

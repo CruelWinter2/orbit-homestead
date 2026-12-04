@@ -3,13 +3,14 @@ import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
 import './fonts.css';
-import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
+import { ASTEROID_TYPES, BALANCE, MODIFIERS, JOURNEY, GOLDEN, LANDMARKS, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
 import { fmt, say, sayDuration, money, setExactMoney } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
 import { PlayLog } from './playlog';
 import { initDevPanel } from './devpanel';
 import { showRewarded } from './ads';
+import { journeyBox } from './journey';
 import { initLeaderboard } from './leaderboard';
 import { initColony } from './colony';
 import { Homestead } from './homestead';
@@ -284,6 +285,18 @@ document.querySelectorAll<HTMLButtonElement>('.buy-amount button').forEach((btn)
   });
 });
 
+// What each asteroid modifier shows and says when it turns up.
+const MOD_TEXT = {
+  armoured: { caption: 'Armoured asteroid clank', spoken: 'An armoured asteroid! Only weak-spot hits hurt it until the armour falls off.' },
+  splitter: { caption: 'Splitter asteroid crackle', spoken: 'A splitter! It breaks into smaller rocks that pay extra.' },
+  racer: { caption: 'Racer asteroid whoosh', spoken: `A racer! Break it within ${MODIFIERS.racerSeconds} seconds for ${MODIFIERS.racerPay} times the credits.` },
+};
+// "1e30" style, the way stars multiply damage and credits
+function fmtStarMult(stars: number) {
+  const n = Math.min(stars, JOURNEY.maxStars);
+  return JOURNEY.perStar === 10 ? `ten to the power of ${n}` : say(Math.pow(JOURNEY.perStar, n));
+}
+
 // ---------- HUD
 const credEl = $('credits');
 const incomeEl = $('income');
@@ -309,12 +322,29 @@ function setAttr(el: HTMLElement, name: string, value: string) {
 }
 credEl.setAttribute('aria-hidden', 'true');
 
+// The giant on screen: a landmark by name, a golden one, or a plain giant.
+function giantName() {
+  const a = game.asteroid;
+  if (a?.landmark !== undefined) return `${LANDMARKS.list[a.landmark].name}, a landmark giant`;
+  return a?.golden ? 'golden giant' : 'giant asteroid';
+}
+// ", armoured, 8 seconds of armour left" and the like
+function modNote() {
+  const a = game.asteroid;
+  const left = Math.max(0, Math.ceil(a?.modLeft ?? 0));
+  if (a?.mod === 'armoured') return `, armoured, ${left} seconds of armour left`;
+  if (a?.mod === 'racer') return `, racer, ${left} seconds to break it`;
+  if (a?.mod === 'splitter') return ', splitter';
+  if (a?.piece) return ', splitter piece';
+  return '';
+}
+
 // The status button: everything on the top bar, plus a giant's time left, read in one go.
 function statusText() {
   const a = game.asteroid;
   const where = game.inBoss()
-    ? `Sector ${game.s.sector}, giant asteroid, ${Math.max(0, Math.ceil(game.bossLeft))} seconds left`
-    : `Sector ${game.s.sector}, asteroid ${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)} of ${BALANCE.asteroidsPerSector}`;
+    ? `Sector ${game.s.sector}, ${giantName()}, ${Math.max(0, Math.ceil(game.bossLeft))} seconds left`
+    : `Sector ${game.s.sector}, asteroid ${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)} of ${BALANCE.asteroidsPerSector}${modNote()}`;
   const hp = a ? `, ${Math.max(0, Math.round((a.hp / a.maxHp) * 100))}% health left` : '';
   return `${where}${hp}. ${say(game.s.credits)} credits, ${say(game.s.crystals)} Eon Crystals, earning ${say(game.incomePerSecond())} credits a second.`;
 }
@@ -333,8 +363,8 @@ function refreshHud() {
   setText(incomeEl, `+${money(game.incomePerSecond())}`);
   const type = ASTEROID_TYPES[game.asteroid?.type ?? 0].name;
   const sectorText = game.inBoss()
-    ? `Sector ${game.s.sector}, giant ${type.toLowerCase()} asteroid`
-    : `Sector ${game.s.sector}, ${type.toLowerCase()} asteroid ${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)} of ${BALANCE.asteroidsPerSector}`;
+    ? `Sector ${game.s.sector}, ${game.asteroid?.landmark !== undefined || game.asteroid?.golden ? giantName() : `giant ${type.toLowerCase()} asteroid`}`
+    : `Sector ${game.s.sector}, ${type.toLowerCase()} asteroid ${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)} of ${BALANCE.asteroidsPerSector}${game.asteroid?.mod ? `, ${game.asteroid.mod}` : ''}`;
   setText(sectorEl, sectorText);
   setText(sectorShort, game.inBoss() ? `Sector ${game.s.sector} Giant!` : `Sector ${game.s.sector}-${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)}`);
   segs[BALANCE.asteroidsPerSector].hidden = game.isFinished();
@@ -459,6 +489,15 @@ game.on((e: GameEvent) => {
       break;
     case 'spawn':
       renderer.spawned();
+      if (e.landmark) {
+        sfx.sfxTier(3);
+        caption(`Landmark giant: ${e.landmark}`);
+        announcer.say(`It's ${e.landmark}, a landmark giant. Break it for Eon Crystals and Legendary Parts.`);
+      } else if (e.golden) {
+        sfx.sfxTier(3);
+        caption('Golden giant chime');
+        announcer.say(`A golden giant! It pays ${GOLDEN.pay} times the credits, plus Legendary Parts.`);
+      }
       if (e.tier) {
         sfx.sfxTier(e.tier);
         caption(`${TIERS[e.tier].name} asteroid chime`);
@@ -476,6 +515,47 @@ game.on((e: GameEvent) => {
         announcer.say(`The asteroid dropped ${article} ${partName(e.id)}.`);
       }
       menus.refresh();
+      break;
+    case 'modifier': {
+      const m = MOD_TEXT[e.mod];
+      sfx.sfxTier(2);
+      caption(m.caption);
+      announcer.say(m.spoken);
+      break;
+    }
+    case 'armourOff':
+      sfx.sfxUpgrade();
+      caption('Armour falls away');
+      announcer.say('The armour fell off. Every hit counts again.');
+      break;
+    case 'racerGone':
+      sfx.sfxDenied();
+      caption('The racer got away');
+      announcer.say('The racer got away.');
+      break;
+    case 'golden':
+      toast([{ text: 'Golden giant! ', color: '#ffd23c' }, { text: `+${e.parts} Legendary Parts, +${e.crystals} Eon Crystals`, color: TOAST_GREY }]);
+      announcer.say(`Golden giant broken! Plus ${e.parts} Legendary Parts and ${e.crystals} Eon Crystals.`);
+      menus.refresh();
+      break;
+    case 'landmark':
+      log.event('landmark', { name: e.name });
+      if (inOrbit()) sfx.sfxCollect();
+      toast([{ text: `${e.name} broken! `, color: '#ffd23c' }, { text: `+${e.crystals} Eon Crystals, +${e.parts} Legendary Parts`, color: TOAST_GREY }]);
+      announcer.say(`${e.name} is broken! Plus ${e.crystals} Eon Crystals and ${e.parts} Legendary Parts.`);
+      menus.refresh();
+      save();
+      break;
+    case 'finishSkins':
+      toast(`New in the Hangar: ${e.names.join(' and ')}`);
+      announcer.say(`A reward for reaching the edge: ${e.names.join(' and ')}, now in the Hangar.`);
+      menus.refresh();
+      break;
+    case 'journey':
+      log.event('journey', { stars: e.stars, total: e.total });
+      toast(`New Journey! +${e.stars} Journey Stars`);
+      announcer.say(`A new journey begins at sector 1. You earned ${e.stars} Journey Stars, ${e.total} in all: damage and credits times ${fmtStarMult(e.total)}.`);
+      save();
       break;
     case 'bossStart':
       sfx.sfxBossStart();
@@ -506,6 +586,10 @@ game.on((e: GameEvent) => {
         tips.show('colony-open');
         if (inOrbit()) sfx.sfxCollect();
       }
+      if (e.sector === JOURNEY.minSector && game.s.maxSector === e.sector && game.s.stars === 0) {
+        toast('New Journey unlocked on the Ranks screen');
+        announcer.say(`New Journey unlocked. On the Ranks screen you can start again from sector 1 for Journey Stars, each multiplying damage and credits by ${JOURNEY.perStar}.`);
+      }
       // reaching a region's unlock sector opens it
       const reg = REGION_UNLOCK.indexOf(e.sector);
       if (reg > 0 && reg < REGIONS.length && game.s.maxSector === e.sector) {
@@ -520,7 +604,7 @@ game.on((e: GameEvent) => {
     case 'finished':
       log.event('finished', {});
       toast('You reached the edge of the galaxy!');
-      announcer.say(`The last giant is broken. Sector ${BALANCE.finalSector} is the edge of the galaxy, and your fleet will keep mining it.`);
+      announcer.say(`The last giant is broken. Sector ${BALANCE.finalSector} is the edge of the galaxy, and your fleet will keep mining it. A New Journey on the Ranks screen now earns ${JOURNEY.finishStars} bonus Journey Stars.`);
       if (inOrbit()) sfx.sfxCollect();
       save();
       break;
@@ -615,6 +699,9 @@ document.addEventListener(
   },
   { capture: true },
 );
+// When the player last touched, clicked or pressed a key (see game.playing).
+let lastInput = Date.now();
+for (const type of ['pointerdown', 'click', 'keydown']) document.addEventListener(type, () => (lastInput = Date.now()), { capture: true });
 // a screen reader's double tap and the keyboard arrive as clicks and keys, not touches
 for (const type of ['click', 'keydown']) document.addEventListener(type, () => jukebox.prime(), { capture: true });
 
@@ -715,7 +802,11 @@ const shop = initShop({
     menus.refresh();
   },
 });
-const ranks = initLeaderboard({ game, dlg: $('ranks') as HTMLDialogElement, save, speak: (t) => announcer.say(t) });
+const ranksDlg = $<HTMLDialogElement>('ranks');
+const ranks = initLeaderboard({
+  game, dlg: ranksDlg, save, speak: (t) => announcer.say(t),
+  top: () => journeyBox(game, { speak: (t) => announcer.say(t), done: () => closePopup(ranksDlg) }),
+});
 $('open-ranks').addEventListener('click', () => {
   sfx.unlockAudio();
   ranks.open();
@@ -1196,6 +1287,8 @@ function frame(now: number) {
   }
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  // asteroid modifiers only turn up for someone who is playing right now
+  game.playing = document.visibilityState === 'visible' && Date.now() - lastInput < MODIFIERS.playingSeconds * 1000;
   // Developer speed-up runs the game in small steps so nothing is skipped.
   for (let left = dt * speed; left > 0; left -= 0.05) game.update(Math.min(0.05, left));
   // The Eon Laser hum follows the beam exactly: silent whenever no laser is firing.

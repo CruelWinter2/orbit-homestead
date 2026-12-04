@@ -1052,3 +1052,11 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 /* Ondra's and Kip's Claim buttons: an icon, then Claim, at one shared width */
 .mini[data-key="ration"], .mini[data-key="scout"] { min-width: 108px; padding-left: 8px; gap: 5px; }
 .mini[data-key="ration"] .icon-coin svg { margin-left: -2px; }
+
+/* ---------- journey (top of the Ranks screen) */
+.journey { display: grid; gap: 8px; padding: 12px 14px; margin-bottom: 14px; border: 3px solid var(--ink); border-radius: 16px; background: linear-gradient(160deg, #fff4d6, #ffe2b0); }
+.journey-title { margin: 0; text-align: left; font-family: var(--display); font-size: 1.25rem; }
+.journey-line { margin: 0; font-weight: 700; text-align: left; }
+.journey-line.big { font-size: 1.05rem; }
+.journey .primary { margin-top: 4px; }
+.skin-grid .mini.reward-lock { font-size: 0.72rem; gap: 3px; padding-left: 6px; padding-right: 6px; }

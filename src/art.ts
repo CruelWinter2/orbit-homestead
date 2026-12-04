@@ -30,6 +30,7 @@ export const SHIP_ART: Record<string, ShipArt> = {
   tempest: { hull: '#2f5f9e', hullLight: '#6fa8e8', hullDark: '#1b3766', stripe: '#ffe24a', wing: '#4a8fd0', wingDark: '#24508a', trim: '#cfe3ff', glass: '#e0f4ff', glow: '#7fe3ff', fins: true, bolt: '#ffe24a' },
   celestine: { hull: '#fff4f8', hullLight: '#ffffff', hullDark: '#e8b8cc', stripe: '#e0a35a', wing: '#f2c6dc', wingDark: '#c27aa0', trim: '#e0a35a', glass: '#ffe0f2', glow: '#ff9ae0', crown: true, stars: true, fins: true, halo: '#ffd27a' },
   void: { hull: '#2b2850', hullLight: '#4a45a0', hullDark: '#15132e', stripe: '#8ef0ff', wing: '#1f1c40', wingDark: '#0d0c20', trim: '#7b6cff', glass: '#8ef0ff', glow: '#9b8cff', stars: true, crown: true, fins: true },
+  horizon: { hull: '#22306a', hullLight: '#4a6ac0', hullDark: '#111a40', stripe: '#ffb35c', wing: '#ff8a5c', wingDark: '#c2502a', trim: '#ffd27a', glass: '#bff6ff', glow: '#ffb35c', crown: true, stars: true, fins: true, halo: '#ffd27a' },
 };
 
 // `barrels` are the x offsets (px) of each gun's muzzle, so multi-shot bolts leave from the real barrels.
@@ -710,6 +711,7 @@ export const DRONE_ART: Record<string, DroneArt> = {
   firefly: { body: '#8ee07a', light: '#d8ffc8', dark: '#3f8f3a', accent: '#2f5a2a', eye: '#fff36b', style: 'firefly' },
   valkyrie: { body: '#ff6b8a', light: '#ffc6d3', dark: '#b0304f', accent: '#e8eef8', eye: '#ffe08a', style: 'valkyrie' },
   warden: { body: '#a8ecff', light: '#ffffff', dark: '#6b5ad6', accent: '#8ef0ff', eye: '#ff7ac6', style: 'warden' },
+  farlight: { body: '#22306a', light: '#4a6ac0', dark: '#111a40', accent: '#ffb35c', eye: '#bff6ff', style: 'seraph' },
 };
 
 const TAU = Math.PI * 2;

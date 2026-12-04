@@ -3,6 +3,7 @@ import {
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, priceLevelCap, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, GREENHOUSE, HOMESTEAD, BOOSTS, BoostKind,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
+  LANDMARKS, GOLDEN, MODIFIERS, ModKind, BLITZ, JOURNEY, journeyStars, landmarkAt,
   REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, PILOT_PART_LUCK, WEAPON_UPGRADE, UNLOCK_SHARE, ECO,
 } from './balance';
 
@@ -78,6 +79,9 @@ export interface SaveData {
   bossFailed: boolean;
   // The final sector's giant has been broken: no more giants, the fleet just mines.
   finished: boolean;
+  // New Journey: Journey Stars earned so far, and how many times the final giant has been broken.
+  stars: number;
+  finishes: number;
   levels: Record<UpgradeId, number>;
   // Weapons in storage: weapon code (type * 64 + rank, see balance.ts) -> how many.
   weapons: Record<number, number>;
@@ -160,13 +164,31 @@ export interface Asteroid {
   seed: number;
   // Direction of the weak spot from the asteroid's centre, 0 = straight down, positive = right.
   weakAngle: number;
+  // a landmark giant (index into LANDMARKS.list) or a golden giant
+  landmark?: number;
+  golden?: boolean;
+  // an asteroid modifier, and for a splitter's pieces, how many pieces are still to come
+  mod?: ModKind;
+  piece?: boolean;
+  piecesLeft?: number;
+  // seconds left on an armoured asteroid's armour or a racer's run
+  modLeft?: number;
 }
+
+export type PartSource = 'crate' | 'drop' | 'scout' | 'trade' | 'shop' | 'daily' | 'landmark' | 'golden';
 
 export type GameEvent =
   | { kind: 'shot'; shooter: number; tap: boolean; damage: number; bolts: number; weak: boolean }
   | { kind: 'beam'; shooter: number; damage: number; weak: boolean; tap?: boolean }
-  | { kind: 'break'; reward: number; boss: boolean; type: number; tier: number; crystals: number; close: boolean }
-  | { kind: 'spawn'; boss: boolean; tier: number }
+  | { kind: 'break'; reward: number; boss: boolean; type: number; tier: number; crystals: number; close: boolean; golden?: boolean; mod?: ModKind; piece?: boolean }
+  | { kind: 'landmark'; name: string; crystals: number; parts: number; final: boolean }
+  | { kind: 'golden'; parts: number; crystals: number }
+  | { kind: 'modifier'; mod: ModKind }
+  | { kind: 'armourOff' }
+  | { kind: 'racerGone' }
+  | { kind: 'finishSkins'; names: string[] }
+  | { kind: 'journey'; stars: number; total: number }
+  | { kind: 'spawn'; boss: boolean; tier: number; landmark?: string; golden?: boolean }
   | { kind: 'bossStart'; seconds: number }
   | { kind: 'bossWarn'; seconds: number }
   | { kind: 'bossFail'; close: boolean }
@@ -174,7 +196,7 @@ export type GameEvent =
   | { kind: 'finished' }
   | { kind: 'upgrade'; id: UpgradeId; count: number; level: number }
   | { kind: 'weapon'; tier: number; source: 'crate' | 'drop' | 'craft' }
-  | { kind: 'part'; id: string; n: number; source: 'crate' | 'drop' | 'scout' | 'trade' | 'shop' | 'daily' }
+  | { kind: 'part'; id: string; n: number; source: PartSource }
   | { kind: 'wupgrade'; tier: number; price: number }
   | { kind: 'loadout' }
   // a whole different save is now in play (a new game, or one loaded in)
@@ -194,6 +216,8 @@ export function freshSave(): SaveData {
     kills: 0,
     bossFailed: false,
     finished: false,
+    stars: 0,
+    finishes: 0,
     levels: { power: 0, rate: 0, cargo: 0 },
     weapons: {},
     slots: [0, null, null],
@@ -381,13 +405,19 @@ export class Game {
   private bossTotal = 0;
   // Set by the renderer each frame: whether the fleet is lined up on the weak spot.
   weakAligned = false;
+  // Set by the page each frame: the app is on screen and was touched lately (MODIFIERS.playingSeconds).
+  playing = false;
+  // The fleet far outguns this asteroid, so asteroids come in faster (BLITZ).
+  blitz = false;
   // Eon Laser hold: boosted while held, then a short pause after letting go.
   laserHeld = false;
   private laserPause = 0;
   // Damage past the last break, carried into the next asteroid by the Nova Cannon.
   private overkill = 0;
+  // pieces of a broken splitter still to come
+  private piecesLeft = 0;
   // Developer panel switches (prototype only, never saved).
-  dev = { invincible: false, freezeGiant: false, alwaysWeak: false, nextTier: null as number | null };
+  dev = { invincible: false, freezeGiant: false, alwaysWeak: false, nextTier: null as number | null, nextMod: null as ModKind | null, nextGolden: false };
   private weakMoveIn = 0;
   private fireIn = [0, 0, 0];
   private beamIn = [0, 0, 0];
@@ -442,14 +472,19 @@ export class Game {
     return this.s.home.boosts[kind] > now ? 1 + BOOSTS[kind].bonus : 1;
   }
 
+  // Journey Stars: damage and credits multiply by JOURNEY.perStar for each one.
+  starMult(): number {
+    return Math.pow(JOURNEY.perStar, Math.min(this.s.stars, JOURNEY.maxStars));
+  }
+
   creditMult(cargoLevel = this.s.levels.cargo): number {
-    return this.cargoMult(cargoLevel) * (1 + this.pilotDef().credits / 100) * (1 + regionCredits(this.s.region));
+    return this.starMult() * this.cargoMult(cargoLevel) * (1 + this.pilotDef().credits / 100) * (1 + regionCredits(this.s.region));
   }
 
   // Everything that fires: the ship, then each unlocked drone with a weapon.
   // `boosted` includes running meal boosts; offline earnings leave them out.
   shooters(levels: Partial<Record<UpgradeId, number>> = {}, boosted = true): Shooter[] {
-    const power = this.powerMult(levels.power) * (boosted ? this.boost('damage') : 1);
+    const power = this.powerMult(levels.power) * this.starMult() * (boosted ? this.boost('damage') : 1);
     const rate = this.upgradeRate(levels.rate) * (boosted ? this.boost('rate') : 1);
     const list: Shooter[] = [];
     for (let i = 0; i < 3; i++) {
@@ -582,14 +617,41 @@ export class Game {
       }
     }
 
+    const pace = this.blitz ? BLITZ.speed : 1;
     if (!this.asteroid) {
-      this.respawnIn -= dt;
-      if (this.respawnIn <= 0) this.spawn(this.shouldStartBoss());
+      this.respawnIn -= dt * pace;
+      if (this.respawnIn <= 0) {
+        if (this.piecesLeft > 0) {
+          this.piecesLeft--;
+          this.spawn(false, true);
+        } else this.spawn(this.shouldStartBoss());
+      }
       return;
     }
 
+    const a = this.asteroid;
+    if (a.mod === 'armoured' && this.arriveLeft <= 0) {
+      a.modLeft = (a.modLeft ?? 0) - dt;
+      // the armour falls off by itself, at once if nobody is playing
+      if (a.modLeft <= 0 || !this.playing) {
+        a.mod = undefined;
+        this.emit({ kind: 'armourOff' });
+      }
+    }
+    if (a.mod === 'racer' && this.arriveLeft <= 0) {
+      a.modLeft = (a.modLeft ?? 0) - dt;
+      if (a.modLeft <= 0) {
+        // it gets away; the sector still counts it
+        this.asteroid = null;
+        this.respawnIn = BALANCE.respawnSeconds;
+        if (this.s.kills < BALANCE.asteroidsPerSector) this.s.kills++;
+        this.emit({ kind: 'racerGone' });
+        return;
+      }
+    }
+
     if (this.arriveLeft > 0) {
-      this.arriveLeft -= dt;
+      this.arriveLeft -= dt * pace;
       // Every ship opens fire as soon as the asteroid is on screen, while it is still drifting in.
       if (BALANCE.arriveSeconds - this.arriveLeft < BALANCE.openFireSeconds) return;
     }
@@ -621,7 +683,7 @@ export class Game {
           this.beamIn[sh.index] += tick;
           const mult = this.hitMult(sh.fx, weak);
           this.emit({ kind: 'beam', shooter: sh.index, damage: dmg * mult, weak, tap: held });
-          this.damageAsteroid(dmg * mult);
+          this.damageAsteroid(dmg * mult, weak);
         }
         continue;
       }
@@ -632,7 +694,7 @@ export class Game {
         this.fireIn[sh.index] += every / sh.rate;
         const mult = this.hitMult(sh.fx, weak);
         this.emit({ kind: 'shot', shooter: sh.index, tap: false, damage: sh.boltDamage * mult * every, bolts: sh.bolts, weak });
-        this.damageAsteroid(sh.boltDamage * sh.bolts * mult * every);
+        this.damageAsteroid(sh.boltDamage * sh.bolts * mult * every, weak);
       }
     }
     if (!this.asteroid) {
@@ -652,14 +714,14 @@ export class Game {
     if (!ship) {
       const dmg = BALANCE.shipBaseDamage * (weak ? WEAK_SPOT.damageMult : 1);
       this.emit({ kind: 'shot', shooter: 0, tap: true, damage: dmg, bolts: 1, weak });
-      this.damageAsteroid(dmg);
+      this.damageAsteroid(dmg, weak);
       return true;
     }
     // The Eon Laser is held instead (see setLaserHold).
     if (ship.method === 'laser') return false;
     const per = ship.boltDamage * this.hitMult(ship.fx, weak);
     this.emit({ kind: 'shot', shooter: 0, tap: true, damage: per, bolts: ship.bolts, weak });
-    this.damageAsteroid(per * ship.bolts);
+    this.damageAsteroid(per * ship.bolts, weak);
     return true;
   }
 
@@ -697,6 +759,48 @@ export class Game {
     return !this.inBoss() && this.s.bossFailed;
   }
 
+  // The ship and drone skins given for breaking the final giant, the first time.
+  private grantFinishSkins() {
+    const names: string[] = [];
+    for (const [kind, list] of [['ship', SHIP_SKINS], ['drone', DRONE_SKINS]] as const) {
+      for (const k of list) {
+        if (k.price.finish && !this.s.owned[kind].includes(k.id)) {
+          this.s.owned[kind].push(k.id);
+          names.push(k.name);
+        }
+      }
+    }
+    if (names.length) this.emit({ kind: 'finishSkins', names });
+  }
+
+  // Journey Stars a New Journey would give right now (0 before JOURNEY.minSector).
+  journeyStarsNow(): number {
+    return journeyStars(this.s.bestSector, this.s.finished);
+  }
+
+  // Start again from sector 1 for Journey Stars. Credits, upgrade levels, sectors and crate prices
+  // start over; everything else stays.
+  newJourney(): boolean {
+    const stars = this.journeyStarsNow();
+    if (stars <= 0) return false;
+    const s = this.s;
+    s.stars += stars;
+    s.credits = 0;
+    s.levels = { power: 0, rate: 0, cargo: 0 };
+    s.sector = 1;
+    s.bestSector = 1;
+    s.kills = 0;
+    s.bossFailed = false;
+    s.finished = false;
+    s.cratesBought = 0;
+    this.piecesLeft = 0;
+    this.overkill = 0;
+    this.asteroid = null;
+    this.respawnIn = 0.5;
+    this.emit({ kind: 'journey', stars, total: s.stars });
+    return true;
+  }
+
   // The last sector's giant is broken and nothing lies beyond.
   isFinished(): boolean {
     return this.s.finished && this.s.sector >= BALANCE.finalSector;
@@ -707,13 +811,26 @@ export class Game {
     return !this.s.bossFailed || this.s.settings.autoBoss;
   }
 
-  private spawn(boss: boolean) {
-    let tier = boss ? 0 : rollTier(this.s.sector);
-    if (!boss && this.dev.nextTier !== null) {
+  private spawn(boss: boolean, piece = false) {
+    let tier = boss || piece ? 0 : rollTier(this.s.sector);
+    if (!boss && !piece && this.dev.nextTier !== null) {
       tier = this.dev.nextTier;
       this.dev.nextTier = null;
     }
-    const maxHp = Math.ceil(asteroidHp(this.s.sector, boss) * TIERS[tier].hpMult);
+    const sector = this.s.sector;
+    const mark = boss ? landmarkAt(sector) : null;
+    const golden = boss && !mark && ((sector >= GOLDEN.from && Math.random() < GOLDEN.chance) || this.dev.nextGolden);
+    if (boss) this.dev.nextGolden = false;
+    // modifiers only turn up while someone is playing
+    let mod: ModKind | undefined;
+    if (!boss && !piece && this.playing && sector >= MODIFIERS.from && Math.random() < MODIFIERS.chance) {
+      mod = (['armoured', 'splitter', 'racer'] as const)[Math.floor(Math.random() * 3)];
+    }
+    if (!boss && !piece && this.dev.nextMod) {
+      mod = this.dev.nextMod;
+      this.dev.nextMod = null;
+    }
+    const maxHp = Math.ceil(asteroidHp(sector, boss) * TIERS[tier].hpMult * (piece ? MODIFIERS.pieceHp : 1));
     // Nova Cannon: damage past the last break lands on this one (never breaking it outright)
     const carried = Math.min(this.overkill, maxHp * 0.95);
     this.overkill = 0;
@@ -725,7 +842,14 @@ export class Game {
       tier,
       seed: Math.floor(Math.random() * 1e9),
       weakAngle: randomWeakAngle(0),
+      landmark: mark?.index,
+      golden: golden || undefined,
+      mod,
+      piece: piece || undefined,
+      piecesLeft: piece ? this.piecesLeft : undefined,
+      modLeft: mod === 'armoured' ? MODIFIERS.armourSeconds : mod === 'racer' ? MODIFIERS.racerSeconds : undefined,
     };
+    this.blitz = this.dps({}, true, boss) * BLITZ.seconds >= maxHp;
     this.weakMoveIn = boss ? WEAK_SPOT.moveSeconds : Infinity;
     this.arriveLeft = BALANCE.arriveSeconds;
     this.fireIn = [0, 0.15, 0.3];
@@ -737,12 +861,15 @@ export class Game {
       this.bossWarned = false;
       this.emit({ kind: 'bossStart', seconds: secs });
     }
-    this.emit({ kind: 'spawn', boss, tier });
+    this.emit({ kind: 'spawn', boss, tier, landmark: mark?.name, golden });
+    if (mod) this.emit({ kind: 'modifier', mod });
   }
 
-  private damageAsteroid(damage: number) {
+  private damageAsteroid(damage: number, weak = false) {
     const a = this.asteroid;
     if (!a) return;
+    // armour shrugs off everything but weak-spot hits
+    if (a.mod === 'armoured' && !weak) return;
     a.hp -= damage;
     if (this.dev.invincible && a.hp < a.maxHp * 0.05) a.hp = a.maxHp;
     if (a.hp > 0) return;
@@ -750,15 +877,42 @@ export class Game {
     const t = TIERS[a.tier];
     const perks = this.perks();
     if (perks.overkill) this.overkill = -a.hp;
-    const reward = asteroidReward(this.s.sector, a.boss) * this.creditMult() * t.rewardMult * this.boost('credits') * perks.credits;
+    const extra = (a.golden ? GOLDEN.pay : 1) * (a.mod === 'racer' ? MODIFIERS.racerPay : 1)
+      * (a.mod === 'splitter' || a.piece ? MODIFIERS.piecePay : 1);
+    const reward = asteroidReward(this.s.sector, a.boss) * this.creditMult() * t.rewardMult * this.boost('credits') * perks.credits * extra;
     this.addCredits(reward);
     this.s.crystals += t.crystals;
     this.asteroid = null;
     this.respawnIn = BALANCE.respawnSeconds;
     const close = a.boss && this.bossLeft <= BALANCE.closeCallSeconds;
-    this.emit({ kind: 'break', reward, boss: a.boss, type: a.type, tier: a.tier, crystals: t.crystals, close });
+    this.emit({ kind: 'break', reward, boss: a.boss, type: a.type, tier: a.tier, crystals: t.crystals, close, golden: a.golden, mod: a.mod, piece: a.piece });
+
+    if (a.golden) {
+      this.s.crystals += GOLDEN.crystals;
+      this.addPart('legendary', GOLDEN.legendary, 'golden');
+      this.emit({ kind: 'golden', parts: GOLDEN.legendary, crystals: GOLDEN.crystals });
+    }
+    if (a.landmark !== undefined) {
+      const final = this.s.sector >= BALANCE.finalSector;
+      const r = final ? LANDMARKS.final : LANDMARKS.reward;
+      this.s.crystals += r.crystals;
+      this.addPart('legendary', r.legendary, 'landmark');
+      this.emit({ kind: 'landmark', name: LANDMARKS.list[a.landmark].name, crystals: r.crystals, parts: r.legendary, final });
+    }
+    // a splitter breaks into smaller pieces, which come in one after another
+    if (a.mod === 'splitter') {
+      this.piecesLeft = MODIFIERS.pieces;
+      this.respawnIn = 0.15;
+      return;
+    }
+    if (a.piece && this.piecesLeft > 0) {
+      this.respawnIn = 0.15;
+      return;
+    }
 
     if (a.boss && this.s.sector >= BALANCE.finalSector) {
+      this.s.finishes++;
+      this.grantFinishSkins();
       this.s.finished = true;
       this.s.kills = 0;
       this.s.bossFailed = false;
@@ -937,7 +1091,7 @@ export class Game {
     return null;
   }
 
-  addPart(id: string, n: number, source: 'crate' | 'drop' | 'scout' | 'trade' | 'shop' | 'daily') {
+  addPart(id: string, n: number, source: PartSource) {
     this.s.parts[id] = (this.s.parts[id] ?? 0) + n;
     this.emit({ kind: 'part', id, n, source });
   }
@@ -1137,7 +1291,7 @@ export class Game {
 
   // ---- skins and pilots
   canAfford(p: Price): boolean {
-    return (p.credits ?? 0) <= this.s.credits && (p.crystals ?? 0) <= this.s.crystals;
+    return !p.finish && (p.credits ?? 0) <= this.s.credits && (p.crystals ?? 0) <= this.s.crystals;
   }
 
   buySkin(kind: SkinKind, id: string, price: Price): boolean {

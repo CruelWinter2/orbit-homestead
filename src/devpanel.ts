@@ -123,8 +123,10 @@ export function initDevPanel(d: DevDeps) {
     // asteroids
     body.append(section('Asteroids',
       row(...TIERS.map((t, i) => btn(`Spawn ${t.name}`, () => { g().dev.nextTier = i; g().spawnNow(false); done('spawn', `${t.name} asteroid spawned.`, { tier: i }); }))),
+      row(...(['armoured', 'splitter', 'racer'] as const).map((m) => btn(`Spawn ${m}`, () => { g().dev.nextMod = m; g().spawnNow(false); done('spawn', `${m[0].toUpperCase()}${m.slice(1)} asteroid spawned.`, { mod: m }); }))),
       row(
         btn('Spawn giant now', () => { g().spawnNow(true); done('giant', 'Giant asteroid spawned.'); }),
+        btn('Spawn golden giant', () => { g().dev.nextGolden = true; g().spawnNow(true); done('giant', 'Golden giant spawned.'); }),
         btn('Break this asteroid', () => { g().breakNow(); done('break', 'Asteroid broken.'); }),
       ),
       row(

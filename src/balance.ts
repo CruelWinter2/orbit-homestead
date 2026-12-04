@@ -283,7 +283,8 @@ export const ECO = { shotsPerSecond: 1.2 };
 // volleys of damage per second (like tapping that fast); letting go pauses the beam briefly.
 export const LASER_HOLD = { boostPerSecond: 5, pauseSeconds: 0.2 };
 
-export interface Price { credits?: number; crystals?: number }
+// `finish`: not sold; given for reaching the final sector.
+export interface Price { credits?: number; crystals?: number; finish?: boolean }
 
 export interface ShipSkinDef { id: string; name: string; rarity: Rarity; price: Price; damage: number; rate: number; method: FireMethod }
 export interface DroneSkinDef { id: string; name: string; rarity: Rarity; price: Price; damage: number; rate: number; method: FireMethod }
@@ -304,6 +305,7 @@ export const SHIP_SKINS: ShipSkinDef[] = [
   { id: 'solar', name: 'Solar Crown', rarity: 'legendary', price: { crystals: 2000 }, damage: 75, rate: 30, method: 'laser' },
   { id: 'void', name: 'Void Monarch', rarity: 'legendary', price: { crystals: 5000 }, damage: 100, rate: 40, method: 'laser' },
   { id: 'celestine', name: 'Celestine', rarity: 'legendary', price: { crystals: 10000 }, damage: 100, rate: 50, method: 'laser' },
+  { id: 'horizon', name: 'Horizon', rarity: 'legendary', price: { finish: true }, damage: 125, rate: 50, method: 'laser' },
 ];
 
 export const DRONE_SKINS: DroneSkinDef[] = [
@@ -319,6 +321,7 @@ export const DRONE_SKINS: DroneSkinDef[] = [
   { id: 'seraph', name: 'Seraph', rarity: 'legendary', price: { crystals: 2000 }, damage: 150, rate: 25, method: 'laser' },
   { id: 'sentinel', name: 'Eon Sentinel', rarity: 'legendary', price: { crystals: 5000 }, damage: 200, rate: 40, method: 'laser' },
   { id: 'warden', name: 'Halo Warden', rarity: 'legendary', price: { crystals: 10000 }, damage: 200, rate: 50, method: 'laser' },
+  { id: 'farlight', name: 'Farlight', rarity: 'legendary', price: { finish: true }, damage: 250, rate: 50, method: 'laser' },
 ];
 
 // Parts luck by pilot rarity, in percent: asteroids drop parts that much more often, and each
@@ -581,3 +584,72 @@ export const GREENHOUSE = {
     { name: 'Gold', grown: 500, crystals: 10 },
   ],
 };
+
+// ---------------------------------------------------------------- the late game
+
+// Landmark giants: every `every` sectors from `from` to the final sector, the giant is a named
+// one with its own colour. Breaking it pays its reward once per journey. The last one guards
+// the final sector and pays `final` instead.
+export interface LandmarkDef { name: string; color: string }
+export const LANDMARKS = {
+  from: 1000,
+  every: 100,
+  list: [
+    { name: 'Old Titan', color: '#ffb35c' },
+    { name: 'Ironheart', color: '#c9d3dd' },
+    { name: 'Frostjaw', color: '#8fe6ff' },
+    { name: 'Cinder King', color: '#ff6a3d' },
+    { name: 'Glass Leviathan', color: '#b8f7ff' },
+    { name: 'The Hollow', color: '#9b8cff' },
+    { name: 'Starbiter', color: '#ffe37a' },
+    { name: 'Thunder Moon', color: '#7fb8ff' },
+    { name: 'Ashen Crown', color: '#ff8fb1' },
+    { name: 'Eclipse', color: '#e9c2ff' },
+    { name: 'The Edge Warden', color: '#ffffff' },
+  ] as LandmarkDef[],
+  reward: { crystals: 100, legendary: 10 },
+  final: { crystals: 500, legendary: 25 },
+};
+// The landmark guarding a sector's giant, if any.
+export function landmarkAt(sector: number): (LandmarkDef & { index: number }) | null {
+  if (sector < LANDMARKS.from || (sector - LANDMARKS.from) % LANDMARKS.every) return null;
+  const index = (sector - LANDMARKS.from) / LANDMARKS.every;
+  const def = LANDMARKS.list[index];
+  return def ? { ...def, index } : null;
+}
+
+// Golden giants: from sector `from`, any giant that isn't a landmark has `chance` to be golden.
+// It pays `pay` times a giant's credits plus Legendary Parts and Eon Crystals.
+export const GOLDEN = { from: 1000, chance: 0.05, pay: 10, legendary: 3, crystals: 10 };
+
+// Asteroid modifiers: from sector `from`, an ordinary asteroid has `chance` to carry one, but
+// only while someone is playing (the app on screen and touched in the last `playingSeconds`).
+export type ModKind = 'armoured' | 'splitter' | 'racer';
+export const MODIFIERS = {
+  from: 1000,
+  chance: 0.2,
+  playingSeconds: 45,
+  // Armoured: only weak-spot hits hurt it, until the armour falls off by itself.
+  armourSeconds: 12,
+  // Splitter: breaks into `pieces` smaller rocks, each with `pieceHp` of its health and
+  // `piecePay` of its credits.
+  pieces: 2,
+  pieceHp: 0.35,
+  piecePay: 0.6,
+  // Racer: break it within `racerSeconds` for `racerPay` times the credits, or it gets away.
+  racerSeconds: 6,
+  racerPay: 3,
+};
+
+// A fleet that would break an asteroid within this many seconds brings asteroids in
+// `blitzSpeed` times as fast.
+export const BLITZ = { seconds: 0.1, speed: 3 };
+
+// New Journey: from sector `minSector`, start again at sector 1 for Journey Stars. Stars are one
+// per `starSectors` of the furthest sector, plus `finishStars` for breaking the final giant.
+// Each star multiplies damage and credits by `perStar`, up to `maxStars` stars.
+export const JOURNEY = { minSector: 500, starSectors: 100, finishStars: 10, perStar: 10, maxStars: 100 };
+export function journeyStars(bestSector: number, finished: boolean): number {
+  if (bestSector < JOURNEY.minSector) return 0;
+  return Math.floor(bestSector / JOURNEY.starSectors) + (finished ? JOURNEY.finishStars : 0);
+}

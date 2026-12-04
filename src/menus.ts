@@ -2,7 +2,7 @@
 // its skins or pilots, and (for Ship and Drones) the weapon storage. Everything is tinted in
 // its rarity colour so strength reads at a glance.
 import {
-  DRONE_SKINS, FIRE_METHODS, MARKS, MAX_WEAPON_TIER, PILOTS, Price, RARITY, type Rarity,
+  BALANCE, DRONE_SKINS, FIRE_METHODS, MARKS, MAX_WEAPON_TIER, PILOTS, Price, RARITY, type Rarity,
   SHIP_SKINS, WEAPON_TYPES, weaponDamage, weaponName, weaponRarity, PARTS, wDef, wTier, wType, markOf, markName, typesOf,
   PILOT_PART_LUCK,
 } from './balance';
@@ -36,6 +36,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
 }
 
 function priceText(p: Price, spoken = false): string {
+  if (p.finish) return spoken ? `reaching sector ${BALANCE.finalSector}` : `Sector ${BALANCE.finalSector}`;
   if (p.crystals) return spoken ? `${sayMoney(p.crystals)} Eon Crystals` : `${money(p.crystals)}`;
   if (p.credits) return spoken ? `${sayMoney(p.credits)} credits` : `${money(p.credits)}`;
   return 'Free';
@@ -425,11 +426,23 @@ export function initMenus(d: MenuDeps) {
         btn.innerHTML = `<svg aria-hidden="true"><use href="#i-lock"/></svg>${priceText(r.price)}`;
         btn.setAttribute('aria-label', `${r.name}, ${RARITY[r.rarity].name}. Locked: unlock a drone first.`);
       }
+      // given for breaking the final giant, never sold
+      const reward = !owned && !!r.price.finish;
+      if (reward && !locked) {
+        btn.classList.add('reward-lock');
+        btn.innerHTML = `<svg aria-hidden="true"><use href="#i-lock"/></svg>${priceText(r.price)}`;
+        btn.setAttribute('aria-label', `${r.name}${who}, ${RARITY[r.rarity].name}: ${spoken}${methodText ? `, ${methodText}` : ''}. Locked: a reward for breaking the giant in sector ${BALANCE.finalSector}.`);
+      }
       btn.onclick = () => {
         if (on) return;
         if (locked) {
           d.sound.no();
           d.speak('Unlock a drone first. The drone slots are above.');
+          return;
+        }
+        if (reward) {
+          d.sound.no();
+          d.speak(`${r.name} is a reward for breaking the giant in sector ${BALANCE.finalSector}.`);
           return;
         }
         if (!afford) {
@@ -456,7 +469,7 @@ export function initMenus(d: MenuDeps) {
       };
       card.append(btn);
       // ships and drones can also be crafted from parts
-      if (!owned && kind !== 'pilot') {
+      if (!owned && kind !== 'pilot' && !reward) {
         const rec = game.skinRecipe(kind, r.rarity);
         const n = game.parts(rec.id);
         const cb = el('button', { type: 'button', cls: 'mini craft-btn' + (n >= rec.n ? ' hot' : '') }, partIcon(rec.id, 20), `${n}/${rec.n}`);

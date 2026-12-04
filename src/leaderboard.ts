@@ -39,6 +39,8 @@ export function initLeaderboard(o: {
   dlg: HTMLDialogElement;
   save: () => void;
   speak: (t: string) => void;
+  // shown above the boards (the Journey panel)
+  top: () => HTMLElement;
 }) {
   const { game, dlg } = o;
   const body = dlg.querySelector<HTMLElement>('.sheet-body')!;
@@ -75,6 +77,7 @@ export function initLeaderboard(o: {
   function joinForm() {
     const wrap = el('div', 'lb-join');
     wrap.append(
+      el('h3', 'journey-title', 'Leaderboards'),
       el('p', 'hint', 'Pick a username to compare your progress with other players. It is shown on the leaderboards and can’t be changed later.'),
     );
     const label = el('label', 'lb-label', 'Username');
@@ -192,7 +195,7 @@ export function initLeaderboard(o: {
   }
 
   function render() {
-    body.replaceChildren();
+    body.replaceChildren(o.top());
     if (!game.s.board.token) {
       body.append(joinForm());
       return;
@@ -200,7 +203,7 @@ export function initLeaderboard(o: {
     const who = el('p', 'hint lb-who', `Playing as ${game.s.board.name}`);
     if (game.s.devUsed) who.textContent += '. This save was changed with developer tools, so its scores aren’t posted.';
     const holder = el('div', 'lb-holder');
-    body.append(who, tabs(), holder);
+    body.append(el('h3', 'journey-title', 'Leaderboards'), who, tabs(), holder);
     list(holder);
   }
 
@@ -213,7 +216,7 @@ export function initLeaderboard(o: {
   return {
     async open() {
       if (game.s.board.token) {
-        body.replaceChildren(el('p', 'hint lb-wait', 'Loading…'));
+        body.replaceChildren(o.top(), el('p', 'hint lb-wait', 'Loading…'));
         dlg.showModal();
         await submit(true);
         render();

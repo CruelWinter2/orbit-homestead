@@ -102,9 +102,12 @@ export const ASTEROID_PALETTES: Palette[] = [
   { base: '#2e2b57', light: '#5753a3', dark: '#1a1838', deep: '#0d0c20', accent: '#8ef0ff', glow: '#7b6cff' }, // void
 ];
 
-export function makeAsteroid(type: number, seed: number, radius: number, boss: boolean, dpr: number, tier = 0): AsteroidSprite {
+// A golden giant keeps its type's shape and surface, in gold.
+const GOLD: Palette = { base: '#d9a42c', light: '#fff0a8', dark: '#8a5a12', deep: '#4a2f08', accent: '#fff6c9', glow: '#ffd23c' };
+
+export function makeAsteroid(type: number, seed: number, radius: number, boss: boolean, dpr: number, tier = 0, golden = false): AsteroidSprite {
   const r = rng(seed);
-  const p = ASTEROID_PALETTES[type % ASTEROID_PALETTES.length];
+  const p = golden ? GOLD : ASTEROID_PALETTES[type % ASTEROID_PALETTES.length];
   const R = radius;
   const size = R * 3;
   const { c, g } = offscreen(size, size, dpr);
@@ -116,7 +119,7 @@ export function makeAsteroid(type: number, seed: number, radius: number, boss: b
 
   // Crystal clusters sit partly behind the rock.
   const prisms: { a: number; len: number; w: number }[] = [];
-  if (type === 3) {
+  if (type === 3 && !golden) {
     const n = 4 + Math.floor(r() * 3);
     for (let i = 0; i < n; i++) prisms.push({ a: -Math.PI * 0.95 + r() * Math.PI * 1.1, len: R * (0.5 + r() * 0.45), w: R * (0.13 + r() * 0.08) });
     for (const pr of prisms.slice(0, Math.ceil(n / 2))) drawPrism(g, pr.a, R * 0.7, pr.len, pr.w, p);
@@ -139,7 +142,7 @@ export function makeAsteroid(type: number, seed: number, radius: number, boss: b
   g.fillStyle = body;
   g.fillRect(-R * 1.5, -R * 1.5, R * 3, R * 3);
 
-  switch (type % 6) {
+  switch (golden ? 0 : type % 6) {
     case 0: paintRocky(g, r, R, p); break;
     case 1: paintIcy(g, r, R, p); break;
     case 2: paintMetal(g, r, R, p); break;
