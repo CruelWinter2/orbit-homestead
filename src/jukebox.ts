@@ -263,7 +263,10 @@ export class Jukebox {
     if (!this.wanted() && !asked) return;
     this.host.say(`${fresh ? 'New song unlocked' : 'Now playing'}: ${t.title} by ${t.artist}`);
     window.clearTimeout(this.cardTimer);
-    this.roll(true);
+    if (asked && this.root.classList.contains('open')) {
+      // already showing: keep the card still, give the disc one more turn and restart the wait
+      if (!this.reduceMotion) this.disc.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 650, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    } else this.roll(true);
     this.cardTimer = window.setTimeout(() => this.roll(false), CARD_MS);
   }
 
