@@ -87,6 +87,11 @@ function clump(g: Ctx, x: number, y: number, size: number, seed: number, spread 
 
 const SUITS = ['#ff9f43', '#4ecdc4', '#c49bff', '#ff7ac6', '#ffd166', '#7fd6ff', '#8ee07a', '#ff6b6b'];
 
+// The dock mast's centre, in from the pad's middle as a share of the screen width, and how far
+// below its first spot it stands (the sign and beacon move with it).
+const MAST_IN = 0.075;
+const MAST_DROP = 8;
+
 export class ColonyScene {
   private c: CanvasRenderingContext2D;
   private w = 0;
@@ -834,13 +839,18 @@ export class ColonyScene {
     g.ellipse(dk.x, gy + 20, sw * 0.055, 6.5, 0, 0, Math.PI * 2);
     g.stroke();
     g.setLineDash([]);
-    const mast = dk.x - sw * 0.085;
+    const mast = dk.x - sw * MAST_IN - 3;
+    // a tall mast standing on the left side of the pad: the dock sign hangs on it, the beacon sits on top
     g.fillStyle = '#5f6878';
-    // a tall mast: the dock sign hangs on it above the pad, the beacon sits on top
-    g.fillRect(mast, gy - 78, 6, 96);
+    g.fillRect(mast, gy - 78 + MAST_DROP, 6, 96);
     g.strokeStyle = INK;
     g.lineWidth = 2;
-    g.strokeRect(mast, gy - 78, 6, 96);
+    g.strokeRect(mast, gy - 78 + MAST_DROP, 6, 96);
+    g.beginPath();
+    g.ellipse(mast + 3, gy + 18 + MAST_DROP, 7, 2.6, 0, 0, Math.PI * 2);
+    g.fillStyle = '#5f6878';
+    g.fill();
+    g.stroke();
     bench(g, sw * 2.62, py + 62);
   }
 
@@ -1211,8 +1221,8 @@ export class ColonyScene {
     const arrived = this.rationReady && (sh.state === 'parked' || sh.state === 'landing');
     if (this.visible(dk.x, 120)) {
       const label = arrived ? this.signImg('ARRIVED!', '#8dff8a') : this.signImg('DOCKS', '#ffd166');
-      const mastX = dk.x - this.w * 0.085 + 3;
-      c.drawImage(label, Math.min(mastX + 30, this.worldW - 86) - 80, gy - 58 - 16, 160, 32);
+      const mastX = dk.x - this.w * MAST_IN;
+      c.drawImage(label, Math.min(mastX + 30, this.worldW - 86) - 80, gy - 58 - 16 + MAST_DROP, 160, 32);
     }
     if (sh.state === 'away' || !this.visible(dk.x, 120)) return;
     const flying = sh.state !== 'parked';
@@ -1324,19 +1334,19 @@ export class ColonyScene {
 
   private drawBeacon() {
     const dk = this.spots.docks;
-    const x = dk.x - this.w * 0.085 + 3;
+    const x = dk.x - this.w * MAST_IN;
     if (!this.visible(x)) return;
     const on = this.reduceMotion || Math.sin(this.time * 4) > 0;
     const c = this.c;
     c.fillStyle = on ? '#ff5a5a' : '#6b2a2a';
     c.beginPath();
-    c.arc(x, this.groundY() - 84, 6, 0, Math.PI * 2);
+    c.arc(x, this.groundY() - 84 + MAST_DROP, 6, 0, Math.PI * 2);
     c.fill();
     c.strokeStyle = INK;
     c.lineWidth = 2;
     c.stroke();
     if (on) {
-      c.drawImage(this.glow('rgba(255,90,90,0.5)', 'rgba(255,90,90,0)'), x - 24, this.groundY() - 108, 48, 48);
+      c.drawImage(this.glow('rgba(255,90,90,0.5)', 'rgba(255,90,90,0)'), x - 24, this.groundY() - 108 + MAST_DROP, 48, 48);
     }
   }
 
