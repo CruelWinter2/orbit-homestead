@@ -60,7 +60,7 @@ let last = 0;
 function build(): Graph | null {
   const a = graph();
   if (!a) return null;
-  const { ctx, master, noise } = a;
+  const { ctx, master, sounds, noise } = a;
   const musicBus = ctx.createGain();
   musicBus.gain.value = 0;
   musicBus.connect(master);
@@ -81,7 +81,7 @@ function build(): Graph | null {
 
   const ambBus = ctx.createGain();
   ambBus.gain.value = 0;
-  ambBus.connect(master);
+  ambBus.connect(sounds);
   const loop = (filter: BiquadFilterType, freq: number, q: number, offset: number) => {
     const src = ctx.createBufferSource();
     src.buffer = noise;

@@ -1,7 +1,11 @@
 // All sounds are synthesised, so the game ships with no audio files.
 
 let ctx: AudioContext | null = null;
+// `master` carries every game sound and the colony's sounds (the Sounds volume); `out` is the
+// final output (the Master volume), which the music joins directly.
 let master: GainNode | null = null;
+let out: GainNode | null = null;
+let soundsVolume = 1;
 let noise: AudioBuffer | null = null;
 let enabled = true;
 // While the player is in the colony, mining sounds are muted so it stays calm.
@@ -13,7 +17,7 @@ export function setBeltMuted(m: boolean) {
 }
 let lastShot = 0;
 
-// Sound groups the player can switch off separately, and the master volume (0 to 1).
+// Sound groups the player can switch off separately, and the Master volume (0 to 1).
 export const groups = { ship: true, drone: true, asteroid: true, ui: true };
 let volume = 1;
 
@@ -23,12 +27,18 @@ export function setGroups(g: Partial<typeof groups>) {
 
 export function setVolume(v: number) {
   volume = Math.max(0, Math.min(1, v));
-  if (master) master.gain.value = enabled ? 0.6 * volume : 0;
+  if (out) out.gain.value = enabled ? 0.6 * volume : 0;
+}
+
+// The Sounds volume (0 to 1): game and colony sounds only, under the Master volume.
+export function setSoundsVolume(v: number) {
+  soundsVolume = Math.max(0, Math.min(1, v));
+  if (master) master.gain.value = soundsVolume;
 }
 
 export function setSound(on: boolean) {
   enabled = on;
-  if (master) master.gain.value = on ? 0.6 * volume : 0;
+  if (out) out.gain.value = on ? 0.6 * volume : 0;
 }
 
 // Browsers only allow audio after a user gesture; call this from one.
@@ -37,9 +47,12 @@ export function unlockAudio() {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
+    out = ctx.createGain();
+    out.gain.value = enabled ? 0.6 * volume : 0;
+    out.connect(ctx.destination);
     master = ctx.createGain();
-    master.gain.value = enabled ? 0.6 * volume : 0;
-    master.connect(ctx.destination);
+    master.gain.value = soundsVolume;
+    master.connect(out);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -56,10 +69,11 @@ export function unlockAudio() {
   resumeAudio();
 }
 
-// The shared audio context, master output and noise buffer, for the music and colony sounds
-// (null until the first tap allows sound).
-export function graph(): { ctx: AudioContext; master: GainNode; noise: AudioBuffer } | null {
-  return ctx && master && noise ? { ctx, master, noise } : null;
+// The shared audio context, outputs and noise buffer, for the music and colony sounds (null until
+// the first tap allows sound). Music goes to `master` (the Master volume only); colony sounds go
+// to `sounds`, which the Sounds volume also sets.
+export function graph(): { ctx: AudioContext; master: GainNode; sounds: GainNode; noise: AudioBuffer } | null {
+  return ctx && out && master && noise ? { ctx, master: out, sounds: master, noise } : null;
 }
 
 export function audioRunning(): boolean {

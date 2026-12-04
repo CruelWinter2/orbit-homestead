@@ -258,8 +258,11 @@
       <section class="set-sec">
         <h3>Sound</h3>
         <label class="toggle"><input type="checkbox" id="set-sound"> Sound on</label>
-        <label class="slider" for="set-volume">Volume <span id="set-volume-value" aria-hidden="true"></span></label>
+        <label class="slider" for="set-volume">Master volume <span id="set-volume-value" aria-hidden="true"></span></label>
         <input type="range" id="set-volume" min="0" max="100" step="5">
+        <small class="set-hint">Everything: sounds and music.</small>
+        <label class="slider" for="set-sound-volume">Sounds volume <span id="set-sound-volume-value" aria-hidden="true"></span></label>
+        <input type="range" id="set-sound-volume" min="0" max="100" step="5">
         <div class="set-group" id="set-groups">
           <label class="toggle"><input type="checkbox" id="set-snd-ship"> <span class="t-text">Ship sounds<small>your shots, taps and Eon Laser</small></span></label>
           <label class="toggle"><input type="checkbox" id="set-snd-drone"> <span class="t-text">Drone sounds<small>your drones' shots and lasers</small></span></label>

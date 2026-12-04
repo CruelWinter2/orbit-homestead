@@ -45,8 +45,9 @@ export interface Settings {
   song: number;
   songsHeard: number;
   songPaused: boolean;
-  // Music volume, 0 to 100, on top of the main volume
+  // Music volume and Sounds volume, 0 to 100, each under the Master volume
   musicVolume: number;
+  soundsVolume: number;
 }
 
 export type SkinKind = 'ship' | 'drone' | 'pilot';
@@ -161,7 +162,9 @@ export type GameEvent =
   | { kind: 'weapon'; tier: number; source: 'crate' | 'drop' | 'craft' }
   | { kind: 'part'; id: string; n: number; source: 'crate' | 'drop' | 'scout' | 'trade' | 'shop' | 'daily' }
   | { kind: 'wupgrade'; tier: number; price: number }
-  | { kind: 'loadout' };
+  | { kind: 'loadout' }
+  // a whole different save is now in play (a new game, or one loaded in)
+  | { kind: 'newSave' };
 
 export function freshSave(): SaveData {
   return {
@@ -201,7 +204,7 @@ export function freshSave(): SaveData {
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
-      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1, song: -1, songsHeard: 0, songPaused: false, musicVolume: 100,
+      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1, song: -1, songsHeard: 0, songPaused: false, musicVolume: 100, soundsVolume: 100,
       music: true, ambience: true, notifications: true,
     },
   };
@@ -633,8 +636,10 @@ export class Game {
   }
 
   // What the Eon Laser sound should be doing right now: silent unless a beam is firing.
-  laserSoundState(): 'off' | 'passive' | 'held' {
-    if (!this.asteroid || !this.fleetHasLaser()) return 'off';
+  // `heard` says whose lasers may be heard: the ship's (Ship sounds) and the drones' (Drone sounds).
+  laserSoundState(heard = { ship: true, drone: true }): 'off' | 'passive' | 'held' {
+    const audible = this.shooters().some((x) => x.method === 'laser' && (x.index === 0 ? heard.ship : heard.drone));
+    if (!this.asteroid || !audible) return 'off';
     if (this.arriveLeft > 0 && BALANCE.arriveSeconds - this.arriveLeft < BALANCE.openFireSeconds) return 'off';
     // The short pause after letting go doesn't silence the hum; it just eases back to passive.
     return this.laserHeld ? 'held' : 'passive';
@@ -840,6 +845,19 @@ export class Game {
     return code + 1;
   }
 
+  // whether parts of this rarity can turn up by chance yet (PARTS.findFrom)
+  canFind(r: Rarity): boolean {
+    return this.s.bestSector >= PARTS.findFrom[r];
+  }
+
+  // The rarest rarity at or below r that can turn up yet.
+  findable(r: Rarity): Rarity {
+    const order = Object.keys(RARITY) as Rarity[];
+    let i = order.indexOf(r);
+    while (i > 0 && !this.canFind(order[i])) i--;
+    return order[i];
+  }
+
   // One part from a crate or a drop: your progress's rarity, sometimes one or two better.
   rollPart(): string {
     let roll = Math.random() * 100;
@@ -850,7 +868,7 @@ export class Game {
     }
     const order = Object.keys(RARITY) as Rarity[];
     const r = order[Math.min(order.length - 1, order.indexOf(this.partRarity()) + bonus)];
-    return this.luckyUp(r);
+    return this.luckyUp(this.findable(r));
   }
 
   // The pilot's parts luck, in percent (see PILOT_PART_LUCK).
@@ -863,13 +881,13 @@ export class Game {
   luckyUp(r: Rarity): Rarity {
     const order = Object.keys(RARITY) as Rarity[];
     const i = order.indexOf(r);
-    return i < order.length - 1 && Math.random() * 100 < this.partLuck() ? order[i + 1] : r;
+    return i < order.length - 1 && this.canFind(order[i + 1]) && Math.random() * 100 < this.partLuck() ? order[i + 1] : r;
   }
 
   // What a broken asteroid drops: at most one part, rarest checked first (1 in N each).
   rollDrop(chance = 1): Rarity | null {
     for (const r of ['legendary', 'epic', 'rare', 'common'] as Rarity[]) {
-      if (Math.random() * PARTS.dropOneIn[r] < chance) return r;
+      if (this.canFind(r) && Math.random() * PARTS.dropOneIn[r] < chance) return r;
     }
     return null;
   }
@@ -953,7 +971,7 @@ export class Game {
       if (roll < 0) { pick = r; break; }
     }
     this.s.scout = { claimedAt: now, day: this.dayOf(now), streak: this.nextStreak(now) };
-    const id = pick;
+    const id = this.findable(pick);
     this.addPart(id, 1, 'scout');
     return id;
   }
@@ -1214,6 +1232,14 @@ export class Game {
     this.fireIn = [0, 0, 0];
     this.beamIn = [0, 0, 0];
     this.emit({ kind: 'loadout' });
+    this.emit({ kind: 'newSave' });
+  }
+
+  // Swaps in another save (pasted into the developer panel) and starts it.
+  loadSave(s: SaveData) {
+    this.s = s;
+    this.spawnNow(false);
+    this.emit({ kind: 'newSave' });
   }
 
   breakNow() {

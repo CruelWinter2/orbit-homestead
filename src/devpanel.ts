@@ -272,8 +272,7 @@ export function initDevPanel(d: DevDeps) {
         }),
         btn('Load from box', () => {
           try {
-            g().s = normalizeSave(JSON.parse(box.value));
-            g().spawnNow(false);
+            g().loadSave(normalizeSave(JSON.parse(box.value)));
             done('load', 'Save loaded.');
           } catch {
             d.speak('That text is not a save.');

@@ -381,6 +381,15 @@ game.on((e: GameEvent) => {
 
 game.on((e: GameEvent) => {
   switch (e.kind) {
+    case 'newSave':
+      // everything drawn or set from the old save follows the new one: region sky, settings, screens
+      if (colony.isActive()) colony.leave();
+      renderer.setRegion(game.s.region);
+      applySettings();
+      refreshHud();
+      refreshUpgrades(true);
+      menus.refresh();
+      break;
     case 'shot':
       renderer.shot(e.shooter, e.tap, e.damage, e.bolts, e.weak);
       sfx.sfxShot(e.tap, e.shooter > 0, e.weak);
@@ -745,6 +754,7 @@ function applySettings() {
   const s = st();
   sfx.setSound(s.sound);
   sfx.setVolume(s.volume / 100);
+  sfx.setSoundsVolume(s.soundsVolume / 100);
   setExactMoney(s.exactAmounts);
   sfx.setGroups({ ship: s.soundShip, drone: s.soundDrone, asteroid: s.soundAsteroid, ui: s.soundUi });
   music.setMusic(s.music);
@@ -795,6 +805,18 @@ const checks: [string, keyof Settings][] = [
 const radios: [string, keyof Settings][] = [['dmgnum', 'damageNumbers'], ['effects', 'effects'], ['speech', 'speech']];
 const volume = $<HTMLInputElement>('set-volume');
 const musicVolume = $<HTMLInputElement>('set-music-volume');
+const soundVolume = $<HTMLInputElement>('set-sound-volume');
+soundVolume.addEventListener('input', () => {
+  st().soundsVolume = Number(soundVolume.value);
+  applySettings();
+  setText($('set-sound-volume-value'), `${st().soundsVolume}%`);
+  soundVolume.setAttribute('aria-valuetext', `${st().soundsVolume} percent`);
+});
+soundVolume.addEventListener('change', () => {
+  // a short blip so the new level can be heard
+  sfx.sfxUpgrade();
+  save();
+});
 musicVolume.addEventListener('input', () => {
   st().musicVolume = Number(musicVolume.value);
   applySettings();
@@ -825,6 +847,10 @@ function fillSettings() {
   volume.value = String(s.volume);
   setText($('set-volume-value'), `${s.volume}%`);
   volume.setAttribute('aria-valuetext', `${s.volume} percent`);
+  soundVolume.value = String(s.soundsVolume);
+  setText($('set-sound-volume-value'), `${s.soundsVolume}%`);
+  soundVolume.setAttribute('aria-valuetext', `${s.soundsVolume} percent`);
+  soundVolume.disabled = !s.sound;
   musicVolume.value = String(s.musicVolume);
   setText($('set-music-volume-value'), `${s.musicVolume}%`);
   musicVolume.setAttribute('aria-valuetext', `${s.musicVolume} percent`);
@@ -1082,7 +1108,7 @@ function frame(now: number) {
   // Developer speed-up runs the game in small steps so nothing is skipped.
   for (let left = dt * speed; left > 0; left -= 0.05) game.update(Math.min(0.05, left));
   // The Eon Laser hum follows the beam exactly: silent whenever no laser is firing.
-  sfx.setLaserSound(colony.isActive() ? 'off' : game.laserSoundState());
+  sfx.setLaserSound(colony.isActive() ? 'off' : game.laserSoundState(sfx.groups));
   // Only one scene is drawn: the colony while you're home, the asteroid field otherwise.
   if (colony.isActive()) colony.draw(dt);
   else {

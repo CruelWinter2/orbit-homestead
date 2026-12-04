@@ -446,6 +446,9 @@ export const PARTS = {
   streakMaxDays: 7,
   // The trading post's parts offer: this many parts for some crops.
   tradeCount: 3,
+  // The furthest sector you must have reached before a rarity can turn up by chance (asteroid
+  // drops, crates, the scout, parts luck). Bought, traded and daily-reward parts aren't limited.
+  findFrom: { common: 1, rare: 10, epic: 25, legendary: 50 } as Record<Rarity, number>,
   // Each broken asteroid may drop one part: chance (1 in N) per rarity, rarest checked first.
   dropOneIn: { legendary: 500, epic: 250, rare: 100, common: 20 } as Record<Rarity, number>,
 };
