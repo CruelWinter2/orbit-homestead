@@ -262,7 +262,7 @@ Built now: every resident has a five-chapter story, one chapter per friendship h
 
 ### Greenhouse
 Built now:
-- 3 plots to start, up to 15 in sets of three, so the three-across grid always fills whole rows. Seeds cost credits (priced in "asteroid pays": what one ordinary asteroid in your best sector pays, so crops are worth growing at every stage).
+- 3 pots to start, up to 15 in sets of three, so the three-across grid always fills whole rows. Seeds cost credits (priced in "asteroid pays": what one ordinary asteroid in your best sector pays, so crops are worth growing at every stage).
 - Crops: Starbloom (10 minutes, from sector 10), Ember Fern (30 minutes, sector 10), Moonmelon (1 hour, sector 20), Glowcap (3 hours, sector 35), Void Orchid (6 hours, sector 50).
 - A plant is thirsty when planted and again halfway. Each watering takes 10% off its growing time and adds a crop: 2 crops unwatered, up to 4. Neglect never kills it. "Water all" and "Harvest all".
 - Plants grow in real time, including while the app is closed.
@@ -271,14 +271,13 @@ Supply Depot trading post: every crop sells for credits at a price that swings b
 
 Cantina: each resident (every pilot you own) asks for 3 to 6 of one crop and pays 2.5 times its trading price. Filling a request adds a heart (up to 5) and the resident asks again 30 minutes later; reaching 5 hearts gives a one-time gift of 5 Eon Crystals. The kitchen cooks meals from crops: Ember Stew (+25% fire rate), Moonmelon Pie (+50% damage), Glowcap Soup (+100% credits), 30 minutes each, stacking up to 2 hours. Running boosts show under the income on the Belt. Offline earnings don't count boosts.
 
-Greenhouse upgrades (kept forever). Credit prices are counted in asteroid pays at the furthest sector ever reached.
+Greenhouse upgrades (kept forever), shown in this order. Credit prices are counted in asteroid pays at the furthest sector ever reached.
 
 | Upgrade | Levels | Price | Effect |
 |---|---|---|---|
-| More plots | 4 | plots 4 to 6: 400 pays; 7 to 9: 2,000 pays; 10 to 12: 150 Eon Crystals; 13 to 15: 400 Eon Crystals | three more plots each, up to 15. Saves that bought plots one at a time round up to the next set of three, keeping every plant |
-| Grow lamps | 5 | 200, 500, 1,000, 2,500, 5,000 pays | plants grow 10% faster per level (50% at most) |
-| Rich soil | 3 | 100, 250, 500 Eon Crystals | one more crop from every harvest per level |
 | Sprinklers | 1 | 300 Eon Crystals | every plant gets both its waterings as soon as it's planted |
+| Rich soil | 3 | 100, 250, 500 Eon Crystals | one more crop from every harvest per level |
+| More pots | 4 | pots 4 to 6: 400 pays; 7 to 9: 2,000 pays; 10 to 12: 150 Eon Crystals; 13 to 15: 400 Eon Crystals | three more pots each, up to 15. Saves that bought pots one at a time round up to the next set of three, keeping every plant |
 
 Collection book: every crop with how many you have ever grown, and three stamps each: Bronze at 10 grown (+2 Eon Crystals), Silver at 100 (+5) and Gold at 500 (+10), awarded at harvest. Crops you haven't grown show as "Not grown yet" (or "Unknown crop" before their sector).
 
@@ -319,7 +318,7 @@ The colony's forcefield has three upgrade tracks, each bought with credits and l
 
 | Track | Each level gives | Every 10 levels |
 |---|---|---|
-| **Greenhouse** | +2% plant growth speed and +2% harvest value | a free set of three greenhouse plots (up to the 15 cap) |
+| **Greenhouse** | +2% plant growth speed and +2% harvest value | a free set of three greenhouse pots (up to the 15 cap) |
 | **Civilization** | +2% pay from resident requests, trades and gifts, and residents come to you more often (visit gap shrinks from 30 minutes towards a floor of 10) | one extra house slot |
 | **Fortitude** | more shield strength against raids | none |
 
@@ -387,7 +386,7 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 - Colony life is carried by sound too. Built now: soft generated music in the colony (warm and wandering) and a soundtrack of recorded songs in orbit (see Orbit soundtrack below); the plaza fountain with splashing droplets, muffled chatter by the Cantina and the Supply Depot, birds over the gardens and the docks beacon. Each colony sound gets louder and moves left or right as you scroll towards it, so you can hear where you are. Planned: footsteps and docking ships.
 - A "What's happening" feed narrates the colony ("Grenn is watering the greenhouse. A trader just docked."). New lines are read aloud only if the player turns that on.
 - Visitor prompts are normal dialogs with the resident's name, their message and clear buttons.
-- Greenhouse plots read their state: "Plot 3, Starbloom, needs water, ready in 40 minutes."
+- Greenhouse pots read their state: "Pot 3, Starbloom, needs water, ready in 40 minutes."
 - Nothing in the game depends on seeing the screen.
 
 ## Technology

@@ -52,9 +52,8 @@ export class Homestead {
     return this.growMsOf(p.crop!);
   }
 
-  // Growing time, after grow lamps.
   growMsOf(id: string): number {
-    return crop(id).growMinutes * 60e3 * (1 - GREENHOUSE.lampCut * this.h.upgrades.lamps);
+    return crop(id).growMinutes * 60e3;
   }
 
   // 0 to 1 through the plant's growth.
@@ -140,19 +139,18 @@ export class Homestead {
 
   // ---------------------------------------------------------------- greenhouse upgrades
   // The next thing each upgrade costs, or null when it's maxed.
-  upgradePrice(kind: 'plot' | 'lamp' | 'soil' | 'sprinkler'): { credits?: number; crystals?: number } | null {
+  upgradePrice(kind: 'plot' | 'soil' | 'sprinkler'): { credits?: number; crystals?: number } | null {
     const u = this.h.upgrades;
     if (kind === 'plot') {
       const set = GREENHOUSE.plotSets[u.plotSets];
       if (!set) return null;
       return set.pays ? { credits: Math.ceil(set.pays * this.bigPay()) } : { crystals: set.crystals };
     }
-    if (kind === 'lamp') return u.lamps < GREENHOUSE.lampPays.length ? { credits: Math.ceil(GREENHOUSE.lampPays[u.lamps] * this.bigPay()) } : null;
     if (kind === 'soil') return u.soil < GREENHOUSE.soilCrystals.length ? { crystals: GREENHOUSE.soilCrystals[u.soil] } : null;
     return u.sprinkler ? null : { crystals: GREENHOUSE.sprinklerCrystals };
   }
 
-  buyUpgrade(kind: 'plot' | 'lamp' | 'soil' | 'sprinkler'): boolean {
+  buyUpgrade(kind: 'plot' | 'soil' | 'sprinkler'): boolean {
     const price = this.upgradePrice(kind);
     if (!price || !this.game.canAfford(price)) return false;
     this.game.s.credits -= price.credits ?? 0;
@@ -161,8 +159,7 @@ export class Homestead {
     if (kind === 'plot') {
       u.plotSets++;
       for (let i = 0; i < GREENHOUSE.plotStep; i++) this.h.plots.push({ crop: null, at: 0, water: 0 });
-    } else if (kind === 'lamp') u.lamps++;
-    else if (kind === 'soil') u.soil++;
+    } else if (kind === 'soil') u.soil++;
     else {
       u.sprinkler = true;
       for (const p of this.h.plots) if (this.phase(p) !== 'ready') this.sprinkle(p);

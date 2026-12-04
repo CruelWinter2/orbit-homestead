@@ -542,9 +542,6 @@ export const GREENHOUSE = {
   // credits (counted in asteroid pays) or Eon Crystals, in order.
   plotStep: 3,
   plotSets: [{ pays: 400 }, { pays: 2000 }, { crystals: 150 }, { crystals: 400 }] as { pays?: number; crystals?: number }[],
-  // Grow lamps: each level takes this much off every plant's growing time.
-  lampCut: 0.1,
-  lampPays: [200, 500, 1000, 2500, 5000],
   // Rich soil: each level adds one crop to every harvest.
   soilCrystals: [100, 250, 500],
   // Sprinklers water every plant for you, as soon as it's planted.

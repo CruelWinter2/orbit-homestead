@@ -211,7 +211,7 @@ export function initDevPanel(d: DevDeps) {
       row(
         btn('Ripen every plant', () => {
           for (const p of g().s.home.plots) if (p.crop) Object.assign(p, { at: 0, water: 2 });
-          done('ripen', 'Every planted plot is ripe.');
+          done('ripen', 'Every planted pot is ripe.');
         }),
         btn('Send a gem comet', () => {
           dlg.close();

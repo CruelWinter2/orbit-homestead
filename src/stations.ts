@@ -222,17 +222,17 @@ export function initStations(d: StationDeps) {
       const g = cv.getContext('2d')!;
       g.scale(dpr, dpr);
       drawPlot(g, p.crop, home.progress(p, now), ph === 'thirsty', 44, 78, 64);
-      const name = p.crop ? crop(p.crop).name : 'Empty plot';
+      const name = p.crop ? crop(p.crop).name : 'Empty pot';
       const status = el('span', { cls: 'plot-status' });
       const title = el('b', {}, name);
       card.append(cv, title, status);
       card.setAttribute('role', 'group');
       const spoken = () => {
         const left = wait(home.msLeft(p)).spoken;
-        if (ph === 'empty') return `Plot ${i + 1}, empty. Pick a seed below to plant it.`;
-        if (ph === 'ready') return `Plot ${i + 1}, ${name}, ripe: ${home.yieldOf(p)} to harvest.`;
-        if (ph === 'thirsty') return `Plot ${i + 1}, ${name}, thirsty. ${left} left.`;
-        return `Plot ${i + 1}, ${name}, growing, ${left} left, will give ${home.yieldOf(p)}.`;
+        if (ph === 'empty') return `Pot ${i + 1}, empty. Pick a seed below to plant it.`;
+        if (ph === 'ready') return `Pot ${i + 1}, ${name}, ripe: ${home.yieldOf(p)} to harvest.`;
+        if (ph === 'thirsty') return `Pot ${i + 1}, ${name}, thirsty. ${left} left.`;
+        return `Pot ${i + 1}, ${name}, growing, ${left} left, will give ${home.yieldOf(p)}.`;
       };
       card.setAttribute('aria-label', spoken());
       const text = () => {
@@ -242,11 +242,11 @@ export function initStations(d: StationDeps) {
       };
       status.textContent = text();
       timers.push({ node: status, text, label: card, spoken });
-      if (ph === 'thirsty') card.append(button(`water-${i}`, 'Water', `Water plot ${i + 1}, ${name}`, true, () => {
+      if (ph === 'thirsty') card.append(button(`water-${i}`, 'Water', `Water pot ${i + 1}, ${name}`, true, () => {
         home.water(i);
         after(`Watered the ${name}. It grows faster and will give one more.`);
       }));
-      else if (ph === 'ready') card.append(button(`harvest-${i}`, 'Harvest', `Harvest plot ${i + 1}, ${home.yieldOf(p)} ${plural(p.crop!, home.yieldOf(p))}`, true, () => {
+      else if (ph === 'ready') card.append(button(`harvest-${i}`, 'Harvest', `Harvest pot ${i + 1}, ${home.yieldOf(p)} ${plural(p.crop!, home.yieldOf(p))}`, true, () => {
         const r = home.harvest(i)!;
         if (r.stamps.length) d.sound.claim();
         after(`Harvested ${r.n} ${plural(r.id, r.n)}.${r.stamps.map((st) => ' ' + stampText(r.id, st)).join('')}`,
@@ -266,11 +266,11 @@ export function initStations(d: StationDeps) {
       row.append(icon(c.id), el('span', { cls: 'seed-text' }, el('b', {}, c.name), el('small', {}, open ? `${wait(c.growMinutes * 60e3).short} · ${c.about}` : `Opens at sector ${c.fromSector}`)));
       if (open) {
         const can = empty >= 0 && game.s.credits >= price;
-        const why = empty < 0 ? 'Every plot is in use.' : game.s.credits < price ? `You need ${sayMoney(price - game.s.credits)} more credits.` : '';
+        const why = empty < 0 ? 'Every pot is in use.' : game.s.credits < price ? `You need ${sayMoney(price - game.s.credits)} more credits.` : '';
         row.append(button(`plant-${c.id}`, [coin(), money(price)], `Plant ${c.name} for ${sayMoney(price)} credits, ripe in ${wait(c.growMinutes * 60e3).spoken}. ${why}`, can, () => {
           home.plant(empty, c.id);
           d.log('plant', { crop: c.id });
-          after(`Planted ${c.name} in plot ${empty + 1}. It’s thirsty, give it some water.`);
+          after(`Planted ${c.name} in pot ${empty + 1}. It’s thirsty, give it some water.`);
         }));
       }
       list.append(row);
@@ -285,18 +285,17 @@ export function initStations(d: StationDeps) {
     return `${st.name} stamp for ${crop(id).plural} in your collection book: plus ${st.crystals} Eon Crystals!`;
   }
 
-  // Greenhouse upgrades: more plots, grow lamps, rich soil and sprinklers.
+  // Greenhouse upgrades, in the order shown: sprinklers, rich soil, more pots.
   function upgrades() {
     const wrap = el('section', { cls: 'gh-ups' });
     wrap.append(el('h3', {}, 'Upgrades'));
     const u = game.s.home.upgrades;
     const list = el('div', { cls: 'seed-list' });
     const maxPlots = HOMESTEAD.plots + GREENHOUSE.plotSets.length * GREENHOUSE.plotStep;
-    const rows: { kind: 'plot' | 'lamp' | 'soil' | 'sprinkler'; name: string; now: string; next: string }[] = [
-      { kind: 'plot', name: 'More plots', now: `${game.s.home.plots.length} of ${maxPlots} plots`, next: `${GREENHOUSE.plotStep} more plots to grow in.` },
-      { kind: 'lamp', name: 'Grow lamps', now: `Level ${u.lamps} of ${GREENHOUSE.lampPays.length}: plants grow ${Math.round(GREENHOUSE.lampCut * u.lamps * 100)}% faster`, next: `Each level: plants grow ${Math.round(GREENHOUSE.lampCut * 100)}% faster.` },
-      { kind: 'soil', name: 'Rich soil', now: `Level ${u.soil} of ${GREENHOUSE.soilCrystals.length}: +${u.soil} crop${u.soil === 1 ? '' : 's'} a harvest`, next: 'Each level: one more crop from every harvest.' },
+    const rows: { kind: 'plot' | 'soil' | 'sprinkler'; name: string; now: string; next: string }[] = [
       { kind: 'sprinkler', name: 'Sprinklers', now: u.sprinkler ? 'Installed: every plant is watered for you' : 'Waters every plant for you, both times', next: 'Plants are watered as soon as they are planted.' },
+      { kind: 'soil', name: 'Rich soil', now: `Level ${u.soil} of ${GREENHOUSE.soilCrystals.length}: +${u.soil} crop${u.soil === 1 ? '' : 's'} a harvest`, next: 'Each level: one more crop from every harvest.' },
+      { kind: 'plot', name: 'More pots', now: `${game.s.home.plots.length} of ${maxPlots} pots`, next: `${GREENHOUSE.plotStep} more pots to grow in.` },
     ];
     for (const r of rows) {
       const price = home.upgradePrice(r.kind);
@@ -323,10 +322,9 @@ export function initStations(d: StationDeps) {
     return wrap;
   }
 
-  function upgradeNews(kind: 'plot' | 'lamp' | 'soil' | 'sprinkler') {
+  function upgradeNews(kind: 'plot' | 'soil' | 'sprinkler') {
     const u = game.s.home.upgrades;
-    if (kind === 'plot') return `You have ${game.s.home.plots.length} plots now.`;
-    if (kind === 'lamp') return `Plants grow ${Math.round(GREENHOUSE.lampCut * u.lamps * 100)}% faster.`;
+    if (kind === 'plot') return `You have ${game.s.home.plots.length} pots now.`;
     if (kind === 'soil') return `Every harvest gives ${u.soil} more.`;
     return 'Every plant is watered for you from now on.';
   }
@@ -699,7 +697,7 @@ export function initStations(d: StationDeps) {
       (Object.keys(BOOSTS) as BoostKind[]).map((k) => home.boostLeft(k, now) > 0).join(','),
       // what's affordable
       CROPS.map((c) => game.s.credits >= home.seedPrice(c.id)).join(','),
-      JSON.stringify(h.upgrades), (['plot', 'lamp', 'soil', 'sprinkler'] as const).map((k) => { const p = home.upgradePrice(k); return p ? game.canAfford(p) : 'max'; }).join(','),
+      JSON.stringify(h.upgrades), (['plot', 'soil', 'sprinkler'] as const).map((k) => { const p = home.upgradePrice(k); return p ? game.canAfford(p) : 'max'; }).join(','),
       game.dailyReady(now), game.s.daily.claimed, game.s.region, game.s.maxSector,
     ].join('|');
   }

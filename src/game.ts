@@ -107,7 +107,7 @@ export interface SaveData {
 // The colony's greenhouse, trading post and cantina. Times are ms since 1970.
 export interface Plot { crop: string | null; at: number; water: number }
 // plotSets: extra sets of GREENHOUSE.plotStep plots bought on top of the starting ones
-export interface GreenhouseUpgrades { plotSets: number; lamps: number; soil: number; sprinkler: boolean }
+export interface GreenhouseUpgrades { plotSets: number; soil: number; sprinkler: boolean }
 export interface HomeData {
   plots: Plot[];
   upgrades: GreenhouseUpgrades;
@@ -130,7 +130,7 @@ export interface HomeData {
 export function freshHome(): HomeData {
   return {
     plots: Array.from({ length: HOMESTEAD.plots }, () => ({ crop: null, at: 0, water: 0 })),
-    upgrades: { plotSets: 0, lamps: 0, soil: 0, sprinkler: false }, stamps: {}, stories: {},
+    upgrades: { plotSets: 0, soil: 0, sprinkler: false }, stamps: {}, stories: {},
     crops: {}, grown: {}, market: { window: 0, crystalDone: false, weaponDone: false },
     requests: {}, friends: {}, boosts: { rate: 0, damage: 0, credits: 0 },
   };

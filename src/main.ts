@@ -1160,7 +1160,7 @@ refreshUpgrades(true);
 requestAnimationFrame(frame);
 
 // Exposed for testing in the browser console.
-(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony, jukebox };
+(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony, jukebox, stations };
 // the web version reloads itself when a newer build is published
 watchForUpdates({
   save,
