@@ -191,12 +191,7 @@ Everything here lives in the late-game block at the end of balance.ts.
 
 **Golden giants.** From sector 1000, any other giant has a 5% chance to be golden: a folded nugget of polished gold flecked with white quartz, with a gold aura and "GOLDEN GIANT" over it. It pays 10x a giant's credits, plus 3 Legendary Parts and 10 Eon Crystals.
 
-**Asteroid modifiers.** From sector 1000, an ordinary asteroid has a 20% chance to carry a modifier, but only while someone is playing: the app is on screen and was touched, clicked or keyed in the last 45 seconds. Idle play and offline earnings never meet them. Each is named over its health bar, chimes, shows a caption and is spoken.
-- **Ironclad:** a rock sealed in an iron shell of overlapping scales. Only weak-spot hits hurt it (steer under the spot, or use Line up); other hits spark grey and show no number. The shell falls off by itself after 12 seconds, or at once when nobody is playing, leaving scorched dark rock with glowing seams that takes every hit.
-- **Cluster:** a clump of grey rocks held together by glowing cyan seams. It breaks into 2 fragments (rough chunks with a glowing broken face), one after another; the cluster and each fragment pay 60% of an asteroid's credits (1.8x in all), and the three count as one asteroid toward the sector.
-- **Comet:** a dark icy nucleus with frost and venting jets, a glowing head and a tail streaming up and to the right, and a pale ring that empties round it. It is only passing through: break it within 6 seconds for 3x the credits, or it flies on (it still counts toward the sector).
-
-Each of these, the golden giant and every landmark has its own art in `src/specials.ts`, and its own chip and dust colours when hit.
+The golden giant and every landmark have their own art in `src/specials.ts`, and their own chip and dust colours when hit.
 
 **Blitz.** When the fleet would break an asteroid within a tenth of a second, asteroids arrive and respawn 3 times as fast (`BLITZ`), so an overpowered fleet races through sectors.
 
@@ -220,7 +215,7 @@ Each of these, the golden giant and every landmark has its own art in `src/speci
 From Verdant Drift outwards (the fifth region and every one past it, `COMETS.fromRegion`), now and then a small comet with an Eon Crystal for a head streaks across the upper part of the sky, trailing a cyan and violet glow, taking about 7 seconds to cross. Tap it to shatter it (a flash, flying crystal shards and sparkles, a glassy chime) for 1 to 3 Eon Crystals, which fly into the crystal counter. A tap on the comet never fires a shot or steers. They come only while you're flying in one of those regions: at least 10 minutes of time watching them apart (6 an hour at most), about 3 to 4 an hour on average. Screen readers hear "A gem comet is streaking past!" and get a "Catch the gem comet" button while it's on screen.
 
 ### Daily supplies
-A seven-day calendar of rewards, one claim a day (days start at local midnight). It pops up the first time the game opens each day, after the welcome-back box, and lives in the Supply Depot's Rewards section too. Missing a whole day starts it over at day 1, and after day 7 it starts again at day 1. Kip's streak works the same way. Only days 4 and 7 give Eon Crystals. Each day's cell shows the day, an icon and the reward in full ("3 Common Parts"); a row's cells share the height of the tallest, with shorter rewards centred in the spare room.
+A seven-day calendar of rewards, one claim a day (days start at local midnight). It pops up the first time the game opens each day, after the welcome-back box, and lives in the Supply Depot's Rewards section too. Missing a whole day starts it over at day 1, and after day 7 it starts again at day 1. Kip's streak works the same way. Only days 4 and 7 give Eon Crystals. Each day's cell shows the day, an icon and the reward in full ("3 Common Parts", "22.7K Credits", "10 Eon Crystals", "2x Credits 30m", with Credits capitalised here); a row's cells share the height of the tallest, with shorter rewards centred in the spare room.
 
 | Day | Reward |
 |---|---|

@@ -616,25 +616,6 @@ export function landmarkAt(sector: number): (LandmarkDef & { index: number }) | 
 // It pays `pay` times a giant's credits plus Legendary Parts and Eon Crystals.
 export const GOLDEN = { from: 1000, chance: 0.05, pay: 10, legendary: 3, crystals: 10 };
 
-// Asteroid modifiers: from sector `from`, an ordinary asteroid has `chance` to carry one, but
-// only while someone is playing (the app on screen and touched in the last `playingSeconds`).
-export type ModKind = 'ironclad' | 'cluster' | 'comet';
-export const MODIFIERS = {
-  from: 1000,
-  chance: 0.2,
-  playingSeconds: 45,
-  // Ironclad: an iron-shelled rock only weak-spot hits can hurt, until the shell falls off by itself.
-  shellSeconds: 12,
-  // Cluster: a clump of rocks that breaks into `pieces` fragments, each with `pieceHp` of its
-  // health and `piecePay` of its credits.
-  pieces: 2,
-  pieceHp: 0.35,
-  piecePay: 0.6,
-  // Comet: only passing through. Break it within `cometSeconds` for `cometPay` times the credits, or it gets away.
-  cometSeconds: 6,
-  cometPay: 3,
-};
-
 // A fleet that would break an asteroid within this many seconds brings asteroids in
 // `blitzSpeed` times as fast.
 export const BLITZ = { seconds: 0.1, speed: 3 };

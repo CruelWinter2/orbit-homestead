@@ -1,4 +1,4 @@
-import { BALANCE, LANDMARKS, MODIFIERS, ModKind, RARITY, SHIP_SKINS, TIERS, WEAK_SPOT } from './balance';
+import { BALANCE, LANDMARKS, RARITY, SHIP_SKINS, TIERS, WEAK_SPOT } from './balance';
 import { DroneSprite, ShipSprite, HALO_FRONT_ALPHA, HALO_TILT, drawHalo, makeDrone, makeShip, orbitRing } from './art';
 import { fmt, money } from './format';
 import type { Game } from './game';
@@ -39,9 +39,7 @@ interface Floater { x: number; y: number; vy: number; text: string; life: number
 interface Shard { a0: number; a1: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number }
 
 const BOSS_SCALE = 1.2;
-// a cluster's fragments are smaller than the rock they came from
-const PIECE_SCALE = 0.7;
-const sizeOf = (a: { boss: boolean; piece?: boolean }) => (a.boss ? BOSS_SCALE : 1) * (a.piece ? PIECE_SCALE : 1);
+const sizeOf = (a: { boss: boolean }) => (a.boss ? BOSS_SCALE : 1);
 // Room left between a giant's health bar and the rock for the countdown.
 const TIMER_ROOM = 40;
 // How much closer to a giant's centre its bar and countdown sit (0.15 = 15%).
@@ -1091,7 +1089,6 @@ export class Renderer {
     if (mark) this.drawAura(R, 3, mark.color);
     else if (a.golden) this.drawAura(R, 3);
     else if (a.tier >= 1) this.drawAura(R, a.tier);
-    if (a.mod === 'comet') this.drawCometTail(R);
     c.save();
     c.translate(this.ax, this.ay);
     // a gentle rock from side to side, half as far and slower with reduced motion
@@ -1128,7 +1125,6 @@ export class Renderer {
     // crystals in front of the rock stay clear of the flash and cracks
     if (sp.front) c.drawImage(sp.front, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
     c.restore();
-    if (a.mod === 'comet') this.drawCometClock(R, (a.modLeft ?? 0) / MODIFIERS.cometSeconds);
     this.hitFlash = Math.max(0, this.hitFlash - dt * 8);
     if (this.game.arriveLeft <= 0) this.drawWeakSpot(dt, R, this.weakAngle(a.weakAngle));
 
@@ -1157,8 +1153,7 @@ export class Renderer {
       c.roundRect(bx + 3, by + 2, Math.max(0, bw * frac - 6), bh * 0.3, 3);
       c.fill();
     }
-    const modName = a.mod === 'ironclad' ? 'IRONCLAD' : a.mod === 'comet' ? 'COMET' : a.mod === 'cluster' ? 'CLUSTER' : a.piece ? 'FRAGMENT' : '';
-    const label = mark ? mark.name.toUpperCase() : a.golden ? 'GOLDEN GIANT' : [a.tier > 0 ? TIERS[a.tier].name.toUpperCase() : '', modName].filter(Boolean).join(' · ');
+    const label = mark ? mark.name.toUpperCase() : a.golden ? 'GOLDEN GIANT' : a.tier > 0 ? TIERS[a.tier].name.toUpperCase() : '';
     if (label) {
       c.font = `${(a.tier === 3 || mark || a.golden ? 22 : 18) * this.textScale}px 'Orbit Display', 'Arial Rounded MT Bold', sans-serif`;
       c.textAlign = 'center';
@@ -1167,7 +1162,7 @@ export class Renderer {
       c.strokeStyle = INK;
       c.lineWidth = 6;
       c.strokeText(label, this.ax, by - 6);
-      c.fillStyle = mark ? mark.color : a.golden ? RARITY.legendary.color : a.tier > 0 ? RARITY[TIERS[a.tier].id].color : MOD_COLOR[a.mod ?? 'cluster'];
+      c.fillStyle = mark ? mark.color : a.golden ? RARITY.legendary.color : RARITY[TIERS[a.tier].id].color;
       c.fillText(label, this.ax, by - 6);
     }
   }
@@ -1216,74 +1211,6 @@ export class Renderer {
         });
       }
     }
-  }
-
-  // A comet's glowing head and the tail streaming away from it.
-  private drawCometTail(R: number) {
-    const c = this.c;
-    const t = this.reduceMotion ? 0 : this.time;
-    const ang = -Math.PI * 0.3; // the tail points up and to the right
-    const len = R * 3.2;
-    c.save();
-    c.translate(this.ax, this.ay);
-    c.rotate(ang);
-    for (const [w, alpha] of [[1.25, 0.18], [0.85, 0.28], [0.45, 0.4]] as [number, number][]) {
-      const sway = Math.sin(t * 1.7) * R * 0.08 * w;
-      const grad = c.createLinearGradient(0, 0, len, 0);
-      grad.addColorStop(0, `rgba(220,248,255,${alpha})`);
-      grad.addColorStop(0.5, `rgba(140,220,255,${alpha * 0.5})`);
-      grad.addColorStop(1, 'rgba(140,220,255,0)');
-      c.fillStyle = grad;
-      c.beginPath();
-      c.moveTo(0, -R * w * 0.75);
-      c.quadraticCurveTo(len * 0.5, -R * w + sway, len, -R * w * 1.3 + sway);
-      c.lineTo(len, R * w * 1.3 + sway);
-      c.quadraticCurveTo(len * 0.5, R * w + sway, 0, R * w * 0.75);
-      c.closePath();
-      c.fill();
-    }
-    // fine streamers through the tail
-    c.lineCap = 'round';
-    for (let i = 0; i < 6; i++) {
-      const y = (i - 2.5) * R * 0.22;
-      const run = ((t * 0.6 + i * 0.37) % 1) * len * 0.5;
-      const grad = c.createLinearGradient(R * 0.6 + run, 0, R * 0.6 + run + len * 0.45, 0);
-      grad.addColorStop(0, 'rgba(240,252,255,0.55)');
-      grad.addColorStop(1, 'rgba(240,252,255,0)');
-      c.strokeStyle = grad;
-      c.lineWidth = 2;
-      c.beginPath();
-      c.moveTo(R * 0.6 + run, y);
-      c.lineTo(R * 0.6 + run + len * 0.45, y * 1.4);
-      c.stroke();
-    }
-    c.restore();
-    const coma = c.createRadialGradient(this.ax, this.ay, R * 0.5, this.ax, this.ay, R * 1.5);
-    coma.addColorStop(0, 'rgba(200,240,255,0.45)');
-    coma.addColorStop(1, 'rgba(200,240,255,0)');
-    c.fillStyle = coma;
-    c.beginPath();
-    c.arc(this.ax, this.ay, R * 1.5, 0, Math.PI * 2);
-    c.fill();
-  }
-
-  // A comet's time left, as a ring that empties round it.
-  private drawCometClock(R: number, left: number) {
-    const c = this.c;
-    const r = R * 1.14;
-    c.save();
-    c.lineCap = 'round';
-    c.strokeStyle = INK;
-    c.lineWidth = 9;
-    c.beginPath();
-    c.arc(this.ax, this.ay, r, 0, Math.PI * 2);
-    c.stroke();
-    c.strokeStyle = left > 0.34 ? MOD_COLOR.comet : '#ff5a5a';
-    c.lineWidth = 5;
-    c.beginPath();
-    c.arc(this.ax, this.ay, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, left));
-    c.stroke();
-    c.restore();
   }
 
   // A glowing cracked spot on the asteroid's lower edge. It lights up and gets a lock ring
@@ -1433,10 +1360,8 @@ export class Renderer {
     this.bursts.push({ x: b.tx, y: b.ty, life: 0.16, size: b.weak || b.tap ? 8 : 6, color: b.drone ? '#c9f6ff' : '#ffe08a' });
     const a = this.game.asteroid;
     const pal = this.chipPal ?? ASTEROID_PALETTES[(a?.type ?? 0) % ASTEROID_PALETTES.length];
-    // a hit that glances off an ironclad's shell sparks grey and shows no number
-    const glanced = a?.mod === 'ironclad' && (a.modLeft ?? 0) > 0 && !b.weak;
-    for (let i = 0; i < (b.tap ? 5 : 3); i++) this.chip(b.tx, b.ty, glanced ? '#c9d3dd' : i % 2 ? pal.light : pal.base, 140);
-    if (!glanced && this.floaters.length < 40 && this.showNumber(b.drone)) {
+    for (let i = 0; i < (b.tap ? 5 : 3); i++) this.chip(b.tx, b.ty, i % 2 ? pal.light : pal.base, 140);
+    if (this.floaters.length < 40 && this.showNumber(b.drone)) {
       this.floaters.push({
         x: b.tx + (Math.random() - 0.5) * 30, y: b.ty - 10, vy: -55 - Math.random() * 30,
         text: fmt(b.damage), life: 0.8, kind: b.drone ? 'drone' : b.tap ? 'tap' : 'ship', weak: b.weak,
@@ -1894,8 +1819,7 @@ export class Renderer {
       }
       b.accT += dt;
       if (b.accT >= 0.25) {
-        const shell = this.game.asteroid?.mod === 'ironclad' && (this.game.asteroid.modLeft ?? 0) > 0 && !b.weak;
-        if (!shell && this.showNumber(i !== 0)) this.floaters.push({ x: tx + (Math.random() - 0.5) * 20, y: ty - 14, vy: -60, text: fmt(b.acc), life: 0.8, kind: i === 0 ? 'ship' : 'drone', weak: b.weak });
+        if (this.showNumber(i !== 0)) this.floaters.push({ x: tx + (Math.random() - 0.5) * 20, y: ty - 14, vy: -60, text: fmt(b.acc), life: 0.8, kind: i === 0 ? 'ship' : 'drone', weak: b.weak });
         b.acc = 0;
         b.accT = 0;
       }
@@ -2148,16 +2072,10 @@ function beamShape(c: CanvasRenderingContext2D, mx: number, my: number, tx: numb
   c.fill();
 }
 
-// Label colour for each asteroid modifier (the comet's also colours its countdown ring).
-const MOD_COLOR: Record<ModKind, string> = { ironclad: '#c9d3dd', cluster: '#8cf0ff', comet: '#bfefff' };
 
 // Which hand-made sprite an asteroid uses, if it isn't an ordinary rock.
-function specialKind(a: { landmark?: number; golden?: boolean; mod?: ModKind; piece?: boolean; modLeft?: number }): SpecialKind | null {
+function specialKind(a: { landmark?: number; golden?: boolean }): SpecialKind | null {
   if (a.landmark !== undefined) return 'landmark';
   if (a.golden) return 'golden';
-  if (a.mod === 'ironclad') return (a.modLeft ?? 0) > 0 ? 'ironclad' : 'ironclad-bare';
-  if (a.mod === 'cluster') return 'cluster';
-  if (a.mod === 'comet') return 'comet';
-  if (a.piece) return 'fragment';
   return null;
 }

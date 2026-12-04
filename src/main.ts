@@ -3,7 +3,7 @@ import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
 import './fonts.css';
-import { ASTEROID_TYPES, BALANCE, MODIFIERS, JOURNEY, GOLDEN, LANDMARKS, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
+import { ASTEROID_TYPES, BALANCE, JOURNEY, GOLDEN, LANDMARKS, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
 import { fmt, say, sayDuration, money, setExactMoney } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
@@ -285,12 +285,6 @@ document.querySelectorAll<HTMLButtonElement>('.buy-amount button').forEach((btn)
   });
 });
 
-// What each asteroid modifier shows and says when it turns up.
-const MOD_TEXT = {
-  ironclad: { caption: 'Ironclad asteroid clank', spoken: 'An ironclad! Its iron shell stops everything but weak-spot hits until it falls off.' },
-  cluster: { caption: 'Cluster asteroid crackle', spoken: 'A cluster! It breaks apart into fragments that pay extra.' },
-  comet: { caption: 'Comet whoosh', spoken: `A comet! It only stays ${MODIFIERS.cometSeconds} seconds. Break it in time for ${MODIFIERS.cometPay} times the credits.` },
-};
 // "1e30" style, the way stars multiply damage and credits
 function fmtStarMult(stars: number) {
   const n = Math.min(stars, JOURNEY.maxStars);
@@ -328,23 +322,13 @@ function giantName() {
   if (a?.landmark !== undefined) return `${LANDMARKS.list[a.landmark].name}, a landmark giant`;
   return a?.golden ? 'golden giant' : 'giant asteroid';
 }
-// ", ironclad, 8 seconds of shell left" and the like
-function modNote() {
-  const a = game.asteroid;
-  const left = Math.max(0, Math.ceil(a?.modLeft ?? 0));
-  if (a?.mod === 'ironclad') return left > 0 ? `, ironclad, ${left} seconds of shell left` : ', ironclad, shell gone';
-  if (a?.mod === 'comet') return `, comet, ${left} seconds to break it`;
-  if (a?.mod === 'cluster') return ', cluster';
-  if (a?.piece) return ', cluster fragment';
-  return '';
-}
 
 // The status button: everything on the top bar, plus a giant's time left, read in one go.
 function statusText() {
   const a = game.asteroid;
   const where = game.inBoss()
     ? `Sector ${game.s.sector}, ${giantName()}, ${Math.max(0, Math.ceil(game.bossLeft))} seconds left`
-    : `Sector ${game.s.sector}, asteroid ${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)} of ${BALANCE.asteroidsPerSector}${modNote()}`;
+    : `Sector ${game.s.sector}, asteroid ${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)} of ${BALANCE.asteroidsPerSector}`;
   const hp = a ? `, ${Math.max(0, Math.round((a.hp / a.maxHp) * 100))}% health left` : '';
   return `${where}${hp}. ${say(game.s.credits)} credits, ${say(game.s.crystals)} Eon Crystals, earning ${say(game.incomePerSecond())} credits a second.`;
 }
@@ -364,7 +348,7 @@ function refreshHud() {
   const type = ASTEROID_TYPES[game.asteroid?.type ?? 0].name;
   const sectorText = game.inBoss()
     ? `Sector ${game.s.sector}, ${game.asteroid?.landmark !== undefined || game.asteroid?.golden ? giantName() : `giant ${type.toLowerCase()} asteroid`}`
-    : `Sector ${game.s.sector}, ${type.toLowerCase()} asteroid ${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)} of ${BALANCE.asteroidsPerSector}${game.asteroid?.mod ? `, ${game.asteroid.mod}` : ''}`;
+    : `Sector ${game.s.sector}, ${type.toLowerCase()} asteroid ${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)} of ${BALANCE.asteroidsPerSector}`;
   setText(sectorEl, sectorText);
   setText(sectorShort, game.inBoss() ? `Sector ${game.s.sector} Giant!` : `Sector ${game.s.sector}-${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)}`);
   segs[BALANCE.asteroidsPerSector].hidden = game.isFinished();
@@ -515,23 +499,6 @@ game.on((e: GameEvent) => {
         announcer.say(`The asteroid dropped ${article} ${partName(e.id)}.`);
       }
       menus.refresh();
-      break;
-    case 'modifier': {
-      const m = MOD_TEXT[e.mod];
-      sfx.sfxTier(2);
-      caption(m.caption);
-      announcer.say(m.spoken);
-      break;
-    }
-    case 'shellOff':
-      sfx.sfxUpgrade();
-      caption('Iron shell falls away');
-      announcer.say('The iron shell fell off. Every hit counts again.');
-      break;
-    case 'cometGone':
-      sfx.sfxDenied();
-      caption('The comet got away');
-      announcer.say('The comet got away.');
       break;
     case 'golden':
       toast([{ text: 'Golden giant! ', color: '#ffd23c' }, { text: `+${e.parts} Legendary Parts, +${e.crystals} Eon Crystals`, color: TOAST_GREY }]);
@@ -699,9 +666,6 @@ document.addEventListener(
   },
   { capture: true },
 );
-// When the player last touched, clicked or pressed a key (see game.playing).
-let lastInput = Date.now();
-for (const type of ['pointerdown', 'click', 'keydown']) document.addEventListener(type, () => (lastInput = Date.now()), { capture: true });
 // a screen reader's double tap and the keyboard arrive as clicks and keys, not touches
 for (const type of ['click', 'keydown']) document.addEventListener(type, () => jukebox.prime(), { capture: true });
 
@@ -1287,8 +1251,6 @@ function frame(now: number) {
   }
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  // asteroid modifiers only turn up for someone who is playing right now
-  game.playing = document.visibilityState === 'visible' && Date.now() - lastInput < MODIFIERS.playingSeconds * 1000;
   // Developer speed-up runs the game in small steps so nothing is skipped.
   for (let left = dt * speed; left > 0; left -= 0.05) game.update(Math.min(0.05, left));
   // The Eon Laser hum follows the beam exactly: silent whenever no laser is firing.

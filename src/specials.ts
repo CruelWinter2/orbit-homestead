@@ -7,7 +7,7 @@ type Ctx = CanvasRenderingContext2D;
 type Pt = [number, number];
 type Rand = () => number;
 
-export type SpecialKind = 'golden' | 'ironclad' | 'ironclad-bare' | 'cluster' | 'fragment' | 'comet' | 'landmark';
+export type SpecialKind = 'golden' | 'landmark';
 
 interface Recipe {
   shape: Pt[];
@@ -150,7 +150,7 @@ function highlight(g: Ctx, R: number, alpha: number) {
   g.fill();
 }
 
-// ---------------------------------------------------------------- modifier and golden art
+// ---------------------------------------------------------------- golden giant
 
 const ART: Record<Exclude<SpecialKind, 'landmark'>, (r: Rand, R: number) => Recipe> = {
   // Polished gold, folded like a real nugget, with flecks of white quartz.
@@ -193,214 +193,6 @@ const ART: Record<Exclude<SpecialKind, 'landmark'>, (r: Rand, R: number) => Reci
       highlight(g, R, 0.55);
       for (let i = 0; i < 4; i++) sparkle(g, (r() - 0.5) * R * 1.2, (r() - 0.5) * R * 1.2, R * 0.045, '#ffffff');
     },
-  }),
-
-  // An iron shell of overlapping scales, laid like roof tiles.
-  ironclad: (r, R) => ({
-    shape: lumpy(r, R, 14, 0.07),
-    paint: (g) => {
-      fillBody(g, R, [[0, '#9aa6b3'], [0.5, '#56606c'], [1, '#262c34']]);
-      const h = R * 0.34;
-      const w = R * 0.42;
-      for (let row = 4; row >= -4; row--) {
-        const y = row * h * 0.62 - h * 0.4;
-        const off = (row & 1) * w * 0.5;
-        for (let x = -R * 1.3 + off; x < R * 1.3; x += w) {
-          const top = g.createLinearGradient(0, y, 0, y + h);
-          top.addColorStop(0, '#a8b3bf');
-          top.addColorStop(0.6, '#6b7682');
-          top.addColorStop(1, '#3a424c');
-          g.beginPath();
-          g.moveTo(x - w / 2, y);
-          g.lineTo(x - w / 2, y + h - w / 2);
-          g.arc(x, y + h - w / 2, w / 2, Math.PI, 0, true);
-          g.lineTo(x + w / 2, y);
-          g.fillStyle = top;
-          g.fill();
-          g.strokeStyle = 'rgba(29,20,51,0.8)';
-          g.lineWidth = 2.2;
-          g.stroke();
-          g.strokeStyle = 'rgba(255,255,255,0.35)';
-          g.lineWidth = 1.4;
-          g.beginPath();
-          g.arc(x, y + h - w / 2, w / 2 - 3, Math.PI * 0.85, Math.PI * 0.15, true);
-          g.stroke();
-        }
-      }
-      // scuffs where hits have glanced off
-      g.strokeStyle = 'rgba(230,236,242,0.5)';
-      g.lineWidth = 1.2;
-      for (let i = 0; i < 9; i++) {
-        const x = (r() - 0.5) * R * 1.5;
-        const y = (r() - 0.5) * R * 1.5;
-        const a = r() * Math.PI;
-        g.beginPath();
-        g.moveTo(x, y);
-        g.lineTo(x + Math.cos(a) * R * 0.12, y + Math.sin(a) * R * 0.12);
-        g.stroke();
-      }
-    },
-    after: (g) => highlight(g, R, 0.3),
-  }),
-
-  // The rock under the shell: scorched dark stone, still hot along its seams.
-  'ironclad-bare': (r, R) => ({
-    shape: lumpy(r, R * 0.94, 14, 0.14),
-    paint: (g) => {
-      fillBody(g, R, [[0, '#6a5a5c'], [0.5, '#3c3134'], [1, '#1b1416']]);
-      speckle(g, r, R, Math.floor(R * 1.6), 'rgba(255,200,170,0.18)', 'rgba(0,0,0,0.35)');
-      for (let i = 0; i < 6; i++) {
-        const a = r() * Math.PI * 2;
-        const pts = wander(r, Math.cos(a) * R * 0.1, Math.sin(a) * R * 0.1, a, 5, R * 0.17, 0.9);
-        glowLine(g, pts, INK, 'rgba(0,0,0,0)', 5, 0);
-        glowLine(g, pts, '#ff9a3a', '#ff5a1a', 2.4, 10);
-      }
-      for (let i = 0; i < 3; i++) {
-        const a = r() * Math.PI * 2;
-        crater(g, Math.cos(a) * R * 0.45, Math.sin(a) * R * 0.45, R * (0.08 + r() * 0.08), '#2a2023', '#6a5a5c');
-      }
-    },
-  }),
-
-  // A clump of separate rocks held together by glowing seams.
-  cluster: (r, R) => {
-    const lumps: [number, number, number][] = [[R * 0.02, R * 0.04, R * 0.5]];
-    const n = 5;
-    const turn = r() * Math.PI * 2;
-    for (let i = 0; i < n; i++) {
-      const a = turn + (i / n) * Math.PI * 2 + (r() - 0.5) * 0.5;
-      const d = R * (0.5 + r() * 0.1);
-      lumps.push([Math.cos(a) * d, Math.sin(a) * d, R * (0.3 + r() * 0.14)]);
-    }
-    const shape = around(36, (a) => {
-      const dx = Math.cos(a);
-      const dy = Math.sin(a);
-      let best = R * 0.4;
-      for (const [cx, cy, rr] of lumps) {
-        const dot = dx * cx + dy * cy;
-        const disc = rr * rr - (cx * cx + cy * cy - dot * dot);
-        if (disc >= 0) best = Math.max(best, dot + Math.sqrt(disc));
-      }
-      return best * 0.98;
-    });
-    const tints = ['#8c9ba3', '#7a8992', '#96a29c', '#83908f', '#9198a6', '#7d8a98'];
-    return {
-      shape,
-      paint: (g) => {
-        const seam = g.createRadialGradient(0, 0, 0, 0, 0, R);
-        seam.addColorStop(0, '#d9fbff');
-        seam.addColorStop(0.5, '#6fe0f5');
-        seam.addColorStop(1, '#1f7e9e');
-        g.fillStyle = seam;
-        g.fillRect(-R * 1.5, -R * 1.5, R * 3, R * 3);
-        // outer rocks first, the core rock last so it sits in front
-        for (let i = lumps.length - 1; i >= 0; i--) {
-          const [cx, cy, rr] = lumps[i];
-          const pts = lumpy(r, rr * 0.93, 10, 0.18).map(([x, y]) => [x + cx, y + cy] as Pt);
-          const body = g.createRadialGradient(cx - rr * 0.35, cy - rr * 0.4, rr * 0.1, cx, cy, rr * 1.1);
-          body.addColorStop(0, '#d5dcde');
-          body.addColorStop(0.45, tints[i % tints.length]);
-          body.addColorStop(1, '#3f4a52');
-          blob(g, pts);
-          g.fillStyle = body;
-          g.fill();
-          g.save();
-          g.clip();
-          g.translate(cx, cy);
-          speckle(g, r, rr, Math.floor(rr * 0.9), 'rgba(255,255,255,0.25)', 'rgba(20,20,40,0.3)');
-          crater(g, (r() - 0.5) * rr * 0.6, (r() - 0.5) * rr * 0.6, rr * (0.14 + r() * 0.1), '#4b5760', '#c7d0d4');
-          g.restore();
-          blob(g, pts);
-          g.strokeStyle = 'rgba(29,20,51,0.85)';
-          g.lineWidth = 3;
-          g.stroke();
-        }
-      },
-      after: (g) => highlight(g, R, 0.22),
-    };
-  },
-
-  // One rock of a broken cluster: a rough chunk with a fresh, glowing break across one side.
-  fragment: (r, R) => {
-    const corners: Pt[] = [];
-    const n = 6;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + (r() - 0.5) * 0.5;
-      const d = R * (0.82 + r() * 0.2);
-      corners.push([Math.cos(a) * d, Math.sin(a) * d]);
-    }
-    const cut = r() * Math.PI * 2;
-    return {
-      shape: facets(corners, 3),
-      paint: (g) => {
-        fillBody(g, R, [[0, '#d5dcde'], [0.45, '#87959c'], [1, '#3a454d']]);
-        speckle(g, r, R, Math.floor(R * 1.4), 'rgba(255,255,255,0.25)', 'rgba(20,20,40,0.3)');
-        crater(g, -R * 0.25, R * 0.2, R * 0.16, '#4b5760', '#c7d0d4');
-        // the broken face
-        g.save();
-        g.rotate(cut);
-        const face = g.createLinearGradient(R * 0.2, 0, R * 1.1, 0);
-        face.addColorStop(0, '#2a8fb0');
-        face.addColorStop(0.5, '#8cf0ff');
-        face.addColorStop(1, '#e8fdff');
-        g.beginPath();
-        g.moveTo(R * 0.25, -R * 1.2);
-        g.lineTo(R * 0.4, -R * 0.2);
-        g.lineTo(R * 0.3, R * 0.35);
-        g.lineTo(R * 0.42, R * 1.2);
-        g.lineTo(R * 1.5, R * 1.2);
-        g.lineTo(R * 1.5, -R * 1.2);
-        g.closePath();
-        g.fillStyle = face;
-        g.fill();
-        g.strokeStyle = INK;
-        g.lineWidth = 3;
-        g.stroke();
-        g.strokeStyle = 'rgba(255,255,255,0.7)';
-        g.lineWidth = 1.5;
-        for (let i = 0; i < 4; i++) {
-          g.beginPath();
-          g.moveTo(R * (0.5 + r() * 0.3), (r() - 0.5) * R * 1.4);
-          g.lineTo(R * (0.8 + r() * 0.4), (r() - 0.5) * R * 1.4);
-          g.stroke();
-        }
-        g.restore();
-      },
-    };
-  },
-
-  // A comet's nucleus: dark, dusty ice with frost on its sunlit side and venting jets.
-  comet: (r, R) => ({
-    shape: lumpy(r, R * 0.9, 13, 0.2).map(([x, y]) => [x * 1.08, y * 0.95] as Pt),
-    paint: (g) => {
-      fillBody(g, R, [[0, '#a9b9cc'], [0.45, '#55647a'], [1, '#1e2534']]);
-      speckle(g, r, R, Math.floor(R * 2), 'rgba(230,240,255,0.3)', 'rgba(10,10,25,0.4)');
-      for (let i = 0; i < 4; i++) {
-        const a = Math.PI * 1.1 + r() * Math.PI * 0.8;
-        const d = R * (0.2 + r() * 0.45);
-        const pts = lumpy(r, R * (0.1 + r() * 0.08), 9, 0.3).map(([x, y]) => [x * 1.4 + Math.cos(a) * d, y * 0.7 + Math.sin(a) * d] as Pt);
-        blob(g, pts);
-        g.fillStyle = 'rgba(236,246,255,0.5)';
-        g.fill();
-      }
-      for (let i = 0; i < 4; i++) {
-        const a = r() * Math.PI * 2;
-        crater(g, Math.cos(a) * R * 0.4, Math.sin(a) * R * 0.4, R * (0.07 + r() * 0.07), '#2a3243', '#8a9ab0');
-      }
-      for (let i = 0; i < 3; i++) {
-        const a = -Math.PI * 0.2 + (r() - 0.5) * 1.6;
-        const x = Math.cos(a) * R * 0.55;
-        const y = Math.sin(a) * R * 0.55;
-        const vent = g.createRadialGradient(x, y, 0, x, y, R * 0.16);
-        vent.addColorStop(0, 'rgba(230,252,255,0.95)');
-        vent.addColorStop(1, 'rgba(140,230,255,0)');
-        g.fillStyle = vent;
-        g.beginPath();
-        g.arc(x, y, R * 0.16, 0, Math.PI * 2);
-        g.fill();
-      }
-    },
-    after: (g) => highlight(g, R, 0.25),
   }),
 };
 
@@ -622,11 +414,6 @@ const LANDMARK_CHIPS: [string, string, string][] = [
 ];
 const CHIPS: Record<Exclude<SpecialKind, 'landmark'>, [string, string, string]> = {
   golden: ['#f4c440', '#fff6c9', '#c8891c'],
-  ironclad: ['#6b7682', '#a8b3bf', '#3a424c'],
-  'ironclad-bare': ['#3c3134', '#ff9a3a', '#1b1416'],
-  cluster: ['#87959c', '#8cf0ff', '#3f4a52'],
-  fragment: ['#87959c', '#8cf0ff', '#3f4a52'],
-  comet: ['#55647a', '#eaf8ff', '#1e2534'],
 };
 export function specialChips(kind: SpecialKind, landmark = 0): { base: string; light: string; dark: string } {
   const [base, light, dark] = kind === 'landmark' ? LANDMARK_CHIPS[landmark % LANDMARK_CHIPS.length] : CHIPS[kind];
