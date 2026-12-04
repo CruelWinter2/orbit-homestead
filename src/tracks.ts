@@ -9,17 +9,17 @@ export const SONGS_AT_START = 3;
 
 export const TRACKS: Track[] = [
   { id: 'adrift', title: 'Adrift', artist: 'Hanna Lindgren', region: 'belt' },
-  { id: 'ambient-movements', title: 'Ambient Movements', artist: 'Elm Lake', region: 'belt' },
+  { id: 'deja-vu', title: 'Deja Vu', artist: 'Auxjack', region: 'belt' },
   { id: 'low-orbit', title: 'Low Orbit', artist: 'Jobii', region: 'belt' },
-  { id: 'letting-go-of-the-day', title: 'Letting Go of the Day', artist: 'Hanna Lindgren', region: 'ember' },
+  { id: 'orbit', title: 'Orbit', artist: 'Van Sandano', region: 'ember' },
   { id: 'inner-calm', title: 'Inner Calm', artist: 'Resonant Circuits', region: 'frost' },
   { id: 'pink-lotus', title: 'Pink Lotus', artist: 'Resonant Circuits', region: 'coral' },
   { id: 'soft-pine', title: 'Soft Pine', artist: 'Jobii', region: 'verdant' },
   { id: 'sloth', title: 'Sloth', artist: 'Auxjack', region: 'sunforge' },
   { id: 'sensai-masopi-sky', title: 'Sensai Masopi Sky', artist: 'DEX 1200', region: 'rift' },
-  { id: 'orbit', title: 'Orbit', artist: 'Van Sandano', region: 'prism' },
+  { id: 'cyberline', title: 'Cyberline', artist: 'Ben Elson', region: 'prism' },
   { id: 'empyrean', title: 'Empyrean', artist: 'Boone River', region: 'storm' },
-  { id: 'nostalgia', title: 'Nostalgia', artist: 'Aiyo', region: 'eon' },
+  { id: 'breathing-room', title: 'Breathing Room', artist: 'Dylan Sitts', region: 'eon' },
 ];
 
 // How many songs are unlocked, given which regions are open.

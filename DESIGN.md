@@ -426,17 +426,17 @@ Twelve recorded songs play in orbit, one after another, each fading into the nex
 | Unlocks | Song | Artist |
 |---|---|---|
 | From the start | Adrift | Hanna Lindgren |
-| From the start | Ambient Movements | Elm Lake |
+| From the start | Deja Vu | Auxjack |
 | From the start | Low Orbit | Jobii |
-| Ember Reach | Letting Go of the Day | Hanna Lindgren |
+| Ember Reach | Orbit | Van Sandano |
 | Frostveil Expanse | Inner Calm | Resonant Circuits |
 | Coral Nebula | Pink Lotus | Resonant Circuits |
 | Verdant Drift | Soft Pine | Jobii |
 | Sunforge | Sloth | Auxjack |
 | Void Rift | Sensai Masopi Sky | DEX 1200 |
-| Prism Shoals | Orbit | Van Sandano |
+| Prism Shoals | Cyberline | Ben Elson |
 | Storm Halo | Empyrean | Boone River |
-| Eon Core | Nostalgia | Aiyo |
+| Eon Core | Breathing Room | Dylan Sitts |
 - **Order:** songs nobody has heard yet play first, in unlock order; after that the unlocked songs cycle in order, carrying on from the last one after a restart.
 - **Player:** a small pill under the Eco button with a disc, a Pause/Play button and a Next song button. When a song starts, a card with its title and artist rolls out of the pill (the disc rolls with it) and rolls back in after 5 seconds; screen readers hear "Now playing: title by artist". Pausing is remembered across restarts. The disc turns slowly and calmly while a song plays (once every 9 seconds, every 16 with reduced motion or in Eco mode) and holds its place while paused. Settings has a Music volume slider under the Music switch that sets the songs and the colony's music on their own, on top of the main Volume. The player hides in the colony and when the Music switch is off.
 
