@@ -36,6 +36,8 @@ interface Shard { a0: number; a1: number; x: number; y: number; vx: number; vy: 
 interface Drifter { sprite: AsteroidSprite; x: number; y: number; vx: number; vy: number; rot: number; vr: number; scale: number }
 
 const BOSS_SCALE = 1.2;
+// Room left between a giant's health bar and the rock for the countdown.
+const TIMER_ROOM = 40;
 // Rock chip sheets: spin angles per sheet, the chip sizes drawn, and each cell's size (px).
 const CHIP_SPINS = 32;
 const CHIP_SIZES = [4, 6, 8];
@@ -493,6 +495,12 @@ export class Renderer {
     return { x: this.w / 2, y: a.top + span * 0.32, r: base };
   }
 
+  // How far above the asteroid's centre its health bar starts. Crystal spikes stick out above
+  // the rock, so their bar sits higher; a giant's leaves room for the countdown under it.
+  private barOffset(a: { type: number; boss: boolean }, R: number) {
+    return R * (a.type % 6 === 3 ? 1.42 : 1) + (a.boss ? 16 + TIMER_ROOM + 6 : 26);
+  }
+
   // Asteroids drift in from above, settle where they used to sit, then sway with the fleet.
   private placeAsteroid() {
     const a = this.game.asteroid;
@@ -511,6 +519,9 @@ export class Renderer {
     const sway = this.reduceMotion ? 0 : (Math.sin(this.time * 0.45 + this.swayPhase) + 0.4 * Math.sin(this.time * 0.21 + this.swayPhase * 2)) / 1.4;
     const bob = this.reduceMotion ? 0 : Math.sin(this.time * 0.9 + this.swayPhase) * 8;
     const startY = -R * 1.6;
+    // a giant sits low enough that its bar and countdown stay below the top of the play area
+    const lowest = this.area().top + this.barOffset(a, R) + 8 + 8;
+    const restY = a.boss ? Math.max(t.y, lowest) : t.y;
     // once the menu has pushed an asteroid aside it stays there, even after the menu closes
     if (this.pushedFor !== a) {
       this.pushedFor = a;
@@ -518,7 +529,7 @@ export class Renderer {
     }
     this.pushedTo = Math.max(this.pushedTo, clear);
     this.ax = Math.max(this.pushedTo, home + sway * range * e);
-    this.ay = startY + (t.y + bob - startY) * e;
+    this.ay = startY + (restY + bob - startY) * e;
     this.ar = R;
   }
 
@@ -1065,9 +1076,8 @@ export class Renderer {
     const bw = Math.max(110, R * 1.3);
     const bh = a.boss ? 16 : 13;
     const bx = this.ax - bw / 2;
-    // Crystal spikes stick out above the rock, so their bar sits higher.
-    const by = this.ay - R * (a.type % 6 === 3 ? 1.42 : 1) - (a.boss ? 34 : 26);
-    this.barBelow = { x: this.ax, y: by + bh + 6 };
+    const by = this.ay - this.barOffset(a, R);
+    this.barBelow = { x: this.ax, y: by + bh + 4 };
     const frac = Math.max(0, a.hp) / a.maxHp;
     c.fillStyle = INK;
     c.beginPath();
