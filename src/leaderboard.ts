@@ -3,6 +3,7 @@
 // and every few minutes while playing. Saves changed with the developer panel never post.
 import type { Game } from './game';
 import { fmt, say } from './format';
+import { closePopup } from './popups';
 
 const API = 'https://cruelwinter.org/orbit-api/index.php';
 const SUBMIT_EVERY = 5 * 60 * 1000;
@@ -205,7 +206,7 @@ export function initLeaderboard(o: {
     list(holder);
   }
 
-  dlg.querySelector('.sheet-close')!.addEventListener('click', () => dlg.close());
+  dlg.querySelector('.sheet-close')!.addEventListener('click', () => closePopup(dlg));
   setInterval(() => submit(), 60 * 1000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') submit(true);

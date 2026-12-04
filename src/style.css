@@ -238,6 +238,9 @@ dialog p { line-height: 1.45; text-align: center; font-size: 1.1rem; }
   content: ""; position: absolute; left: 2px; top: 0.45em; width: 10px; height: 10px; border-radius: 50%;
   background: var(--gold); border: 2px solid var(--ink);
 }
+/* a single line is plain centred text, no bullet */
+.tip-lines li:only-child { padding-left: 0; text-align: center; }
+.tip-lines li:only-child::before { content: none; }
 .primary {
   width: 100%; margin-top: 12px; min-height: 52px; border: 3px solid var(--ink); border-radius: 16px;
   background: linear-gradient(#ffe08a, var(--gold)); color: var(--ink);
@@ -491,7 +494,7 @@ dialog.sheet[open] { display: flex; }
 }
 .colony-district.show { animation: district-in 0.6s ease-out; }
 @keyframes district-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 0.85; transform: translate(-50%, 0); } }
-@media (prefers-reduced-motion: reduce) { .colony-district.show, dialog.station[open], dialog.station.closing { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .colony-district.show, dialog[open], dialog:not(.sheet)[open], dialog.closing, dialog:not(.sheet).closing { animation: none; } }
 
 /* Elements with their own display still honour the hidden attribute. */
 [hidden] { display: none !important; }
@@ -712,11 +715,13 @@ dialog.sheet[open] { display: flex; }
 .wmark-dmg { font-variant-numeric: tabular-nums; color: #5b4f7a; font-size: 0.85rem; }
 .wmark-dmg b { font-family: var(--display); font-weight: 400; color: var(--ink); font-size: 1.05rem; }
 
-/* Station screens zoom and fade in, and back out when closed. */
-dialog.station[open] { animation: station-in 0.45s ease-out; }
-dialog.station[open]::backdrop { animation: backdrop-in 0.45s ease-out; }
-dialog.station.closing { animation: station-out 0.3s ease-in forwards; }
-dialog.station.closing::backdrop { animation: backdrop-in 0.3s ease-in reverse forwards; }
+/* Pop-ups zoom and fade in, and back out when closed. Small boxes pop with a little bounce. */
+dialog[open] { animation: station-in 0.4s ease-out; }
+dialog:not(.sheet)[open] { animation: popup-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.25); }
+dialog[open]::backdrop { animation: backdrop-in 0.4s ease-out; }
+dialog.closing, dialog:not(.sheet).closing { animation: station-out 0.25s ease-in forwards; }
+dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards; }
+@keyframes popup-in { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }
 /* sheets grow into place and shrink away, so they never spill past the screen edges */
 @keyframes station-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
 @keyframes station-out { to { opacity: 0; transform: scale(0.96); } }

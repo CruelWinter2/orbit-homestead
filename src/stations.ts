@@ -9,6 +9,7 @@ import { money, say, sayMoney } from './format';
 import type { Game } from './game';
 import { Homestead, crop } from './homestead';
 import { makePilotPortrait } from './art';
+import { closePopup } from './popups';
 
 export type Station = 'greenhouse' | 'depot' | 'cantina' | 'docks';
 
@@ -122,20 +123,7 @@ export function initStations(d: StationDeps) {
   // Countdown texts updated every second without a rebuild.
   let timers: { node: HTMLElement; text: () => string; label?: HTMLElement; spoken?: () => string }[] = [];
 
-  // Closing plays the zoom-and-fade backwards first (skipped when motion is reduced).
-  function shut(dlg: HTMLDialogElement) {
-    if (!dlg.open || dlg.classList.contains('closing')) return;
-    dlg.classList.add('closing');
-    if (getComputedStyle(dlg).animationName === 'none') {
-      dlg.classList.remove('closing');
-      dlg.close();
-      return;
-    }
-    setTimeout(() => {
-      dlg.classList.remove('closing');
-      dlg.close();
-    }, 300);
-  }
+  const shut = closePopup;
 
   for (const [k, dlg] of Object.entries(sheets) as [Station, HTMLDialogElement][]) {
     dlg.querySelector('.sheet-close')!.addEventListener('click', () => shut(dlg));

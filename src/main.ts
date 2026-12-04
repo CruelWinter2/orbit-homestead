@@ -22,6 +22,7 @@ import { Renderer } from './render';
 import * as sfx from './audio';
 import * as music from './music';
 import { initTips } from './tips';
+import { closePopup, initPopups } from './popups';
 
 const SAVE_KEY = 'orbit-homestead-save';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -848,10 +849,10 @@ $('open-dev').addEventListener('click', () => {
   settingsDlg.close();
   dev.open();
 });
-$('dev').querySelector('.sheet-close')!.addEventListener('click', () => ($('dev') as HTMLDialogElement).close());
+$('dev').querySelector('.sheet-close')!.addEventListener('click', () => closePopup($('dev') as HTMLDialogElement));
 
 $('settings-close').addEventListener('click', () => {
-  settingsDlg.close();
+  closePopup(settingsDlg);
   save();
 });
 
@@ -883,7 +884,7 @@ $('welcome-collect').addEventListener('click', () => {
   log.event('offline-collect', { credits: Math.round(pendingOffline) });
   pendingOffline = 0;
   pendingSeconds = 0;
-  welcome.close();
+  closePopup(welcome);
   sfx.sfxCollect();
   save();
 });
@@ -923,12 +924,13 @@ $('daily-claim').addEventListener('click', () => {
     menus.refresh();
     void notify.askOnce();
   }
-  dailyDlg.close();
+  closePopup(dailyDlg);
 });
-$('daily-later').addEventListener('click', () => dailyDlg.close());
+$('daily-later').addEventListener('click', () => closePopup(dailyDlg));
 
 // ---------- one-time pop-ups
 // They wait for the welcome-back box and daily supplies; daily supplies wait for them in turn.
+initPopups();
 const tips = initTips({
   dlg: $<HTMLDialogElement>('tip'),
   seen: () => game.s.seen,

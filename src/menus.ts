@@ -13,6 +13,7 @@ import { makeDrone, makePilotPortrait, makeShip, makeTierEmblem } from './art';
 import { fmt, say, money, sayMoney } from './format';
 import { drawPart, partName, partRarity } from './partArt';
 import type { Game, SkinKind } from './game';
+import { closePopup } from './popups';
 
 export interface MenuDeps {
   game: Game;
@@ -725,7 +726,7 @@ export function initMenus(d: MenuDeps) {
     body.scrollTop = keepScroll;
   }
 
-  dlg.querySelector('.sheet-close')!.addEventListener('click', () => dlg.close());
+  dlg.querySelector('.sheet-close')!.addEventListener('click', () => closePopup(dlg));
 
   return {
     openHangar: (which: Tab = 'ship') => {

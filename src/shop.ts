@@ -5,6 +5,7 @@ import { LIVE, buy } from './billing';
 import { drawPart, partName } from './partArt';
 import { money } from './format';
 import type { Game } from './game';
+import { closePopup } from './popups';
 
 export interface ShopDeps {
   game: Game;
@@ -36,7 +37,7 @@ export function initShop(d: ShopDeps) {
   let armed: { id: string; until: number } | null = null;
   let busy = false;
 
-  dlg.querySelector('.sheet-close')!.addEventListener('click', () => dlg.close());
+  dlg.querySelector('.sheet-close')!.addEventListener('click', () => closePopup(dlg));
 
   function crystalIcon(size: number) {
     const s = el('span', { cls: 'shop-icon' });

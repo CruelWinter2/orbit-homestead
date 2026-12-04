@@ -1,3 +1,4 @@
+import { closePopup } from './popups';
 // One-time pop-ups: the intro, the first visit to each menu and colony building, and unlocks.
 // Each shows once per save; the ids shown are kept in SaveData.seen.
 
@@ -98,7 +99,7 @@ export function initTips(o: {
     o.dlg.showModal();
     ok.focus();
   }
-  ok.addEventListener('click', () => o.dlg.close());
+  ok.addEventListener('click', () => closePopup(o.dlg));
   o.dlg.addEventListener('close', () => {
     o.closed();
     setTimeout(pump, 300);
