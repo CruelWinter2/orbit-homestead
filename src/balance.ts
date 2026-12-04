@@ -19,12 +19,14 @@ export const BALANCE = {
   maxRate: 10,
 
   asteroidsPerSector: 10,
+  // The last sector. Breaking its giant finishes the journey; the fleet keeps mining it after.
+  finalSector: 2000,
   hpBase: 20,
   // Matched to weapon growth: a weapon at the usual tier for its sector breaks asteroids as fast at every sector.
   hpGrowth: 1.34,
   // Past the sector where the top weapon (Legendary Mk X) is the usual tier, health grows only as
   // fast as Laser Power and Cargo upgrades keep up with.
-  hpLateGrowth: 1.2,
+  hpLateGrowth: 1.185,
   rewardBase: 3.75,
   rewardGrowth: 1.18,
   respawnSeconds: 0.3,

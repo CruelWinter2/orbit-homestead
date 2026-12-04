@@ -337,6 +337,7 @@ function refreshHud() {
     : `Sector ${game.s.sector}, ${type.toLowerCase()} asteroid ${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)} of ${BALANCE.asteroidsPerSector}`;
   setText(sectorEl, sectorText);
   setText(sectorShort, game.inBoss() ? `Sector ${game.s.sector} Giant!` : `Sector ${game.s.sector}-${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)}`);
+  segs[BALANCE.asteroidsPerSector].hidden = game.isFinished();
   segs.forEach((el, i) => {
     const isBoss = i === BALANCE.asteroidsPerSector;
     el.classList.toggle('done', !isBoss && i < game.s.kills);
@@ -516,6 +517,13 @@ game.on((e: GameEvent) => {
       save();
       break;
     }
+    case 'finished':
+      log.event('finished', {});
+      toast('You reached the edge of the galaxy!');
+      announcer.say(`The last giant is broken. Sector ${BALANCE.finalSector} is the edge of the galaxy, and your fleet will keep mining it.`);
+      if (inOrbit()) sfx.sfxCollect();
+      save();
+      break;
     case 'upgrade': {
       const def = game.def(e.id);
       announcer.say(`${def.name} level ${e.level}. ${effectText[e.id](e.level).spoken}.`);

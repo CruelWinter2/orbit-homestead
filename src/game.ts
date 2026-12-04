@@ -76,6 +76,8 @@ export interface SaveData {
   daily: { day: number; claimed: number };
   kills: number;
   bossFailed: boolean;
+  // The final sector's giant has been broken: no more giants, the fleet just mines.
+  finished: boolean;
   levels: Record<UpgradeId, number>;
   // Weapons in storage: weapon code (type * 64 + rank, see balance.ts) -> how many.
   weapons: Record<number, number>;
@@ -169,6 +171,7 @@ export type GameEvent =
   | { kind: 'bossWarn'; seconds: number }
   | { kind: 'bossFail'; close: boolean }
   | { kind: 'sector'; sector: number; newType: boolean; typeIndex: number }
+  | { kind: 'finished' }
   | { kind: 'upgrade'; id: UpgradeId; count: number; level: number }
   | { kind: 'weapon'; tier: number; source: 'crate' | 'drop' | 'craft' }
   | { kind: 'part'; id: string; n: number; source: 'crate' | 'drop' | 'scout' | 'trade' | 'shop' | 'daily' }
@@ -190,6 +193,7 @@ export function freshSave(): SaveData {
     daily: { day: 0, claimed: 0 },
     kills: 0,
     bossFailed: false,
+    finished: false,
     levels: { power: 0, rate: 0, cargo: 0 },
     weapons: {},
     slots: [0, null, null],
@@ -296,7 +300,11 @@ function normalizeSaveData(data: Partial<SaveData>): SaveData {
     home: normalizeHome(data.home),
     parts: generalParts(data.parts),
     scout: { ...base.scout, ...data.scout },
-    maxSector: Math.max(data.maxSector ?? 1, data.bestSector ?? 1),
+    // nothing lies past the final sector
+    sector: Math.min(data.sector ?? 1, BALANCE.finalSector),
+    bestSector: Math.min(data.bestSector ?? 1, BALANCE.finalSector),
+    maxSector: Math.min(Math.max(data.maxSector ?? 1, data.bestSector ?? 1), BALANCE.finalSector),
+    finished: !!data.finished || (data.sector ?? 1) > BALANCE.finalSector,
     // a region the save can't have reached yet falls back to the Belt
     region: openRegion(data),
     rv: 2,
@@ -543,7 +551,7 @@ export class Game {
       pay += p * reward * t.rewardMult;
     }
     const retries = this.s.settings.autoBoss;
-    if (this.s.bossFailed && !retries) return pay / time;
+    if (this.isFinished() || (this.s.bossFailed && !retries)) return pay / time;
     const n = BALANCE.asteroidsPerSector;
     const giantTime = asteroidHp(this.s.sector, true) / this.dps({}, boosted, true);
     // the timer starts once the giant has arrived, a moment after the fleet opens fire
@@ -689,8 +697,13 @@ export class Game {
     return !this.inBoss() && this.s.bossFailed;
   }
 
+  // The last sector's giant is broken and nothing lies beyond.
+  isFinished(): boolean {
+    return this.s.finished && this.s.sector >= BALANCE.finalSector;
+  }
+
   private shouldStartBoss(): boolean {
-    if (this.s.kills < BALANCE.asteroidsPerSector) return false;
+    if (this.s.kills < BALANCE.asteroidsPerSector || this.isFinished()) return false;
     return !this.s.bossFailed || this.s.settings.autoBoss;
   }
 
@@ -745,6 +758,13 @@ export class Game {
     const close = a.boss && this.bossLeft <= BALANCE.closeCallSeconds;
     this.emit({ kind: 'break', reward, boss: a.boss, type: a.type, tier: a.tier, crystals: t.crystals, close });
 
+    if (a.boss && this.s.sector >= BALANCE.finalSector) {
+      this.s.finished = true;
+      this.s.kills = 0;
+      this.s.bossFailed = false;
+      this.emit({ kind: 'finished' });
+      return;
+    }
     if (a.boss) {
       const oldType = typeForSector(this.s.sector);
       this.s.sector++;
@@ -758,6 +778,8 @@ export class Game {
     }
     if (this.s.kills < BALANCE.asteroidsPerSector) {
       this.s.kills++;
+    } else if (this.isFinished()) {
+      this.s.kills = 0;
     } else if (this.s.bossFailed && this.s.settings.autoBoss) {
       // After a failed boss, auto mode farms another full sector before retrying.
       this.s.kills = 0;

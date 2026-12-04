@@ -1,6 +1,6 @@
 // Developer panel (prototype only): everything needed to try any part of the game quickly.
 // Opened from Settings. Remove before store release.
-import { CROPS, DRONE_SKINS, MAX_WEAPON_TIER, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName, typesOf, tierRarity, wCode } from './balance';
+import { BALANCE, CROPS, DRONE_SKINS, MAX_WEAPON_TIER, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName, typesOf, tierRarity, wCode } from './balance';
 import { fmt, say } from './format';
 import type { Game } from './game';
 import { normalizeSave } from './game';
@@ -110,10 +110,10 @@ export function initDevPanel(d: DevDeps) {
 
     // progress
     body.append(section('Progress',
-      num('Sector', s.sector, (n) => { s.sector = Math.max(1, Math.floor(n)); s.bestSector = Math.max(s.bestSector, s.sector); s.maxSector = Math.max(s.maxSector, s.bestSector); s.kills = 0; g().spawnNow(false); done('sector', `Jumped to sector ${s.sector}.`); }, 1),
+      num('Sector', s.sector, (n) => { s.sector = Math.min(BALANCE.finalSector, Math.max(1, Math.floor(n))); s.bestSector = Math.max(s.bestSector, s.sector); s.maxSector = Math.max(s.maxSector, s.bestSector); s.kills = 0; g().spawnNow(false); done('sector', `Jumped to sector ${s.sector}.`); }, 1),
       row(
-        btn('Next sector', () => { s.sector++; s.bestSector = Math.max(s.bestSector, s.sector); s.maxSector = Math.max(s.maxSector, s.bestSector); s.kills = 0; g().spawnNow(false); done('sector', `Sector ${s.sector}.`); }),
-        btn('+10 sectors', () => { s.sector += 10; s.bestSector = Math.max(s.bestSector, s.sector); s.maxSector = Math.max(s.maxSector, s.bestSector); s.kills = 0; g().spawnNow(false); done('sector', `Sector ${s.sector}.`); }),
+        btn('Next sector', () => { s.sector = Math.min(BALANCE.finalSector, s.sector + 1); s.bestSector = Math.max(s.bestSector, s.sector); s.maxSector = Math.max(s.maxSector, s.bestSector); s.kills = 0; g().spawnNow(false); done('sector', `Sector ${s.sector}.`); }),
+        btn('+10 sectors', () => { s.sector = Math.min(BALANCE.finalSector, s.sector + 10); s.bestSector = Math.max(s.bestSector, s.sector); s.maxSector = Math.max(s.maxSector, s.bestSector); s.kills = 0; g().spawnNow(false); done('sector', `Sector ${s.sector}.`); }),
         btn('Back 1 sector', () => { s.sector = Math.max(1, s.sector - 1); s.kills = 0; g().spawnNow(false); done('sector', `Sector ${s.sector}.`); }),
       ),
       ...UPGRADES.map((u) => num(`${u.name} level`, s.levels[u.id], (n) => { s.levels[u.id] = Math.floor(n); done('level', `${u.name} set to level ${Math.floor(n)}.`, { id: u.id, n }); })),
