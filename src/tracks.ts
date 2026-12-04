@@ -17,11 +17,11 @@ export const TRACKS: Track[] = [
   { id: 'soft-pine', title: 'Soft Pine', artist: 'Jobii', region: 'verdant' },
   { id: 'letting-go-of-the-day', title: 'Letting Go of the Day', artist: 'Hanna Lindgren', region: 'verdant' },
   { id: 'sloth', title: 'Sloth', artist: 'Auxjack', region: 'sunforge' },
-  { id: 'cyberline', title: 'Cyberline', artist: 'Ben Elson', region: 'sunforge' },
+  { id: 'nostalgia', title: 'Nostalgia', artist: 'Aiyo', region: 'sunforge' },
   { id: 'sensai-masopi-sky', title: 'Sensai Masopi Sky', artist: 'DEX 1200', region: 'rift' },
   { id: 'empyrean', title: 'Empyrean', artist: 'Boone River', region: 'rift' },
   { id: 'breathing-room', title: 'Breathing Room', artist: 'Dylan Sitts', region: 'eon' },
-  { id: 'nostalgia', title: 'Nostalgia', artist: 'Aiyo', region: 'eon' },
+  { id: 'cyberline', title: 'Cyberline', artist: 'Ben Elson', region: 'eon' },
 ];
 
 // How many songs are unlocked, given which regions are open.
