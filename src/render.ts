@@ -1243,7 +1243,7 @@ export class Renderer {
     for (let i = 0; i < 2; i++) {
       const dk = i < s.drones ? `${s.droneSkin}:${this.shipScale()}` : '';
       if (dk !== this.droneKeys[i]) {
-        this.droneSprites[i] = dk ? makeDrone(s.droneSkin, this.shipScale(), this.dpr) : null;
+        this.droneSprites[i] = dk ? makeDrone(s.droneSkin, this.shipScale(), this.dpr, i === 0) : null;
         this.droneKeys[i] = dk;
         this.wings[i].x = -1;
       }

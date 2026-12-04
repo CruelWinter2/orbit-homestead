@@ -692,8 +692,8 @@ export const DRONE_ART: Record<string, DroneArt> = {
 
 // A tilted gold ring orbiting the Eon Sentinel. Drawn in two halves: the far half before
 // the body (so the body hides it) and the near half after, with a bright gem riding on it.
-function orbitRing(g: Ctx, half: 'back' | 'front') {
-  const tilt = -0.25;
+function orbitRing(g: Ctx, half: 'back' | 'front', mirror: boolean) {
+  const tilt = mirror ? 0.25 : -0.25;
   const [from, to] = half === 'back' ? [Math.PI, Math.PI * 2] : [0, Math.PI];
   for (const [w, col] of [[6.5, INK], [3.6, '#d98a12'], [1.6, '#ffe08a']] as [number, string][]) {
     g.beginPath();
@@ -704,7 +704,7 @@ function orbitRing(g: Ctx, half: 'back' | 'front') {
     g.stroke();
   }
   if (half === 'front') {
-    const a = Math.PI * 0.32;
+    const a = mirror ? Math.PI * 0.68 : Math.PI * 0.32;
     const x = Math.cos(a) * 28 * Math.cos(tilt) - Math.sin(a) * 10 * Math.sin(tilt);
     const y = 3 + Math.cos(a) * 28 * Math.sin(tilt) + Math.sin(a) * 10 * Math.cos(tilt);
     g.save();
@@ -719,6 +719,19 @@ function orbitRing(g: Ctx, half: 'back' | 'front') {
     g.lineWidth = 1.3;
     g.beginPath();
     g.arc(x, y, 2.6, 0, Math.PI * 2);
+    g.stroke();
+  }
+}
+
+// The Seraph's gold halo circles its barrel: the far half is drawn before the barrel, the near half after.
+function seraphHalo(g: Ctx, half: 'back' | 'front') {
+  const [from, to] = half === 'back' ? [Math.PI, Math.PI * 2] : [0, Math.PI];
+  for (const [w, col] of [[4, INK], [2, '#ffc93c']] as [number, string][]) {
+    g.beginPath();
+    g.ellipse(0, -24, 10.5, 3.2, 0, from, to);
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.lineCap = 'round';
     g.stroke();
   }
 }
@@ -875,7 +888,8 @@ function droneWing(g: Ctx, len: number, col: string, kind: 'insect' | 'feather',
 
 export interface DroneSprite { canvas: HTMLCanvasElement; w: number; h: number; noseY: number; barrels: number[] }
 
-export function makeDrone(skinId: string, scale: number, dpr: number): DroneSprite {
+// mirror flips the parts that lean one way (the Sentinel's ring), for the drone on the left.
+export function makeDrone(skinId: string, scale: number, dpr: number, mirror = false): DroneSprite {
   const a = DRONE_ART[skinId] ?? DRONE_ART.scrap;
   const w = 90 * scale;
   const h = 90 * scale;
@@ -899,7 +913,7 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
   }
 
   // the far half of the Sentinel's orbit ring sits behind the body
-  if (a.style === 'sentinel') orbitRing(g, 'back');
+  if (a.style === 'sentinel') orbitRing(g, 'back', mirror);
 
   // wings / side parts
   const wings = (count: number, len: number, col: string, kind: 'insect' | 'feather', edge: string) => {
@@ -980,25 +994,18 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
       g.fillStyle = bw;
       g.fill();
       outline(2.5);
-      // a pink stripe along the blade, kept inside the wing and stopping short of the tip
-      g.save();
-      g.clip();
-      g.strokeStyle = a.dark;
-      g.lineWidth = 3.4;
-      g.beginPath();
-      g.moveTo(19, 1);
-      g.lineTo(34, -9.6);
-      g.stroke();
-      g.strokeStyle = a.body;
-      g.lineWidth = 2;
-      g.stroke();
-      g.strokeStyle = 'rgba(255,255,255,0.55)';
-      g.lineWidth = 0.7;
-      g.beginPath();
-      g.moveTo(19.4, 0.3);
-      g.lineTo(34, -10.2);
-      g.stroke();
-      g.restore();
+      // two thin accent stripes running along the blade, well inside its edges
+      for (const [x0, y0, x1, y1] of [[22.5, -5, 35, -10.9], [25.2, -3, 33.2, -6.8]]) {
+        g.beginPath();
+        g.moveTo(x0, y0);
+        g.lineTo(x1, y1);
+        g.strokeStyle = a.dark;
+        g.lineWidth = 2.1;
+        g.stroke();
+        g.strokeStyle = a.body;
+        g.lineWidth = 1.2;
+        g.stroke();
+      }
       g.restore();
     }
   } else if (a.style === 'warden') {
@@ -1007,6 +1014,23 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
     for (const side of [-1, 1]) dronePod(g, side, a);
   }
 
+  if (a.style === 'firefly') {
+    // the glowing tail lantern, tucked behind the nozzles and body
+    const lg = g.createRadialGradient(0, 18, 0, 0, 18, 11);
+    lg.addColorStop(0, 'rgba(255,243,107,0.7)');
+    lg.addColorStop(1, 'rgba(255,243,107,0)');
+    g.fillStyle = lg;
+    g.fillRect(-11, 7, 22, 22);
+    g.beginPath();
+    g.ellipse(0, 17.5, 4.4, 4.2, 0, 0, Math.PI * 2);
+    const bulb = g.createRadialGradient(-1.4, 16.5, 0, 0, 17.5, 4.4);
+    bulb.addColorStop(0, '#ffffff');
+    bulb.addColorStop(0.5, '#fff36b');
+    bulb.addColorStop(1, '#d9c21a');
+    g.fillStyle = bulb;
+    g.fill();
+    outline(1.8);
+  }
   // thruster nozzles under the body, where the flames come out
   if (a.style !== 'warden') {
     for (const side of [-1, 1]) {
@@ -1027,6 +1051,7 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
   // guns: one, or two for Twin Shot drones
   const dm = DRONE_SKINS.find((k) => k.id === skinId)?.method ?? 'single';
   const gunXs = dm === 'twin' ? [-6, 6] : dm === 'triple' ? [-8, 0, 8] : [0];
+  if (a.style === 'seraph') seraphHalo(g, 'back');
   if (dm === 'laser') {
     // a small Eon Laser emitter: ribbed housing, glowing coils, gold bands and a gold lens
     for (const side of [-1, 1]) {
@@ -1279,34 +1304,8 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
   g.fill();
 
   // the near half of the Sentinel's orbit ring passes in front of the body
-  if (a.style === 'sentinel') orbitRing(g, 'front');
-  if (a.style === 'seraph') {
-    g.beginPath();
-    g.ellipse(0, -24, 9, 3, 0, 0, Math.PI * 2);
-    g.strokeStyle = INK;
-    g.lineWidth = 4;
-    g.stroke();
-    g.strokeStyle = a.accent;
-    g.lineWidth = 2;
-    g.stroke();
-  }
-  if (a.style === 'firefly') {
-    // the glowing tail lantern
-    const lg = g.createRadialGradient(0, 21, 0, 0, 21, 14);
-    lg.addColorStop(0, 'rgba(255,243,107,0.8)');
-    lg.addColorStop(1, 'rgba(255,243,107,0)');
-    g.fillStyle = lg;
-    g.fillRect(-14, 7, 28, 28);
-    g.beginPath();
-    g.ellipse(0, 20, 6, 5, 0, 0, Math.PI * 2);
-    const bulb = g.createRadialGradient(-2, 18, 0, 0, 20, 6);
-    bulb.addColorStop(0, '#ffffff');
-    bulb.addColorStop(0.5, '#fff36b');
-    bulb.addColorStop(1, '#d9c21a');
-    g.fillStyle = bulb;
-    g.fill();
-    outline(2);
-  }
+  if (a.style === 'sentinel') orbitRing(g, 'front', mirror);
+  if (a.style === 'seraph') seraphHalo(g, 'front');
   if (a.style === 'warden') {
     // three crystal shards hovering around the body
     for (const [ang, dist, len] of [[-0.5, 27, 11], [Math.PI + 0.5, 27, 11], [Math.PI / 2, 26, 9]] as [number, number, number][]) {
