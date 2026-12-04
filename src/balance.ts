@@ -176,18 +176,18 @@ export interface WeaponType { name: string; rarity: Rarity; role: string; perk: 
 
 export const WEAPON_TYPES: WeaponType[] = [
   { name: 'Pulse Laser', rarity: 'common', role: 'Steady starter', perk: '+15% fire rate', drawback: '−10% damage', fx: { rate: 1.15, dmg: 0.9 } },
-  { name: 'Ion Beam', rarity: 'common', role: 'Boss hunter', perk: '+30% damage to bosses', drawback: '−15% damage to other asteroids', fx: { boss: 1.3, normal: 0.85 } },
-  { name: 'Heavy Blaster', rarity: 'common', role: 'For when you don’t steer', perk: '+15% damage', drawback: 'Half the weak-spot bonus', fx: { dmg: 1.15, weak: 0.5 } },
+  { name: 'Ion Beam', rarity: 'common', role: 'Giant hunter', perk: '+30% damage to giants', drawback: '−15% damage to other asteroids', fx: { boss: 1.3, normal: 0.85 } },
+  { name: 'Heavy Blaster', rarity: 'common', role: 'Heavy hitter', perk: '+15% damage', drawback: '−10% fire rate', fx: { dmg: 1.15, rate: 0.9 } },
   { name: 'Mining Drill', rarity: 'common', role: 'Credit farming', perk: '+20% credits per break', drawback: '−15% damage', fx: { credits: 1.2, dmg: 0.85 } },
   { name: 'Plasma Cutter', rarity: 'common', role: 'For steering onto the weak spot', perk: 'Double weak-spot bonus', drawback: '−10% fire rate', fx: { weak: 2, rate: 0.9 } },
   { name: 'Railgun', rarity: 'rare', role: 'Big hits and taps', perk: '+50% damage a shot', drawback: '−35% fire rate', fx: { dmg: 1.5, rate: 0.65 } },
   { name: 'Arc Thrower', rarity: 'rare', role: 'Rare asteroid hunter', perk: '+25% damage to Rare and better asteroids', drawback: '−10% damage to Common asteroids', fx: { rare: 1.25, common: 0.9 } },
   { name: 'Salvage Ray', rarity: 'rare', role: 'Parts farming', perk: 'Double part drops', drawback: '−15% damage', fx: { parts: 2, dmg: 0.85 } },
-  { name: 'Cryo Lance', rarity: 'rare', role: 'Slows the boss timer', perk: '5 extra seconds against bosses', drawback: '−10% damage', fx: { bossTime: 5, dmg: 0.9 } },
+  { name: 'Cryo Lance', rarity: 'rare', role: 'Slows the giant timer', perk: '5 extra seconds against giants', drawback: '−10% damage', fx: { bossTime: 5, dmg: 0.9 } },
   { name: 'Graviton Lance', rarity: 'epic', role: 'Idle play', perk: '+30% offline earnings', drawback: '−10% damage', fx: { offline: 1.3, dmg: 0.9 } },
   { name: 'Nova Cannon', rarity: 'epic', role: 'Fast clearing', perk: 'Overkill damage carries into the next asteroid', drawback: '−15% fire rate', fx: { overkill: true, rate: 0.85 } },
   { name: 'Prism Splitter', rarity: 'epic', role: 'Burst damage', perk: '15% chance of a triple-damage hit', drawback: '−10% damage', fx: { crit: [0.15, 3], dmg: 0.9 } },
-  { name: 'Quasar Driver', rarity: 'legendary', role: 'Endgame bosses', perk: '+40% damage to bosses, 10 extra boss seconds', drawback: '−20% fire rate', fx: { boss: 1.4, bossTime: 10, rate: 0.8 } },
+  { name: 'Quasar Driver', rarity: 'legendary', role: 'Endgame giants', perk: '+40% damage to giants, 10 extra seconds against giants', drawback: '−20% fire rate', fx: { boss: 1.4, bossTime: 10, rate: 0.8 } },
   { name: 'Starbreaker', rarity: 'legendary', role: 'Endgame farming', perk: '+25% damage, +20% credits', drawback: 'No weak-spot bonus', fx: { dmg: 1.25, credits: 1.2, weak: 0 } },
 ];
 export const MARKS = 10;
@@ -218,15 +218,8 @@ export function typesOf(r: Rarity): number[] {
 export function weaponName(code: number): string {
   return `${wDef(code).name} ${markName(code)}`;
 }
-// The weapon each one becomes when two Mk X merge without a choice being made (saves from before
-// the rework, and the developer panel); players pick for themselves.
-export function nextRarityDefault(code: number): number {
-  const next = typesOf(RARITY_ORDER[Math.min(3, RARITY_ORDER.indexOf(weaponRarity(code)) + 1)]);
-  const here = typesOf(weaponRarity(code));
-  return next[Math.min(next.length - 1, Math.max(0, here.indexOf(wType(code))))];
-}
-
-// Each tier is 1.6x the one below (so a merge is +60%); tier 0 matches the ship's starting damage.
+// Each mark is 1.6x the one below; Pulse Laser Mk I matches the ship's starting damage. Each
+// rarity's ten marks sit above the last one's, so a Rare Mk I beats any Common.
 export const WEAPON_STEP = 1.6;
 export function weaponDamage(code: number): number {
   return BALANCE.shipBaseDamage * Math.pow(WEAPON_STEP, wTier(code));
@@ -239,10 +232,9 @@ export const CRATES = {
   rewardsPerCrate: 20,
   crateSeconds: 60,
   priceGrowth: 1.03,
-  // Crates hand out weapons around (best sector / sectorsPerTier), with a chance of one or two better,
-  // but never more than aheadOfBest tiers past the best weapon you own, so a find is a boost, not a skip.
+  // Parts from crates and drops are the rarity of rank (best sector / sectorsPerTier), but never
+  // past the rarest one you can build yet.
   sectorsPerTier: 5,
-  aheadOfBest: 1,
   bonusTierChances: [70, 25, 5],
 };
 
@@ -420,6 +412,16 @@ export const MEALS: MealDef[] = [
 
 // Items are crafted from parts of their rarity: Common, Rare, Epic or Legendary Parts.
 // A craft takes this many parts. (Nothing costs more than 10,000 Eon Crystals.)
+// Upgrading a weapon one mark costs what this many asteroids in your best sector pay you (with
+// every credit bonus), times markGrowth for each mark it already has.
+export const WEAPON_UPGRADE = {
+  asteroids: { common: 40, rare: 150, epic: 500, legendary: 1500 } as Record<Rarity, number>,
+  markGrowth: 1.55,
+};
+// Building any weapon of a rarity needs at least this share of the rarity below built (3 of 5
+// Common, 2 of 4 Rare, 2 of 3 Epic).
+export const UNLOCK_SHARE = 0.5;
+
 export const WEAPON_PART_COST: Record<Rarity, number> = { common: 10, rare: 50, epic: 100, legendary: 200 };
 export const SHIP_PART_COST: Record<Rarity, number> = { common: 50, rare: 250, epic: 500, legendary: 1000 };
 // drones take half a ship's parts, weapons a fifth

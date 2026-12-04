@@ -344,8 +344,8 @@ game.on((e: GameEvent) => {
     case 'part':
       log.event('part', { id: e.id, n: e.n, source: e.source });
       break;
-    case 'merge':
-      log.event('merge', { weapon: weaponName(e.tier), count: e.count });
+    case 'wupgrade':
+      log.event('weapon-upgrade', { weapon: weaponName(e.tier), price: Math.round(e.price) });
       break;
   }
 });
@@ -736,7 +736,7 @@ ecoBtn.addEventListener('click', () => {
 
 const checks: [string, keyof Settings][] = [
   ['set-sound', 'sound'], ['set-snd-ship', 'soundShip'], ['set-snd-drone', 'soundDrone'], ['set-snd-asteroid', 'soundAsteroid'],
-  ['set-snd-ui', 'soundUi'], ['set-shake', 'shake'], ['set-autoboss', 'autoBoss'], ['set-automerge', 'autoMerge'],
+  ['set-snd-ui', 'soundUi'], ['set-shake', 'shake'], ['set-autoboss', 'autoBoss'],
   ['set-autoequip', 'autoEquip'], ['set-confirm', 'confirmCrystals'], ['set-haptics', 'haptics'], ['set-exact', 'exactAmounts'],
   ['set-eco', 'eco'], ['set-music', 'music'], ['set-ambience', 'ambience'], ['set-notify', 'notifications'],
 ];
@@ -774,7 +774,7 @@ function fillSettings() {
 for (const [id, key] of checks) {
   $<HTMLInputElement>(id).addEventListener('change', (e) => {
     (st() as unknown as Record<string, unknown>)[key] = (e.target as HTMLInputElement).checked;
-    if (key === 'autoMerge' || key === 'autoEquip') game.tidy();
+    if (key === 'autoEquip') game.tidy();
     if (key === 'notifications' && st().notifications) void notify.askOnce();
     applySettings();
     fillSettings();

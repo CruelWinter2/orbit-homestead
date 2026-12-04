@@ -46,12 +46,13 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 ### The Hangar
 - Three ship slots: your ship, plus two drones unlocked with Eon Crystals (250 and 750), in order; a locked drone card says what to unlock first. Each drone is a second gun with its own weapon (about +1x damage with a weapon as strong as the ship's); its card shows the damage a second it adds, and the Ship and Drones tabs show the fleet's total damage a second with each ship's share.
 - Each ship equips one weapon.
-- One damage ladder of 40 ranks, ten per rarity: Common ranks 1 to 10, Rare 11 to 20, Epic 21 to 30, Legendary 31 to 40, each rarity's marks running Mk I to Mk X. Each rank is 1.6x the damage of the one below, so a merge is +60%.
+- One damage ladder of 40 ranks, ten per rarity: Common ranks 1 to 10, Rare 11 to 20, Epic 21 to 30, Legendary 31 to 40, each rarity's marks running Mk I to Mk X. Each rank is 1.6x the damage of the one below, so each mark upgrade is +60%, and a rarity's Mk I beats the rarity below at Mk X.
 - Fourteen weapons: 5 Common, 4 Rare, 3 Epic, 2 Legendary. Every weapon of a rarity has the same base damage at the same mark (cards show damage a shot, with the weapon's own damage perk or drawback applied); what sets them apart is a perk and a drawback that suit different ways of playing (see Weapons below).
-- Two of the same weapon at the same mark merge into the next mark. "Merge" on one weapon, "Merge all" for everything. Two at Mk X "Rank up" into the next rarity at Mk I, and the player chooses which of that rarity's weapons it becomes; Merge all and Auto-merge leave those for the player.
-- Weapons are crafted from parts (see Parts and crafting). Supply crates (credits: at least a minute of what you're earning, or 20 asteroids' pay with every bonus; the price rises a little with each one bought) and rare asteroid drops give parts. A crafted weapon is at most one tier past the best weapon you own, so a lucky find is a boost, never a skip of many sectors.
+- You own each weapon once. It's built from parts at Mk I and upgraded with credits one mark at a time up to Mk X. An upgrade costs what a number of asteroids in your best sector pay you (with every credit bonus): 40 for a Common weapon's first upgrade, 150 Rare, 500 Epic, 1,500 Legendary, and 1.55x more for each mark the weapon already has (a Legendary's last upgrade is about 50,000 asteroids' pay). Because the price follows your sector's pay, an upgrade never becomes trivial.
+- A rarity unlocks for building once half the rarity below is built: 3 of the 5 Common weapons unlock Rare, 2 of the 4 Rare unlock Epic, 2 of the 3 Epic unlock Legendary. Owning any weapon of a rarity also counts as unlocked.
+- Weapons are built from parts (see Parts and crafting). Supply crates (credits: at least a minute of what you're earning, or 20 asteroids' pay with every bonus; the price rises a little with each one bought) and rare asteroid drops give parts.
 - Asteroid health grows 1.34x per sector, matched to weapon growth (1.6x every 5 sectors), so a weapon at its usual tier breaks asteroids as fast at every sector.
-- Switches "Auto-merge" and "Auto-equip best" let players ignore the Hangar entirely.
+- The "Auto-equip best" switch puts the strongest weapons on the ship and drones.
 - Upgrades multiply every ship; the weapon sets each ship's base damage.
 
 ### The Hangar screen
@@ -59,8 +60,8 @@ One screen with three tabs (the separate Skins menu is gone):
 - **Side menu:** Hangar, Colony, Shop and Ranks sit in a menu tucked into the left edge. A small tab on the Hangar button slides it out and back; only the tab moves it. While the menu is out, only a ship or asteroid that would sit under it glides out to its right; anything already clear of it stays where it is. Tucking the menu away gives the whole width back. The tab shows the Colony's blue dot while the menu is tucked away.
 - **Weak spot always in reach:** when the ship can't get far enough across to line up (a narrow screen, drones at the edge, or the side menu out), the spot is drawn and counted closer to the middle, so it can always be hit.
 - **Drones at the edges:** a drone never leaves the screen. With a drone on that side, the ship stops a little short of the edge and the drone tucks in against the hull.
-- **Ship:** a big preview of your ship with its damage, fire rate and fire method; its equipped weapon; and the ship skins. Tapping the equipped weapon opens the weapons beneath it (switches, storage, then the supply crate and crafting); tapping again closes them.
-- **Weapon storage** lists one row per weapon (Railgun, Graviton Lance...) with its rarity, what it's for, its perk and drawback, best damage, how many you own and "Upgrade" or "Merge ready" tags. Tap a row to open it: each mark you own of that weapon, with its damage, count, Equip and Merge. The buttons are one size on every row.
+- **Ship:** a big preview of your ship with its damage, fire rate and fire method; its equipped weapon; and the ship skins. Tapping the equipped weapon opens the weapons beneath it (the auto-equip switch, every weapon by rarity, then the supply crate and your parts); tapping again closes them.
+- **Weapons** are listed by rarity, each group showing how many of its weapons you've built and what it takes to unlock the next rarity (a locked rarity says so instead of listing its weapons). A built weapon shows its mark and pips, damage, where it is (on the ship, on a drone, or in storage), Equip (a weapon on another ship swaps places) and its upgrade price, or "Mk X" when it's maxed. An unbuilt one shows what it's for, its perk and drawback, the damage it starts at, and a Build button with the parts it takes.
 - **Drones:** the two drone slots (or their unlock buttons) with each drone's weapon; a field to rename the selected drone (up to 16 characters; blank goes back to "Drone 1" or "Drone 2"), its name used everywhere it appears; the selected drone's weapon, which opens the weapons beneath it the same way, equipping onto that drone; and the drone skins.
 - **Pilot:** your pilot, then every pilot.
 Every card is tinted and framed in its rarity colour. Weapons show their rarity as a star badge (1 grey star Common, 2 blue Rare, 3 purple Epic, 4 gold Legendary arranged like the ship), their mark as ten pips, a big damage number, their rank out of 40, and their perk (▲, green) and drawback (▼, red), with "Equip ▲" when it's an upgrade and a "Merge" button when you have two ("Rank up" at Mk X, which opens the choice of next-rarity weapons with their perks and drawbacks).
@@ -85,12 +86,13 @@ Everything you can buy or collect carries a rarity, shown as a coloured frame an
 - Weapon damage by rarity: Common up to about 343 (Mk X), Rare up to about 37.7K, Epic up to about 4.1M, Legendary up to about 455M.
 
 ### Weapons
-Each weapon has one perk and one drawback. Perks and drawbacks to damage, fire rate, bosses, asteroid rarity, the weak spot and crits apply to the ship or drone carrying that weapon. Fleet perks (credits, part drops, boss time, offline earnings, overkill) count once for the whole fleet from whichever equipped weapon gives the most; they don't stack.
-- **Common.** Pulse Laser, steady starter: +15% fire rate, −10% damage. Ion Beam, boss hunter: +30% damage to bosses, −15% to other asteroids. Heavy Blaster, for players who don't steer: +15% damage, half the weak-spot bonus. Mining Drill, credit farming: +20% credits per break, −15% damage. Plasma Cutter, for steering onto the weak spot: double weak-spot bonus, −10% fire rate.
-- **Rare.** Railgun, big hits and taps: +50% damage a shot, −35% fire rate. Arc Thrower, rare-asteroid hunter: +25% damage to Rare and better asteroids, −10% to Common ones. Salvage Ray, parts farming: double part drops, −15% damage. Cryo Lance, slows the boss timer: 5 extra seconds against bosses, −10% damage.
+Each weapon has one perk and one drawback. Perks and drawbacks to damage, fire rate, giants, asteroid rarity, the weak spot and crits apply to the ship or drone carrying that weapon. Fleet perks (credits, part drops, extra time against giants, offline earnings, overkill) count once for the whole fleet from whichever equipped weapon gives the most; they don't stack.
+- **Common.** Pulse Laser, steady starter: +15% fire rate, −10% damage. Ion Beam, giant hunter: +30% damage to giants, −15% to other asteroids. Heavy Blaster, heavy hitter: +15% damage, −10% fire rate. Mining Drill, credit farming: +20% credits per break, −15% damage. Plasma Cutter, for steering onto the weak spot: double weak-spot bonus, −10% fire rate.
+- **Rare.** Railgun, big hits and taps: +50% damage a shot, −35% fire rate. Arc Thrower, rare-asteroid hunter: +25% damage to Rare and better asteroids, −10% to Common ones. Salvage Ray, parts farming: double part drops, −15% damage. Cryo Lance, slows the giant timer: 5 extra seconds against giants, −10% damage.
 - **Epic.** Graviton Lance, idle play: +30% offline earnings, −10% damage. Nova Cannon, fast clearing: damage past a break carries into the next asteroid (never breaking it outright), −15% fire rate. Prism Splitter, burst: 15% chance of a triple-damage hit, −10% damage.
-- **Legendary.** Quasar Driver, endgame bosses: +40% damage to bosses and 10 extra boss seconds, −20% fire rate. Starbreaker, endgame farming: +25% damage and +20% credits, no weak-spot bonus.
+- **Legendary.** Quasar Driver, endgame giants: +40% damage to giants and 10 extra seconds against giants, −20% fire rate. Starbreaker, endgame farming: +25% damage and +20% credits, no weak-spot bonus.
 - Older saves keep every weapon at the same rank and damage, as the first weapon of that rank's rarity (Pulse Laser, Railgun, Graviton Lance or Quasar Driver).
+- Saves from when weapons merged keep the best copy of each weapon (equipped where it was); every other copy comes back as the parts that build that weapon.
 - Auto-equip best picks the highest rank; among equal ranks, the weapon already equipped stays.
 
 #### Fire methods
@@ -222,7 +224,7 @@ Tapping a station opens its own screen.
 Weapons, ships and drones are crafted from **parts** instead of being found outright.
 - Items use parts of their rarity: Common Parts, Rare Parts, Epic Parts, Legendary Parts.
 - A weapon takes 10 parts (Common), 50 (Rare), 100 (Epic) or 200 (Legendary). A ship takes 50, 250, 500 or 1,000. A drone takes 25, 125, 250 or 500.
-- The crafting list shows all fourteen weapons with what each is for, its perk and drawback. A crafted weapon comes out at the best mark of its rarity your progress allows, the same limit as supply crates (never more than one rank past your best weapon or your sector's usual rank); a weapon whose rarity is past that shows as out of reach. Merging still powers weapons up.
+- A weapon is built at Mk I, once its rarity is unlocked. Building one you already own isn't possible; a copy from anywhere else keeps the higher mark and gives back the parts that build it.
 - Ships and drones can be crafted from parts in the Hangar, or bought with crystals as before.
 - Parts come from supply crates (2 to 3 parts of the rarity your progress has reached, sometimes one or two rarities better), asteroid drops, the trading post's parts offer (3 parts one rarity better than crates, Epic at most), Kip the scout and the Shop.
 - Each broken asteroid may drop one part: 1 in 20 a Common Part, 1 in 100 Rare, 1 in 250 Epic, 1 in 500 Legendary.
@@ -422,9 +424,9 @@ A leaf "Eco" switch sits under the settings gear (and in Settings, Visuals). It 
 ## Settings
 
 The Settings sheet has four sections, plus a fifth in the browser version only.
-- **Sound:** a master switch and volume slider, plus separate switches for ship sounds (shots, taps, Eon Laser), drone sounds, asteroid sounds (explosions, weak-spot pings, rare and giant asteroid alerts), menu sounds (buttons, crates, merges, collecting), music and colony sounds.
+- **Sound:** a master switch and volume slider, plus separate switches for ship sounds (shots, taps, Eon Laser), drone sounds, asteroid sounds (explosions, weak-spot pings, rare and giant asteroid alerts), menu sounds (buttons, crates, building and upgrades, collecting), music and colony sounds.
 - **Visuals:** Eco mode; exact coin and crystal amounts (1,240,512 instead of 1.24M; damage numbers stay compact); screen shake; damage numbers (all, my ship only, off); effects (full, or reduced with fewer chips); reduce motion (also on when the phone asks for it).
-- **Gameplay:** swipe sensitivity (50% to 250%, default 130%: the ship moves 30% further than the finger), retry giants automatically, auto-merge, auto-equip, confirm before spending Eon Crystals (a crystal purchase then takes a second tap within 4 seconds), and reminders (phone apps only).
+- **Gameplay:** swipe sensitivity (50% to 250%, default 130%: the ship moves 30% further than the finger), retry giants automatically, auto-equip, confirm before spending Eon Crystals (a crystal purchase then takes a second tap within 4 seconds), and reminders (phone apps only).
 - **Accessibility:** vibration and spoken updates.
 - **Get the app** (browser only): a Download for Android button that opens the download page.
 

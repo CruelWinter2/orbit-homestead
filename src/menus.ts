@@ -101,9 +101,6 @@ export function initMenus(d: MenuDeps) {
   // With "Confirm before spending Eon Crystals" on, a crystal purchase takes a second tap
   // within 4 seconds. Returns true when the purchase should go ahead.
   let armed: string | null = null;
-  // Weapons whose marks are shown in storage (by weapon), and the Mk X whose rank-up choices are open.
-  const openFamilies = new Set<number>();
-  let rankUp: number | null = null;
   // The weapons (crate, crafting and storage) open under the equipped weapon when it's tapped.
   let weaponsOpen = false;
   let armTimer = 0;
@@ -178,138 +175,53 @@ export function initMenus(d: MenuDeps) {
     return weaponsOpen ? [btn, armory(slot, targetName)] : [btn];
   }
 
+  // Where a weapon you own is: equipped somewhere, or in storage.
+  function whereIs(code: number): string {
+    const slot = game.s.slots.indexOf(code);
+    if (slot === 0) return 'On the ship';
+    if (slot > 0) return `On ${game.droneName(slot)}`;
+    return 'In storage';
+  }
+
   function armory(target: number, targetName: string) {
     const s = game.s;
     const wrap = el('div', { cls: 'armory' });
-    // switches, then the weapons in storage, then the supply crate and crafting
     const sw = el('div', { cls: 'switches' });
-    for (const [key, label] of [['autoMerge', 'Auto-merge'], ['autoEquip', 'Auto-equip best']] as const) {
-      const input = el('input', { type: 'checkbox', checked: s.settings[key] });
-      input.onchange = () => {
-        s.settings[key] = input.checked;
-        if (input.checked) game.tidy();
-        d.save();
-        render();
-      };
-      sw.append(el('label', { cls: 'switch' }, input, label));
-    }
-    wrap.append(sw);
-
-    // storage, strongest first
-    const codes = Object.keys(s.weapons).map(Number).sort((a, b) => wTier(b) - wTier(a) || a - b);
-    const head = el('div', { cls: 'store-head' }, el('h4', {}, `Storage (${game.storageCount()})`));
-    const canMerge = codes.some((c) => s.weapons[c] >= 2 && (wTier(c) + 1) % MARKS !== 0);
-    const all = el('button', { type: 'button', cls: 'mini' }, 'Merge all');
-    if (!canMerge) all.setAttribute('aria-disabled', 'true');
-    all.onclick = () => {
-      const n = game.mergeAll();
-      if (n) {
-        d.sound.merge();
-        d.speak(`Made ${n} merge${n === 1 ? '' : 's'}.`);
-        d.save();
-      } else {
-        d.sound.no();
-        d.speak('Nothing to merge. You need two of the same weapon and mark.');
-      }
+    const input = el('input', { type: 'checkbox', checked: s.settings.autoEquip });
+    input.onchange = () => {
+      s.settings.autoEquip = input.checked;
+      if (input.checked) game.tidy();
+      d.save();
       render();
     };
-    head.append(all);
-    wrap.append(head);
+    sw.append(el('label', { cls: 'switch' }, input, 'Auto-equip best'));
+    wrap.append(sw);
 
-    // One row per weapon; tapping it opens the marks you own of that weapon.
-    const list = el('div', { cls: 'wfams' });
-    if (!codes.length) list.append(el('p', { cls: 'empty' }, 'No spare weapons. Craft one from parts below.'));
-    const types = [...new Set(codes.map(wType))];
+    // every weapon, by rarity: the ones you own to equip and upgrade, the rest to build
     const current = s.slots[target];
-    for (const f of types) {
-      const marks = codes.filter((c) => wType(c) === f);
-      const best = marks[0];
-      const r = weaponRarity(best);
-      const name = WEAPON_TYPES[f].name;
-      const total = marks.reduce((sum, c) => sum + s.weapons[c], 0);
-      const mergeable = marks.some((c) => s.weapons[c] >= 2 && wTier(c) < MAX_WEAPON_TIER);
-      const upgrade = current === null || wTier(best) > wTier(current);
-      const isOpen = openFamilies.has(f);
-      const fam = el('div', { cls: 'wfam' + (isOpen ? ' open' : '') });
-      tint(fam, r);
-      const fh = el('button', { type: 'button', cls: 'wfam-head' });
-      fh.setAttribute('aria-expanded', String(isOpen));
-      const tags = el('span', { cls: 'wfam-tags' }, rarityTag(r));
-      if (upgrade) tags.append(el('span', { cls: 'tag up' }, 'Upgrade'));
-      if (mergeable) tags.append(el('span', { cls: 'tag merge' }, 'Merge ready'));
-      fh.append(
-        weaponArt(best, 40),
-        el('span', { cls: 'wfam-text' }, el('b', {}, name), tags, el('small', {}, WEAPON_TYPES[f].role), traits(f), el('small', {}, `Best ${fmt(shotDamage(best))} dmg · ${total} owned`)),
-        el('span', { cls: 'chev', textContent: isOpen ? '▴' : '▾' }),
-      );
-      fh.setAttribute('aria-label', `${name}, ${RARITY[r].name}, ${total} owned, best ${say(shotDamage(best))} damage${upgrade ? ', an upgrade for the ' + targetName : ''}${mergeable ? ', merge ready' : ''}. ${traitsSaid(f)}. ${isOpen ? 'Close' : 'Open'} to see each mark.`);
-      fh.onclick = () => {
-        if (openFamilies.has(f)) openFamilies.delete(f);
-        else openFamilies.add(f);
-        render();
-        (body.querySelector(`[data-fam="${f}"]`) as HTMLElement | null)?.focus();
-      };
-      fh.dataset.fam = String(f);
-      fam.append(fh);
-      if (isOpen) {
-        const rows = el('div', { cls: 'wmarks' });
-        for (const c of marks) {
-          const n = s.weapons[c];
-          const row = el('div', { cls: 'wmark' });
-          row.append(
-            el('span', { cls: 'wmark-text' },
-              el('span', { cls: 'mk' }, markName(c)),
-              el('span', { cls: 'wmark-dmg' }, el('b', {}, fmt(shotDamage(c))), ` dmg · x${n}`)),
-          );
-          const btns = el('div', { cls: 'w-btns' });
-          const better = current === null || wTier(c) > wTier(current);
-          const eq = el('button', { type: 'button', cls: 'mini' + (better ? ' buy' : '') }, better ? 'Equip ▲' : 'Equip');
-          eq.setAttribute('aria-label', `Equip ${weaponName(c)}, ${say(shotDamage(c))} damage, on the ${targetName}${current !== null ? (wTier(c) > wTier(current) ? ', an upgrade' : wTier(c) < wTier(current) ? ', weaker than what it has' : '') : ''}. ${n} owned.`);
-          eq.onclick = () => {
-            if (!game.equip(target, c)) {
-              d.sound.no();
-              return;
-            }
-            d.sound.ok();
-            d.speak(`${weaponName(c)} equipped on the ${targetName}.`);
-            d.save();
-            render();
-          };
-          btns.append(eq);
-          const top = (wTier(c) + 1) % MARKS === 0;
-          if (n >= 2 && wTier(c) < MAX_WEAPON_TIER) {
-            const next = game.mergeResult(c);
-            const mg = el('button', { type: 'button', cls: 'mini hot' }, top ? 'Rank up' : 'Merge');
-            if (top) {
-              mg.setAttribute('aria-expanded', String(rankUp === c));
-              mg.setAttribute('aria-label', `Rank up: merge two ${weaponName(c)} into a ${RARITY[weaponRarity(c + 1)].name} weapon of your choice. ${rankUp === c ? 'Close the choices.' : 'Shows the choices.'}`);
-              mg.onclick = () => {
-                rankUp = rankUp === c ? null : c;
-                render();
-                (body.querySelector(rankUp === null ? `[data-fam="${f}"]` : '.rank-pick button') as HTMLElement | null)?.focus();
-              };
-            } else {
-              mg.setAttribute('aria-label', `Merge two ${weaponName(c)} into one ${weaponName(next!)}, ${say(shotDamage(next!))} damage`);
-              mg.onclick = () => {
-                game.merge(c);
-                d.sound.merge();
-                d.speak(`Merged into ${weaponName(next!)}.`);
-                d.save();
-                render();
-              };
-            }
-            btns.append(mg);
-          }
-          row.append(btns);
-          rows.append(row);
-          if (top && rankUp === c && n >= 2) rows.append(rankPicker(c));
-        }
-        fam.append(rows);
+    const order = Object.keys(RARITY) as Rarity[];
+    for (const r of order) {
+      const types = typesOf(r);
+      const prog = game.rarityProgress(r);
+      const open = game.rarityOpen(r);
+      const group = el('div', { cls: 'wgroup' });
+      tint(group, r);
+      const nextR = order[order.indexOf(r) + 1];
+      const head = el('div', { cls: 'wgroup-head' }, rarityTag(r), el('b', {}, `${prog.have} of ${prog.of} built`));
+      if (nextR) head.append(el('small', {}, prog.have >= prog.need ? `${RARITY[nextR].name} unlocked` : `Build ${prog.need} to unlock ${RARITY[nextR].name}`));
+      group.append(head);
+      if (!open) {
+        const prev = order[order.indexOf(r) - 1];
+        const pp = game.rarityProgress(prev);
+        group.append(el('p', { cls: 'empty' }, `Locked. Build ${pp.need} of the ${pp.of} ${RARITY[prev].name} weapons to unlock (${pp.have} so far).`));
+        wrap.append(group);
+        continue;
       }
-      list.append(fam);
+      for (const f of types) group.append(weaponRow(f, target, targetName, current));
+      wrap.append(group);
     }
-    wrap.append(list);
-    wrap.append(el('p', { cls: 'hint' }, `Tap a weapon to see its marks. Two of the same mark merge into the next, 1.6 times the damage. Two at Mk X rank up into the next rarity: you choose which weapon.`));
+    wrap.append(el('p', { cls: 'hint' }, 'Upgrade a weapon with credits, one mark at a time up to Mk X. Each mark is 1.6 times the damage of the last, and every rarity starts above the one before it.'));
+
     const price = game.cratePrice();
     const pr0 = game.partRarity();
     const [plo, phi] = PARTS.perCrate;
@@ -340,37 +252,111 @@ export function initMenus(d: MenuDeps) {
       render();
     };
     wrap.append(crate);
-    wrap.append(crafting());
 
+    const box = el('div', { cls: 'craft' });
+    box.append(el('h4', {}, 'Parts'));
+    const have = Object.entries(s.parts).filter(([, n]) => n > 0);
+    const chips = el('div', { cls: 'chips' });
+    if (!have.length) chips.append(el('p', { cls: 'empty' }, 'No parts yet. They come from crates, asteroid drops and the scout at the Supply Depot.'));
+    for (const [id, n] of have) {
+      const chip = el('span', { cls: 'chip' }, partIcon(id), el('b', {}, `${n}`), el('small', {}, partName(id, n)));
+      tint(chip, partRarity(id));
+      chips.append(chip);
+    }
+    box.append(chips);
+    wrap.append(box);
     return wrap;
   }
 
-  // The weapons two Mk X can become: every weapon of the next rarity, at Mk I.
-  function rankPicker(code: number) {
-    const box = el('div', { cls: 'rank-pick' });
-    const nr = weaponRarity(code + 1);
-    tint(box, nr);
-    box.append(el('p', { cls: 'hint' }, `Merge two ${weaponName(code)} into one ${RARITY[nr].name} weapon, ${fmt(shotDamage(code + 1))} damage:`));
-    for (const type of typesOf(nr)) {
-      const t = WEAPON_TYPES[type];
-      const b = el('button', { type: 'button', cls: 'rank-opt' },
-        el('span', { cls: 'craft-text' }, el('b', {}, t.name), el('small', {}, t.role)), traits(type));
-      b.setAttribute('aria-label', `Become a ${t.name} Mk I. ${traitsSaid(type)}.`);
+  // One weapon: owned ones equip and upgrade, the rest build from parts.
+  function weaponRow(f: number, target: number, targetName: string, current: number | null) {
+    const s = game.s;
+    const wt = WEAPON_TYPES[f];
+    const code = game.ownedOf(f);
+    const row = el('div', { cls: 'wrow' + (code !== null && code === current ? ' on' : '') });
+    tint(row, wt.rarity);
+    const btns = el('div', { cls: 'w-btns' });
+    if (code === null) {
+      const rec = game.weaponRecipe(f);
+      const make = game.craftTier(f)!;
+      const n = game.parts(rec.id);
+      row.append(
+        weaponArt(make, 40),
+        el('span', { cls: 'wrow-text' }, el('b', {}, wt.name), el('small', {}, wt.role), traits(f), el('small', {}, `Not built · Mk I would be ${fmt(shotDamage(make))} dmg`)),
+      );
+      const ok = n >= rec.n;
+      const b = el('button', { type: 'button', cls: 'mini craft-btn' + (ok ? ' hot' : '') }, partIcon(rec.id, 20), `${n}/${rec.n}`);
+      b.setAttribute('aria-label', `Build ${wt.name}, ${RARITY[wt.rarity].name}, from ${rec.n} ${partName(rec.id, rec.n)}. You have ${n}. ${traitsSaid(f)}. It starts at Mk I, ${say(shotDamage(make))} damage.`);
+      if (!ok) b.setAttribute('aria-disabled', 'true');
       b.onclick = () => {
-        if (!game.merge(code, type)) {
+        const t = game.craftWeapon(f);
+        if (t === null) {
           d.sound.no();
+          d.speak(`You need ${rec.n - n} more ${partName(rec.id, rec.n - n)}.`);
           return;
         }
-        rankUp = null;
         d.sound.merge();
-        d.speak(`Ranked up into a ${t.name} Mk I.`);
-        d.toast(['Ranked up: ', { text: `${t.name} Mk I`, color: RARITY[nr].color }, '!']);
+        d.log('craft', { weapon: weaponName(t) });
+        d.speak(`Built a ${weaponName(t)}.`);
+        d.toast(['Built ', { text: weaponName(t), color: RARITY[wt.rarity].color }, '!']);
         d.save();
         render();
       };
-      box.append(b);
+      btns.append(b);
+      row.append(btns);
+      return row;
     }
-    return box;
+    const where = whereIs(code);
+    row.append(
+      weaponArt(code, 40),
+      el('span', { cls: 'wrow-text' },
+        el('b', {}, wt.name),
+        el('span', { cls: 'mk' }, markName(code), pips(code)),
+        el('small', {}, wt.role), traits(f),
+        el('small', { cls: 'wrow-dmg' }, `${fmt(shotDamage(code))} dmg · ${where}`)),
+    );
+    if (code !== current) {
+      const better = current === null || wTier(code) > wTier(current);
+      const eq = el('button', { type: 'button', cls: 'mini' + (better ? ' buy' : '') }, better ? 'Equip ▲' : 'Equip');
+      eq.setAttribute('aria-label', `Equip ${weaponName(code)}, ${say(shotDamage(code))} damage, on the ${targetName}${current !== null ? (wTier(code) > wTier(current) ? ', an upgrade' : ', weaker than what it has') : ''}. ${where}.`);
+      eq.onclick = () => {
+        if (!game.equip(target, code)) {
+          d.sound.no();
+          return;
+        }
+        d.sound.ok();
+        d.speak(`${weaponName(code)} equipped on the ${targetName}.`);
+        d.save();
+        render();
+      };
+      btns.append(eq);
+    }
+    const price = game.weaponUpgradePrice(code);
+    if (price === null) {
+      btns.append(el('span', { cls: 'maxed-tag' }, 'Mk X'));
+    } else {
+      const up = el('button', { type: 'button', cls: 'mini wup' + (s.credits >= price ? ' hot' : '') });
+      up.innerHTML = `<svg aria-hidden="true"><use href="#i-coin"/></svg>${money(price)}`;
+      up.setAttribute('aria-label', `Upgrade ${wt.name} to ${markName(code + 1)}, ${say(shotDamage(code + 1))} damage, for ${say(price)} credits.${s.credits < price ? ' Not enough credits.' : ''}`);
+      if (s.credits < price) up.setAttribute('aria-disabled', 'true');
+      up.onclick = () => {
+        const t = game.upgradeWeapon(code);
+        if (t === null) {
+          d.sound.no();
+          d.speak(`You need ${say(price - s.credits)} more credits.`);
+          return;
+        }
+        d.sound.merge();
+        d.log('weapon-upgrade', { weapon: weaponName(t), price });
+        d.speak(`${weaponName(t)}, ${say(shotDamage(t))} damage.`);
+        d.toast(['Upgraded to ', { text: weaponName(t), color: RARITY[wt.rarity].color }, '!']);
+        d.save();
+        render();
+      };
+      btns.append(up);
+    }
+    row.append(btns);
+    return row;
   }
 
   // A part's icon, for chips and buttons.
@@ -383,59 +369,6 @@ export function initMenus(d: MenuDeps) {
     g.scale(dpr, dpr);
     drawPart(g, id, size / 2, size / 2, size * 0.42);
     return c;
-  }
-
-  // ------------------------------------------------------------ crafting
-  // Parts on hand, and every weapon you can craft from them. A crafted weapon comes out at the
-  // best mark your progress allows.
-  function crafting() {
-    const s = game.s;
-    const box = el('div', { cls: 'craft' });
-    box.append(el('h4', {}, 'Craft a weapon'));
-    const have = Object.entries(s.parts).filter(([, n]) => n > 0);
-    const chips = el('div', { cls: 'chips' });
-    if (!have.length) chips.append(el('p', { cls: 'empty' }, 'No parts yet. They come from crates, asteroid drops and the scout at the Supply Depot.'));
-    for (const [id, n] of have) {
-      const chip = el('span', { cls: 'chip' }, partIcon(id), el('b', {}, `${n}`), el('small', {}, partName(id, n)));
-      tint(chip, partRarity(id));
-      chips.append(chip);
-    }
-    box.append(chips);
-    const list = el('div', { cls: 'craft-list' });
-    WEAPON_TYPES.forEach((wt, f) => {
-      const name = wt.name;
-      const r = wt.rarity;
-      const rec = game.weaponRecipe(f);
-      const code = game.craftTier(f);
-      const n = game.parts(rec.id);
-      const row = el('div', { cls: 'craft-row' });
-      tint(row, r);
-      const what = code === null ? 'Out of reach for now: own a stronger weapon or reach a further sector' : `Makes ${markName(code)} · ${fmt(shotDamage(code))} dmg`;
-      row.append(el('span', { cls: 'craft-text' }, el('b', {}, name), el('small', {}, wt.role), traits(f), el('small', {}, what)));
-      const ok = code !== null && n >= rec.n;
-      // the button carries the cost: the part's gear, then how many you have of how many it takes
-      const b = el('button', { type: 'button', cls: 'mini craft-btn' + (ok ? ' hot' : '') }, partIcon(rec.id, 20), `${n}/${rec.n}`);
-      b.setAttribute('aria-label', `Craft ${name}, ${RARITY[r].name}, from ${rec.n} ${partName(rec.id, rec.n)}. You have ${n}. ${traitsSaid(f)}. ${code === null ? 'Out of reach for now.' : `It would be a ${weaponName(code)}, ${say(shotDamage(code))} damage.`}`);
-      if (!ok) b.setAttribute('aria-disabled', 'true');
-      b.onclick = () => {
-        const t = game.craftWeapon(f);
-        if (t === null) {
-          d.sound.no();
-          d.speak(code === null ? `${name} is out of reach for now.` : `You need ${rec.n - n} more ${partName(rec.id, rec.n - n)}.`);
-          return;
-        }
-        d.sound.merge();
-        d.log('craft', { weapon: weaponName(t) });
-        d.speak(`Crafted a ${weaponName(t)}.`);
-        d.toast(['Crafted ', { text: weaponName(t), color: RARITY[weaponRarity(t)].color }, '!']);
-        d.save();
-        render();
-      };
-      row.append(b);
-      list.append(row);
-    });
-    box.append(list);
-    return box;
   }
 
   // ------------------------------------------------------------ skin / pilot grid

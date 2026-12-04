@@ -2,8 +2,8 @@ import {
   BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_HOLD, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, HOMESTEAD, BOOSTS, BoostKind,
-  MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
-  RELOCATION, DAILY, DailyReward, PILOT_PART_LUCK,
+  MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
+  RELOCATION, DAILY, DailyReward, PILOT_PART_LUCK, WEAPON_UPGRADE, UNLOCK_SHARE,
 } from './balance';
 
 export interface Settings {
@@ -12,7 +12,6 @@ export interface Settings {
   // off: nothing spoken; key: sectors, bosses and purchases; all: also every asteroid
   speech: 'off' | 'key' | 'all';
   autoBoss: boolean;
-  autoMerge: boolean;
   autoEquip: boolean;
   // 0 to 100
   volume: number;
@@ -150,7 +149,7 @@ export type GameEvent =
   | { kind: 'upgrade'; id: UpgradeId; count: number; level: number }
   | { kind: 'weapon'; tier: number; source: 'crate' | 'drop' | 'craft' }
   | { kind: 'part'; id: string; n: number; source: 'crate' | 'drop' | 'scout' | 'trade' | 'shop' | 'daily' }
-  | { kind: 'merge'; tier: number; count: number }
+  | { kind: 'wupgrade'; tier: number; price: number }
   | { kind: 'loadout' };
 
 export function freshSave(): SaveData {
@@ -170,7 +169,7 @@ export function freshSave(): SaveData {
     levels: { power: 0, rate: 0, cargo: 0 },
     weapons: {},
     slots: [0, null, null],
-    wv: 2,
+    wv: 3,
     drones: 0,
     cratesBought: 0,
     owned: { ship: ['rustbucket'], drone: ['scrap'], pilot: ['zib'] },
@@ -190,7 +189,7 @@ export function freshSave(): SaveData {
     board: { name: '', token: '' },
     devUsed: false,
     settings: {
-      sound: true, haptics: true, speech: 'key', autoBoss: true, autoMerge: true, autoEquip: true,
+      sound: true, haptics: true, speech: 'key', autoBoss: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
       shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false,
       music: true, ambience: true, notifications: true,
@@ -200,6 +199,45 @@ export function freshSave(): SaveData {
 
 // Fills in anything an older save is missing.
 export function normalizeSave(data: Partial<SaveData>): SaveData {
+  const out = normalizeSaveData(data);
+  if ((data.wv ?? 1) < 3) oneOfEach(out);
+  return out;
+}
+
+// Saves from when weapons merged could hold several of one weapon. Each weapon keeps its best
+// copy (equipped where it was), and every other copy comes back as the parts that build it.
+function oneOfEach(s: SaveData) {
+  const all: { code: number; slot: number }[] = [];
+  for (const [c, n] of Object.entries(s.weapons)) for (let k = 0; k < n; k++) all.push({ code: Number(c), slot: -1 });
+  s.slots.forEach((c, i) => { if (c !== null) all.push({ code: c, slot: i }); });
+  all.sort((a, b) => wTier(b.code) - wTier(a.code) || b.slot - a.slot);
+  const kept = new Set<number>();
+  s.weapons = {};
+  const slots: SaveData['slots'] = [null, null, null];
+  for (const w of all) {
+    const type = wType(w.code);
+    if (kept.has(type)) {
+      const r = WEAPON_TYPES[type].rarity;
+      s.parts[r] = (s.parts[r] ?? 0) + WEAPON_PART_COST[r];
+      continue;
+    }
+    kept.add(type);
+    if (w.slot >= 0) slots[w.slot] = w.code;
+    else s.weapons[w.code] = 1;
+  }
+  s.slots = slots;
+  if (s.slots[0] === null || s.settings.autoEquip) {
+    const pool = Object.keys(s.weapons).map(Number);
+    for (let i = 0; i < 3; i++) if (s.slots[i] === null && i <= s.drones && pool.length) {
+      pool.sort((a, b) => wTier(b) - wTier(a));
+      const c = pool.shift()!;
+      delete s.weapons[c];
+      s.slots[i] = c;
+    }
+  }
+}
+
+function normalizeSaveData(data: Partial<SaveData>): SaveData {
   const base = freshSave();
   const { droneSkins: _old, ...rest } = data as Partial<SaveData> & { droneSkins?: string[] };
   return {
@@ -216,7 +254,7 @@ export function normalizeSave(data: Partial<SaveData>): SaveData {
     // A retired ship skin falls back to the free starter ship.
     shipSkin: SHIP_SKINS.some((k) => k.id === data.shipSkin) ? data.shipSkin! : base.shipSkin,
     slots: ((data.slots ?? base.slots).slice(0, 3) as SaveData['slots']).map((t) => (t !== null && (data.wv ?? 1) < 2 ? oldCode(t) : t)) as SaveData['slots'],
-    wv: 2,
+    wv: 3,
     droneSkin: data.droneSkin ?? bestOf(_old) ?? base.droneSkin,
     droneNames: [data.droneNames?.[0] ?? '', data.droneNames?.[1] ?? ''],
     home: normalizeHome(data.home),
@@ -724,15 +762,69 @@ export class Game {
     return best;
   }
 
-  crateBaseTier(): number {
-    const bySector = Math.floor((this.s.bestSector - 1) / CRATES.sectorsPerTier);
-    return Math.min(MAX_WEAPON_TIER, bySector, this.bestWeaponTier() + CRATES.aheadOfBest);
+  // ---- parts and crafting
+  // The rarity your progress has reached: your sector's, but no rarer than you can build.
+  partRarity(): Rarity {
+    const order = Object.keys(RARITY) as Rarity[];
+    const bySector = order.indexOf(tierRarity(Math.min(MAX_WEAPON_TIER, Math.floor((this.s.bestSector - 1) / CRATES.sectorsPerTier))));
+    let open = 0;
+    while (open < order.length - 1 && this.rarityOpen(order[open + 1])) open++;
+    return order[Math.min(bySector, open)];
   }
 
-  // ---- parts and crafting
-  // The rarity your progress has reached: that of the weapon a crate would usually hold.
-  partRarity(): Rarity {
-    return tierRarity(this.crateBaseTier());
+  // Every weapon owned, in storage or equipped.
+  ownedWeapons(): number[] {
+    const out = Object.entries(this.s.weapons).filter(([, n]) => n > 0).map(([c]) => Number(c));
+    for (const c of this.s.slots) if (c !== null) out.push(c);
+    return out;
+  }
+
+  // The weapon of this type you own (its code), or null.
+  ownedOf(type: number): number | null {
+    return this.ownedWeapons().find((c) => wType(c) === type) ?? null;
+  }
+
+  // How many of a rarity's weapons you've built, and how many unlock the next rarity.
+  rarityProgress(r: Rarity): { have: number; need: number; of: number } {
+    const types = typesOf(r);
+    const have = types.filter((t) => this.ownedOf(t) !== null).length;
+    return { have, need: Math.ceil(types.length * UNLOCK_SHARE), of: types.length };
+  }
+
+  // A rarity can be built once half the rarity below is built (or you already own one of it).
+  rarityOpen(r: Rarity): boolean {
+    const order = Object.keys(RARITY) as Rarity[];
+    const i = order.indexOf(r);
+    if (i <= 0) return true;
+    if (typesOf(r).some((t) => this.ownedOf(t) !== null)) return true;
+    const p = this.rarityProgress(order[i - 1]);
+    return p.have >= p.need;
+  }
+
+  // ---- weapon upgrades
+  // What raising a weapon one mark costs, or null at Mk X.
+  weaponUpgradePrice(code: number): number | null {
+    const mark = wTier(code) % MARKS;
+    if (mark >= MARKS - 1) return null;
+    const pay = asteroidReward(this.s.bestSector, false) * this.creditMult();
+    return Math.ceil(pay * WEAPON_UPGRADE.asteroids[WEAPON_TYPES[wType(code)].rarity] * Math.pow(WEAPON_UPGRADE.markGrowth, mark));
+  }
+
+  // Raises a weapon you own (stored or equipped) one mark. Returns the new code.
+  upgradeWeapon(code: number): number | null {
+    const price = this.weaponUpgradePrice(code);
+    if (price === null || this.s.credits < price) return null;
+    const slot = this.s.slots.indexOf(code);
+    if (slot < 0 && (this.s.weapons[code] ?? 0) < 1) return null;
+    this.s.credits -= price;
+    if (slot >= 0) this.s.slots[slot] = code + 1;
+    else {
+      this.take(code, 1);
+      this.s.weapons[code + 1] = 1;
+    }
+    this.emit({ kind: 'wupgrade', tier: code + 1, price });
+    this.emit({ kind: 'loadout' });
+    return code + 1;
   }
 
   // One part from a crate or a drop: your progress's rarity, sometimes one or two better.
@@ -787,13 +879,11 @@ export class Game {
     return { id: rarity, n: (kind === 'ship' ? SHIP_PART_COST : DRONE_PART_COST)[rarity] };
   }
 
-  // A crafted weapon comes out at the best mark your progress allows (the same limit as
-  // crates), or null when that weapon is still out of reach.
+  // A crafted weapon comes out at Mk I. Null when you own it already or its rarity is locked.
   craftTier(type: number): number | null {
-    const cap = this.crateBaseTier();
-    const first = rarityStart(WEAPON_TYPES[type].rarity);
-    if (cap < first) return null;
-    return wCode(type, Math.min(first + MARKS - 1, cap));
+    const r = WEAPON_TYPES[type].rarity;
+    if (this.ownedOf(type) !== null || !this.rarityOpen(r)) return null;
+    return wCode(type, rarityStart(r));
   }
 
   craftWeapon(type: number): number | null {
@@ -871,15 +961,29 @@ export class Game {
     return [...got].map(([id, k]) => ({ id, n: k }));
   }
 
+  // You own each weapon once. A weapon you already have keeps the higher mark of the two, and the
+  // other copy comes back as the parts that build it.
   addWeapon(tier: number, source: 'crate' | 'drop' | 'craft') {
-    this.s.weapons[tier] = (this.s.weapons[tier] ?? 0) + 1;
+    const have = this.ownedOf(wType(tier));
+    if (have !== null) {
+      const keep = Math.max(have, tier);
+      if (keep !== have) {
+        const slot = this.s.slots.indexOf(have);
+        if (slot >= 0) this.s.slots[slot] = keep;
+        else {
+          this.take(have, 1);
+          this.s.weapons[keep] = 1;
+        }
+      }
+      const r = this.weaponRecipe(wType(tier));
+      this.s.parts[r.id] = (this.s.parts[r.id] ?? 0) + r.n;
+    } else this.s.weapons[tier] = 1;
     this.emit({ kind: 'weapon', tier, source });
     this.tidy();
   }
 
-  // Applies the auto-merge and auto-equip switches.
+  // Applies the auto-equip switch.
   tidy() {
-    if (this.s.settings.autoMerge) this.mergeAll(true);
     if (this.s.settings.autoEquip) this.equipBest(true);
     this.emit({ kind: 'loadout' });
   }
@@ -888,61 +992,22 @@ export class Game {
     return Object.values(this.s.weapons).reduce((a, b) => a + b, 0);
   }
 
-  // What two of this weapon merge into: the next mark, or at Mk X the chosen weapon of the next
-  // rarity at Mk I (null when there's nothing past it or no choice was given).
-  mergeResult(code: number, into?: number): number | null {
-    const t = wTier(code);
-    if (t >= MAX_WEAPON_TIER) return null;
-    if ((t + 1) % MARKS) return code + 1;
-    if (into === undefined || WEAPON_TYPES[into]?.rarity !== tierRarity(t + 1)) return null;
-    return wCode(into, t + 1);
-  }
-
-  merge(code: number, into?: number): boolean {
-    const next = this.mergeResult(code, into);
-    if ((this.s.weapons[code] ?? 0) < 2 || next === null) return false;
-    this.take(code, 2);
-    this.s.weapons[next] = (this.s.weapons[next] ?? 0) + 1;
-    this.emit({ kind: 'merge', tier: next, count: 1 });
-    if (this.s.settings.autoEquip) this.equipBest(true);
-    this.emit({ kind: 'loadout' });
-    return true;
-  }
-
-  // Merges every pair it can within each rarity, lowest mark first, so new weapons can merge
-  // again. Two Mk X are left for the player, who picks what they become.
-  mergeAll(quiet = false): number {
-    let made = 0;
-    let best = -1;
-    for (let t = 0; t < MAX_WEAPON_TIER; t++) {
-      if ((t + 1) % MARKS === 0) continue;
-      for (let type = 0; type < WEAPON_TYPES.length; type++) {
-        const c = wCode(type, t);
-        const n = this.s.weapons[c] ?? 0;
-        if (n < 2) continue;
-        const pairs = Math.floor(n / 2);
-        this.take(c, pairs * 2);
-        this.s.weapons[c + 1] = (this.s.weapons[c + 1] ?? 0) + pairs;
-        made += pairs;
-        best = c + 1;
-      }
-    }
-    if (made) this.emit({ kind: 'merge', tier: best, count: made });
-    if (!quiet) {
-      if (this.s.settings.autoEquip) this.equipBest(true);
-      this.emit({ kind: 'loadout' });
-    }
-    return made;
-  }
-
   private take(tier: number, n: number) {
     this.s.weapons[tier] -= n;
     if (this.s.weapons[tier] <= 0) delete this.s.weapons[tier];
   }
 
-  // Puts a weapon from storage into a slot; whatever was there goes back to storage.
+  // Puts a weapon into a slot; whatever was there goes back to storage. A weapon on another
+  // ship swaps places with it.
   equip(slot: number, tier: number | null): boolean {
     if (slot > this.s.drones) return false;
+    const other = tier === null ? -1 : this.s.slots.indexOf(tier);
+    if (other >= 0 && other !== slot) {
+      this.s.slots[other] = this.s.slots[slot];
+      this.s.slots[slot] = tier;
+      this.emit({ kind: 'loadout' });
+      return true;
+    }
     if (tier !== null && (this.s.weapons[tier] ?? 0) < 1) return false;
     const old = this.s.slots[slot];
     if (old !== null) this.s.weapons[old] = (this.s.weapons[old] ?? 0) + 1;
