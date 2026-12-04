@@ -48,10 +48,18 @@ export function dayCell(game: Game, r: DailyReward, k: number, cls: string): HTM
     g.scale(dpr, dpr);
     drawPart(g, v.part, 13, 13, 10);
     ic.append(c);
+  } else if (v.crop) {
+    const c = document.createElement('canvas');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    c.width = c.height = 26 * dpr;
+    const g = c.getContext('2d')!;
+    g.scale(dpr, dpr);
+    drawCropIcon(g, v.crop, 13, 14, 10);
+    ic.append(c);
   } else ic.innerHTML = '<svg><use href="#i-bolt"/></svg>';
   const what = document.createElement('span');
   what.className = 'day-what';
-  what.textContent = v.credits ? money(v.credits) : v.crystals ? `${v.crystals}` : v.part ? `${v.n} ${RARITY[v.part].name}` : r.kind === 'boost' ? `2x credits ${r.minutes}m` : t.short;
+  what.textContent = v.credits ? money(v.credits) : v.crystals ? `${v.crystals}` : v.part ? `${v.n} ${RARITY[v.part].name}` : v.crop ? `${v.n} ${plural(v.crop, v.n!)}` : r.kind === 'boost' ? `2x credits ${r.minutes}m` : t.short;
   li.append(b, ic, what);
   li.setAttribute('aria-label', `Day ${k + 1}, ${t.spoken}${cls === 'done' ? ', claimed' : cls === 'today' ? ', today' : ''}`);
   return li;
@@ -63,6 +71,7 @@ export function dailyText(game: Game, r: DailyReward): { short: string; spoken: 
   if (v.credits) return { short: `${money(v.credits)} credits`, spoken: `${sayMoney(v.credits)} credits` };
   if (v.crystals) return { short: `${v.crystals} Eon Crystals`, spoken: `${v.crystals} Eon Crystals` };
   if (v.part) return { short: `${v.n} ${partName(v.part, v.n)}`, spoken: `${v.n} ${partName(v.part, v.n)}` };
+  if (v.crop) return { short: `${v.n} ${plural(v.crop, v.n!)}`, spoken: `${v.n} ${plural(v.crop, v.n!)}` };
   if (r.kind === 'boost') return { short: `${BOOSTS[r.boost].label}, ${r.minutes}m`, spoken: `${BOOSTS[r.boost].label} for ${r.minutes} minutes` };
   return { short: '', spoken: '' };
 }

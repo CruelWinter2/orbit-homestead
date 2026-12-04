@@ -1148,7 +1148,7 @@ export class Game {
   }
 
   // What a daily reward is worth right now, in plain terms.
-  dailyValue(r: DailyReward): { credits?: number; crystals?: number; part?: Rarity; n?: number } {
+  dailyValue(r: DailyReward): { credits?: number; crystals?: number; part?: Rarity; crop?: string; n?: number } {
     if (r.kind === 'credits') return { credits: Math.ceil(r.pays * asteroidReward(this.s.bestSector, false) * this.creditMult()) };
     if (r.kind === 'crystals') return { crystals: r.n };
     if (r.kind === 'parts') {
@@ -1156,6 +1156,7 @@ export class Game {
       const base = order.indexOf(this.partRarity());
       return { part: order[Math.min(order.length - 1, base + (r.better ? 1 : 0))], n: r.n };
     }
+    if (r.kind === 'crop') return { crop: r.crop, n: r.n };
     return {};
   }
 
@@ -1166,6 +1167,7 @@ export class Game {
     if (v.credits) this.addCredits(v.credits);
     if (v.crystals) this.s.crystals += v.crystals;
     if (v.part) this.addPart(v.part, v.n!, 'daily');
+    if (v.crop) this.s.home.crops[v.crop] = (this.s.home.crops[v.crop] ?? 0) + v.n!;
     if (r.kind === 'boost') {
       const b = this.s.home.boosts;
       b[r.boost] = Math.min(now + HOMESTEAD.boostMaxMinutes * 60e3, Math.max(now, b[r.boost]) + r.minutes * 60e3);

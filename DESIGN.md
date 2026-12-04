@@ -191,7 +191,7 @@ A seven-day calendar of rewards, one claim a day (days start at local midnight).
 | 3 | Double credits (+100%) for 30 minutes, like Glowcap Soup |
 | 4 | 10 Eon Crystals |
 | 5 | 3 parts one rarity better than your crates |
-| 6 | 200 asteroid pays of credits |
+| 6 | 3 Void Orchids, straight into your crops (to sell, cook or give to residents) |
 | 7 | 25 Eon Crystals |
 
 ### Offline earnings

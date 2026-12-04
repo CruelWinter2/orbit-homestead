@@ -522,14 +522,15 @@ export type DailyReward =
   | { kind: 'credits'; pays: number }
   | { kind: 'crystals'; n: number }
   | { kind: 'parts'; n: number; better: boolean }
-  | { kind: 'boost'; boost: BoostKind; minutes: number };
+  | { kind: 'boost'; boost: BoostKind; minutes: number }
+  | { kind: 'crop'; crop: string; n: number };
 export const DAILY: DailyReward[] = [
   { kind: 'credits', pays: 50 },
   { kind: 'parts', n: 3, better: false },
   { kind: 'boost', boost: 'credits', minutes: 30 },
   { kind: 'crystals', n: 10 },
   { kind: 'parts', n: 3, better: true },
-  { kind: 'credits', pays: 200 },
+  { kind: 'crop', crop: 'voidorchid', n: 3 },
   { kind: 'crystals', n: 25 },
 ];
 
