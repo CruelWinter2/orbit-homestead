@@ -560,8 +560,10 @@ export class Renderer {
     // the open menu only pushes the asteroid when it would sit under the menu; a giant wider
     // than the room beside the menu stays against the right edge
     const clear = Math.min(minX + this.inset + 10, Math.max(minX, maxX));
-    const sway = this.reduceMotion ? 0 : (Math.sin(this.time * 0.45 + this.swayPhase) + 0.4 * Math.sin(this.time * 0.21 + this.swayPhase * 2)) / 1.4;
-    const bob = this.reduceMotion ? 0 : Math.sin(this.time * 0.9 + this.swayPhase) * 8;
+    // reduced motion keeps the drift, at half the distance and a slower pace
+    const [calm, at] = this.reduceMotion ? [0.5, this.time * 0.6] : [1, this.time];
+    const sway = (calm * (Math.sin(at * 0.45 + this.swayPhase) + 0.4 * Math.sin(at * 0.21 + this.swayPhase * 2))) / 1.4;
+    const bob = calm * Math.sin(at * 0.9 + this.swayPhase) * 8;
     const startY = -R * 1.6;
     // a giant sits low enough that its bar and countdown stay below the top of the play area
     const lowest = this.area().top + this.barOffset(a, R) + 8 + 8;
@@ -1095,7 +1097,8 @@ export class Renderer {
     if (a.tier >= 1) this.drawAura(R, a.tier);
     c.save();
     c.translate(this.ax, this.ay);
-    c.rotate(this.reduceMotion ? 0 : Math.sin(this.time * 0.4) * 0.12);
+    // a gentle rock from side to side, half as far and slower with reduced motion
+    c.rotate(this.reduceMotion ? Math.sin(this.time * 0.25) * 0.06 : Math.sin(this.time * 0.4) * 0.12);
     c.scale(squash, 2 - squash);
     c.drawImage(sp.body, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
 
