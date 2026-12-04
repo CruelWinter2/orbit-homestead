@@ -11,6 +11,12 @@ export function partName(id: string, n = 1): string {
   return `${RARITY[partRarity(id)].name} Part${n === 1 ? '' : 's'}`;
 }
 
+// Colour-blind support: each cog carries its rarity's first letter (C, R, E or L) in the middle.
+let letters = false;
+export function setPartLetters(on: boolean) {
+  letters = on;
+}
+
 export function drawPart(g: CanvasRenderingContext2D, id: string, x: number, y: number, r: number) {
   const rar = partRarity(id);
   const col = RARITY[rar].color;
@@ -38,6 +44,21 @@ export function drawPart(g: CanvasRenderingContext2D, id: string, x: number, y: 
   g.strokeStyle = INK;
   g.lineWidth = Math.max(1.4, r * 0.12);
   g.stroke();
+  if (letters) {
+    g.beginPath();
+    g.arc(0, 0, r * 0.58, 0, Math.PI * 2);
+    g.fillStyle = '#fff';
+    g.fill();
+    g.lineWidth = Math.max(1.2, r * 0.1);
+    g.stroke();
+    g.fillStyle = INK;
+    g.font = `${Math.max(7, r * 0.9)}px 'Orbit Display', 'Arial Rounded MT Bold', sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(RARITY[rar].name[0], 0, r * 0.06);
+    g.restore();
+    return;
+  }
   // hub
   g.beginPath();
   g.arc(0, 0, r * 0.36, 0, Math.PI * 2);

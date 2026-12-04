@@ -131,6 +131,7 @@
     <h1 class="sr-only">Orbit Homestead</h1>
 
     <header class="hud">
+      <button type="button" id="status-btn" class="sr-only status-btn">Status: sector, credits and time left</button>
       <div class="hud-left">
         <button id="open-settings" type="button" class="icon-btn" aria-label="Settings">
           <svg aria-hidden="true"><use href="#i-gear"/></svg>
@@ -157,6 +158,7 @@
         <p class="income"><svg aria-hidden="true"><use href="#i-coin"/></svg><span id="income">+0</span>/s<span class="sr-only"> credits a second</span></p>
         <p id="boosts" class="boosts" hidden></p>
       </div>
+      <p id="caption" class="caption" aria-hidden="true" hidden></p>
     </header>
 
     <p id="boss-timer" class="boss-pill" hidden></p>
@@ -320,10 +322,26 @@
       <section class="set-sec">
         <h3>Accessibility</h3>
         <fieldset>
+          <legend>Text size</legend>
+          <label><input type="radio" name="textsize" value="normal"> Normal</label>
+          <label><input type="radio" name="textsize" value="large"> Large</label>
+          <label><input type="radio" name="textsize" value="xlarge"> Extra large</label>
+        </fieldset>
+        <label class="toggle"><input type="checkbox" id="set-contrast"> <span class="t-text">High contrast<small>solid panels, darker and brighter text, thicker outlines</small></span></label>
+        <label class="toggle"><input type="checkbox" id="set-colourblind"> <span class="t-text">Colour-blind support<small>letters on crafting parts (C, R, E, L) and blue instead of green for full health and lining up</small></span></label>
+        <label class="toggle"><input type="checkbox" id="set-mono"> <span class="t-text">Mono audio<small>every sound in both ears</small></span></label>
+        <label class="toggle"><input type="checkbox" id="set-captions"> <span class="t-text">Sound captions<small>a short note on screen for alerts: special asteroids, giants, the 10-second warning and gem comets</small></span></label>
+        <fieldset>
           <legend>Spoken updates</legend>
           <label><input type="radio" name="speech" value="off"> Off</label>
           <label><input type="radio" name="speech" value="key"> Key moments</label>
           <label><input type="radio" name="speech" value="all"> Everything, including each asteroid</label>
+        </fieldset>
+        <fieldset>
+          <legend>Spoken update pace</legend>
+          <label><input type="radio" name="speechpace" value="relaxed"> Relaxed</label>
+          <label><input type="radio" name="speechpace" value="normal"> Normal</label>
+          <label><input type="radio" name="speechpace" value="quick"> Quick</label>
         </fieldset>
         <label class="toggle"><input type="checkbox" id="set-motion"> <span class="t-text">Reduce motion<small>a slower background and steadier effects. Follows your phone until you switch it yourself</small></span></label>
         <label class="toggle"><input type="checkbox" id="set-shake"> Screen shake</label>

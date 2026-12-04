@@ -139,7 +139,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   border-radius: 0 16px 16px 0; box-shadow: 0 4px 0 var(--ink);
 }
 .side-btn > svg:first-child { width: 34px; height: 34px; }
-.side-btn span { font-family: var(--display); font-size: 1rem; color: #fff; -webkit-text-stroke-width: 4px; margin-top: -2px; }
+.side-btn span { font-family: var(--display); font-size: min(1rem, 18.4px); color: #fff; -webkit-text-stroke-width: 4px; margin-top: -2px; }
 .side-btn .lock { position: absolute; right: -10px; top: -10px; width: 26px; height: 26px; }
 .side-btn[aria-disabled="true"] { filter: saturate(0.55) brightness(0.9); }
 .side-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
@@ -200,7 +200,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: grid; place-items: center;
 }
 .card .c-icon svg { width: 26px; height: 26px; }
-.card .c-name { font-family: var(--display); font-size: 0.95rem; color: var(--ink); }
+.card .c-name { font-family: var(--display); font-size: 0.95rem; color: var(--ink); white-space: nowrap; }
 .card .c-lvl {
   position: absolute; top: 2px; right: 5px; font-family: var(--display); font-size: 0.74rem; color: var(--ink); opacity: 0.75;
 }
@@ -208,7 +208,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   font-family: var(--display); font-size: 1.7rem; line-height: 1; color: #fff; white-space: nowrap;
   -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; font-variant-numeric: tabular-nums;
 }
-.card .c-next { font-size: 0.72rem; color: #1f5f50; font-weight: 700; min-height: 1em; }
+.card .c-next { font-size: 0.72rem; color: #1f5f50; font-weight: 700; min-height: 1em; white-space: nowrap; }
 .card .c-cost {
   display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 4px;
   background: var(--ink); color: #fff; border-radius: 999px; padding: 3px 10px 3px 4px;
@@ -964,6 +964,9 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
   padding: 6px 6px; background: #ffd166; color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink);
 }
 .region .mini { white-space: nowrap; justify-self: center; }
+/* with Large or Extra large text the Travel button or status moves under the picture and text */
+.ts-big .region { grid-template-columns: auto minmax(0, 1fr); }
+.ts-big .region > :last-child { grid-column: 1 / -1; justify-self: stretch; text-align: center; }
 @media (max-width: 380px) { .region { grid-template-columns: auto minmax(0, 1fr) 5rem; gap: 8px; padding: 8px; } .region-pic { width: 72px; height: 45px; } .here-badge { padding: 5px 6px; } }
 .station .row-actions .primary { margin-top: 4px; }
 
@@ -1016,3 +1019,32 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 
 .get-app .hint { margin: 0 0 2px; }
 .get-btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+
+/* High contrast setting: muted text goes full ink on light panels and white on dark ones,
+   see-through panels go solid, outlines get thicker and greyed-out items stay readable. */
+.hc { --hc-line: 4px; }
+.hc .hint, .hc .empty, .hc .s-dmg, .hc .s-lock, .hc .w-info small, .hc .dev-stats, .hc .h-hero-text small,
+.hc .h-stats dt, .hc .w-rank, .hc .w-dmg small, .hc .fleet-rows, .hc .dslot.locked .price.req,
+.hc .set-sec .toggle small, .hc .set-hint, .hc .plot-status, .hc .seed-text small, .hc .wgroup-head small,
+.hc .wrow-text small, .hc .craft .chip small, .hc .craft-text small, .hc .shop-text small, .hc .shop-restore small,
+.hc .scout-hint, .hc .scout-odds .odd-name, .hc #daily-text b, .hc .region-text small, .hc .region-state,
+.hc .lb-rules, .hc .mk, .hc .region.locked .region-perks, .hc .card .c-lvl { color: var(--ink); opacity: 1; }
+.hc .card .c-next, .hc .crate-text small, .hc .skin .buff, .hc .h-hero-text p, .hc .region-perks { color: #063d2c; }
+.hc .buy-amount button, .hc .eco-btn, .hc .np-artist, .hc .np { color: #fff; }
+.hc .eco-btn, .hc .np { background: #0d0920; border-color: #fff; }
+.hc .stamp { color: var(--ink); border-color: var(--ink); }
+.hc dialog::backdrop { background: rgba(8,4,20,0.9); }
+.hc .card, .hc .region, .hc .shop-card, .hc .seed, .hc .mini, .hc .reward, .hc .offer { border-width: var(--hc-line); }
+.hc .mini[aria-disabled="true"], .hc .seed.locked, .hc .offer.done, .hc .reward.soon, .hc .shop-card.owned,
+.hc .book-row.unseen, .hc .cal .day.done, .hc .set-group.off, .hc .price.short { opacity: 0.85; filter: none; }
+.hc .card[aria-disabled="true"] .c-cost { color: #ffb3b3; }
+.hc .stage-pill, .hc .income, .hc .boss-pill { -webkit-text-stroke-width: 6px; }
+.hc :focus-visible { outline: 5px solid #ffe14d; outline-offset: 3px; box-shadow: 0 0 0 9px var(--ink); }
+
+/* Sound captions: a dark pill centred under the top bar */
+.caption {
+  grid-column: 1 / -1; justify-self: center; margin: 2px 0 0; padding: 5px 14px 5px 12px; max-width: 86%;
+  background: rgba(13,9,32,0.92); color: #fff; border: 2px solid #fff; border-radius: 999px;
+  font-family: var(--display); font-size: 0.95rem; text-align: center;
+}
+.caption::before { content: "\266A  "; color: var(--gold); }

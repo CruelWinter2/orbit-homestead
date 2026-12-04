@@ -36,6 +36,19 @@ export function setSoundsVolume(v: number) {
   if (master) master.gain.value = soundsVolume;
 }
 
+// Mono audio setting: the final mix is folded to one channel and played in both ears.
+let mono = false;
+function applyMono() {
+  if (!out) return;
+  out.channelCount = mono ? 1 : 2;
+  out.channelCountMode = 'explicit';
+  out.channelInterpretation = 'speakers';
+}
+export function setMono(on: boolean) {
+  mono = on;
+  applyMono();
+}
+
 export function setSound(on: boolean) {
   enabled = on;
   if (out) out.gain.value = on ? 0.6 * volume : 0;
@@ -50,6 +63,7 @@ export function unlockAudio() {
     out = ctx.createGain();
     out.gain.value = enabled ? 0.6 * volume : 0;
     out.connect(ctx.destination);
+    applyMono();
     master = ctx.createGain();
     master.gain.value = soundsVolume;
     master.connect(out);

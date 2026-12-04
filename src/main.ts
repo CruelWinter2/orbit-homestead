@@ -19,7 +19,7 @@ import { watchForUpdates } from './update';
 import { initNotify } from './notify';
 import { Capacitor } from '@capacitor/core';
 import { initShop } from './shop';
-import { partName, partRarity } from './partArt';
+import { partName, partRarity, setPartLetters } from './partArt';
 import { Renderer } from './render';
 import * as sfx from './audio';
 import * as music from './music';
@@ -28,6 +28,23 @@ import { songsUnlocked } from './tracks';
 import { initTips } from './tips';
 import { closePopup, initPopups } from './popups';
 
+// Text size setting: the root text size as a share of the normal one.
+const TEXT_SCALE = { normal: 1, large: 1.15, xlarge: 1.3 } as const;
+// Spoken update pace setting: how far apart the game's own announcements are spaced, as a
+// share of the normal gap (1.4 seconds plus a little per letter).
+const SPEECH_GAP = { relaxed: 1.6, normal: 1, quick: 0.6 } as const;
+// Sound captions setting: a short on-screen note for alert sounds. Screen readers already hear
+// these moments through spoken updates, so the note itself stays silent to them.
+const CAPTION_MS = 2600;
+let captionTimer = 0;
+function caption(text: string) {
+  if (!game.s.settings.captions || !inOrbit()) return;
+  const c = $('caption');
+  c.textContent = text;
+  c.hidden = false;
+  window.clearTimeout(captionTimer);
+  captionTimer = window.setTimeout(() => (c.hidden = true), CAPTION_MS);
+}
 const SAVE_KEY = 'orbit-homestead-save';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -66,12 +83,19 @@ class Announcer {
     this.queue.push(text);
     if (this.queue.length > 4) this.queue.shift();
   }
+  // Speaks straight away, ahead of anything waiting, for answers the player asked for.
+  now(text: string) {
+    this.queue = [];
+    this.busyUntil = 0;
+    this.queue.push(text);
+    this.pump();
+  }
   private pump() {
     if (!this.queue.length || performance.now() < this.busyUntil) return;
     const text = this.queue.shift()!;
     this.el.textContent = '';
     setTimeout(() => (this.el.textContent = text), 60);
-    this.busyUntil = performance.now() + 1400 + text.length * 25;
+    this.busyUntil = performance.now() + (1400 + text.length * 25) * SPEECH_GAP[game.s.settings.speechPace];
   }
 }
 
@@ -194,19 +218,27 @@ for (const def of UPGRADES) {
   upgradeButtons.set(def.id, b);
 }
 
-// Shrinks an element's text until it fits max pixels wide (down to min rem).
+// Shrinks an element's text until it fits max pixels wide (down to min rem). The width is the
+// text's own, so it works for blocks that fill the card as well as for snug labels.
 function fitText(el: HTMLElement, max: number, base: number, min: number) {
   el.style.fontSize = '';
-  for (let size = base; el.scrollWidth > max && size > min; ) {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const wide = () => Math.max(el.scrollWidth > el.clientWidth + 1 ? el.scrollWidth : 0, range.getBoundingClientRect().width);
+  for (let size = base; wide() > max && size > min; ) {
     size = Math.max(min, size - 0.05);
     el.style.fontSize = `${size}rem`;
   }
 }
-// The level sits beside the round icon and the price inside the card, however long the numbers.
+// Every line of a card stays inside it, however long the numbers and however big the text size.
 function fitCard(b: HTMLElement) {
   const w = b.clientWidth;
   if (!w) return;
+  const inner = w - 16;
   fitText(b.querySelector<HTMLElement>('.c-lvl')!, w / 2 - 28, 0.74, 0.5);
+  fitText(b.querySelector<HTMLElement>('.c-name')!, inner, 0.95, 0.6);
+  fitText(b.querySelector<HTMLElement>('.c-val')!, inner, 1.7, 0.8);
+  fitText(b.querySelector<HTMLElement>('.c-next')!, inner, 0.72, 0.5);
   fitText(b.querySelector<HTMLElement>('.c-cost')!, w - 10, 1, 0.6);
 }
 new ResizeObserver(() => upgradeButtons.forEach(fitCard)).observe($('upgrade-list'));
@@ -276,6 +308,17 @@ function setAttr(el: HTMLElement, name: string, value: string) {
   if (el.getAttribute(name) !== value) el.setAttribute(name, value);
 }
 credEl.setAttribute('aria-hidden', 'true');
+
+// The status button: everything on the top bar, plus a giant's time left, read in one go.
+function statusText() {
+  const a = game.asteroid;
+  const where = game.inBoss()
+    ? `Sector ${game.s.sector}, giant asteroid, ${Math.max(0, Math.ceil(game.bossLeft))} seconds left`
+    : `Sector ${game.s.sector}, asteroid ${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)} of ${BALANCE.asteroidsPerSector}`;
+  const hp = a ? `, ${Math.max(0, Math.round((a.hp / a.maxHp) * 100))}% health left` : '';
+  return `${where}${hp}. ${say(game.s.credits)} credits, ${say(game.s.crystals)} Eon Crystals, earning ${say(game.incomePerSecond())} credits a second.`;
+}
+$('status-btn').addEventListener('click', () => announcer.now(statusText()));
 
 function refreshHud() {
   setText(credEl, money(game.s.credits));
@@ -403,6 +446,7 @@ game.on((e: GameEvent) => {
       sfx.sfxBreak(e.type, e.boss);
       if (e.close) {
         sfx.sfxCloseWin();
+        caption('Close-call fanfare: giant broken!');
         announcer.say('Close one! You broke the giant just in time.');
       }
       if (inOrbit()) buzz(e.boss ? [40, 40, 80] : e.tier ? [20, 30, 20] : 12);
@@ -416,6 +460,7 @@ game.on((e: GameEvent) => {
       renderer.spawned();
       if (e.tier) {
         sfx.sfxTier(e.tier);
+        caption(`${TIERS[e.tier].name} asteroid chime`);
         announcer.say(`${/^[aeiou]/i.test(TIERS[e.tier].name) ? 'An' : 'A'} ${TIERS[e.tier].name.toLowerCase()} asteroid is drifting in!`);
       }
       break;
@@ -433,17 +478,20 @@ game.on((e: GameEvent) => {
       break;
     case 'bossStart':
       sfx.sfxBossStart();
+      caption('Giant asteroid alarm');
       if (inOrbit()) buzz([30, 60, 30]);
       announcer.say(`Giant asteroid! Break it within ${e.seconds} seconds.`);
       break;
     case 'bossWarn':
       sfx.sfxBossWarn();
+      caption(`Hurry-up jingle: ${e.seconds} seconds left`);
       announcer.say(`${e.seconds} seconds left.`);
       break;
     case 'bossFail':
       renderer.escaped();
       if (e.close) sfx.sfxCloseFail();
       else sfx.sfxBossFail();
+      caption('The giant got away');
       announcer.say(
         (e.close ? 'So close! ' : '') + (game.s.settings.autoBoss
           ? `The giant asteroid got away. Mining sector ${game.s.sector} again, then trying once more. Use Challenge to try sooner.`
@@ -760,6 +808,15 @@ function applySettings() {
   const right = s.menuSide === 'right';
   $('app').classList.toggle('menu-right', right);
   renderer.sideRight = right;
+  // every size in the interface counts from the root size, so this scales all text at once
+  document.documentElement.style.fontSize = `${TEXT_SCALE[s.textSize] * 100}%`;
+  document.documentElement.classList.toggle('ts-big', s.textSize !== 'normal');
+  document.documentElement.classList.toggle('hc', s.highContrast);
+  renderer.setTextScale(TEXT_SCALE[s.textSize]);
+  renderer.colourBlind = s.colourBlind;
+  setPartLetters(s.colourBlind);
+  sfx.setMono(s.monoAudio);
+  requestAnimationFrame(() => upgradeButtons.forEach(fitCard));
   setExactMoney(s.exactAmounts);
   sfx.setGroups({ ship: s.soundShip, drone: s.soundDrone, asteroid: s.soundAsteroid, ui: s.soundUi });
   music.setMusic(s.music);
@@ -803,11 +860,11 @@ ecoBtn.addEventListener('click', () => {
 
 const checks: [string, keyof Settings][] = [
   ['set-sound', 'sound'], ['set-snd-ship', 'soundShip'], ['set-snd-drone', 'soundDrone'], ['set-snd-asteroid', 'soundAsteroid'],
-  ['set-snd-ui', 'soundUi'], ['set-shake', 'shake'], ['set-autoboss', 'autoBoss'],
+  ['set-snd-ui', 'soundUi'], ['set-shake', 'shake'], ['set-contrast', 'highContrast'], ['set-colourblind', 'colourBlind'], ['set-mono', 'monoAudio'], ['set-captions', 'captions'], ['set-autoboss', 'autoBoss'],
   ['set-autoequip', 'autoEquip'], ['set-confirm', 'confirmCrystals'], ['set-haptics', 'haptics'], ['set-exact', 'exactAmounts'],
   ['set-eco', 'eco'], ['set-music', 'music'], ['set-ambience', 'ambience'], ['set-notify', 'notifications'],
 ];
-const radios: [string, keyof Settings][] = [['dmgnum', 'damageNumbers'], ['effects', 'effects'], ['speech', 'speech'], ['menuside', 'menuSide']];
+const radios: [string, keyof Settings][] = [['dmgnum', 'damageNumbers'], ['effects', 'effects'], ['speech', 'speech'], ['menuside', 'menuSide'], ['textsize', 'textSize'], ['speechpace', 'speechPace']];
 const volume = $<HTMLInputElement>('set-volume');
 const musicVolume = $<HTMLInputElement>('set-music-volume');
 const soundVolume = $<HTMLInputElement>('set-sound-volume');
@@ -1084,6 +1141,7 @@ function sendComet() {
   if (!renderer.cometActive()) return;
   catchBtn.hidden = false;
   sfx.sfxCometAppear();
+  caption('Gem comet whoosh');
   announcer.say('A gem comet is streaking past! Tap it, or use Catch the gem comet.');
   log.event('comet-seen');
 }

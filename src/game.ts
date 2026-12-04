@@ -36,6 +36,13 @@ export interface Settings {
   eco: boolean;
   // which screen edge the side menu and its tab sit against
   menuSide: 'left' | 'right';
+  // Accessibility: text size (scales every bit of text in the interface)
+  textSize: 'normal' | 'large' | 'xlarge';
+  highContrast: boolean;
+  colourBlind: boolean;
+  monoAudio: boolean;
+  captions: boolean;
+  speechPace: 'relaxed' | 'normal' | 'quick';
   music: boolean;
   // fountain, birds, chatter and other colony sounds
   ambience: boolean;
@@ -206,7 +213,7 @@ export function freshSave(): SaveData {
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
-      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1, song: -1, songsHeard: 0, songPaused: false, musicVolume: 100, soundsVolume: 100, menuSide: 'left',
+      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1, song: -1, songsHeard: 0, songPaused: false, musicVolume: 100, soundsVolume: 100, menuSide: 'left', textSize: 'normal', highContrast: false, colourBlind: false, monoAudio: false, captions: false, speechPace: 'normal',
       music: true, ambience: true, notifications: true,
     },
   };

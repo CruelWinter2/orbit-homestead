@@ -1162,7 +1162,7 @@ export class Renderer {
     c.beginPath();
     c.roundRect(bx, by, bw, bh, 5);
     c.fill();
-    c.fillStyle = frac > 0.5 ? '#6ee86e' : frac > 0.25 ? '#ffd23c' : '#ff5a5a';
+    c.fillStyle = frac > 0.5 ? (this.colourBlind ? '#5cc8ff' : '#6ee86e') : frac > 0.25 ? '#ffd23c' : '#ff5a5a';
     if (frac > 0) {
       c.beginPath();
       c.roundRect(bx, by, Math.max(bh, bw * frac), bh, 5);
@@ -1174,7 +1174,7 @@ export class Renderer {
     }
     if (a.tier > 0) {
       const label = TIERS[a.tier].name.toUpperCase();
-      c.font = `${a.tier === 3 ? 22 : 18}px 'Orbit Display', 'Arial Rounded MT Bold', sans-serif`;
+      c.font = `${(a.tier === 3 ? 22 : 18) * this.textScale}px 'Orbit Display', 'Arial Rounded MT Bold', sans-serif`;
       c.textAlign = 'center';
       c.textBaseline = 'bottom';
       c.lineJoin = 'round';
@@ -1296,7 +1296,7 @@ export class Renderer {
       c.beginPath();
       c.arc(0, 0, r * 2.2, 0, Math.PI * 2);
       c.stroke();
-      c.strokeStyle = '#8dff8a';
+      c.strokeStyle = this.colourBlind ? '#5cc8ff' : '#8dff8a';
       c.lineWidth = 3;
       c.stroke();
       c.restore();
@@ -1952,11 +1952,20 @@ export class Renderer {
   // small image at its largest size, then stamped and scaled for the pop: the same values
   // repeat constantly, and stamping is far cheaper than drawing text every frame.
   private numbers = new Map<string, { img: HTMLCanvasElement; w: number; h: number; tw: number }>();
+  // the Text size setting, as a scale for text drawn in the play area
+  private textScale = 1;
+  // Colour-blind support: green signals (full health, lined up on the weak spot) turn sky blue
+  colourBlind = false;
+  setTextScale(k: number) {
+    if (k === this.textScale) return;
+    this.textScale = k;
+    this.numbers.clear();
+  }
   private numberSprite(text: string, kind: Floater['kind'], weak: boolean) {
     const key = `${kind}|${weak ? 1 : 0}|${text}`;
     const hit = this.numbers.get(key);
     if (hit) return hit;
-    const S = FLOAT_SIZE[kind] + (weak ? 4 : 0);
+    const S = (FLOAT_SIZE[kind] + (weak ? 4 : 0)) * this.textScale;
     const stroke = Math.max(4, S * 0.22);
     const font = `${S}px 'Orbit Display', 'Arial Rounded MT Bold', sans-serif`;
     const m = this.c;
