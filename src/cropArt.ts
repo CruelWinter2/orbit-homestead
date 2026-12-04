@@ -25,25 +25,29 @@ function shine(g: Ctx, x: number, y: number, rx: number, ry: number) {
   g.fill();
 }
 
-function leafShape(g: Ctx, x: number, y: number, len: number, wid: number, ang: number, col: string, dark: string) {
+// A leaf from (x, y) at angle ang: widest a third of the way out, with a curved vein. `droop`
+// bends the tip towards the leaf's underside (flip mirrors which side that is).
+function leafShape(g: Ctx, x: number, y: number, len: number, wid: number, ang: number, col: string, dark: string, droop = 0, flip = false) {
   g.save();
   g.translate(x, y);
   g.rotate(ang);
+  if (flip) g.scale(1, -1);
+  const tipY = droop * len * 0.35;
   const lg = g.createLinearGradient(0, -wid, 0, wid);
   lg.addColorStop(0, col);
   lg.addColorStop(1, dark);
   g.fillStyle = lg;
   g.beginPath();
   g.moveTo(0, 0);
-  g.quadraticCurveTo(len * 0.45, -wid, len, 0);
-  g.quadraticCurveTo(len * 0.45, wid, 0, 0);
+  g.bezierCurveTo(len * 0.2, -wid * 1.25, len * 0.65, -wid * 1.05 + tipY * 0.5, len, tipY);
+  g.bezierCurveTo(len * 0.62, wid * 0.95 + tipY * 0.6, len * 0.22, wid * 1.05, 0, 0);
   g.fill();
   ink(g, 1.4);
-  g.strokeStyle = 'rgba(255,255,255,0.35)';
-  g.lineWidth = 0.8;
+  g.strokeStyle = 'rgba(30,80,45,0.45)';
+  g.lineWidth = 0.9;
   g.beginPath();
-  g.moveTo(len * 0.12, 0);
-  g.lineTo(len * 0.8, 0);
+  g.moveTo(len * 0.06, 0);
+  g.quadraticCurveTo(len * 0.55, tipY * 0.2, len * 0.85, tipY * 0.8);
   g.stroke();
   g.restore();
 }
@@ -270,7 +274,10 @@ export function drawPlot(g: Ctx, id: string | null, stage: number, thirsty: bool
   g.lineJoin = 'round';
   g.lineCap = 'round';
   const rim = y - s * 0.28;
+  // the pot goes down first so each stem grows out of the middle of the soil, not from behind the rim
+  pot(g, x, rim, s * 0.5, !!id && !thirsty);
   if (id) {
+    const base = rim - s * 0.02;
     const k = Math.max(0.15, Math.min(1, stage));
     const droop = thirsty ? 0.35 : 0;
     const tall = s * (0.18 + k * 0.42);
@@ -278,28 +285,29 @@ export function drawPlot(g: Ctx, id: string | null, stage: number, thirsty: bool
     g.strokeStyle = INK;
     g.lineWidth = 4.5;
     g.beginPath();
-    g.moveTo(x, rim);
-    g.quadraticCurveTo(x + droop * s * 0.15, rim - tall * 0.6, x + droop * s * 0.12, rim - tall);
+    g.moveTo(x, base);
+    g.quadraticCurveTo(x + droop * s * 0.15, base - tall * 0.6, x + droop * s * 0.12, base - tall);
     g.stroke();
     g.strokeStyle = stem;
     g.lineWidth = 2.6;
     g.stroke();
     const leaves = 1 + Math.round(k * 3);
     for (let i = 0; i < leaves; i++) {
-      const ly = rim - tall * (0.25 + i * 0.2);
+      const ly = base - tall * (0.22 + i * 0.2);
       const side = i % 2 ? 1 : -1;
-      leafShape(g, x + droop * s * 0.05, ly, s * (0.16 + k * 0.08), s * 0.05, side > 0 ? -0.45 + droop : Math.PI + 0.45 - droop, '#7ed07a', '#2f7a4a');
+      // lower leaves are bigger; tips droop more when the plant is thirsty
+      const len = s * (0.15 + k * 0.08) * (1 - i * 0.1);
+      leafShape(g, x + droop * s * 0.05, ly, len, s * 0.06, side > 0 ? -0.5 + droop : Math.PI + 0.5 - droop, '#8edc7c', '#3f9a52', 0.35 + droop, side < 0);
     }
-    if (stage >= 1) drawCropIcon(g, id, x + droop * s * 0.12, rim - tall - s * 0.1, s * 0.15);
+    if (stage >= 1) drawCropIcon(g, id, x + droop * s * 0.12, base - tall - s * 0.1, s * 0.15);
     else if (k > 0.55) {
       // a bud in the crop's colour
       g.beginPath();
-      g.arc(x + droop * s * 0.12, rim - tall - s * 0.02, s * 0.045 * (k + 0.2), 0, Math.PI * 2);
+      g.arc(x + droop * s * 0.12, base - tall - s * 0.02, s * 0.045 * (k + 0.2), 0, Math.PI * 2);
       g.fillStyle = { starbloom: '#ff7ac6', emberfern: '#ffb347', moonmelon: '#a9d8f0', glowcap: '#5ae0ff', voidorchid: '#7a3fd0' }[id] ?? '#ff7ac6';
       g.fill();
       ink(g, 1.4);
     }
   }
-  pot(g, x, rim, s * 0.5, !!id && !thirsty);
   g.restore();
 }
