@@ -390,6 +390,13 @@ export class Game {
     return this.shooters(levels, boosted).reduce((sum, sh) => sum + sh.boltDamage * Math.max(1, sh.bolts) * sh.rate * averageHit(sh.fx, boss), 0);
   }
 
+  // Damage a second from each ship in the fleet (ship first, then drones) and the total,
+  // with boosts and weapon perks counted, as the Hangar shows it.
+  fleetDamage(): { total: number; parts: { index: number; dps: number }[] } {
+    const parts = this.shooters().map((sh) => ({ index: sh.index, dps: sh.boltDamage * Math.max(1, sh.bolts) * sh.rate * averageHit(sh.fx) }));
+    return { total: parts.reduce((a, p) => a + p.dps, 0), parts };
+  }
+
   // Damage one ship volley does (what the Laser card shows).
   shipVolley(levels: Partial<Record<UpgradeId, number>> = {}): number {
     const sh = this.shooters(levels).find((x) => x.index === 0);

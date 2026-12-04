@@ -553,6 +553,19 @@ export function initMenus(d: MenuDeps) {
     return grid;
   }
 
+  // The fleet's total damage a second, and each ship's share of it.
+  function fleetPanel() {
+    const f = game.fleetDamage();
+    const name = (i: number) => (i === 0 ? 'Ship' : game.droneName(i));
+    const box = el('div', { cls: 'fleet-dmg' });
+    const rows = el('div', { cls: 'fleet-rows' });
+    for (const p of f.parts) rows.append(el('span', {}, `${name(p.index)} `, el('b', {}, `${fmt(p.dps)}/s`)));
+    box.append(el('span', { cls: 'fleet-label' }, 'Total damage'), el('b', { cls: 'fleet-total' }, `${fmt(f.total)}/s`), rows);
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', `Total fleet damage: ${say(f.total)} a second. ${f.parts.map((p) => `${name(p.index)} ${say(p.dps)}`).join(', ')}.`);
+    return box;
+  }
+
   // ------------------------------------------------------------ tabs
   function shipTab() {
     const s = game.s;
@@ -569,6 +582,7 @@ export function initMenus(d: MenuDeps) {
     hero.setAttribute('aria-label', `Your ship: ${skin.name}. ${say(game.shipVolley())} damage a shot, ${game.shipRate().toFixed(2)} shots a second, ${fm.name}.`);
     return [
       hero,
+      fleetPanel(),
       section('Ship weapon', ...weaponPanel(0, 'ship')),
       section('Ships', el('p', { cls: 'hint' }, 'Ships boost damage and fire rate. The best ones change how you fire.'), skinGrid('ship')),
     ];
@@ -617,15 +631,18 @@ export function initMenus(d: MenuDeps) {
           tag.style.background = RARITY[weaponRarity(w)].deep;
           card.append(tag);
         } else card.append(el('span', { cls: 'dslot-w' }, 'No weapon'));
+        const mine = game.fleetDamage().parts.find((p) => p.index === i)?.dps ?? 0;
+        card.append(el('span', { cls: 'dslot-dmg' }, w !== null ? `+${fmt(mine)} dmg/s` : 'Equip a weapon'));
         card.setAttribute('aria-pressed', String(droneSlot === i));
-        card.setAttribute('aria-label', `${game.droneName(i)}: ${w !== null ? weaponName(w) : 'no weapon'}. Select to equip weapons on it.`);
+        card.setAttribute('aria-label', `${game.droneName(i)}: ${w !== null ? `${weaponName(w)}, adds ${say(mine)} damage a second` : 'no weapon, so it deals no damage yet'}. Select to equip weapons on it.`);
         card.onclick = () => {
           droneSlot = i;
           render();
         };
       } else {
         const cost = i === s.drones + 1 ? game.nextDroneCost() : null;
-        card.append(el('b', {}, game.droneName(i)), el('span', { cls: 's-lock' }, cost ? 'Unlock' : 'Locked'));
+        // a drone is a second gun: with the same weapon it adds as much damage as the ship again
+        card.append(el('b', {}, game.droneName(i)), el('span', { cls: 's-lock' }, cost ? 'Unlock' : 'Locked'), el('span', { cls: 'dslot-dmg' }, '+1x damage'));
         if (cost) {
           const pr = el('span', { cls: 'price' });
           if (armed === `drone:${i}`) {
@@ -634,7 +651,7 @@ export function initMenus(d: MenuDeps) {
           } else pr.innerHTML = `<svg aria-hidden="true"><use href="#i-crystal"/></svg>${money(cost)}`;
           if (s.crystals < cost) pr.classList.add('short');
           card.append(pr);
-          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Unlock for ${say(cost)} Eon Crystals.${s.crystals < cost ? ' Not enough Eon Crystals.' : ''}`);
+          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Adds 1x more damage: it fires beside your ship with its own weapon. Unlock for ${say(cost)} Eon Crystals.${s.crystals < cost ? ' Not enough Eon Crystals.' : ''}`);
           card.onclick = () => {
             if (s.crystals < cost) {
               d.sound.no();
@@ -659,12 +676,13 @@ export function initMenus(d: MenuDeps) {
           // where the price would be, what has to happen first
           card.append(el('span', { cls: 'price req' }, `Unlock ${game.droneName(i - 1)} first`));
           card.setAttribute('aria-disabled', 'true');
-          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Unlock ${game.droneName(i - 1)} first.`);
+          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Adds 1x more damage. Unlock ${game.droneName(i - 1)} first.`);
         }
       }
       slots.append(card);
     }
-    out.push(section('Drones', slots));
+    out.push(fleetPanel());
+    out.push(section('Drones', el('p', { cls: 'hint' }, 'Each drone fires beside your ship with its own weapon: about 1x more damage with a weapon as strong as the ship\'s.'), slots));
     if (s.drones > 0) {
       if (droneSlot > s.drones) droneSlot = 1;
       out.push(renameRow(droneSlot));
