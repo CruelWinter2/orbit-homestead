@@ -47,6 +47,7 @@ export function unlockAudio() {
     const c = ctx;
     const m = master;
     setTimeout(() => blastBus(c, m), 0);
+    setTimeout(loadHurry, 0);
     // the phone can pause audio on its own (a call, another app); pick it back up while visible
     c.addEventListener('statechange', () => {
       if (c.state !== 'running' && !document.hidden) resumeAudio();
@@ -294,10 +295,33 @@ export function sfxBossStart() {
   [0, 0.25].forEach((d) => tone('sawtooth', 440, 330, 0.12, 0.22, d));
 }
 
+// The giant's "10 seconds left" jingle is a recorded file (made by scripts/sounds/giant-hurry.py),
+// loaded the first time sound starts. HURRY_LEVEL sets its loudness against the other sounds.
+const HURRY_URL = 'sfx/giant-hurry.m4a';
+const HURRY_LEVEL = 0.3;
+let hurry: AudioBuffer | null = null;
+let hurryLoading = false;
+function loadHurry() {
+  if (hurry || hurryLoading || !ctx) return;
+  hurryLoading = true;
+  fetch(HURRY_URL)
+    .then((r) => r.arrayBuffer())
+    .then((b) => ctx!.decodeAudioData(b))
+    .then((buf) => (hurry = buf))
+    .catch(() => (hurryLoading = false));
+}
+
 export function sfxBossWarn() {
   if (!groups.asteroid) return;
-  if (beltMuted) return;
-  [0, 0.15, 0.3].forEach((d) => tone('square', 880, 880, 0.06, 0.08, d));
+  if (beltMuted || !ready()) return;
+  loadHurry();
+  if (!hurry) return;
+  const src = ctx!.createBufferSource();
+  src.buffer = hurry;
+  const g = ctx!.createGain();
+  g.gain.value = HURRY_LEVEL;
+  src.connect(g).connect(master!);
+  src.start();
 }
 
 export function sfxBossFail() {
