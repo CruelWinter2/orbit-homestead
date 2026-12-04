@@ -1,5 +1,5 @@
 import { BALANCE, RARITY, SHIP_SKINS, TIERS, WEAK_SPOT } from './balance';
-import { DroneSprite, ShipSprite, makeDrone, makeShip } from './art';
+import { DroneSprite, ShipSprite, drawHalo, makeDrone, makeShip } from './art';
 import { fmt, money } from './format';
 import type { Game } from './game';
 import {
@@ -1237,7 +1237,7 @@ export class Renderer {
     const s = this.game.s;
     const key = `${s.shipSkin}:${s.pilot}:${this.shipScale()}`;
     if (key !== this.shipKey) {
-      this.ship = makeShip(s.shipSkin, s.pilot, this.shipScale(), this.dpr);
+      this.ship = makeShip(s.shipSkin, s.pilot, this.shipScale(), this.dpr, true);
       this.shipKey = key;
     }
     for (let i = 0; i < 2; i++) {
@@ -1302,6 +1302,7 @@ export class Renderer {
     }
     c.save();
     c.scale(1 - Math.abs(bank) * 0.5, 1);
+    this.drawCrownLight(scale);
     c.drawImage(sh.canvas, -sh.w / 2, -sh.h * 0.55, sh.w, sh.h);
     // wingtip lights blink in the ship's rarity colour (green for common)
     const on = Math.sin(this.time * 4) > 0;
@@ -1314,6 +1315,87 @@ export class Renderer {
       c.fill();
     }
     c.restore();
+    c.restore();
+  }
+
+  // The legendary ships' light behind the hull, breathing in size and brightness: Celestine's
+  // gem ring, Solar Crown's corona with turning rays, Void Monarch's dark eclipse ring.
+  private drawCrownLight(scale: number) {
+    const kind = AURAS[this.game.s.shipSkin];
+    if (!kind) return;
+    const c = this.c;
+    const t = this.time;
+    const p = this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.2);
+    c.save();
+    c.scale(scale, scale);
+    if (kind === 'celestine') {
+      const k = 0.93 + 0.13 * p;
+      drawHalo(c, '#ffd27a', k, 0.5 + 1.8 * p);
+      c.globalCompositeOperation = 'lighter';
+      c.strokeStyle = hexA('#ffd27a', 0.12 + 0.4 * p);
+      c.lineWidth = 7 + 5 * p;
+      c.beginPath();
+      c.ellipse(0, 4, 54 * k, 17 * k, -0.12, 0, Math.PI * 2);
+      c.stroke();
+    } else if (kind === 'solar') {
+      const k = 0.92 + 0.14 * p;
+      const r = 50 * k;
+      c.globalCompositeOperation = 'lighter';
+      const g = c.createRadialGradient(0, -2, r * 0.3, 0, -2, r * 1.35);
+      g.addColorStop(0, hexA('#fff1a8', 0.1 + 0.22 * p));
+      g.addColorStop(0.6, hexA('#ffb43c', 0.12 + 0.2 * p));
+      g.addColorStop(1, 'rgba(255,122,42,0)');
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(0, -2, r * 1.35, 0, Math.PI * 2);
+      c.fill();
+      const spin = this.reduceMotion ? 0 : t * 0.35;
+      c.fillStyle = hexA('#ffc93c', 0.16 + 0.3 * p);
+      for (let i = 0; i < 12; i++) {
+        const a = spin + (i / 12) * Math.PI * 2;
+        const len = r * (i % 2 ? 1.25 : 1.45);
+        c.beginPath();
+        c.moveTo(Math.cos(a - 0.07) * r * 0.9, -2 + Math.sin(a - 0.07) * r * 0.9);
+        c.lineTo(Math.cos(a) * len, -2 + Math.sin(a) * len);
+        c.lineTo(Math.cos(a + 0.07) * r * 0.9, -2 + Math.sin(a + 0.07) * r * 0.9);
+        c.closePath();
+        c.fill();
+      }
+      c.strokeStyle = hexA('#ffe9a8', 0.3 + 0.55 * p);
+      c.lineWidth = 2.5 + 2 * p;
+      c.beginPath();
+      c.arc(0, -2, r, 0, Math.PI * 2);
+      c.stroke();
+    } else {
+      // breathes against the others: it swells as it dims
+      const q = 1 - p;
+      const k = 0.92 + 0.14 * q;
+      const r = 50 * k;
+      const g = c.createRadialGradient(0, -2, r * 0.6, 0, -2, r * 1.3);
+      g.addColorStop(0, 'rgba(21,19,46,0)');
+      g.addColorStop(0.45, hexA('#15132e', 0.35 + 0.2 * q));
+      g.addColorStop(1, 'rgba(21,19,46,0)');
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(0, -2, r * 1.3, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = hexA('#0d0c20', 0.7);
+      c.lineWidth = 7;
+      c.beginPath();
+      c.arc(0, -2, r, 0, Math.PI * 2);
+      c.stroke();
+      c.globalCompositeOperation = 'lighter';
+      c.strokeStyle = hexA('#9b8cff', 0.25 + 0.55 * p);
+      c.lineWidth = 2 + 2.5 * p;
+      c.beginPath();
+      c.arc(0, -2, r, 0, Math.PI * 2);
+      c.stroke();
+      c.strokeStyle = hexA('#8ef0ff', 0.15 + 0.4 * p);
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.arc(0, -2, r - 4, 0, Math.PI * 2);
+      c.stroke();
+    }
     c.restore();
   }
 

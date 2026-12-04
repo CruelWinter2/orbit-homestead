@@ -45,7 +45,40 @@ const HULL = (g: Ctx) => {
   g.closePath();
 };
 
-export function makeShip(skinId: string, pilotId: string, scale: number, dpr: number): ShipSprite {
+// Celestine's halo: a tilted ring of light with gems riding on it, centred just below the
+// ship's middle. k sizes it, glow brightens the light around it (1 is the resting look).
+export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow = 1) {
+  const outline = (lw = 3.5) => { g.strokeStyle = INK; g.lineWidth = lw; g.stroke(); };
+  const soft = g.createRadialGradient(0, 4, 20 * k, 0, 4, 62 * k);
+  soft.addColorStop(0, 'rgba(0,0,0,0)');
+  soft.addColorStop(0.75, hexAlpha(color, Math.min(1, 0.25 * glow)));
+  soft.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = soft;
+  g.fillRect(-64 * k, 4 - 64 * k, 128 * k, 128 * k);
+  for (const [lw, col] of [[7, INK], [4, color], [1.6, '#fffbe8']] as [number, string][]) {
+    g.beginPath();
+    g.ellipse(0, 4, 54 * k, 17 * k, -0.12, 0, Math.PI * 2);
+    g.strokeStyle = col;
+    g.lineWidth = lw;
+    g.stroke();
+  }
+  for (const t of [0.4, 2.2, 3.6, 5.2]) {
+    const x = Math.cos(t) * 54 * k;
+    const y = 4 + Math.sin(t) * 17 * k;
+    g.beginPath();
+    g.moveTo(x, y - 4);
+    g.lineTo(x + 3, y);
+    g.lineTo(x, y + 4);
+    g.lineTo(x - 3, y);
+    g.closePath();
+    g.fillStyle = '#fffbe8';
+    g.fill();
+    outline(1.4);
+  }
+}
+
+// `live` leaves out parts the game animates itself (Celestine's ring), for the ship in flight.
+export function makeShip(skinId: string, pilotId: string, scale: number, dpr: number, live = false): ShipSprite {
   const a = SHIP_ART[skinId] ?? SHIP_ART.rustbucket;
   const method = SHIP_SKINS.find((k) => k.id === skinId)?.method ?? 'single';
   const w = 160 * scale;
@@ -57,35 +90,7 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
   g.lineCap = 'round';
   const outline = (lw = 3.5) => { g.strokeStyle = INK; g.lineWidth = lw; g.stroke(); };
 
-  if (a.halo) {
-    // a tilted ring of light behind the whole ship, with gems riding on it
-    const soft = g.createRadialGradient(0, 4, 20, 0, 4, 62);
-    soft.addColorStop(0, 'rgba(0,0,0,0)');
-    soft.addColorStop(0.75, hexAlpha(a.halo, 0.25));
-    soft.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = soft;
-    g.fillRect(-64, -60, 128, 128);
-    for (const [lw, col] of [[7, INK], [4, a.halo], [1.6, '#fffbe8']] as [number, string][]) {
-      g.beginPath();
-      g.ellipse(0, 4, 54, 17, -0.12, 0, Math.PI * 2);
-      g.strokeStyle = col;
-      g.lineWidth = lw;
-      g.stroke();
-    }
-    for (const t of [0.4, 2.2, 3.6, 5.2]) {
-      const x = Math.cos(t) * 54;
-      const y = 4 + Math.sin(t) * 17;
-      g.beginPath();
-      g.moveTo(x, y - 4);
-      g.lineTo(x + 3, y);
-      g.lineTo(x, y + 4);
-      g.lineTo(x - 3, y);
-      g.closePath();
-      g.fillStyle = '#fffbe8';
-      g.fill();
-      outline(1.4);
-    }
-  }
+  if (a.halo && !live) drawHalo(g, a.halo);
 
   if (a.glow) {
     g.save();
