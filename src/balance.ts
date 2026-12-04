@@ -22,7 +22,7 @@ export const BALANCE = {
   hpGrowth: 1.34,
   // Past the sector where the top weapon (Legendary Mk X) is the usual tier, health grows only as
   // fast as Laser Power and Cargo upgrades keep up with.
-  hpLateGrowth: 1.21,
+  hpLateGrowth: 1.2,
   rewardBase: 3.75,
   rewardGrowth: 1.18,
   respawnSeconds: 0.3,
@@ -86,6 +86,7 @@ export function bulkCost(def: UpgradeDef, level: number, want: number, credits: 
   let count = 0;
   while (count < want && level + count < cap) {
     const c = upgradeCost(def, level + count);
+    if (!Number.isFinite(total + c)) break;
     if (want === Infinity && total + c > credits) break;
     total += c;
     count++;
@@ -108,6 +109,11 @@ export function asteroidHp(sector: number, boss: boolean): number {
 export function asteroidReward(sector: number, boss: boolean): number {
   const r = BALANCE.rewardBase * Math.pow(BALANCE.rewardGrowth, sector - 1);
   return boss ? r * BALANCE.bossRewardMult : r;
+}
+
+// The last level whose price still fits in a number (about level 2690 for Laser Power and Cargo).
+export function priceLevelCap(def: UpgradeDef): number {
+  return Math.floor(Math.log(Number.MAX_VALUE / def.baseCost) / Math.log(def.costGrowth));
 }
 
 // Fire Rate stops being buyable once it reaches the cap.

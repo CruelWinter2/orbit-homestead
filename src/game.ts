@@ -1,6 +1,6 @@
 import {
   BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_HOLD, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
-  PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier, tierChance,
+  PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, priceLevelCap, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, GREENHOUSE, HOMESTEAD, BOOSTS, BoostKind,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
   REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, PILOT_PART_LUCK, WEAPON_UPGRADE, UNLOCK_SHARE, ECO,
@@ -516,7 +516,7 @@ export class Game {
   }
 
   levelCap(id: UpgradeId): number {
-    return id === 'rate' ? rateLevelCap() : Infinity;
+    return id === 'rate' ? rateLevelCap() : priceLevelCap(this.def(id));
   }
 
   inBoss(): boolean {
@@ -738,8 +738,7 @@ export class Game {
     const perks = this.perks();
     if (perks.overkill) this.overkill = -a.hp;
     const reward = asteroidReward(this.s.sector, a.boss) * this.creditMult() * t.rewardMult * this.boost('credits') * perks.credits;
-    this.s.credits += reward;
-    this.s.totalEarned += reward;
+    this.addCredits(reward);
     this.s.crystals += t.crystals;
     this.asteroid = null;
     this.respawnIn = BALANCE.respawnSeconds;
@@ -1282,9 +1281,10 @@ export class Game {
     this.spawn(boss);
   }
 
+  // Credits stop at the largest number the game can hold instead of turning infinite.
   addCredits(n: number) {
-    this.s.credits += n;
-    this.s.totalEarned += n;
+    this.s.credits = Math.min(Number.MAX_VALUE, this.s.credits + n);
+    this.s.totalEarned = Math.min(Number.MAX_VALUE, this.s.totalEarned + n);
   }
 }
 

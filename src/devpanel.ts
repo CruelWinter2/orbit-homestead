@@ -93,13 +93,13 @@ export function initDevPanel(d: DevDeps) {
 
     // money
     body.append(section('Money',
-      num('Credits', Math.floor(s.credits), (n) => { s.credits = n; done('set-credits', `Credits set to ${fmt(n)}.`, { n }); }),
+      num('Credits', Math.floor(s.credits), (n) => { s.credits = Math.min(Number.MAX_VALUE, n); done('set-credits', `Credits set to ${fmt(n)}.`, { n }); }),
       num('Eon Crystals', s.crystals, (n) => { s.crystals = Math.floor(n); done('set-crystals', `Eon Crystals set to ${fmt(n)}.`, { n }); }),
       row(
         btn('+1K', () => { g().addCredits(1e3); done('credits', 'Added 1 thousand credits.'); }),
         btn('+1M', () => { g().addCredits(1e6); done('credits', 'Added 1 million credits.'); }),
         btn('+1B', () => { g().addCredits(1e9); done('credits', 'Added 1 billion credits.'); }),
-        btn('Credits x10', () => { s.credits *= 10; done('credits', 'Credits times 10.'); }),
+        btn('Credits x10', () => { s.credits = Math.min(Number.MAX_VALUE, s.credits * 10); done('credits', 'Credits times 10.'); }),
       ),
       row(
         btn('+1 hour of income', () => { const n = g().incomePerSecond() * 3600; g().addCredits(n); done('credits', `Added ${say(n)} credits.`); }),
