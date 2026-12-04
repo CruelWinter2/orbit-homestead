@@ -20,7 +20,8 @@ export interface Settings {
   soundAsteroid: boolean;
   soundUi: boolean;
   shake: boolean;
-  damageNumbers: 'all' | 'mine' | 'off';
+  // 'mine' is the ship's numbers only, 'drones' the drones' only
+  damageNumbers: 'all' | 'mine' | 'drones' | 'off';
   effects: 'full' | 'reduced';
   // 'device' follows the phone's reduced-motion setting, 'reduce' always reduces motion and
   // 'full' never does

@@ -144,7 +144,7 @@ export class Renderer {
   reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // player settings: screen shake, which damage numbers show, and how many chips fly
   // swipe: how far the ship moves per pixel swiped (1.3 = 30% further than the finger)
-  opts: { shake: boolean; numbers: 'all' | 'mine' | 'off'; effects: 'full' | 'reduced'; swipe: number } = { shake: true, numbers: 'all', effects: 'full', swipe: 1.3 };
+  opts: { shake: boolean; numbers: 'all' | 'mine' | 'drones' | 'off'; effects: 'full' | 'reduced'; swipe: number } = { shake: true, numbers: 'all', effects: 'full', swipe: 1.3 };
 
   // False while another screen (the colony) covers the field. Nothing is queued for it then,
   // so coming back never plays a backlog of shots and explosions all at once.
@@ -1376,7 +1376,8 @@ export class Renderer {
   }
 
   private showNumber(drone: boolean) {
-    return this.opts.numbers === 'all' || (this.opts.numbers === 'mine' && !drone);
+    const n = this.opts.numbers;
+    return n === 'all' || (n === 'mine' && !drone) || (n === 'drones' && drone);
   }
 
   // Rebuilds the ship and drone art when the skin, pilot or drone count changes.
