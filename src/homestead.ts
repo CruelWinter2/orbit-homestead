@@ -143,11 +143,9 @@ export class Homestead {
   upgradePrice(kind: 'plot' | 'lamp' | 'soil' | 'sprinkler'): { credits?: number; crystals?: number } | null {
     const u = this.h.upgrades;
     if (kind === 'plot') {
-      const k = u.plots;
-      const nPays = GREENHOUSE.plotPays.length;
-      if (k < nPays) return { credits: Math.ceil(GREENHOUSE.plotPays[k] * this.bigPay()) };
-      if (k < nPays + GREENHOUSE.plotCrystals.length) return { crystals: GREENHOUSE.plotCrystals[k - nPays] };
-      return null;
+      const set = GREENHOUSE.plotSets[u.plotSets];
+      if (!set) return null;
+      return set.pays ? { credits: Math.ceil(set.pays * this.bigPay()) } : { crystals: set.crystals };
     }
     if (kind === 'lamp') return u.lamps < GREENHOUSE.lampPays.length ? { credits: Math.ceil(GREENHOUSE.lampPays[u.lamps] * this.bigPay()) } : null;
     if (kind === 'soil') return u.soil < GREENHOUSE.soilCrystals.length ? { crystals: GREENHOUSE.soilCrystals[u.soil] } : null;
@@ -161,8 +159,8 @@ export class Homestead {
     this.game.s.crystals -= price.crystals ?? 0;
     const u = this.h.upgrades;
     if (kind === 'plot') {
-      u.plots++;
-      this.h.plots.push({ crop: null, at: 0, water: 0 });
+      u.plotSets++;
+      for (let i = 0; i < GREENHOUSE.plotStep; i++) this.h.plots.push({ crop: null, at: 0, water: 0 });
     } else if (kind === 'lamp') u.lamps++;
     else if (kind === 'soil') u.soil++;
     else {

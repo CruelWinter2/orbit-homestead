@@ -369,7 +369,7 @@ export const CROPS: CropDef[] = [
 ];
 
 export const HOMESTEAD = {
-  plots: 4,
+  plots: 3,
   // Each plant is thirsty when planted and again halfway; each watering takes 10% off its
   // total growing time and adds one to the harvest (2 crops unwatered, up to 4).
   baseYield: 2,
@@ -537,9 +537,10 @@ export const DAILY: DailyReward[] = [
 
 // Prices in credits are counted in asteroid pays at the furthest sector you have ever reached.
 export const GREENHOUSE = {
-  // Plots 5 to 8 cost credits, plots 9 to 12 cost Eon Crystals.
-  plotPays: [100, 250, 500, 1000],
-  plotCrystals: [50, 100, 200, 400],
+  // Plots come in sets of plotStep, on top of HOMESTEAD.plots, up to 15 in all. Each set costs
+  // credits (counted in asteroid pays) or Eon Crystals, in order.
+  plotStep: 3,
+  plotSets: [{ pays: 400 }, { pays: 2000 }, { crystals: 150 }, { crystals: 400 }] as { pays?: number; crystals?: number }[],
   // Grow lamps: each level takes this much off every plant's growing time.
   lampCut: 0.1,
   lampPays: [200, 500, 1000, 2500, 5000],

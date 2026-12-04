@@ -1,7 +1,7 @@
 import {
   BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_HOLD, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier, tierChance,
-  typeForSector, weaponDamage, WEAK_SPOT, COLONY, HOMESTEAD, BOOSTS, BoostKind,
+  typeForSector, weaponDamage, WEAK_SPOT, COLONY, GREENHOUSE, HOMESTEAD, BOOSTS, BoostKind,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
   REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, PILOT_PART_LUCK, WEAPON_UPGRADE, UNLOCK_SHARE, ECO,
 } from './balance';
@@ -98,7 +98,8 @@ export interface SaveData {
 
 // The colony's greenhouse, trading post and cantina. Times are ms since 1970.
 export interface Plot { crop: string | null; at: number; water: number }
-export interface GreenhouseUpgrades { plots: number; lamps: number; soil: number; sprinkler: boolean }
+// plotSets: extra sets of GREENHOUSE.plotStep plots bought on top of the starting ones
+export interface GreenhouseUpgrades { plotSets: number; lamps: number; soil: number; sprinkler: boolean }
 export interface HomeData {
   plots: Plot[];
   upgrades: GreenhouseUpgrades;
@@ -121,7 +122,7 @@ export interface HomeData {
 export function freshHome(): HomeData {
   return {
     plots: Array.from({ length: HOMESTEAD.plots }, () => ({ crop: null, at: 0, water: 0 })),
-    upgrades: { plots: 0, lamps: 0, soil: 0, sprinkler: false }, stamps: {}, stories: {},
+    upgrades: { plotSets: 0, lamps: 0, soil: 0, sprinkler: false }, stamps: {}, stories: {},
     crops: {}, grown: {}, market: { window: 0, crystalDone: false, weaponDone: false },
     requests: {}, friends: {}, boosts: { rate: 0, damage: 0, credits: 0 },
   };
@@ -293,8 +294,15 @@ function generalParts(p?: Record<string, number>): Record<string, number> {
 function normalizeHome(h?: Partial<HomeData>): HomeData {
   const base = freshHome();
   if (!h) return base;
-  const upgrades = { ...base.upgrades, ...h.upgrades };
-  const plots = Array.from({ length: base.plots.length + upgrades.plots }, (_, i) => ({ crop: null, at: 0, water: 0, ...(h.plots?.[i] ?? {}) }));
+  const { plots: oneByOne, ...kept } = (h.upgrades ?? {}) as Partial<GreenhouseUpgrades> & { plots?: number };
+  const upgrades = { ...base.upgrades, ...kept };
+  // saves from when plots were bought one at a time round up to the next full set
+  if (kept.plotSets === undefined && oneByOne !== undefined) {
+    const had = Math.max(h.plots?.length ?? 0, 4 + oneByOne);
+    upgrades.plotSets = Math.ceil(had / GREENHOUSE.plotStep) - 1;
+  }
+  upgrades.plotSets = Math.max(0, Math.min(GREENHOUSE.plotSets.length, Math.floor(upgrades.plotSets) || 0));
+  const plots = Array.from({ length: base.plots.length + upgrades.plotSets * GREENHOUSE.plotStep }, (_, i) => ({ crop: null, at: 0, water: 0, ...(h.plots?.[i] ?? {}) }));
   return {
     ...base, ...h, plots, upgrades,
     crops: { ...h.crops }, grown: { ...h.grown }, requests: { ...h.requests }, friends: { ...h.friends },

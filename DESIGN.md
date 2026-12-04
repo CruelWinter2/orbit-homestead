@@ -262,7 +262,7 @@ Built now: every resident has a five-chapter story, one chapter per friendship h
 
 ### Greenhouse
 Built now:
-- 4 plots. Seeds cost credits (priced in "asteroid pays": what one ordinary asteroid in your best sector pays, so crops are worth growing at every stage).
+- 3 plots to start, up to 15 in sets of three, so the three-across grid always fills whole rows. Seeds cost credits (priced in "asteroid pays": what one ordinary asteroid in your best sector pays, so crops are worth growing at every stage).
 - Crops: Starbloom (10 minutes, from sector 10), Ember Fern (30 minutes, sector 10), Moonmelon (1 hour, sector 20), Glowcap (3 hours, sector 35), Void Orchid (6 hours, sector 50).
 - A plant is thirsty when planted and again halfway. Each watering takes 10% off its growing time and adds a crop: 2 crops unwatered, up to 4. Neglect never kills it. "Water all" and "Harvest all".
 - Plants grow in real time, including while the app is closed.
@@ -275,7 +275,7 @@ Greenhouse upgrades (kept forever). Credit prices are counted in asteroid pays a
 
 | Upgrade | Levels | Price | Effect |
 |---|---|---|---|
-| Extra plot | 8 | plots 5 to 8: 100, 250, 500, 1,000 pays; plots 9 to 12: 50, 100, 200, 400 Eon Crystals | one more plot each, up to 12 |
+| More plots | 4 | plots 4 to 6: 400 pays; 7 to 9: 2,000 pays; 10 to 12: 150 Eon Crystals; 13 to 15: 400 Eon Crystals | three more plots each, up to 15. Saves that bought plots one at a time round up to the next set of three, keeping every plant |
 | Grow lamps | 5 | 200, 500, 1,000, 2,500, 5,000 pays | plants grow 10% faster per level (50% at most) |
 | Rich soil | 3 | 100, 250, 500 Eon Crystals | one more crop from every harvest per level |
 | Sprinklers | 1 | 300 Eon Crystals | every plant gets both its waterings as soon as it's planted |
@@ -319,7 +319,7 @@ The colony's forcefield has three upgrade tracks, each bought with credits and l
 
 | Track | Each level gives | Every 10 levels |
 |---|---|---|
-| **Greenhouse** | +2% plant growth speed and +2% harvest value | one extra greenhouse plot (up to 12) |
+| **Greenhouse** | +2% plant growth speed and +2% harvest value | a free set of three greenhouse plots (up to the 15 cap) |
 | **Civilization** | +2% pay from resident requests, trades and gifts, and residents come to you more often (visit gap shrinks from 30 minutes towards a floor of 10) | one extra house slot |
 | **Fortitude** | more shield strength against raids | none |
 

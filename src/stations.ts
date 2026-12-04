@@ -282,9 +282,9 @@ export function initStations(d: StationDeps) {
     wrap.append(el('h3', {}, 'Upgrades'));
     const u = game.s.home.upgrades;
     const list = el('div', { cls: 'seed-list' });
-    const maxPlots = GREENHOUSE.plotPays.length + GREENHOUSE.plotCrystals.length;
+    const maxPlots = HOMESTEAD.plots + GREENHOUSE.plotSets.length * GREENHOUSE.plotStep;
     const rows: { kind: 'plot' | 'lamp' | 'soil' | 'sprinkler'; name: string; now: string; next: string }[] = [
-      { kind: 'plot', name: 'Extra plot', now: `${game.s.home.plots.length} of ${HOMESTEAD.plots + maxPlots} plots`, next: 'One more plot to grow in.' },
+      { kind: 'plot', name: 'More plots', now: `${game.s.home.plots.length} of ${maxPlots} plots`, next: `${GREENHOUSE.plotStep} more plots to grow in.` },
       { kind: 'lamp', name: 'Grow lamps', now: `Level ${u.lamps} of ${GREENHOUSE.lampPays.length}: plants grow ${Math.round(GREENHOUSE.lampCut * u.lamps * 100)}% faster`, next: `Each level: plants grow ${Math.round(GREENHOUSE.lampCut * 100)}% faster.` },
       { kind: 'soil', name: 'Rich soil', now: `Level ${u.soil} of ${GREENHOUSE.soilCrystals.length}: +${u.soil} crop${u.soil === 1 ? '' : 's'} a harvest`, next: 'Each level: one more crop from every harvest.' },
       { kind: 'sprinkler', name: 'Sprinklers', now: u.sprinkler ? 'Installed: every plant is watered for you' : 'Waters every plant for you, both times', next: 'Plants are watered as soon as they are planted.' },
