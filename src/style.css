@@ -295,7 +295,7 @@ dialog.sheet[open] { display: flex; }
 .mini.hot { background: #ffc93c; }
 .mini.buy { background: #7ee8c9; }
 .mini.danger { background: #ff9a9a; }
-.mini[aria-disabled="true"] { opacity: 0.55; }
+.mini[aria-disabled="true"] { opacity: 0.6; filter: grayscale(0.9); box-shadow: 0 1px 0 var(--ink); transform: translateY(2px); }
 .sheet-body { overflow-y: auto; padding: 14px 14px 28px; display: grid; gap: 12px; align-content: start; color: var(--ink); }
 .sheet-body h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.3rem; }
 .hint { margin: 0; color: #5b4f7a; font-size: 0.95rem; text-align: left; }
@@ -451,6 +451,9 @@ dialog.sheet[open] { display: flex; }
   content: ""; position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%;
   background: #5ae0ff; border: 3px solid var(--ink); box-shadow: 0 0 8px #5ae0ff;
 }
+/* the tab's dot is a small corner badge, and goes away once the menu (and its own dots) is out */
+.side-toggle.ready::after { top: -5px; right: -5px; width: 10px; height: 10px; border-width: 2px; }
+.side-toggle.ready[aria-expanded="true"]::after { display: none; }
 
 /* The colony replaces the whole belt view. */
 #app.in-colony > :not(.colony-screen):not(#announcer):not(.toast):not(.warp) { visibility: hidden; }
@@ -600,7 +603,7 @@ dialog.sheet[open] { display: flex; }
 .dslot.locked { grid-template-rows: auto 1fr auto; align-items: center; }
 .dslot.locked .s-lock { align-self: center; }
 .dslot.locked .price { align-self: end; padding-bottom: 4px; min-height: 1.6em; }
-.price.placeholder { visibility: hidden; }
+.dslot.locked .price.req { font-size: 0.72rem; line-height: 1.2; color: #5b4f7a; white-space: normal; text-align: center; }
 
 /* Settings sheet */
 .settings-body { gap: 14px; }
@@ -646,6 +649,7 @@ dialog.sheet[open] { display: flex; }
 .seed-text { display: grid; gap: 2px; min-width: 0; }
 .seed-text b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; }
 .seed-text small { color: #5b4f7a; font-size: 0.85rem; line-height: 1.25; }
+.seed-text small.ask { white-space: pre-line; }
 .seed-text small.up { color: #1f8a4a; font-weight: 700; }
 .seed-text small.down { color: #b0453a; font-weight: 700; }
 .crop-icon { display: block; flex: none; }
@@ -697,11 +701,13 @@ dialog.sheet[open] { display: flex; }
 .wmark-dmg b { font-family: var(--display); font-weight: 400; color: var(--ink); font-size: 1.05rem; }
 
 /* Station screens zoom and fade in, and back out when closed. */
-dialog.station[open] { animation: colony-in 0.45s ease-out; }
+dialog.station[open] { animation: station-in 0.45s ease-out; }
 dialog.station[open]::backdrop { animation: backdrop-in 0.45s ease-out; }
 dialog.station.closing { animation: station-out 0.3s ease-in forwards; }
 dialog.station.closing::backdrop { animation: backdrop-in 0.3s ease-in reverse forwards; }
-@keyframes station-out { to { opacity: 0; transform: scale(1.04); } }
+/* sheets grow into place and shrink away, so they never spill past the screen edges */
+@keyframes station-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes station-out { to { opacity: 0; transform: scale(0.96); } }
 @keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* The warp between orbit and the colony. */

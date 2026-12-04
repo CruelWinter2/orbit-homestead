@@ -44,10 +44,10 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 - The asteroid type changes every 10 sectors (rocky, icy, metallic, crystal, then more), each with its own look and break sound.
 
 ### The Hangar
-- Three ship slots: your ship, plus two drones unlocked with Eon Crystals (100 and 300).
+- Three ship slots: your ship, plus two drones unlocked with Eon Crystals (250 and 750), in order; a locked drone card says what to unlock first.
 - Each ship equips one weapon.
 - One damage ladder of 40 ranks, ten per rarity: Common ranks 1 to 10, Rare 11 to 20, Epic 21 to 30, Legendary 31 to 40, each rarity's marks running Mk I to Mk X. Each rank is 1.6x the damage of the one below, so a merge is +60%.
-- Fourteen weapons: 5 Common, 4 Rare, 3 Epic, 2 Legendary. Every weapon of a rarity has the same base damage at the same mark; what sets them apart is a perk and a drawback that suit different ways of playing (see Weapons below).
+- Fourteen weapons: 5 Common, 4 Rare, 3 Epic, 2 Legendary. Every weapon of a rarity has the same base damage at the same mark (cards show damage a shot, with the weapon's own damage perk or drawback applied); what sets them apart is a perk and a drawback that suit different ways of playing (see Weapons below).
 - Two of the same weapon at the same mark merge into the next mark. "Merge" on one weapon, "Merge all" for everything. Two at Mk X "Rank up" into the next rarity at Mk I, and the player chooses which of that rarity's weapons it becomes; Merge all and Auto-merge leave those for the player.
 - Weapons are crafted from parts (see Parts and crafting). Supply crates (credits, price rises a little each time) and rare asteroid drops give parts. A crafted weapon is at most one tier past the best weapon you own, so a lucky find is a boost, never a skip of many sectors.
 - Asteroid health grows 1.34x per sector, matched to weapon growth (1.6x every 5 sectors), so a weapon at its usual tier breaks asteroids as fast at every sector.

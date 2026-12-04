@@ -415,8 +415,8 @@ export function initStations(d: StationDeps) {
     const cr = sp.crystal;
     const crHave = home.have(cr.crop);
     const cCard = el('div', { cls: 'offer' + (cr.done ? ' done' : '') });
-    cCard.append(icon(cr.crop), el('span', { cls: 'seed-text' }, el('b', {}, `${cr.need} ${plural(cr.crop, cr.need)}`), el('small', {}, `for ${cr.crystals} Eon Crystal${cr.crystals === 1 ? '' : 's'} · you have ${crHave}`)));
-    cCard.append(button('trade-crystal', cr.done ? 'Traded' : [gem(), `+${cr.crystals}`],
+    cCard.append(icon(cr.crop), el('span', { cls: 'seed-text' }, el('b', {}, `${cr.need} ${plural(cr.crop, cr.need)}`), el('small', {}, `For ${cr.crystals} Eon Crystal${cr.crystals === 1 ? '' : 's'}`), el('small', {}, `You have ${crHave}`)));
+    cCard.append(button('trade-crystal', cr.done ? 'Traded' : 'Trade',
       cr.done ? 'Already traded. New offers soon.' : `Trade ${cr.need} ${plural(cr.crop, cr.need)} for ${cr.crystals} Eon Crystals. You have ${crHave}.`,
       !cr.done && crHave >= cr.need, () => {
         const got = home.tradeCrystals();
@@ -431,7 +431,7 @@ export function initStations(d: StationDeps) {
       const wCard = el('div', { cls: 'offer' + (w.done ? ' done' : '') });
       const name = `${w.n} ${partName(w.part, w.n)}`;
       wCard.style.setProperty('--rar', RARITY[w.part].color);
-      wCard.append(icon(w.crop), el('span', { cls: 'seed-text' }, el('b', {}, `${w.need} ${plural(w.crop, w.need)}`), el('small', {}, `for ${name} · you have ${wHave}`)));
+      wCard.append(icon(w.crop), el('span', { cls: 'seed-text' }, el('b', {}, `${w.need} ${plural(w.crop, w.need)}`), el('small', {}, `For ${name}`), el('small', {}, `You have ${wHave}`)));
       wCard.append(button('trade-parts', w.done ? 'Traded' : 'Trade',
         w.done ? 'Already traded. New offers soon.' : `Trade ${w.need} ${plural(w.crop, w.need)} for ${name}, for crafting. You have ${wHave}.`,
         !w.done && wHave >= w.need, () => {
@@ -564,7 +564,7 @@ export function initStations(d: StationDeps) {
     body.append(el('p', { cls: 'hint' }, 'Relocate the fleet to a fresh stretch of the Belt. Your credits, upgrades and sector start over, and you earn Star Charts for how far you got. Every Star Chart adds 10% to all the credits you earn, for good.'));
     const have = el('div', { cls: 'charts' },
       el('span', { cls: 'chart-big' }, String(charts)),
-      el('span', { cls: 'seed-text' }, el('b', {}, `Star Chart${charts === 1 ? '' : 's'}`), el('small', {}, charts ? `+${bonus}% credits from everything` : 'None yet')));
+      el('span', { cls: 'seed-text' }, el('b', {}, `Star Chart${charts === 1 ? '' : 's'}`), el('small', {}, charts ? `+${bonus}% credits from everything` : 'Relocate to earn your first')));
     have.setAttribute('role', 'group');
     have.setAttribute('aria-label', `You have ${charts} Star Chart${charts === 1 ? '' : 's'}, plus ${bonus} percent credits.`);
     body.append(have);
@@ -615,8 +615,8 @@ export function initStations(d: StationDeps) {
       const hearts = el('span', { cls: 'hearts', textContent: '♥'.repeat(f) + '♡'.repeat(HOMESTEAD.friendshipMax - f) });
       hearts.setAttribute('aria-label', `Friendship ${f} of ${HOMESTEAD.friendshipMax}`);
       hearts.setAttribute('role', 'img');
-      const ask = el('small', {});
-      const askText = () => (home.request(id).waitMs > 0 ? `Back with a new request in ${wait(home.request(id).waitMs).short}` : `Wants ${q.n} ${plural(q.crop, q.n)} · pays ${money(q.reward)}`);
+      const ask = el('small', { cls: 'ask' });
+      const askText = () => (home.request(id).waitMs > 0 ? `Back with a new request in ${wait(home.request(id).waitMs).short}` : `Wants ${q.n} ${plural(q.crop, q.n)}\nPays ${money(q.reward)}`);
       ask.textContent = askText();
       if (q.waitMs > 0) timers.push({ node: ask, text: askText });
       card.append(portrait, el('span', { cls: 'seed-text' }, el('b', {}, pd.name), hearts, ask));

@@ -5,6 +5,9 @@ import {
   DRONE_SKINS, FIRE_METHODS, MARKS, MAX_WEAPON_TIER, PILOTS, Price, RARITY, type Rarity,
   SHIP_SKINS, WEAPON_TYPES, weaponDamage, weaponName, weaponRarity, PARTS, wDef, wTier, wType, markOf, markName, typesOf,
 } from './balance';
+
+// A weapon's damage for each shot, with its own damage trait applied (Pulse Laser's -10% and so on).
+const shotDamage = (t: number) => weaponDamage(t) * (wDef(t).fx.dmg ?? 1);
 import { makeDrone, makePilotPortrait, makeShip, makeTierEmblem } from './art';
 import { fmt, say, money, sayMoney } from './format';
 import { drawPart, partName, partRarity } from './partArt';
@@ -146,10 +149,10 @@ export function initMenus(d: MenuDeps) {
         el('span', { cls: 'mk' }, markName(tier), pips(tier)),
         el('span', { cls: 'w-rank' }, `Rank ${wTier(tier) + 1} of ${MAX_WEAPON_TIER + 1}`),
         traits(wType(tier))),
-      el('span', { cls: 'w-dmg' }, el('b', {}, fmt(weaponDamage(tier))), el('small', {}, 'damage')),
+      el('span', { cls: 'w-dmg' }, el('b', {}, fmt(shotDamage(tier))), el('small', {}, 'damage')),
     );
     card.setAttribute('role', 'group');
-    card.setAttribute('aria-label', `Equipped: ${weaponName(tier)}, ${RARITY[r].name}, rank ${wTier(tier) + 1} of ${MAX_WEAPON_TIER + 1}, ${say(weaponDamage(tier))} base damage. ${traitsSaid(wType(tier))}.`);
+    card.setAttribute('aria-label', `Equipped: ${weaponName(tier)}, ${RARITY[r].name}, rank ${wTier(tier) + 1} of ${MAX_WEAPON_TIER + 1}, ${say(shotDamage(tier))} damage a shot. ${traitsSaid(wType(tier))}.`);
     return card;
   }
 
@@ -234,10 +237,10 @@ export function initMenus(d: MenuDeps) {
       if (mergeable) tags.append(el('span', { cls: 'tag merge' }, 'Merge ready'));
       fh.append(
         weaponArt(best, 40),
-        el('span', { cls: 'wfam-text' }, el('b', {}, name), tags, el('small', {}, WEAPON_TYPES[f].role), traits(f), el('small', {}, `Best ${fmt(weaponDamage(best))} dmg · ${total} owned`)),
+        el('span', { cls: 'wfam-text' }, el('b', {}, name), tags, el('small', {}, WEAPON_TYPES[f].role), traits(f), el('small', {}, `Best ${fmt(shotDamage(best))} dmg · ${total} owned`)),
         el('span', { cls: 'chev', textContent: isOpen ? '▴' : '▾' }),
       );
-      fh.setAttribute('aria-label', `${name}, ${RARITY[r].name}, ${total} owned, best ${say(weaponDamage(best))} damage${upgrade ? ', an upgrade for the ' + targetName : ''}${mergeable ? ', merge ready' : ''}. ${traitsSaid(f)}. ${isOpen ? 'Close' : 'Open'} to see each mark.`);
+      fh.setAttribute('aria-label', `${name}, ${RARITY[r].name}, ${total} owned, best ${say(shotDamage(best))} damage${upgrade ? ', an upgrade for the ' + targetName : ''}${mergeable ? ', merge ready' : ''}. ${traitsSaid(f)}. ${isOpen ? 'Close' : 'Open'} to see each mark.`);
       fh.onclick = () => {
         if (openFamilies.has(f)) openFamilies.delete(f);
         else openFamilies.add(f);
@@ -254,12 +257,12 @@ export function initMenus(d: MenuDeps) {
           row.append(
             el('span', { cls: 'wmark-text' },
               el('span', { cls: 'mk' }, markName(c)),
-              el('span', { cls: 'wmark-dmg' }, el('b', {}, fmt(weaponDamage(c))), ` dmg · x${n}`)),
+              el('span', { cls: 'wmark-dmg' }, el('b', {}, fmt(shotDamage(c))), ` dmg · x${n}`)),
           );
           const btns = el('div', { cls: 'w-btns' });
           const better = current === null || wTier(c) > wTier(current);
           const eq = el('button', { type: 'button', cls: 'mini' + (better ? ' buy' : '') }, better ? 'Equip ▲' : 'Equip');
-          eq.setAttribute('aria-label', `Equip ${weaponName(c)}, ${say(weaponDamage(c))} damage, on the ${targetName}${current !== null ? (wTier(c) > wTier(current) ? ', an upgrade' : wTier(c) < wTier(current) ? ', weaker than what it has' : '') : ''}. ${n} owned.`);
+          eq.setAttribute('aria-label', `Equip ${weaponName(c)}, ${say(shotDamage(c))} damage, on the ${targetName}${current !== null ? (wTier(c) > wTier(current) ? ', an upgrade' : wTier(c) < wTier(current) ? ', weaker than what it has' : '') : ''}. ${n} owned.`);
           eq.onclick = () => {
             if (!game.equip(target, c)) {
               d.sound.no();
@@ -284,7 +287,7 @@ export function initMenus(d: MenuDeps) {
                 (body.querySelector(rankUp === null ? `[data-fam="${f}"]` : '.rank-pick button') as HTMLElement | null)?.focus();
               };
             } else {
-              mg.setAttribute('aria-label', `Merge two ${weaponName(c)} into one ${weaponName(next!)}, ${say(weaponDamage(next!))} damage`);
+              mg.setAttribute('aria-label', `Merge two ${weaponName(c)} into one ${weaponName(next!)}, ${say(shotDamage(next!))} damage`);
               mg.onclick = () => {
                 game.merge(c);
                 d.sound.merge();
@@ -345,7 +348,7 @@ export function initMenus(d: MenuDeps) {
     const box = el('div', { cls: 'rank-pick' });
     const nr = weaponRarity(code + 1);
     tint(box, nr);
-    box.append(el('p', { cls: 'hint' }, `Merge two ${weaponName(code)} into one ${RARITY[nr].name} weapon, ${fmt(weaponDamage(code + 1))} damage:`));
+    box.append(el('p', { cls: 'hint' }, `Merge two ${weaponName(code)} into one ${RARITY[nr].name} weapon, ${fmt(shotDamage(code + 1))} damage:`));
     for (const type of typesOf(nr)) {
       const t = WEAPON_TYPES[type];
       const b = el('button', { type: 'button', cls: 'rank-opt' },
@@ -405,12 +408,12 @@ export function initMenus(d: MenuDeps) {
       const n = game.parts(rec.id);
       const row = el('div', { cls: 'craft-row' });
       tint(row, r);
-      const what = code === null ? 'Out of reach for now: own a stronger weapon or reach a further sector' : `Makes ${markName(code)} · ${fmt(weaponDamage(code))} dmg`;
+      const what = code === null ? 'Out of reach for now: own a stronger weapon or reach a further sector' : `Makes ${markName(code)} · ${fmt(shotDamage(code))} dmg`;
       row.append(el('span', { cls: 'craft-text' }, el('b', {}, name), el('small', {}, wt.role), traits(f), el('small', {}, what)));
       const ok = code !== null && n >= rec.n;
       // the button carries the cost: the part's gear, then how many you have of how many it takes
       const b = el('button', { type: 'button', cls: 'mini craft-btn' + (ok ? ' hot' : '') }, partIcon(rec.id, 20), `${n}/${rec.n}`);
-      b.setAttribute('aria-label', `Craft ${name}, ${RARITY[r].name}, from ${rec.n} ${partName(rec.id, rec.n)}. You have ${n}. ${traitsSaid(f)}. ${code === null ? 'Out of reach for now.' : `It would be a ${weaponName(code)}, ${say(weaponDamage(code))} damage.`}`);
+      b.setAttribute('aria-label', `Craft ${name}, ${RARITY[r].name}, from ${rec.n} ${partName(rec.id, rec.n)}. You have ${n}. ${traitsSaid(f)}. ${code === null ? 'Out of reach for now.' : `It would be a ${weaponName(code)}, ${say(shotDamage(code))} damage.`}`);
       if (!ok) b.setAttribute('aria-disabled', 'true');
       b.onclick = () => {
         const t = game.craftWeapon(f);
@@ -653,8 +656,8 @@ export function initMenus(d: MenuDeps) {
             render();
           };
         } else {
-          // an empty price row keeps "Locked" level with "Unlock" on the card beside it
-          card.append(el('span', { cls: 'price placeholder' }, '\u00a0'));
+          // where the price would be, what has to happen first
+          card.append(el('span', { cls: 'price req' }, `Unlock ${game.droneName(i - 1)} first`));
           card.setAttribute('aria-disabled', 'true');
           card.setAttribute('aria-label', `${game.droneName(i)}, locked. Unlock ${game.droneName(i - 1)} first.`);
         }
