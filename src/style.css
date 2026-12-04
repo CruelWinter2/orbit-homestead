@@ -475,9 +475,10 @@ dialog.sheet[open] { display: flex; }
 .colony-screen > canvas { touch-action: pan-y; }
 .colony-arrow {
   position: absolute; bottom: calc(env(safe-area-inset-bottom) + 88px); width: 44px; height: 52px; border: 3px solid var(--ink); border-radius: 14px;
-  background: rgba(255,246,224,0.9); color: var(--ink); font-family: var(--display); font-size: 2rem; line-height: 1;
+  background: rgba(255,246,224,0.9); color: var(--ink); padding: 0; display: grid; place-items: center;
   box-shadow: 0 4px 0 var(--ink); z-index: 2;
 }
+.colony-arrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
 .colony-arrow.left { left: 8px; }
 .colony-arrow.right { right: 8px; }
 .colony-arrow:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
@@ -851,7 +852,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .cal { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .cal .day:last-child { grid-column: span 2; }
 .cal .day {
-  display: grid; align-content: start; justify-items: center; gap: 2px; padding: 4px 4px 6px;
+  display: grid; align-content: center; justify-items: center; gap: 4px; padding: 6px 4px;
   background: #fff; border: 2px solid var(--ink); border-radius: 12px; text-align: center;
 }
 .cal .day b { font-family: var(--display); font-weight: 400; font-size: 0.8rem; }
@@ -865,6 +866,10 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .cal .day.done b::after { content: ' ✓'; }
 .cal .day.k-crystals:last-child { background: linear-gradient(#efe0ff, #c9a8ff); }
 .daily-dlg { width: min(420px, calc(100vw - 24px)); padding: 18px 14px; }
+#daily-text { display: grid; justify-items: center; gap: 2px; text-align: center; margin: 4px 0 10px; }
+#daily-text b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; color: #5b4f7a; }
+#daily-text span { font-family: var(--display); font-size: 1.3rem; color: var(--ink); }
+@media (max-width: 380px) { .cal { gap: 5px; } .cal .day { padding: 6px 2px; } .day-what { font-size: 0.74rem; } }
 .row-actions.center { justify-content: center; align-items: center; margin-top: 6px; }
 .daily-dlg .primary { width: auto; flex: 1 1 60%; margin-top: 0; }
 

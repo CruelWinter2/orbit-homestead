@@ -928,7 +928,12 @@ function offerDaily() {
   const cal = $('daily-cal');
   cal.replaceChildren(...DAILY.map((r, k) => dayCell(game, r, k, k < idx ? 'done' : k === idx ? 'today' : '')));
   const t = dailyText(game, DAILY[idx]);
-  $('daily-text').textContent = `Day ${idx + 1} of ${DAILY.length}: ${t.short}.`;
+  // two centred lines: which day, then what it gives
+  const head = document.createElement('b');
+  head.textContent = `Day ${idx + 1} of ${DAILY.length}`;
+  const gift = document.createElement('span');
+  gift.textContent = t.short;
+  $('daily-text').replaceChildren(head, gift);
   $('daily-claim').setAttribute('aria-label', `Claim day ${idx + 1}: ${t.spoken}`);
   dailyDlg.showModal();
   log.event('daily-offered', { day: idx + 1 });
