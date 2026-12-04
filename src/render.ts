@@ -25,7 +25,7 @@ interface Cloud { img: HTMLCanvasElement; x: number; y: number; size: number; sp
 interface Planet { img: HTMLCanvasElement; x: number; y: number; size: number; speed: number; spin: number }
 interface Streak { x: number; y: number; len: number; speed: number; life: number }
 interface Chip { x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number; max: number; color: string; size: number }
-interface Puff { x: number; y: number; r: number; vr: number; life: number; max: number; color: string }
+interface Puff { x: number; y: number; r: number; vr: number; life: number; max: number; color: string; vx?: number; vy?: number }
 interface Burst { x: number; y: number; life: number; size: number; color: string }
 // Damage numbers: the ship's are yellow-orange (auto and tapped alike), drones' are white,
 // and weak-spot hits (from anyone) are light red and a size bigger.
@@ -1036,10 +1036,39 @@ export class Renderer {
     const pulse = this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.time * (tier >= 3 ? 4 : 3));
     const rad = R * (1.2 + pulse * (tier >= 3 ? 0.18 : 0.1));
     const out = rad * 1.3;
-    c.drawImage(this.auraSprite(tier, col), this.ax - out, this.ay - out, out * 2, out * 2);
-    if (tier >= 3 && Math.random() < 0.5) {
-      const ang = Math.random() * Math.PI * 2;
-      this.puffs.push({ x: this.ax + Math.cos(ang) * R, y: this.ay + Math.sin(ang) * R, r: 2, vr: 6, life: 0.6, max: 0.6, color: Math.random() < 0.5 ? col : '#fff3b0' });
+    if (tier >= 3) {
+      // legendary glow: a few overlapping lobes that drift and breathe out of step, so the
+      // field has an uneven, shifting edge instead of a clean circle
+      const t = this.reduceMotion ? 0 : this.time;
+      const sprite = this.auraSprite(tier, col);
+      c.save();
+      c.globalAlpha = 0.6;
+      for (let i = 0; i < 4; i++) {
+        const a = i * 1.7 + t * (0.35 + i * 0.12);
+        const k = out * (0.78 + 0.14 * Math.sin(t * (1.3 + i * 0.4) + i * 2.1));
+        const dx = Math.cos(a) * R * 0.22;
+        const dy = Math.sin(a * 1.3) * R * 0.18;
+        c.drawImage(sprite, this.ax + dx - k, this.ay + dy - k, k * 2, k * 2);
+      }
+      c.restore();
+    } else c.drawImage(this.auraSprite(tier, col), this.ax - out, this.ay - out, out * 2, out * 2);
+    // legendary sparks: uneven bursts at scattered distances, each drifting off its own way
+    if (tier >= 3 && !this.reduceMotion && Math.random() < 0.45) {
+      const n = Math.random() < 0.2 ? 2 + Math.floor(Math.random() * 3) : 1;
+      for (let i = 0; i < n; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const d = R * (0.7 + Math.random() * Math.random() * 0.9);
+        const out = 8 + Math.random() * 30;
+        const side = (Math.random() - 0.5) * 36;
+        const life = 0.35 + Math.random() * 0.9;
+        this.puffs.push({
+          x: this.ax + Math.cos(ang) * d + (Math.random() - 0.5) * 10,
+          y: this.ay + Math.sin(ang) * d + (Math.random() - 0.5) * 10,
+          r: 0.8 + Math.random() * 2.4, vr: 2 + Math.random() * 7, life, max: life,
+          vx: Math.cos(ang) * out - Math.sin(ang) * side, vy: Math.sin(ang) * out + Math.cos(ang) * side,
+          color: Math.random() < 0.5 ? col : '#fff3b0',
+        });
+      }
     }
   }
 
@@ -1518,6 +1547,8 @@ export class Renderer {
     for (const p of this.puffs) {
       p.r += p.vr * dt;
       p.vr *= 0.92;
+      if (p.vx) p.x += p.vx * dt;
+      if (p.vy) p.y += p.vy * dt;
       p.life -= dt;
       const a = Math.max(0, p.life / p.max);
       c.globalAlpha = a * 0.9;
