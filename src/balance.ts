@@ -299,6 +299,10 @@ export const DRONE_SKINS: DroneSkinDef[] = [
   { id: 'warden', name: 'Halo Warden', rarity: 'legendary', price: { crystals: 10000 }, damage: 200, rate: 50, method: 'laser' },
 ];
 
+// Parts luck by pilot rarity, in percent: asteroids drop parts that much more often, and each
+// part from a drop or a supply crate has that chance to come one rarity better.
+export const PILOT_PART_LUCK: Record<Rarity, number> = { common: 3, rare: 8, epic: 15, legendary: 25 };
+
 export const PILOTS: PilotDef[] = [
   { id: 'zib', name: 'Zib', rarity: 'common', about: 'a cheerful green alien', price: {}, credits: 0 },
   { id: 'pip', name: 'Pip-9', rarity: 'common', about: 'a small repair robot', price: { credits: 20000 }, credits: 5 },

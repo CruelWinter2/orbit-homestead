@@ -69,7 +69,7 @@ Every card is tinted and framed in its rarity colour. Weapons show their rarity 
 Three kinds of cosmetics, each with its own job so they never overlap:
 - **Ship skins** boost combat: damage and fire rate, and the top ones change how the ship fires.
 - **Drone skins** boost the drones' damage and fire rate. One drone skin is worn by every drone, including drones unlocked later.
-- **Pilots** (the character in the cockpit) boost credits.
+- **Pilots** (the character in the cockpit) boost credits and parts luck.
 
 The first few of each cost credits; the rest cost Eon Crystals (plain numbers in the tables are Eon Crystals). Buying one keeps it forever; swap any time. Only the equipped skin or pilot counts.
 
@@ -140,16 +140,18 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 #### Pilots
 The pilot sits in the cockpit, visible on screen, and reacts to the game (cheers when a giant asteroid breaks, looks worried when time runs low). Every pilot you own also moves into the colony as a resident with their own requests and stories.
 
-| Pilot | Price | Credits bonus |
-|---|---|---|
-| Zib, the green alien | free | none |
-| Pip-9, a small repair robot | 20,000 credits | +5% |
-| Mason, a grizzled human captain | 400,000 credits | +10% |
-| Quill, a squid-like navigator | 75 | +15% |
-| Barry, a space bear in goggles | 250 | +25% |
-| Lumi, a glowing star spirit | 700 | +40% |
-| Vex, a hotshot ace | 2,000 | +60% |
-| The Navigator, an ancient being | 6,000 | +100% |
+| Pilot | Price | Credits bonus | Parts luck |
+|---|---|---|---|
+| Zib, the green alien | free | none | +3% |
+| Pip-9, a small repair robot | 20,000 credits | +5% | +3% |
+| Mason, a grizzled human captain | 400,000 credits | +10% | +3% |
+| Quill, a squid-like navigator | 75 | +15% | +8% |
+| Barry, a space bear in goggles | 250 | +25% | +8% |
+| Lumi, a glowing star spirit | 700 | +40% | +15% |
+| Vex, a hotshot ace | 2,000 | +60% | +15% |
+| The Navigator, an ancient being | 6,000 | +100% | +25% |
+
+Parts luck rises with the pilot's rarity. Asteroids drop parts that much more often, and every part from an asteroid drop or a supply crate has that chance to come one rarity better. Kip's scout odds and the daily supplies are not affected.
 
 Every skin and pilot is reachable with free Eon Crystals from side modes and daily logins; buying Eon Crystals only gets there sooner.
 

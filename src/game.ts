@@ -3,7 +3,7 @@ import {
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, HOMESTEAD, BOOSTS, BoostKind,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
-  RELOCATION, DAILY, DailyReward,
+  RELOCATION, DAILY, DailyReward, PILOT_PART_LUCK,
 } from './balance';
 
 export interface Settings {
@@ -684,8 +684,8 @@ export class Game {
       this.s.kills = 0;
       this.s.bossFailed = false;
     }
-    const drop = this.rollDrop(perks.parts);
-    if (drop) this.addPart(drop, 1, 'drop');
+    const drop = this.rollDrop(perks.parts * (1 + this.partLuck() / 100));
+    if (drop) this.addPart(this.luckyUp(drop), 1, 'drop');
   }
 
   // ---- upgrades
@@ -744,7 +744,19 @@ export class Game {
     }
     const order = Object.keys(RARITY) as Rarity[];
     const r = order[Math.min(order.length - 1, order.indexOf(this.partRarity()) + bonus)];
-    return r;
+    return this.luckyUp(r);
+  }
+
+  // The pilot's parts luck, in percent (see PILOT_PART_LUCK).
+  partLuck(): number {
+    return PILOT_PART_LUCK[this.pilotDef().rarity] ?? 0;
+  }
+
+  // A part has the pilot's parts luck as its chance to come one rarity better.
+  luckyUp(r: Rarity): Rarity {
+    const order = Object.keys(RARITY) as Rarity[];
+    const i = order.indexOf(r);
+    return i < order.length - 1 && Math.random() * 100 < this.partLuck() ? order[i + 1] : r;
   }
 
   // What a broken asteroid drops: at most one part, rarest checked first (1 in N each).

@@ -509,6 +509,7 @@ dialog.sheet[open] { display: flex; }
 .h-hero-text { display: grid; gap: 4px; justify-items: start; min-width: 0; }
 .h-hero-text h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.5rem; }
 .h-hero-text p { margin: 0; font-weight: 700; color: #1f5f50; text-align: left; }
+.h-hero-text p.luck { color: #5a3fa0; }
 .h-hero-text small { color: #5b4f7a; }
 .h-stats { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; }
 .h-stats dt { color: #5b4f7a; font-weight: 600; }
