@@ -465,6 +465,8 @@ export const SHOP_PARTS: (ShopItem & { part: Rarity; n: number })[] = [
   { id: 'parts_epic_100', name: '100 Epic Parts', price: '$4.99', part: 'epic', n: 100, about: 'For crafting Epic ships, drones and weapons.' },
   { id: 'parts_legendary_50', name: '50 Legendary Parts', price: '$9.99', part: 'legendary', n: 50, about: 'For crafting Legendary ships, drones and weapons.' },
 ];
+// No Ads: a one-time purchase that removes the game's ads for good.
+export const SHOP_NO_ADS: ShopItem = { id: 'no_ads', name: 'No Ads', price: '$3.99', about: 'Removes ads from the game for good.' };
 // Offline storage: how long the fleet keeps earning while the app is closed. Permanent.
 export const SHOP_STORAGE: (ShopItem & { hours: number })[] = [
   { id: 'storage_1d', name: '1 day of offline storage', price: '$0.99', hours: 24, about: 'Your fleet keeps earning for a day while you’re away.' },

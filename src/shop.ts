@@ -1,7 +1,8 @@
-// The Shop: Eon Crystal packs, crafting parts and longer offline storage, bought with real
-// money through billing.ts. A purchase takes a second tap to confirm.
-import { RARITY, SHOP_CRYSTALS, SHOP_PARTS, SHOP_STORAGE, type ShopItem } from './balance';
-import { LIVE, buy } from './billing';
+// The Shop: No Ads, Eon Crystal packs, crafting parts and longer offline storage, bought with
+// real money through billing.ts. A purchase takes a second tap to confirm. Restore Purchases at
+// the bottom brings back one-time purchases after a reinstall or on a new phone.
+import { RARITY, SHOP_CRYSTALS, SHOP_NO_ADS, SHOP_PARTS, SHOP_STORAGE, type ShopItem } from './balance';
+import { LIVE, buy, restore } from './billing';
 import { drawPart, partName } from './partArt';
 import { money } from './format';
 import type { Game } from './game';
@@ -113,6 +114,11 @@ export function initShop(d: ShopDeps) {
     body.replaceChildren();
     if (!LIVE) body.append(el('p', { cls: 'shop-note' }, 'Test build: purchases here are free and nothing is charged. Real payments come with the store release.'));
 
+    body.append(el('h3', {}, 'No Ads'));
+    const na = el('div', { cls: 'shop-list' });
+    na.append(card(SHOP_NO_ADS, el('span', { cls: 'shop-clock no-ads', textContent: 'AD' }), () => 'Ads are gone for good.', game.noAds(), RARITY.epic.color));
+    body.append(na);
+
     body.append(el('h3', {}, 'Eon Crystals'));
     const cr = el('div', { cls: 'shop-list' });
     for (const it of SHOP_CRYSTALS) {
@@ -144,8 +150,45 @@ export function initShop(d: ShopDeps) {
       }, owned, RARITY.legendary.color));
     }
     body.append(st);
+
+    const rb = el('button', { type: 'button', cls: 'mini restore-btn' }, 'Restore Purchases');
+    rb.dataset.key = 'restore';
+    rb.onclick = () => void restorePurchases();
+    body.append(el('div', { cls: 'shop-restore' }, rb, el('small', {}, 'Bought No Ads or offline storage before? Get them back on this phone.')));
     body.scrollTop = scroll;
     if (focusKey) (body.querySelector(`[data-key="${focusKey}"]`) as HTMLElement | null)?.focus();
+  }
+
+  // The one-time products: No Ads and the offline storage upgrades.
+  const permanent = [SHOP_NO_ADS.id, ...SHOP_STORAGE.map((s) => s.id)];
+  async function restorePurchases() {
+    if (busy) return;
+    busy = true;
+    const have = permanent.filter((id) => (game.s.purchases[id] ?? 0) > 0);
+    const ids = await restore(have);
+    busy = false;
+    if (!ids) {
+      d.sound.no();
+      d.speak('Couldn’t reach the store to restore purchases. Try again in a moment.');
+      d.toast('Couldn’t reach the store');
+      return;
+    }
+    const names: string[] = [];
+    for (const id of ids) {
+      if (!permanent.includes(id)) continue;
+      game.s.purchases[id] = Math.max(1, game.s.purchases[id] ?? 0);
+      const st = SHOP_STORAGE.find((s) => s.id === id);
+      if (st) game.s.offlineHours = Math.max(game.s.offlineHours, st.hours);
+      names.push(id === SHOP_NO_ADS.id ? SHOP_NO_ADS.name : st!.name);
+    }
+    d.log('restore-purchases', { n: names.length, test: !LIVE });
+    const msg = names.length ? `Restored: ${names.join(', ')}.` : 'Nothing to restore. One-time purchases you make show up here.';
+    if (names.length) d.sound.claim();
+    d.speak(msg);
+    d.toast(names.length ? 'Purchases restored' : 'Nothing to restore');
+    d.save();
+    d.changed();
+    render();
   }
 
   return {

@@ -1097,6 +1097,11 @@ export class Game {
   // ---- offline
   // How long the fleet keeps earning while the app is closed: the free allowance, or the
   // longer storage bought in the shop.
+  // whether No Ads has been bought
+  noAds(): boolean {
+    return (this.s.purchases.no_ads ?? 0) > 0;
+  }
+
   offlineHours(): number {
     return Math.max(BALANCE.offlineMaxHours, this.s.offlineHours);
   }

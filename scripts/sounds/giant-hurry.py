@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 # Renders the giant asteroid's "10 seconds left" jingle to public/sfx/giant-hurry.m4a: a bouncy
 # chiptune riff, then the same riff a step higher, ending on a held, wobbling top note.
-# Everything sits on a grid of STEP-long beats: each riff takes BAR steps, drums hit every
-# other step, the bass changes every four, and the echo is one step long.
+# Everything sits on a grid of STEP-long beats: each riff takes BAR steps, the bass changes
+# every four, and the echo is one step long. The last FADE seconds fade out to silence.
 # Needs numpy and ffmpeg. Run from anywhere: python3 scripts/sounds/giant-hurry.py
 import os, subprocess, tempfile, wave
 import numpy as np
 
 SR = 44100
-STEP = 0.1           # seconds per step (an eighth note at 150 bpm)
+STEP = 0.11          # seconds per step (an eighth note at about 136 bpm)
+FADE = 1.0           # seconds of fade-out at the end
 BAR = 8              # steps per riff
 ROOTS = (67, 69)     # MIDI root of each pass (G4, then A4)
 RIFF = [(0, 0, 1), (7, 1, 1), (12, 2, 1), (7, 3, 1), (10, 4, 1)]  # (semitones, start, length) in steps
@@ -28,8 +29,6 @@ def pulse(f, d, duty, vib=0.0):
     t = t_(d); ff = f * (1 + vib * np.sin(2 * np.pi * 6 * t) * np.clip((t - 0.08) / 0.1, 0, 1))
     return np.where((np.cumsum(ff) / SR) % 1 < duty, 1.0, -1.0)
 def tri(f, d): return 2 / np.pi * np.arcsin(np.sin(2 * np.pi * f * t_(d)))
-def hit():
-    x = np.random.default_rng(3).standard_normal(int(0.06 * SR)); return x * env(len(x), 0.001, 0.02)
 def put(buf, x, at):
     i = int(at * SR); buf[i:i + len(x)] += x[:len(buf) - i]
 
@@ -45,13 +44,14 @@ for k, root in enumerate(ROOTS):
     for s in range(0, span, 4):
         n = root - 24 if (s // 4) % 2 == 0 else root - 19
         x = 0.35 * tri(midi(n), min(4, span - s) * STEP * 0.9); put(buf, x * edges(len(x)), at + s * STEP)
-    for s in range(0, span, 2): put(buf, 0.22 * hit(), at + s * STEP)
     at += span * STEP
 buf = buf[: int((at + 0.1) * SR)]
 out = buf.copy()
 for k in (1, 2):
     d = int(STEP * k * SR); out[d:] += buf[:-d] * 0.15 ** k
 out = out / np.abs(out).max() * 0.8
+f = int(FADE * SR)
+out[-f:] *= np.linspace(1, 0, f) ** 1.5
 out = np.concatenate([out, np.zeros(int(0.1 * SR))])
 
 with tempfile.TemporaryDirectory() as tmp:
