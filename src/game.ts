@@ -44,6 +44,8 @@ export interface Settings {
   song: number;
   songsHeard: number;
   songPaused: boolean;
+  // Music volume, 0 to 100, on top of the main volume
+  musicVolume: number;
 }
 
 export type SkinKind = 'ship' | 'drone' | 'pilot';
@@ -198,7 +200,7 @@ export function freshSave(): SaveData {
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
-      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1, song: -1, songsHeard: 0, songPaused: false,
+      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1, song: -1, songsHeard: 0, songPaused: false, musicVolume: 100,
       music: true, ambience: true, notifications: true,
     },
   };

@@ -5,7 +5,7 @@
 import { audioRunning, graph } from './audio';
 import { SONGS_AT_START, TRACKS, Track, trackUrl } from './tracks';
 
-// loudness of the songs against the game's sounds, and fade lengths in seconds
+// loudness of the songs against the game's sounds at full Music volume, and fade lengths in seconds
 const LEVEL = 0.3;
 const CROSSFADE = 4;
 const SKIP_FADE = 1.2;
@@ -71,6 +71,18 @@ export class Jukebox {
   setMusic(on: boolean) {
     this.musicOn = on;
     this.refresh();
+  }
+
+  // The Music volume setting, 0 to 1. The playing song follows it straight away.
+  private volume = 1;
+  setVolume(v: number) {
+    if (v === this.volume) return;
+    this.volume = v;
+    const c = this.ch[this.cur];
+    if (c && this.playing) this.fade(c, this.level(), 0.15);
+  }
+  private level() {
+    return LEVEL * this.volume;
   }
 
   setVisible(on: boolean) {
@@ -155,7 +167,7 @@ export class Jukebox {
     this.advancing = false;
     if (this.wanted()) {
       nc.el.play().catch(() => (this.playing = false));
-      this.fade(nc, LEVEL, Math.min(2, fadeSecs));
+      this.fade(nc, this.level(), Math.min(2, fadeSecs));
       this.playing = true;
     }
     if (old && old.track >= 0) {
@@ -185,7 +197,7 @@ export class Jukebox {
       if (!this.playing) {
         if (!this.wire()) return;
         c.el.play().catch(() => (this.playing = false));
-        this.fade(c, LEVEL, 1.2);
+        this.fade(c, this.level(), 1.2);
         this.playing = true;
         this.refresh();
       }
@@ -246,6 +258,7 @@ export class Jukebox {
     const paused = st.songPaused;
     this.toggleBtn.setAttribute('aria-label', paused ? 'Play music' : 'Pause music');
     this.toggleBtn.querySelector('use')!.setAttribute('href', paused ? '#i-play' : '#i-pause');
-    this.root.classList.toggle('spinning', this.playing && !this.reduceMotion && !this.eco);
+    this.root.classList.toggle('spinning', this.playing);
+    this.root.classList.toggle('calm', this.reduceMotion || this.eco);
   }
 }

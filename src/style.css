@@ -632,7 +632,7 @@ dialog.sheet[open] { display: flex; }
 .set-sec fieldset { margin-top: 6px; }
 .set-sec fieldset legend { font-family: var(--display); padding: 0 6px; }
 .slider { display: flex; justify-content: space-between; font-size: 1.05rem; margin-top: 4px; }
-#set-volume, #set-swipe { width: 100%; height: 32px; accent-color: #ff9f2e; }
+#set-volume, #set-swipe, #set-music-volume { width: 100%; height: 32px; accent-color: #ff9f2e; }
 .set-hint { display: block; font-size: 0.85rem; color: #5b4f7a; margin: -2px 0 6px; }
 .set-group { border-left: 4px solid #ffd9a8; padding-left: 10px; margin-top: 4px; }
 .set-group.off { opacity: 0.45; }
@@ -816,7 +816,10 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .np[hidden] { display: none; }
 .np-disc { display: grid; place-items: center; width: 30px; height: 30px; flex: none; }
 .np-disc svg { width: 28px; height: 28px; }
-.np.spinning .np-disc svg { animation: np-spin 6s linear infinite; }
+/* the disc turns slowly and calmly while a song plays, holding its place when paused */
+.np-disc svg { animation: np-spin 9s linear infinite paused; }
+.np.spinning .np-disc svg { animation-play-state: running; }
+.np.calm .np-disc svg { animation-duration: 16s; }
 @keyframes np-spin { to { transform: rotate(360deg); } }
 .np-info { display: block; width: 0; overflow: hidden; flex: none; }
 .np-text { display: grid; grid-template-areas: 'label title' 'artist artist'; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 0 8px 0 5px; line-height: 1.05; width: max-content; max-width: 206px; }

@@ -97,7 +97,7 @@ renderer.setRegion(game.s.region);
 const announcer = new Announcer($('announcer'));
 // the orbit soundtrack and its little player under the Eco button
 const jukebox = new Jukebox({
-  unlocked: () => songsUnlocked(game.regionsOpen()),
+  unlocked: () => songsUnlocked((i) => game.regionOpen(i)),
   state: () => game.s.settings,
   save: () => save(),
   say: (text) => announcer.say(text),
@@ -749,6 +749,8 @@ function applySettings() {
   sfx.setGroups({ ship: s.soundShip, drone: s.soundDrone, asteroid: s.soundAsteroid, ui: s.soundUi });
   music.setMusic(s.music);
   jukebox.setMusic(s.music);
+  jukebox.setVolume(s.musicVolume / 100);
+  music.setMusicVolume(s.musicVolume / 100);
   music.setAmbience(s.ambience);
   const reduce = s.motion === 'reduce' || (s.motion === 'device' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   renderer.reduceMotion = reduce;
@@ -792,6 +794,14 @@ const checks: [string, keyof Settings][] = [
 ];
 const radios: [string, keyof Settings][] = [['dmgnum', 'damageNumbers'], ['effects', 'effects'], ['speech', 'speech']];
 const volume = $<HTMLInputElement>('set-volume');
+const musicVolume = $<HTMLInputElement>('set-music-volume');
+musicVolume.addEventListener('input', () => {
+  st().musicVolume = Number(musicVolume.value);
+  applySettings();
+  setText($('set-music-volume-value'), `${st().musicVolume}%`);
+  musicVolume.setAttribute('aria-valuetext', `${st().musicVolume} percent`);
+});
+musicVolume.addEventListener('change', () => save());
 const motion = $<HTMLInputElement>('set-motion');
 const swipe = $<HTMLInputElement>('set-swipe');
 swipe.addEventListener('input', () => {
@@ -815,6 +825,10 @@ function fillSettings() {
   volume.value = String(s.volume);
   setText($('set-volume-value'), `${s.volume}%`);
   volume.setAttribute('aria-valuetext', `${s.volume} percent`);
+  musicVolume.value = String(s.musicVolume);
+  setText($('set-music-volume-value'), `${s.musicVolume}%`);
+  musicVolume.setAttribute('aria-valuetext', `${s.musicVolume} percent`);
+  musicVolume.disabled = !s.music;
   motion.checked = s.motion === 'reduce' || (s.motion === 'device' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   // the sound groups only matter while sound is on
   $('set-groups').classList.toggle('off', !s.sound);

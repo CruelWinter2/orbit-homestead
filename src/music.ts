@@ -34,6 +34,8 @@ const AT = { fountain: 0.7, cantina: 0.6, garden: 1.42, depot: 2.5, docks: 2.86 
 
 let scene: Scene = 'belt';
 let musicOn = true;
+// the Music volume setting, 0 to 1
+let musicVol = 1;
 let ambOn = true;
 let listenX = 1.5;
 
@@ -287,7 +289,7 @@ function tick() {
   const song = COLONY_SONG;
 
   // the colony's tune starts from its first bar each visit and is silent everywhere else
-  const want = musicOn && scene === 'colony' ? song.level : 0;
+  const want = musicOn && scene === 'colony' ? song.level * musicVol : 0;
   if (playing !== scene) {
     playing = scene;
     beat = 0;
@@ -345,6 +347,10 @@ export function setScene(s: Scene) {
 
 export function setMusic(on: boolean) {
   musicOn = on;
+}
+
+export function setMusicVolume(v: number) {
+  musicVol = v;
 }
 
 export function setAmbience(on: boolean) {
