@@ -1791,24 +1791,21 @@ export class Renderer {
       // drones' beams are a quarter thinner than the ship's
       const fat = b.fat * (i === 0 ? 1 : 0.75);
       // the glow is two wide, faint strokes under the beam
-      // The ship's beam starts at its emitter, which is drawn over it. A drone's beam is drawn
-      // over the drone, so its rounded end starts half a beam ahead of the barrel: the back of
-      // the curve touches the tip and nothing wraps behind it, however thick the beam gets.
+      // Every beam's rounded end starts half a beam ahead of the barrel: the back of the curve,
+      // black outline and all, touches the tip and nothing wraps behind it, however thick it gets.
       const ang = Math.atan2(ty - m.y, tx - m.x);
-      const lead = i === 0 ? 0 : Math.min(Math.hypot(tx - m.x, ty - m.y), ((16 + wob) * fat) / 2);
+      // the ship's muzzle point sits a little above its emitter, so its beam starts that much sooner
+      const lead = Math.max(0, Math.min(Math.hypot(tx - m.x, ty - m.y), ((16 + wob) * fat) / 2 - (i === 0 ? SHIP_BEAM_TUCK : 0)));
       const sx = m.x + Math.cos(ang) * lead;
       const sy = m.y + Math.sin(ang) * lead;
-      c.fillStyle = col;
-      if (i !== 0) {
-        // the faint glow is wider than the beam, so on a drone it fades in from nothing at the
-        // barrel tip to full strength a glow's width ahead, instead of spilling back over the drone
-        const fadeLen = (26 + wob) * fat;
-        const fade = c.createLinearGradient(m.x, m.y, m.x + Math.cos(ang) * fadeLen, m.y + Math.sin(ang) * fadeLen);
-        fade.addColorStop(0, hexA(col, 0));
-        fade.addColorStop(0.35, hexA(col, 0.45));
-        fade.addColorStop(1, col);
-        c.fillStyle = fade;
-      }
+      // the faint glow is wider than the beam, so it fades in from nothing at the barrel tip to
+      // full strength a glow's width ahead, instead of spilling back over the ship or drone
+      const fadeLen = (26 + wob) * fat;
+      const fade = c.createLinearGradient(m.x, m.y, m.x + Math.cos(ang) * fadeLen, m.y + Math.sin(ang) * fadeLen);
+      fade.addColorStop(0, hexA(col, 0));
+      fade.addColorStop(0.35, hexA(col, 0.45));
+      fade.addColorStop(1, col);
+      c.fillStyle = fade;
       for (const [w, a] of [[(40 + wob) * fat, 0.12], [(26 + wob) * fat, 0.22]]) {
         c.globalAlpha = a;
         beamShape(c, sx, sy, tx, ty, w);
@@ -2052,6 +2049,10 @@ function hexA(hex: string, a: number) {
 }
 
 // A beam w wide from (mx, my) to the tip (tx, ty), rounded at both ends.
+// How far (px) the ship's Eon Laser starts behind its muzzle point, so the beam's rounded end sits
+// right on the emitter.
+const SHIP_BEAM_TUCK = 6;
+
 function beamShape(c: CanvasRenderingContext2D, mx: number, my: number, tx: number, ty: number, w: number) {
   const h = w / 2;
   const a = Math.atan2(ty - my, tx - mx);

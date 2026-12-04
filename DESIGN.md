@@ -44,7 +44,7 @@ Each level costs 30% more than the last. The x1, x10 and Max buttons pick how ma
 - The asteroid type changes every 10 sectors (rocky, icy, metallic, crystal, then more), each with its own look and break sound.
 
 ### The Hangar
-- Shots and Eon Laser beams leave from each gun's own barrel tip, following the ship's and drones' bob, recoil and banking. Drones with engine pods on their sides (Scrap Drone, Tin Can, Scout, Wraith, Eon Sentinel) burn a small blue flame from each pod and trail a light, soft smoke.
+- Shots and Eon Laser beams leave from each gun's own barrel tip, following the ship's and drones' bob, recoil and banking. Every Eon Laser beam starts just ahead of its barrel, its rounded, black-outlined end clear of the gun, and its soft glow fades in from the barrel tip instead of spilling back over the ship or drone. Drones with engine pods on their sides (Scrap Drone, Tin Can, Scout, Wraith, Eon Sentinel) burn a small blue flame from each pod and trail a light, soft smoke.
 - Three ship slots: your ship, plus two drones unlocked with credits (1M for Drone 1, 1T for Drone 2), in order; a locked drone card says what to unlock first. Each drone is a second gun with its own weapon (about +1x damage with a weapon as strong as the ship's); its card shows the damage a second it adds, and the Ship and Drones tabs show the fleet's total damage a second with each ship's share.
 - Each ship equips one weapon.
 - One damage ladder of 40 ranks, ten per rarity: Common ranks 1 to 10, Rare 11 to 20, Epic 21 to 30, Legendary 31 to 40, each rarity's marks running Mk I to Mk X. Each rank is 1.6x the damage of the one below, so each mark upgrade is +60%, and a rarity's Mk I beats the rarity below at Mk X.
