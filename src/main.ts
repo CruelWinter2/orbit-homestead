@@ -382,7 +382,7 @@ game.on((e: GameEvent) => {
 game.on((e: GameEvent) => {
   switch (e.kind) {
     case 'newSave':
-      // everything drawn or set from the old save follows the new one: region sky, settings, screens
+      // the sky, settings and screens all follow the save now in play
       if (colony.isActive()) colony.leave();
       renderer.setRegion(game.s.region);
       applySettings();
