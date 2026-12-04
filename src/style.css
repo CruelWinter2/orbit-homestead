@@ -462,6 +462,21 @@ dialog.sheet[open] { display: flex; }
 .side-toggle.ready::after { top: -5px; right: -5px; width: 10px; height: 10px; border-width: 2px; }
 .side-toggle.ready[aria-expanded="true"]::after { display: none; }
 
+/* Menu side: Right mirrors the side menu and its tab onto the right edge, and the Challenge
+   tab onto the left. */
+.menu-right .side { left: auto; right: 0; flex-direction: row-reverse; }
+.menu-right .side.shut { transform: translateX(82px); }
+.menu-right .side-btn { padding: 6px 0 4px 4px; border-left: 3px solid var(--ink); border-right: 0; border-radius: 16px 0 0 16px; }
+.menu-right .side-btn .lock { right: auto; left: -10px; }
+.menu-right .side-toggle { padding: 0 0 0 2px; border-left: 3px solid var(--ink); border-right: 0; border-radius: 12px 0 0 12px; }
+.menu-right .side-toggle::before { inset: -10px 0 -10px -14px; }
+.menu-right .side.shut .side-arrow { transform: scaleX(-1); }
+.menu-right .side:not(.shut) .side-arrow { transform: none; }
+.menu-right .side-btn.ready::after, .menu-right .side-toggle.ready::after { right: auto; left: -6px; }
+.menu-right .side-toggle.ready::after { left: -5px; }
+.menu-right .right-actions { right: auto; left: 12px; justify-items: start; }
+.menu-right .challenge { margin-right: 0; margin-left: -12px; padding: 9px 0 9px 4px; border-radius: 0 14px 14px 0; border-left: 0; border-right: 3px solid var(--ink); }
+
 /* The colony replaces the whole belt view. */
 #app.in-colony > :not(.colony-screen):not(#announcer):not(.toast):not(.warp) { visibility: hidden; }
 .colony-screen { position: absolute; inset: 0; z-index: 5; background: #1b1450; }

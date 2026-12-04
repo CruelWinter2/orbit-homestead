@@ -34,6 +34,8 @@ export interface Settings {
   // Eco mode: 30 frames a second, a little lower resolution, calmer effects, and the fleet
   // fires at a slow, calm pace with each shot hitting harder (same damage per second).
   eco: boolean;
+  // which screen edge the side menu and its tab sit against
+  menuSide: 'left' | 'right';
   music: boolean;
   // fountain, birds, chatter and other colony sounds
   ambience: boolean;
@@ -204,7 +206,7 @@ export function freshSave(): SaveData {
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
-      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1, song: -1, songsHeard: 0, songPaused: false, musicVolume: 100, soundsVolume: 100,
+      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1, song: -1, songsHeard: 0, songPaused: false, musicVolume: 100, soundsVolume: 100, menuSide: 'left',
       music: true, ambience: true, notifications: true,
     },
   };

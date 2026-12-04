@@ -756,6 +756,10 @@ function applySettings() {
   sfx.setSound(s.sound);
   sfx.setVolume(s.volume / 100);
   sfx.setSoundsVolume(s.soundsVolume / 100);
+  // the side menu and its tab on the chosen edge; the Challenge tab takes the other one
+  const right = s.menuSide === 'right';
+  $('app').classList.toggle('menu-right', right);
+  renderer.sideRight = right;
   setExactMoney(s.exactAmounts);
   sfx.setGroups({ ship: s.soundShip, drone: s.soundDrone, asteroid: s.soundAsteroid, ui: s.soundUi });
   music.setMusic(s.music);
@@ -803,7 +807,7 @@ const checks: [string, keyof Settings][] = [
   ['set-autoequip', 'autoEquip'], ['set-confirm', 'confirmCrystals'], ['set-haptics', 'haptics'], ['set-exact', 'exactAmounts'],
   ['set-eco', 'eco'], ['set-music', 'music'], ['set-ambience', 'ambience'], ['set-notify', 'notifications'],
 ];
-const radios: [string, keyof Settings][] = [['dmgnum', 'damageNumbers'], ['effects', 'effects'], ['speech', 'speech']];
+const radios: [string, keyof Settings][] = [['dmgnum', 'damageNumbers'], ['effects', 'effects'], ['speech', 'speech'], ['menuside', 'menuSide']];
 const volume = $<HTMLInputElement>('set-volume');
 const musicVolume = $<HTMLInputElement>('set-music-volume');
 const soundVolume = $<HTMLInputElement>('set-sound-volume');

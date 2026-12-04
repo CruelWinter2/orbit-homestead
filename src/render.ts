@@ -100,6 +100,7 @@ export class Renderer {
   barBelow = { x: 0, y: 0 };
   private pushedFor: unknown = null;
   private pushedTo = 0;
+  private pushedToR = Infinity;
   private sideOpen = false;
   private aimY = -1;
   private aim = 0;
@@ -240,6 +241,15 @@ export class Renderer {
   setSideOpen(open: boolean) {
     this.sideOpen = open;
   }
+  // which screen edge the side menu sits against (the Menu side setting)
+  sideRight = false;
+  // the room the menu takes on each edge right now
+  private get leftIn() {
+    return this.sideRight ? 0 : this.inset;
+  }
+  private get rightIn() {
+    return this.sideRight ? this.inset : 0;
+  }
 
   // How far the ship keeps from a screen edge: with a drone on that side, enough for the
   // drone to stay whole on screen, tucked in against the hull.
@@ -256,7 +266,7 @@ export class Renderer {
 
   private clampShip() {
     const a = this.area();
-    this.aimX = Math.max(this.inset + this.shipEdge(0), Math.min(this.w - this.shipEdge(1), this.aimX));
+    this.aimX = Math.max(this.leftIn + this.shipEdge(0), Math.min(this.w - this.rightIn - this.shipEdge(1), this.aimX));
     this.aimY = Math.max(a.top + (a.bottom - a.top) * 0.6, Math.min(this.homeY() + 10, this.aimY));
   }
 
@@ -484,8 +494,8 @@ export class Renderer {
   private weakAngle(angle: number) {
     const dy = Math.max(1, this.homeY() - this.ay);
     const room = 6;
-    const lo = Math.atan((this.inset + this.shipEdge(0) + room - this.ax) / dy);
-    const hi = Math.atan((this.w - this.shipEdge(1) - room - this.ax) / dy);
+    const lo = Math.atan((this.leftIn + this.shipEdge(0) + room - this.ax) / dy);
+    const hi = Math.atan((this.w - this.rightIn - this.shipEdge(1) - room - this.ax) / dy);
     return Math.max(Math.min(lo, 0), Math.min(Math.max(hi, 0), angle));
   }
 
@@ -558,8 +568,9 @@ export class Renderer {
     const home = Math.max(minX, Math.min(maxX, t.x));
     const range = Math.max(0, Math.min(home - minX, maxX - home, this.w * 0.2));
     // the open menu only pushes the asteroid when it would sit under the menu; a giant wider
-    // than the room beside the menu stays against the right edge
-    const clear = Math.min(minX + this.inset + 10, Math.max(minX, maxX));
+    // than the room beside the menu stays against the other edge
+    const clear = this.sideRight ? minX : Math.min(minX + this.inset + 10, Math.max(minX, maxX));
+    const clearR = this.sideRight ? Math.max(maxX - this.inset - 10, Math.min(minX, maxX)) : Infinity;
     // reduced motion keeps the drift, at half the distance and a slower pace
     const [calm, at] = this.reduceMotion ? [0.5, this.time * 0.6] : [1, this.time];
     const sway = (calm * (Math.sin(at * 0.45 + this.swayPhase) + 0.4 * Math.sin(at * 0.21 + this.swayPhase * 2))) / 1.4;
@@ -572,9 +583,11 @@ export class Renderer {
     if (this.pushedFor !== a) {
       this.pushedFor = a;
       this.pushedTo = 0;
+      this.pushedToR = Infinity;
     }
     this.pushedTo = Math.max(this.pushedTo, clear);
-    this.ax = Math.max(this.pushedTo, home + sway * range * e);
+    this.pushedToR = Math.min(this.pushedToR, clearR);
+    this.ax = Math.min(this.pushedToR, Math.max(this.pushedTo, home + sway * range * e));
     this.ay = startY + (restY + bob - startY) * e;
     this.ar = R;
   }
@@ -1725,7 +1738,7 @@ export class Renderer {
       // at a screen edge the drone tucks in behind the ship instead of flying off screen
       const want = this.shipX + side * 92 * scale;
       const edge = this.droneEdge(sp);
-      const hx = Math.max(this.inset + edge, Math.min(this.w - edge, want));
+      const hx = Math.max(this.leftIn + edge, Math.min(this.w - this.rightIn - edge, want));
       const hy = this.shipY + 26 * scale + Math.min(16 * scale, Math.abs(want - hx) * 0.4);
       if (wg.x < 0) {
         wg.x = hx;
