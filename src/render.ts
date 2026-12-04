@@ -81,6 +81,8 @@ export class Renderer {
   private aimX = -1;
   // room kept clear on the left while the side menu is out; eases between 0 and SIDE_INSET
   private inset = 0;
+  // Where the space just under the asteroid's health bar is, for the giant timer.
+  barBelow = { x: 0, y: 0 };
   private pushedFor: unknown = null;
   private pushedTo = 0;
   private sideOpen = false;
@@ -1049,6 +1051,7 @@ export class Renderer {
     const bx = this.ax - bw / 2;
     // Crystal spikes stick out above the rock, so their bar sits higher.
     const by = this.ay - R * (a.type % 6 === 3 ? 1.42 : 1) - (a.boss ? 34 : 26);
+    this.barBelow = { x: this.ax, y: by + bh + 6 };
     const frac = Math.max(0, a.hp) / a.maxHp;
     c.fillStyle = INK;
     c.beginPath();

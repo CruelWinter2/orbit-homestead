@@ -106,7 +106,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .income { margin: 0; font-family: var(--display); font-size: 0.95rem; color: #9effa8; -webkit-text-stroke-width: 4px; }
 
 .boss-pill {
-  position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 96px); transform: translateX(-50%);
+  position: absolute; left: 0; top: 0; transform: translateX(-50%); pointer-events: none; z-index: 2;
   margin: 0; font-family: var(--display); font-size: 1.6rem; color: var(--coral);
   animation: pulse 1s ease-in-out infinite;
 }

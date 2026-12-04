@@ -36,7 +36,7 @@ Status: design for the owner to approve. Nothing built yet.
 Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 
 ### Sectors
-- 10 asteroids per sector, then a giant asteroid (5x normal health) to break within 30 seconds.
+- 10 asteroids per sector, then a giant asteroid (5x normal health) to break within 30 seconds. The countdown rides just under the giant's health bar and moves with it.
 - Close calls get their own jingle in place of the usual sound: a short fanfare when the giant breaks with 2 seconds or less left, and a sagging "so close" tune when it gets away needing no more than 2 more seconds of the fleet's fire (`BALANCE.closeCallSeconds`). Both are spoken too.
 - Fail and you keep mining the current sector until you're stronger.
 - A giant that runs out the timer drifts off the top of the screen and fades over 0.7 seconds (`BALANCE.bossEscapeSeconds`); the next asteroid arrives as it leaves. With reduced motion it only fades. A Challenge Giant button appears only after the giant has got away and stays until it is fought again; it calls the giant back at once. With "retry giants automatically" on, the giant also returns by itself after ten more asteroids.

@@ -1026,6 +1026,8 @@ function frame(now: number) {
   if (colony.isActive()) colony.draw(dt);
   else {
     renderer.draw(dt);
+    // the giant timer rides just under the giant's health bar
+    if (game.inBoss()) bossTimer.style.translate = `${Math.round(renderer.barBelow.x)}px ${Math.round(renderer.barBelow.y)}px`;
     cometIn -= dt;
     if (cometIn <= 0) {
       cometIn = cometWait();
