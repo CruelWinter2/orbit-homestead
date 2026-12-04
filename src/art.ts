@@ -407,7 +407,7 @@ const GUNS: Record<FireMethod, { muzzle: number; xs: number[] }> = {
   single: { muzzle: -80, xs: [0] },
   twin: { muzzle: -77, xs: [-10, 10] },
   triple: { muzzle: -81, xs: [-13, 0, 13] },
-  laser: { muzzle: -85, xs: [0] },
+  laser: { muzzle: -95, xs: [0] },
 };
 
 // A cargo container slung where an engine pod would be, with its own small nozzle.

@@ -1753,29 +1753,20 @@ export class Renderer {
       // The ship's Eon Laser is gold; drones' beams keep the drones' blue.
       const col = i === 0 ? RARITY.legendary.color : '#6fc8ff';
       c.save();
-      c.lineCap = 'round';
       const target = b.burstUntil > this.time ? 1.8 : 1;
       b.fat += (target - b.fat) * Math.min(1, dt * (this.reduceMotion ? 30 : target > b.fat ? 10 : 7));
       // drones' beams are a quarter thinner than the ship's
       const fat = b.fat * (i === 0 ? 1 : 0.75);
       // the glow is two wide, faint strokes under the beam
-      c.strokeStyle = col;
+      c.fillStyle = col;
       for (const [w, a] of [[(40 + wob) * fat, 0.12], [(26 + wob) * fat, 0.22]]) {
         c.globalAlpha = a;
-        c.lineWidth = w;
-        c.beginPath();
-        c.moveTo(m.x, m.y);
-        c.lineTo(tx, ty);
-        c.stroke();
+        beamShape(c, m.x, m.y, tx, ty, w, i === 0);
       }
       c.globalAlpha = 1;
-      for (const [w, stroke] of [[(16 + wob) * fat, INK], [(11 + wob) * fat, col], [4 * fat, '#ffffff']] as [number, string][]) {
-        c.strokeStyle = stroke;
-        c.lineWidth = w;
-        c.beginPath();
-        c.moveTo(m.x, m.y);
-        c.lineTo(tx, ty);
-        c.stroke();
+      for (const [w, fill] of [[(16 + wob) * fat, INK], [(11 + wob) * fat, col], [4 * fat, '#ffffff']] as [number, string][]) {
+        c.fillStyle = fill;
+        beamShape(c, m.x, m.y, tx, ty, w, i === 0);
       }
       c.restore();
       // a soft glow where the beam meets the rock (once it has reached it)
@@ -1999,4 +1990,22 @@ const lives = (x: { life: number }) => x.life > 0;
 function hexA(hex: string, a: number) {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+// A beam w wide from the muzzle (mx, my) to the tip (tx, ty), rounded where it meets the rock.
+// Drones' beams start flat so nothing spills back over their guns, which are drawn under the
+// beams; the ship's starts rounded, tucked under the emitter that's drawn over it.
+function beamShape(c: CanvasRenderingContext2D, mx: number, my: number, tx: number, ty: number, w: number, roundStart: boolean) {
+  const h = w / 2;
+  const a = Math.atan2(ty - my, tx - mx);
+  const nx = -Math.sin(a) * h;
+  const ny = Math.cos(a) * h;
+  c.beginPath();
+  c.moveTo(mx + nx, my + ny);
+  c.lineTo(tx + nx, ty + ny);
+  c.arc(tx, ty, h, a + Math.PI / 2, a - Math.PI / 2, true);
+  c.lineTo(mx - nx, my - ny);
+  if (roundStart) c.arc(mx, my, h, a - Math.PI / 2, a + Math.PI / 2, true);
+  c.closePath();
+  c.fill();
 }
