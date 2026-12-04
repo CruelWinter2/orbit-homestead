@@ -17,7 +17,7 @@ export const TIPS: Record<TipId, Tip> = {
       'Your fleet mines asteroids for credits, even while you’re away.',
       'Tap to fire. Steer under the weak spot for extra damage.',
       'Buy upgrades below to mine faster.',
-      'The tab on the left opens the Hangar, Shop and Ranks.',
+      'The tab on the left opens the Hangar, Ranks and Shop.',
     ],
   },
   hangar: {

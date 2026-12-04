@@ -686,7 +686,7 @@ export class Renderer {
     for (let i = 0; i < 14; i++) this.chip(k.x, k.y, ['#8ef0ff', '#b36bff', '#ffffff'][i % 3], 260);
     for (let i = 0; i < 8; i++) {
       const ang = (i / 8) * Math.PI * 2;
-      this.puffs.push({ x: k.x + Math.cos(ang) * 6, y: k.y + Math.sin(ang) * 6, r: 2.5, vr: 9, life: 0.5, max: 0.5, color: i % 2 ? '#fff3b0' : '#bfeaff' });
+      this.puff({ x: k.x + Math.cos(ang) * 6, y: k.y + Math.sin(ang) * 6, r: 2.5, vr: 9, life: 0.5, max: 0.5, color: i % 2 ? '#fff3b0' : '#bfeaff' });
     }
     if (this.opts.shake) this.shake = Math.max(this.shake, 5);
     this.crystalDrop(crystals, k.x, k.y, k.y - 30);
@@ -725,7 +725,7 @@ export class Renderer {
     c.stroke();
     c.globalAlpha = 1;
     if (!this.reduceMotion && Math.random() < dt * 25) {
-      this.puffs.push({ x: k.x - k.vx * 0.05, y: k.y - k.vy * 0.05, r: 1.6, vr: 3, life: 0.45, max: 0.45, color: Math.random() < 0.5 ? '#bfeaff' : '#fff3b0' });
+      this.puff({ x: k.x - k.vx * 0.05, y: k.y - k.vy * 0.05, r: 1.6, vr: 3, life: 0.45, max: 0.45, color: Math.random() < 0.5 ? '#bfeaff' : '#fff3b0' });
     }
     const pulse = 1 + Math.sin(k.t * 8) * 0.08;
     c.drawImage(this.glow('#8ef0ff'), k.x - 26 * pulse, k.y - 26 * pulse, 52 * pulse, 52 * pulse);
@@ -780,7 +780,7 @@ export class Renderer {
       }
       const size = 13 * (k.fly > 0 ? 1 - k.fly * 0.4 : 1);
       this.stampCrystal(k.x, k.y, size, rot, true);
-      if (Math.random() < dt * 12) this.puffs.push({ x: k.x, y: k.y, r: 1.5, vr: 4, life: 0.35, max: 0.35, color: '#bfeaff' });
+      if (Math.random() < dt * 12) this.puff({ x: k.x, y: k.y, r: 1.5, vr: 4, life: 0.35, max: 0.35, color: '#bfeaff' });
       if (k.fly >= 1) this.onCrystalLanded();
       else keep.push(k);
     }
@@ -840,7 +840,7 @@ export class Renderer {
     for (let i = 0; i < (boss ? 10 : 6); i++) {
       const a = Math.random() * Math.PI * 2;
       const d = Math.random() * t.r * 0.6;
-      this.puffs.push({ x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d, r: t.r * 0.2, vr: t.r * (0.6 + Math.random()), life: 0.7, max: 0.7, color: pal.light });
+      this.puff({ x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d, r: t.r * 0.2, vr: t.r * (0.6 + Math.random()), life: 0.7, max: 0.7, color: pal.light });
     }
     this.bursts.push({ x: t.x, y: t.y, life: 0.25, size: t.r * (boss ? 1.4 : 0.9), color: '#fff6c9' });
     this.floaters.push({ x: t.x, y: t.y - t.r * 0.2, vy: -70, text: '+' + money(reward), life: 1.3, kind: boss ? 'boss' : 'cash' });
@@ -854,8 +854,16 @@ export class Renderer {
     this.swayPhase = Math.random() * 10;
   }
 
+  // Reduced effects and Eco mode both drop about two of every three chips and dust puffs.
+  private lessFx() {
+    return (this.opts.effects === 'reduced' || this.eco) && Math.random() < 0.65;
+  }
+  private puff(p: (typeof this.puffs)[number]) {
+    if (!this.lessFx()) this.puffs.push(p);
+  }
+
   private chip(x: number, y: number, color: string, speed: number) {
-    if ((this.opts.effects === 'reduced' || this.eco) && Math.random() < 0.65) return;
+    if (this.lessFx()) return;
     const a = Math.random() * Math.PI * 2;
     const sp = speed * (0.3 + Math.random() * 0.7);
     this.chips.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 12, life: 0.8, max: 0.8, color, size: 3 + Math.random() * 5 });
@@ -1128,7 +1136,7 @@ export class Renderer {
         const out = 8 + Math.random() * 30;
         const side = (Math.random() - 0.5) * 36;
         const life = 0.35 + Math.random() * 0.9;
-        this.puffs.push({
+        this.puff({
           x: this.ax + Math.cos(ang) * d + (Math.random() - 0.5) * 10,
           y: this.ay + Math.sin(ang) * d + (Math.random() - 0.5) * 10,
           r: 0.8 + Math.random() * 2.4, vr: 2 + Math.random() * 7, life, max: life,
