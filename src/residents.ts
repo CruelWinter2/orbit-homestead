@@ -575,10 +575,12 @@ function limb(c: C, pts: P[], ws: number[], col: string, ink: number, cuff?: str
 
 // ---------------------------------------------------------------- hands and feet
 type HandKind = 'mitten' | 'claw3' | 'paw' | 'clamp' | 'tentacle' | 'glow';
+// The thumb always faces the body's middle, so the two hands mirror each other.
 function hand(c: C, p: P, dir: number, r: number, kind: HandKind, col: string) {
   c.save();
   c.translate(p.x, p.y);
   c.rotate(dir);
+  c.scale(Math.sign(p.x * Math.cos(dir)) || 1, 1);
   c.strokeStyle = INK;
   c.lineWidth = 1.4;
   c.fillStyle = col;
