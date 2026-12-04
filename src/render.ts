@@ -43,7 +43,9 @@ const CHIP_CELL = 22;
 // How fast the background (stars, clouds, planets, streaks, drifting rocks) scrolls past.
 const BG_SPEED = 0.85;
 // Eco mode: background drift speed, and the most pixels per CSS pixel drawn.
-const ECO = { bg: 0.6, maxDpr: 1.5 };
+// Eco mode draws fewer pixels; reduced motion slows the background to this share of full speed.
+const ECO = { maxDpr: 1.5 };
+const SLOW_SKY = 0.6;
 // Weak-spot damage numbers.
 const WEAK_TEXT = '#ff5c4d';
 // Number sizes (px) and colours by kind.
@@ -256,8 +258,8 @@ export class Renderer {
     this.cloudAnim?.cancel();
     // one screen height every 110 seconds at full background speed
     this.cloudAnim = this.cloudEl.animate([{ transform: `translateY(${-H}px)` }, { transform: 'translateY(0px)' }], { duration: 110000 / BG_SPEED, iterations: Infinity });
-    this.cloudAnim.playbackRate = this.eco ? ECO.bg : 1;
-    if (this.reduceMotion) this.cloudAnim.pause();
+    this.cloudAnim.playbackRate = this.bgSpeed() / BG_SPEED;
+    if (this.stillSky()) this.cloudAnim.pause();
   }
 
   // A bolt's look (glow, outline, colour and shine), drawn once per kind and then stamped.
@@ -403,7 +405,7 @@ export class Renderer {
     this.weakDistance = Infinity;
   }
 
-  // Eco mode (see Settings): calmer background, fewer chips, fewer pixels.
+  // Eco mode (see Settings): still background, fewer chips, fewer pixels.
   eco = false;
   setEco(on: boolean) {
     if (on === this.eco) return;
@@ -411,8 +413,12 @@ export class Renderer {
     this.resize();
   }
 
+  // Eco mode holds the background still; reduced motion lets it drift slowly.
+  private stillSky() {
+    return this.eco;
+  }
   private bgSpeed() {
-    return BG_SPEED * (this.eco ? ECO.bg : 1);
+    return BG_SPEED * (this.reduceMotion ? SLOW_SKY : 1);
   }
 
   // ---- player steering (optional; the fleet aims on its own)
@@ -912,10 +918,12 @@ export class Renderer {
   // The fleet is always flying forward, so every background layer scrolls down at its own speed.
   private drawSpace(dt: number) {
     const c = this.c;
-    const m = this.reduceMotion ? 0 : dt * this.bgSpeed();
+    const m = this.stillSky() ? 0 : dt * this.bgSpeed();
     if (this.cloudAnim) {
-      if (this.reduceMotion && this.cloudAnim.playState === 'running') this.cloudAnim.pause();
-      else if (!this.reduceMotion && this.cloudAnim.playState === 'paused') this.cloudAnim.play();
+      const rate = this.bgSpeed() / BG_SPEED;
+      if (this.cloudAnim.playbackRate !== rate) this.cloudAnim.playbackRate = rate;
+      if (this.stillSky() && this.cloudAnim.playState === 'running') this.cloudAnim.pause();
+      else if (!this.stillSky() && this.cloudAnim.playState === 'paused') this.cloudAnim.play();
     } else if (this.sky) {
       c.drawImage(this.sky, 0, 0, this.w, this.h);
     }
@@ -944,7 +952,7 @@ export class Renderer {
       c.fillStyle = `rgba(235,240,255,${alpha})`;
       c.fill();
     }
-    if (!this.reduceMotion && Math.random() < dt * 1.2) {
+    if (!this.stillSky() && Math.random() < dt * 1.2) {
       this.streaks.push({ x: Math.random() * this.w, y: -60, len: 40 + Math.random() * 50, speed: 500 + Math.random() * 300, life: 2 });
     }
     c.strokeStyle = 'rgba(200,230,255,0.35)';
@@ -962,12 +970,12 @@ export class Renderer {
   }
 
   private drawTwinkles() {
-    const m = this.reduceMotion ? 0 : this.bgSpeed() / 60;
+    const m = this.stillSky() ? 0 : this.bgSpeed() / 60;
     for (const t of this.twinkles) {
       t.y += 0.0004 * m * 60;
       if (t.y > 1) t.y -= 1;
       const a = 0.35 + 0.65 * Math.abs(Math.sin(this.time * 1.3 + t.p));
-      this.c.globalAlpha = this.reduceMotion ? 0.8 : a;
+      this.c.globalAlpha = this.stillSky() ? 0.8 : a;
       sparkle(this.c, t.x * this.w, t.y * this.h, t.s, '#fff8e0');
     }
     this.c.globalAlpha = 1;
@@ -975,7 +983,7 @@ export class Renderer {
 
   private drawDrifters(dt: number) {
     const c = this.c;
-    const m = this.reduceMotion ? 0 : dt * this.bgSpeed();
+    const m = this.stillSky() ? 0 : dt * this.bgSpeed();
     for (const d of this.drifters) {
       d.x += d.vx * m;
       d.y += d.vy * m;
