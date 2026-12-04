@@ -179,32 +179,28 @@ Tiers only replace ordinary asteroids, never the giant one, and they count towar
 ### The late game (sector 1000 onwards)
 Everything here lives in the late-game block at the end of balance.ts.
 
-**Landmark giants.** Every 100th sector from 1000 to 2000 the giant is a named landmark with its own colour, a glowing aura and its name over the health bar. Each pays out once per journey, on top of its usual credits. Health and timer are a normal giant's.
+**Landmark giants.** Every 250th sector from 1000 to 2000 the giant is a named landmark with its own colour, a glowing aura, its name over the health bar and art of its own (shape and surface, not an ordinary rock). Each pays out once per journey, on top of its usual credits. Health and timer are a normal giant's.
 
-| Sector | Landmark | Reward |
-|---|---|---|
-| 1000 | Old Titan | 100 Eon Crystals, 10 Legendary Parts |
-| 1100 | Ironheart | same |
-| 1200 | Frostjaw | same |
-| 1300 | Cinder King | same |
-| 1400 | Glass Leviathan | same |
-| 1500 | The Hollow | same |
-| 1600 | Starbiter | same |
-| 1700 | Thunder Moon | same |
-| 1800 | Ashen Crown | same |
-| 1900 | Eclipse | same |
-| 2000 | The Edge Warden | 500 Eon Crystals, 25 Legendary Parts |
+| Sector | Landmark | Look | Reward |
+|---|---|---|---|
+| 1000 | Old Titan | weathered ochre stone, banded and pitted with craters inside craters | 250 Eon Crystals, 25 Legendary Parts |
+| 1250 | Ashen Crown | pale ash stone ringed by tall spires, pink embers in its cracks | same |
+| 1500 | Starforge | dark indigo rock with a young star burning in its crater, gold veins spreading out | same |
+| 1750 | Eclipse | a black disc with a streaming lavender corona and a thin edge of light | same |
+| 2000 | Eternus Crystal | a six-sided cut stone of white marble, gold-inlaid bevels and a light at its centre | 500 Eon Crystals, 50 Legendary Parts |
 
-**Golden giants.** From sector 1000, any other giant has a 5% chance to be golden: a gold rock with a gold aura and "GOLDEN GIANT" over it. It pays 10x a giant's credits, plus 3 Legendary Parts and 10 Eon Crystals.
+**Golden giants.** From sector 1000, any other giant has a 5% chance to be golden: a folded nugget of polished gold flecked with white quartz, with a gold aura and "GOLDEN GIANT" over it. It pays 10x a giant's credits, plus 3 Legendary Parts and 10 Eon Crystals.
 
 **Asteroid modifiers.** From sector 1000, an ordinary asteroid has a 20% chance to carry a modifier, but only while someone is playing: the app is on screen and was touched, clicked or keyed in the last 45 seconds. Idle play and offline earnings never meet them. Each is named over its health bar, chimes, shows a caption and is spoken.
-- **Armoured:** riveted steel plates round its rim. Only weak-spot hits hurt it (steer under the spot, or use Line up). The armour falls off by itself after 12 seconds, or at once when nobody is playing.
-- **Splitter:** a glowing fault line across it. It breaks into 2 smaller pieces, one after another; the rock and each piece pay 60% of an asteroid's credits (1.8x in all), and the three count as one asteroid toward the sector.
-- **Racer:** speed streaks and a ring that empties round it. Break it within 6 seconds for 3x the credits; otherwise it gets away (it still counts toward the sector).
+- **Ironclad:** a rock sealed in an iron shell of overlapping scales. Only weak-spot hits hurt it (steer under the spot, or use Line up); other hits spark grey and show no number. The shell falls off by itself after 12 seconds, or at once when nobody is playing, leaving scorched dark rock with glowing seams that takes every hit.
+- **Cluster:** a clump of grey rocks held together by glowing cyan seams. It breaks into 2 fragments (rough chunks with a glowing broken face), one after another; the cluster and each fragment pay 60% of an asteroid's credits (1.8x in all), and the three count as one asteroid toward the sector.
+- **Comet:** a dark icy nucleus with frost and venting jets, a glowing head and a tail streaming up and to the right, and a pale ring that empties round it. It is only passing through: break it within 6 seconds for 3x the credits, or it flies on (it still counts toward the sector).
+
+Each of these, the golden giant and every landmark has its own art in `src/specials.ts`, and its own chip and dust colours when hit.
 
 **Blitz.** When the fleet would break an asteroid within a tenth of a second, asteroids arrive and respawn 3 times as fast (`BLITZ`), so an overpowered fleet races through sectors.
 
-**The edge.** Breaking the sector 2000 giant (The Edge Warden) finishes the journey and, the first time, gives the Horizon ship and the Farlight drone skin. In the Hangar they show a lock and "Sector 2000" until then, and can't be bought or crafted.
+**The edge.** Breaking the sector 2000 giant (Eternus Crystal) finishes the journey and, the first time, gives the Horizon ship and the Farlight drone skin. In the Hangar they show a lock and "Sector 2000" until then, and can't be bought or crafted.
 
 **New Journey.** From sector 500, the Journey panel at the top of the Ranks screen offers a New Journey: back to sector 1 for Journey Stars. Reaching sector 500 for the first time pops a toast saying so.
 - Stars earned: one per 100 sectors of the journey's furthest sector, plus 10 for breaking the final giant (5 at sector 500, 10 at 1000, 30 for a finished journey).
@@ -350,10 +346,10 @@ Pop-ups wait for the welcome-back box and daily supplies, and daily supplies wai
 
 ## Regions of space
 
-- Reaching a region's sector (the furthest ever counts) opens it, seven in all: The Belt (from the start), Ember Reach (sector 50), Frostveil Expanse (100), Verdant Drift (200), Sunforge (300), Void Rift (400) and Eon Core (500). The sectors live in `REGION_UNLOCK` in balance.ts. Reaching each one pops a toast and says it out loud; the first also shows a tip pointing to the Docks.
+- Reaching a region's sector (the furthest ever counts) opens it, seven in all: The Belt (from the start), Ember Reach (sector 50), Frostveil Expanse (100), Verdant Drift (200), Solaris Supercluster (300), Void Rift (400) and Eon Core (500). The sectors live in `REGION_UNLOCK` in balance.ts. Reaching each one pops a toast and says it out loud; the first also shows a tip pointing to the Docks.
 - The Docks in the colony list every region with a small picture, what it's like and its bonus. Open ones have a Travel button, the current one has a framed You Are Here badge, and locked ones say Unlocked at Sector N. Each picture shows the region's sky, landmark, a couple of its nebula clouds, stars and one of its planets. Travelling closes the colony with the warp transition ("Warping to Verdant Drift") and drops the fleet into the new region's sky.
-- Regions are scenery plus a bonus: sectors, asteroids and giants carry on exactly the same whichever region you fly in. Each region further out adds +25% to all credits and +2% parts luck (so +75% at Verdant Drift, +100% at Sunforge and +125% at Void Rift; Eon Core is the exception at +250% credits, with +12% parts luck). From Verdant Drift outwards, gem comets also fly past (see Gem comets); the Docks cards list them with the bonus. The bonus is the region you're flying in, not the furthest one opened. The steps live in `REGION_STEP` in balance.ts, and `REGION_CREDITS` sets a region's credit bonus by hand.
-- Each region has its own sky colours, nebula clouds, planets (with their own ring colours), twinkle colour, and one landmark painted into the sky: Ember Reach's dim red giant and floating embers, Frostveil's huge pale moon and snow glints, Verdant Drift's auroras, Sunforge's blazing star with rays and gold dust, Void Rift's event horizon (a black shadow inside a thin, blazing photon ring, the far side of its hot disc bent into a glowing collar around it and the near side crossing in front as a thin band, brighter on the left; no stars shine through it), and Eon Core's spiral galaxy. Each region past the Belt also has its own small details drifting over the sky: snowflakes and ice motes falling through Frostveil, embers rising in Ember Reach, glowing spores floating in Verdant Drift, sparkling gold dust in Sunforge, sparks spiralling into Void Rift's black hole and twinkling cyan and gold crystal glints in Eon Core. They slow with the background in reduced motion (no flicker or sway) and Eco mode keeps half of them. The art lives in `src/regionArt.ts` and the drifting details in `src/motes.ts`.
+- Regions are scenery plus a bonus: sectors, asteroids and giants carry on exactly the same whichever region you fly in. Each region further out adds +25% to all credits and +2% parts luck (so +75% at Verdant Drift, +100% at Solaris Supercluster and +125% at Void Rift; Eon Core is the exception at +250% credits, with +12% parts luck). From Verdant Drift outwards, gem comets also fly past (see Gem comets); the Docks cards list them with the bonus. The bonus is the region you're flying in, not the furthest one opened. The steps live in `REGION_STEP` in balance.ts, and `REGION_CREDITS` sets a region's credit bonus by hand.
+- Each region has its own sky colours, nebula clouds, planets (with their own ring colours), twinkle colour, and one landmark painted into the sky: Ember Reach's dim red giant and floating embers, Frostveil's huge pale moon and snow glints, Verdant Drift's auroras, Solaris Supercluster's blazing star with rays and gold dust, Void Rift's event horizon (a black shadow inside a thin, blazing photon ring, the far side of its hot disc bent into a glowing collar around it and the near side crossing in front as a thin band, brighter on the left; no stars shine through it), and Eon Core's spiral galaxy. Each region past the Belt also has its own small details drifting over the sky: snowflakes and ice motes falling through Frostveil, embers rising in Ember Reach, glowing spores floating in Verdant Drift, sparkling gold dust in Solaris Supercluster, sparks spiralling into Void Rift's black hole and twinkling cyan and gold crystal glints in Eon Core. They slow with the background in reduced motion (no flicker or sway) and Eco mode keeps half of them. The art lives in `src/regionArt.ts` and the drifting details in `src/motes.ts`.
 
 ## Colony Shield and raids (online, no live connection)
 
@@ -475,8 +471,8 @@ Fourteen recorded songs play in orbit, one after another, never overlapping: a s
 | Frostveil Expanse | Pink Lotus | Resonant Circuits |
 | Verdant Drift | Soft Pine | Jobii |
 | Verdant Drift | Low Orbit | Jobii |
-| Sunforge | Sloth | Auxjack |
-| Sunforge | Nostalgia | Aiyo |
+| Solaris Supercluster | Sloth | Auxjack |
+| Solaris Supercluster | Nostalgia | Aiyo |
 | Void Rift | Sensai Masopi Sky | DEX 1200 |
 | Void Rift | Empyrean | Boone River |
 | Eon Core | Breathing Room | Dylan Sitts |

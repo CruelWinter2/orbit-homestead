@@ -534,7 +534,7 @@ export const REGIONS: RegionDef[] = [
   { id: 'ember', name: 'Ember Reach', about: 'A smouldering red nebula of molten rock and burning worlds.' },
   { id: 'frost', name: 'Frostveil Expanse', about: 'Ice comets, pale moons and drifting frost.' },
   { id: 'verdant', name: 'Verdant Drift', about: 'Green auroras ripple over mossy, living moons.' },
-  { id: 'sunforge', name: 'Sunforge', about: 'Golden dust swirling round a blazing star.' },
+  { id: 'sunforge', name: 'Solaris Supercluster', about: 'Golden dust swirling round a blazing star.' },
   { id: 'rift', name: 'Void Rift', about: 'A black hole bends the starlight around it.' },
   { id: 'eon', name: 'Eon Core', about: 'The bright heart of a spiral galaxy, where Eon Crystals form.' },
 ];
@@ -593,22 +593,16 @@ export const GREENHOUSE = {
 export interface LandmarkDef { name: string; color: string }
 export const LANDMARKS = {
   from: 1000,
-  every: 100,
+  every: 250,
   list: [
     { name: 'Old Titan', color: '#ffb35c' },
-    { name: 'Ironheart', color: '#c9d3dd' },
-    { name: 'Frostjaw', color: '#8fe6ff' },
-    { name: 'Cinder King', color: '#ff6a3d' },
-    { name: 'Glass Leviathan', color: '#b8f7ff' },
-    { name: 'The Hollow', color: '#9b8cff' },
-    { name: 'Starbiter', color: '#ffe37a' },
-    { name: 'Thunder Moon', color: '#7fb8ff' },
     { name: 'Ashen Crown', color: '#ff8fb1' },
+    { name: 'Starforge', color: '#ffe37a' },
     { name: 'Eclipse', color: '#e9c2ff' },
-    { name: 'The Edge Warden', color: '#ffffff' },
+    { name: 'Eternus Crystal', color: '#ffffff' },
   ] as LandmarkDef[],
-  reward: { crystals: 100, legendary: 10 },
-  final: { crystals: 500, legendary: 25 },
+  reward: { crystals: 250, legendary: 25 },
+  final: { crystals: 500, legendary: 50 },
 };
 // The landmark guarding a sector's giant, if any.
 export function landmarkAt(sector: number): (LandmarkDef & { index: number }) | null {
@@ -624,21 +618,21 @@ export const GOLDEN = { from: 1000, chance: 0.05, pay: 10, legendary: 3, crystal
 
 // Asteroid modifiers: from sector `from`, an ordinary asteroid has `chance` to carry one, but
 // only while someone is playing (the app on screen and touched in the last `playingSeconds`).
-export type ModKind = 'armoured' | 'splitter' | 'racer';
+export type ModKind = 'ironclad' | 'cluster' | 'comet';
 export const MODIFIERS = {
   from: 1000,
   chance: 0.2,
   playingSeconds: 45,
-  // Armoured: only weak-spot hits hurt it, until the armour falls off by itself.
-  armourSeconds: 12,
-  // Splitter: breaks into `pieces` smaller rocks, each with `pieceHp` of its health and
-  // `piecePay` of its credits.
+  // Ironclad: an iron-shelled rock only weak-spot hits can hurt, until the shell falls off by itself.
+  shellSeconds: 12,
+  // Cluster: a clump of rocks that breaks into `pieces` fragments, each with `pieceHp` of its
+  // health and `piecePay` of its credits.
   pieces: 2,
   pieceHp: 0.35,
   piecePay: 0.6,
-  // Racer: break it within `racerSeconds` for `racerPay` times the credits, or it gets away.
-  racerSeconds: 6,
-  racerPay: 3,
+  // Comet: only passing through. Break it within `cometSeconds` for `cometPay` times the credits, or it gets away.
+  cometSeconds: 6,
+  cometPay: 3,
 };
 
 // A fleet that would break an asteroid within this many seconds brings asteroids in

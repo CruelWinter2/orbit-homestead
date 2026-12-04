@@ -167,11 +167,11 @@ export interface Asteroid {
   // a landmark giant (index into LANDMARKS.list) or a golden giant
   landmark?: number;
   golden?: boolean;
-  // an asteroid modifier, and for a splitter's pieces, how many pieces are still to come
+  // an asteroid modifier, and for a cluster's fragments, how many pieces are still to come
   mod?: ModKind;
   piece?: boolean;
   piecesLeft?: number;
-  // seconds left on an armoured asteroid's armour or a racer's run
+  // seconds left on an ironclad's shell or a comet's pass
   modLeft?: number;
 }
 
@@ -184,8 +184,8 @@ export type GameEvent =
   | { kind: 'landmark'; name: string; crystals: number; parts: number; final: boolean }
   | { kind: 'golden'; parts: number; crystals: number }
   | { kind: 'modifier'; mod: ModKind }
-  | { kind: 'armourOff' }
-  | { kind: 'racerGone' }
+  | { kind: 'shellOff' }
+  | { kind: 'cometGone' }
   | { kind: 'finishSkins'; names: string[] }
   | { kind: 'journey'; stars: number; total: number }
   | { kind: 'spawn'; boss: boolean; tier: number; landmark?: string; golden?: boolean }
@@ -414,7 +414,7 @@ export class Game {
   private laserPause = 0;
   // Damage past the last break, carried into the next asteroid by the Nova Cannon.
   private overkill = 0;
-  // pieces of a broken splitter still to come
+  // fragments of a broken cluster still to come
   private piecesLeft = 0;
   // Developer panel switches (prototype only, never saved).
   dev = { invincible: false, freezeGiant: false, alwaysWeak: false, nextTier: null as number | null, nextMod: null as ModKind | null, nextGolden: false };
@@ -630,22 +630,22 @@ export class Game {
     }
 
     const a = this.asteroid;
-    if (a.mod === 'armoured' && this.arriveLeft <= 0) {
+    if (a.mod === 'ironclad' && (a.modLeft ?? 0) > 0 && this.arriveLeft <= 0) {
       a.modLeft = (a.modLeft ?? 0) - dt;
-      // the armour falls off by itself, at once if nobody is playing
+      // the shell falls off by itself, at once if nobody is playing
       if (a.modLeft <= 0 || !this.playing) {
-        a.mod = undefined;
-        this.emit({ kind: 'armourOff' });
+        a.modLeft = 0;
+        this.emit({ kind: 'shellOff' });
       }
     }
-    if (a.mod === 'racer' && this.arriveLeft <= 0) {
+    if (a.mod === 'comet' && this.arriveLeft <= 0) {
       a.modLeft = (a.modLeft ?? 0) - dt;
       if (a.modLeft <= 0) {
         // it gets away; the sector still counts it
         this.asteroid = null;
         this.respawnIn = BALANCE.respawnSeconds;
         if (this.s.kills < BALANCE.asteroidsPerSector) this.s.kills++;
-        this.emit({ kind: 'racerGone' });
+        this.emit({ kind: 'cometGone' });
         return;
       }
     }
@@ -824,7 +824,7 @@ export class Game {
     // modifiers only turn up while someone is playing
     let mod: ModKind | undefined;
     if (!boss && !piece && this.playing && sector >= MODIFIERS.from && Math.random() < MODIFIERS.chance) {
-      mod = (['armoured', 'splitter', 'racer'] as const)[Math.floor(Math.random() * 3)];
+      mod = (['ironclad', 'cluster', 'comet'] as const)[Math.floor(Math.random() * 3)];
     }
     if (!boss && !piece && this.dev.nextMod) {
       mod = this.dev.nextMod;
@@ -847,7 +847,7 @@ export class Game {
       mod,
       piece: piece || undefined,
       piecesLeft: piece ? this.piecesLeft : undefined,
-      modLeft: mod === 'armoured' ? MODIFIERS.armourSeconds : mod === 'racer' ? MODIFIERS.racerSeconds : undefined,
+      modLeft: mod === 'ironclad' ? MODIFIERS.shellSeconds : mod === 'comet' ? MODIFIERS.cometSeconds : undefined,
     };
     this.blitz = this.dps({}, true, boss) * BLITZ.seconds >= maxHp;
     this.weakMoveIn = boss ? WEAK_SPOT.moveSeconds : Infinity;
@@ -868,8 +868,8 @@ export class Game {
   private damageAsteroid(damage: number, weak = false) {
     const a = this.asteroid;
     if (!a) return;
-    // armour shrugs off everything but weak-spot hits
-    if (a.mod === 'armoured' && !weak) return;
+    // an iron shell shrugs off everything but weak-spot hits
+    if (a.mod === 'ironclad' && (a.modLeft ?? 0) > 0 && !weak) return;
     a.hp -= damage;
     if (this.dev.invincible && a.hp < a.maxHp * 0.05) a.hp = a.maxHp;
     if (a.hp > 0) return;
@@ -877,8 +877,8 @@ export class Game {
     const t = TIERS[a.tier];
     const perks = this.perks();
     if (perks.overkill) this.overkill = -a.hp;
-    const extra = (a.golden ? GOLDEN.pay : 1) * (a.mod === 'racer' ? MODIFIERS.racerPay : 1)
-      * (a.mod === 'splitter' || a.piece ? MODIFIERS.piecePay : 1);
+    const extra = (a.golden ? GOLDEN.pay : 1) * (a.mod === 'comet' ? MODIFIERS.cometPay : 1)
+      * (a.mod === 'cluster' || a.piece ? MODIFIERS.piecePay : 1);
     const reward = asteroidReward(this.s.sector, a.boss) * this.creditMult() * t.rewardMult * this.boost('credits') * perks.credits * extra;
     this.addCredits(reward);
     this.s.crystals += t.crystals;
@@ -899,8 +899,8 @@ export class Game {
       this.addPart('legendary', r.legendary, 'landmark');
       this.emit({ kind: 'landmark', name: LANDMARKS.list[a.landmark].name, crystals: r.crystals, parts: r.legendary, final });
     }
-    // a splitter breaks into smaller pieces, which come in one after another
-    if (a.mod === 'splitter') {
+    // a cluster breaks into fragments, which come in one after another
+    if (a.mod === 'cluster') {
       this.piecesLeft = MODIFIERS.pieces;
       this.respawnIn = 0.15;
       return;

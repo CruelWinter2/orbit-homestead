@@ -1,5 +1,5 @@
 // Small moving details over each region's sky: snow in Frostveil, embers in Ember Reach, spores
-// in Verdant Drift, gold dust in Sunforge, sparks falling into the black hole in Void Rift and
+// in Verdant Drift, gold dust in Solaris Supercluster, sparks falling into the black hole in Void Rift and
 // crystal glints in Eon Core. Each region picks its kind in regionArt.ts (`motes`).
 import { offscreen } from './sprites';
 

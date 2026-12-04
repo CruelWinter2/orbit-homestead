@@ -1,4 +1,4 @@
-import { BALANCE, LANDMARKS, MODIFIERS, RARITY, SHIP_SKINS, TIERS, WEAK_SPOT } from './balance';
+import { BALANCE, LANDMARKS, MODIFIERS, ModKind, RARITY, SHIP_SKINS, TIERS, WEAK_SPOT } from './balance';
 import { DroneSprite, ShipSprite, HALO_FRONT_ALPHA, HALO_TILT, drawHalo, makeDrone, makeShip, orbitRing } from './art';
 import { fmt, money } from './format';
 import type { Game } from './game';
@@ -7,6 +7,7 @@ import {
 } from './sprites';
 import { paintRegionSky, regionArt } from './regionArt';
 import { Motes } from './motes';
+import { SpecialKind, makeSpecial, specialChips } from './specials';
 
 interface Twinkle { x: number; y: number; s: number; p: number }
 interface Bolt { x: number; y: number; ox: number; oy: number; tx: number; ty: number; t: number; dur: number; tap: boolean; damage: number; weak: boolean; drone: boolean }
@@ -38,7 +39,7 @@ interface Floater { x: number; y: number; vy: number; text: string; life: number
 interface Shard { a0: number; a1: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number }
 
 const BOSS_SCALE = 1.2;
-// a splitter's pieces are smaller than the rock they came from
+// a cluster's fragments are smaller than the rock they came from
 const PIECE_SCALE = 0.7;
 const sizeOf = (a: { boss: boolean; piece?: boolean }) => (a.boss ? BOSS_SCALE : 1) * (a.piece ? PIECE_SCALE : 1);
 // Room left between a giant's health bar and the rock for the countdown.
@@ -123,6 +124,8 @@ export class Renderer {
   private shardSprite: AsteroidSprite | null = null;
   private sprite: AsteroidSprite | null = null;
   private spriteKey = '';
+  // debris colours for a special asteroid's sprite, or null for the ordinary type palette
+  private chipPal: { base: string; light: string; dark: string } | null = null;
   // a giant that got away, drifting off the top of the screen
   private fleeing: { sprite: AsteroidSprite; x: number; y: number; t: number } | null = null;
   private ship: ShipSprite | null = null;
@@ -892,7 +895,7 @@ export class Renderer {
       return;
     }
     const t = { x: this.ax, y: this.ay, r: this.ar / (boss ? BOSS_SCALE : 1) };
-    const pal = ASTEROID_PALETTES[type % ASTEROID_PALETTES.length];
+    const pal = this.chipPal ?? ASTEROID_PALETTES[type % ASTEROID_PALETTES.length];
     if (this.sprite) {
       this.shardSprite = this.sprite;
       const n = boss ? 9 : 6;
@@ -1070,10 +1073,14 @@ export class Renderer {
     if (!a) return;
     const t = this.target();
     const R = t.r * sizeOf(a);
-    const key = `${a.seed}:${a.tier}:${Math.round(R)}:${a.golden ? 'g' : ''}`;
+    const special = specialKind(a);
+    const key = `${a.seed}:${a.tier}:${Math.round(R)}:${special ?? ''}`;
     if (key !== this.spriteKey) {
-      this.sprite = makeAsteroid(a.type, a.seed, R, a.boss, this.dpr, a.tier, a.golden);
+      this.sprite = special
+        ? makeSpecial(special, a.seed, R, a.boss, this.dpr, a.landmark ?? 0)
+        : makeAsteroid(a.type, a.seed, R, a.boss, this.dpr, a.tier);
       this.spriteKey = key;
+      this.chipPal = special ? specialChips(special, a.landmark ?? 0) : null;
     }
     const sp = this.sprite!;
     const squash = 1 + this.wobble * (this.reduceMotion ? 0.006 : 0.06);
@@ -1084,7 +1091,7 @@ export class Renderer {
     if (mark) this.drawAura(R, 3, mark.color);
     else if (a.golden) this.drawAura(R, 3);
     else if (a.tier >= 1) this.drawAura(R, a.tier);
-    if (a.mod === 'racer') this.drawRacerTrail(R);
+    if (a.mod === 'comet') this.drawCometTail(R);
     c.save();
     c.translate(this.ax, this.ay);
     // a gentle rock from side to side, half as far and slower with reduced motion
@@ -1120,10 +1127,8 @@ export class Renderer {
     c.restore();
     // crystals in front of the rock stay clear of the flash and cracks
     if (sp.front) c.drawImage(sp.front, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
-    if (a.mod === 'armoured') drawArmour(c, R);
-    if (a.mod === 'splitter') drawSplitLine(c, R, a.seed, this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.time * 5));
     c.restore();
-    if (a.mod === 'racer') this.drawRacerClock(R, (a.modLeft ?? 0) / MODIFIERS.racerSeconds);
+    if (a.mod === 'comet') this.drawCometClock(R, (a.modLeft ?? 0) / MODIFIERS.cometSeconds);
     this.hitFlash = Math.max(0, this.hitFlash - dt * 8);
     if (this.game.arriveLeft <= 0) this.drawWeakSpot(dt, R, this.weakAngle(a.weakAngle));
 
@@ -1152,7 +1157,7 @@ export class Renderer {
       c.roundRect(bx + 3, by + 2, Math.max(0, bw * frac - 6), bh * 0.3, 3);
       c.fill();
     }
-    const modName = a.mod === 'armoured' ? 'ARMOURED' : a.mod === 'racer' ? 'RACER' : a.mod === 'splitter' ? 'SPLITTER' : '';
+    const modName = a.mod === 'ironclad' ? 'IRONCLAD' : a.mod === 'comet' ? 'COMET' : a.mod === 'cluster' ? 'CLUSTER' : a.piece ? 'FRAGMENT' : '';
     const label = mark ? mark.name.toUpperCase() : a.golden ? 'GOLDEN GIANT' : [a.tier > 0 ? TIERS[a.tier].name.toUpperCase() : '', modName].filter(Boolean).join(' · ');
     if (label) {
       c.font = `${(a.tier === 3 || mark || a.golden ? 22 : 18) * this.textScale}px 'Orbit Display', 'Arial Rounded MT Bold', sans-serif`;
@@ -1162,7 +1167,7 @@ export class Renderer {
       c.strokeStyle = INK;
       c.lineWidth = 6;
       c.strokeText(label, this.ax, by - 6);
-      c.fillStyle = mark ? mark.color : a.golden ? RARITY.legendary.color : a.tier > 0 ? RARITY[TIERS[a.tier].id].color : MOD_COLOR;
+      c.fillStyle = mark ? mark.color : a.golden ? RARITY.legendary.color : a.tier > 0 ? RARITY[TIERS[a.tier].id].color : MOD_COLOR[a.mod ?? 'cluster'];
       c.fillText(label, this.ax, by - 6);
     }
   }
@@ -1213,29 +1218,57 @@ export class Renderer {
     }
   }
 
-  // A racer streaks: fading speed lines trail above it.
-  private drawRacerTrail(R: number) {
+  // A comet's glowing head and the tail streaming away from it.
+  private drawCometTail(R: number) {
     const c = this.c;
+    const t = this.reduceMotion ? 0 : this.time;
+    const ang = -Math.PI * 0.3; // the tail points up and to the right
+    const len = R * 3.2;
     c.save();
-    c.lineCap = 'round';
-    for (let i = 0; i < 5; i++) {
-      const x = this.ax + (i - 2) * R * 0.35;
-      const len = R * (0.9 + ((i * 37) % 5) * 0.15) * (this.reduceMotion ? 1 : 0.85 + 0.15 * Math.sin(this.time * 9 + i));
-      const g = c.createLinearGradient(x, this.ay - R * 0.6, x, this.ay - R * 0.6 - len);
-      g.addColorStop(0, 'rgba(255,170,80,0.75)');
-      g.addColorStop(1, 'rgba(255,170,80,0)');
-      c.strokeStyle = g;
-      c.lineWidth = 5 - Math.abs(i - 2);
+    c.translate(this.ax, this.ay);
+    c.rotate(ang);
+    for (const [w, alpha] of [[1.25, 0.18], [0.85, 0.28], [0.45, 0.4]] as [number, number][]) {
+      const sway = Math.sin(t * 1.7) * R * 0.08 * w;
+      const grad = c.createLinearGradient(0, 0, len, 0);
+      grad.addColorStop(0, `rgba(220,248,255,${alpha})`);
+      grad.addColorStop(0.5, `rgba(140,220,255,${alpha * 0.5})`);
+      grad.addColorStop(1, 'rgba(140,220,255,0)');
+      c.fillStyle = grad;
       c.beginPath();
-      c.moveTo(x, this.ay - R * 0.6);
-      c.lineTo(x, this.ay - R * 0.6 - len);
+      c.moveTo(0, -R * w * 0.75);
+      c.quadraticCurveTo(len * 0.5, -R * w + sway, len, -R * w * 1.3 + sway);
+      c.lineTo(len, R * w * 1.3 + sway);
+      c.quadraticCurveTo(len * 0.5, R * w + sway, 0, R * w * 0.75);
+      c.closePath();
+      c.fill();
+    }
+    // fine streamers through the tail
+    c.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const y = (i - 2.5) * R * 0.22;
+      const run = ((t * 0.6 + i * 0.37) % 1) * len * 0.5;
+      const grad = c.createLinearGradient(R * 0.6 + run, 0, R * 0.6 + run + len * 0.45, 0);
+      grad.addColorStop(0, 'rgba(240,252,255,0.55)');
+      grad.addColorStop(1, 'rgba(240,252,255,0)');
+      c.strokeStyle = grad;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(R * 0.6 + run, y);
+      c.lineTo(R * 0.6 + run + len * 0.45, y * 1.4);
       c.stroke();
     }
     c.restore();
+    const coma = c.createRadialGradient(this.ax, this.ay, R * 0.5, this.ax, this.ay, R * 1.5);
+    coma.addColorStop(0, 'rgba(200,240,255,0.45)');
+    coma.addColorStop(1, 'rgba(200,240,255,0)');
+    c.fillStyle = coma;
+    c.beginPath();
+    c.arc(this.ax, this.ay, R * 1.5, 0, Math.PI * 2);
+    c.fill();
   }
 
-  // A racer's time left, as a ring that empties round the rock.
-  private drawRacerClock(R: number, left: number) {
+  // A comet's time left, as a ring that empties round it.
+  private drawCometClock(R: number, left: number) {
     const c = this.c;
     const r = R * 1.14;
     c.save();
@@ -1245,7 +1278,7 @@ export class Renderer {
     c.beginPath();
     c.arc(this.ax, this.ay, r, 0, Math.PI * 2);
     c.stroke();
-    c.strokeStyle = left > 0.34 ? MOD_COLOR : '#ff5a5a';
+    c.strokeStyle = left > 0.34 ? MOD_COLOR.comet : '#ff5a5a';
     c.lineWidth = 5;
     c.beginPath();
     c.arc(this.ax, this.ay, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, left));
@@ -1399,9 +1432,11 @@ export class Renderer {
     if (this.opts.shake) this.shake = Math.max(this.shake, b.tap ? 4 : 2);
     this.bursts.push({ x: b.tx, y: b.ty, life: 0.16, size: b.weak || b.tap ? 8 : 6, color: b.drone ? '#c9f6ff' : '#ffe08a' });
     const a = this.game.asteroid;
-    const pal = ASTEROID_PALETTES[(a?.type ?? 0) % ASTEROID_PALETTES.length];
-    for (let i = 0; i < (b.tap ? 5 : 3); i++) this.chip(b.tx, b.ty, i % 2 ? pal.light : pal.base, 140);
-    if (this.floaters.length < 40 && this.showNumber(b.drone)) {
+    const pal = this.chipPal ?? ASTEROID_PALETTES[(a?.type ?? 0) % ASTEROID_PALETTES.length];
+    // a hit that glances off an ironclad's shell sparks grey and shows no number
+    const glanced = a?.mod === 'ironclad' && (a.modLeft ?? 0) > 0 && !b.weak;
+    for (let i = 0; i < (b.tap ? 5 : 3); i++) this.chip(b.tx, b.ty, glanced ? '#c9d3dd' : i % 2 ? pal.light : pal.base, 140);
+    if (!glanced && this.floaters.length < 40 && this.showNumber(b.drone)) {
       this.floaters.push({
         x: b.tx + (Math.random() - 0.5) * 30, y: b.ty - 10, vy: -55 - Math.random() * 30,
         text: fmt(b.damage), life: 0.8, kind: b.drone ? 'drone' : b.tap ? 'tap' : 'ship', weak: b.weak,
@@ -1859,7 +1894,8 @@ export class Renderer {
       }
       b.accT += dt;
       if (b.accT >= 0.25) {
-        if (this.showNumber(i !== 0)) this.floaters.push({ x: tx + (Math.random() - 0.5) * 20, y: ty - 14, vy: -60, text: fmt(b.acc), life: 0.8, kind: i === 0 ? 'ship' : 'drone', weak: b.weak });
+        const shell = this.game.asteroid?.mod === 'ironclad' && (this.game.asteroid.modLeft ?? 0) > 0 && !b.weak;
+        if (!shell && this.showNumber(i !== 0)) this.floaters.push({ x: tx + (Math.random() - 0.5) * 20, y: ty - 14, vy: -60, text: fmt(b.acc), life: 0.8, kind: i === 0 ? 'ship' : 'drone', weak: b.weak });
         b.acc = 0;
         b.accT = 0;
       }
@@ -2112,62 +2148,16 @@ function beamShape(c: CanvasRenderingContext2D, mx: number, my: number, tx: numb
   c.fill();
 }
 
-// Asteroid modifier labels and the racer's ring.
-const MOD_COLOR = '#ffaa50';
+// Label colour for each asteroid modifier (the comet's also colours its countdown ring).
+const MOD_COLOR: Record<ModKind, string> = { ironclad: '#c9d3dd', cluster: '#8cf0ff', comet: '#bfefff' };
 
-// Armour: riveted steel plates round the rock's rim, leaving its middle and weak spot showing.
-function drawArmour(c: CanvasRenderingContext2D, R: number) {
-  c.save();
-  c.lineCap = 'butt';
-  const plates = 7;
-  for (let i = 0; i < plates; i++) {
-    const a0 = (i / plates) * Math.PI * 2 + 0.08;
-    const a1 = a0 + (Math.PI * 2) / plates - 0.16;
-    c.strokeStyle = INK;
-    c.lineWidth = R * 0.3;
-    c.beginPath();
-    c.arc(0, 0, R * 0.86, a0 - 0.03, a1 + 0.03);
-    c.stroke();
-    c.strokeStyle = '#8f9aa6';
-    c.lineWidth = R * 0.22;
-    c.beginPath();
-    c.arc(0, 0, R * 0.86, a0, a1);
-    c.stroke();
-    c.strokeStyle = 'rgba(255,255,255,0.45)';
-    c.lineWidth = R * 0.05;
-    c.beginPath();
-    c.arc(0, 0, R * 0.93, a0 + 0.02, a1 - 0.02);
-    c.stroke();
-    // a rivet at each end
-    for (const a of [a0 + 0.12, a1 - 0.12]) {
-      c.fillStyle = '#dfe6ee';
-      c.beginPath();
-      c.arc(Math.cos(a) * R * 0.86, Math.sin(a) * R * 0.86, R * 0.035, 0, Math.PI * 2);
-      c.fill();
-    }
-  }
-  c.restore();
-}
-
-// A splitter: a bright fault line right across the rock, pulsing.
-function drawSplitLine(c: CanvasRenderingContext2D, R: number, seed: number, glow: number) {
-  const tilt = ((seed % 100) / 100 - 0.5) * 1.2;
-  const pts: [number, number][] = [];
-  for (let i = 0; i <= 6; i++) {
-    const t = -1 + (i / 6) * 2;
-    const jag = i % 2 ? 0.12 : -0.1;
-    pts.push([t * R * 0.85, (jag + t * Math.sin(tilt) * 0.4) * R]);
-  }
-  c.save();
-  c.lineJoin = 'round';
-  c.lineCap = 'round';
-  c.beginPath();
-  pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y)));
-  c.strokeStyle = INK;
-  c.lineWidth = 8;
-  c.stroke();
-  c.strokeStyle = `rgba(140,240,255,${0.55 + glow * 0.45})`;
-  c.lineWidth = 3.5;
-  c.stroke();
-  c.restore();
+// Which hand-made sprite an asteroid uses, if it isn't an ordinary rock.
+function specialKind(a: { landmark?: number; golden?: boolean; mod?: ModKind; piece?: boolean; modLeft?: number }): SpecialKind | null {
+  if (a.landmark !== undefined) return 'landmark';
+  if (a.golden) return 'golden';
+  if (a.mod === 'ironclad') return (a.modLeft ?? 0) > 0 ? 'ironclad' : 'ironclad-bare';
+  if (a.mod === 'cluster') return 'cluster';
+  if (a.mod === 'comet') return 'comet';
+  if (a.piece) return 'fragment';
+  return null;
 }

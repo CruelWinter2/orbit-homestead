@@ -287,9 +287,9 @@ document.querySelectorAll<HTMLButtonElement>('.buy-amount button').forEach((btn)
 
 // What each asteroid modifier shows and says when it turns up.
 const MOD_TEXT = {
-  armoured: { caption: 'Armoured asteroid clank', spoken: 'An armoured asteroid! Only weak-spot hits hurt it until the armour falls off.' },
-  splitter: { caption: 'Splitter asteroid crackle', spoken: 'A splitter! It breaks into smaller rocks that pay extra.' },
-  racer: { caption: 'Racer asteroid whoosh', spoken: `A racer! Break it within ${MODIFIERS.racerSeconds} seconds for ${MODIFIERS.racerPay} times the credits.` },
+  ironclad: { caption: 'Ironclad asteroid clank', spoken: 'An ironclad! Its iron shell stops everything but weak-spot hits until it falls off.' },
+  cluster: { caption: 'Cluster asteroid crackle', spoken: 'A cluster! It breaks apart into fragments that pay extra.' },
+  comet: { caption: 'Comet whoosh', spoken: `A comet! It only stays ${MODIFIERS.cometSeconds} seconds. Break it in time for ${MODIFIERS.cometPay} times the credits.` },
 };
 // "1e30" style, the way stars multiply damage and credits
 function fmtStarMult(stars: number) {
@@ -328,14 +328,14 @@ function giantName() {
   if (a?.landmark !== undefined) return `${LANDMARKS.list[a.landmark].name}, a landmark giant`;
   return a?.golden ? 'golden giant' : 'giant asteroid';
 }
-// ", armoured, 8 seconds of armour left" and the like
+// ", ironclad, 8 seconds of shell left" and the like
 function modNote() {
   const a = game.asteroid;
   const left = Math.max(0, Math.ceil(a?.modLeft ?? 0));
-  if (a?.mod === 'armoured') return `, armoured, ${left} seconds of armour left`;
-  if (a?.mod === 'racer') return `, racer, ${left} seconds to break it`;
-  if (a?.mod === 'splitter') return ', splitter';
-  if (a?.piece) return ', splitter piece';
+  if (a?.mod === 'ironclad') return left > 0 ? `, ironclad, ${left} seconds of shell left` : ', ironclad, shell gone';
+  if (a?.mod === 'comet') return `, comet, ${left} seconds to break it`;
+  if (a?.mod === 'cluster') return ', cluster';
+  if (a?.piece) return ', cluster fragment';
   return '';
 }
 
@@ -523,15 +523,15 @@ game.on((e: GameEvent) => {
       announcer.say(m.spoken);
       break;
     }
-    case 'armourOff':
+    case 'shellOff':
       sfx.sfxUpgrade();
-      caption('Armour falls away');
-      announcer.say('The armour fell off. Every hit counts again.');
+      caption('Iron shell falls away');
+      announcer.say('The iron shell fell off. Every hit counts again.');
       break;
-    case 'racerGone':
+    case 'cometGone':
       sfx.sfxDenied();
-      caption('The racer got away');
-      announcer.say('The racer got away.');
+      caption('The comet got away');
+      announcer.say('The comet got away.');
       break;
     case 'golden':
       toast([{ text: 'Golden giant! ', color: '#ffd23c' }, { text: `+${e.parts} Legendary Parts, +${e.crystals} Eon Crystals`, color: TOAST_GREY }]);

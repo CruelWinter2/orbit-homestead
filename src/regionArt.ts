@@ -149,7 +149,7 @@ export const REGION_ART: RegionArt[] = [
       ribbon(g, w, h * 0.3, h * 0.04, w * 0.05, '#b6ff7a', r);
     },
   },
-  // Sunforge: a blazing star with rays, gold dust in the air
+  // Solaris Supercluster: a blazing star with rays, gold dust in the air
   {
     sky: ['#3a2406', '#5a3a10', '#2a3a6a'],
     clouds: ['rgba(255,210,90,0.22)', 'rgba(255,170,60,0.18)', 'rgba(255,240,170,0.14)', 'rgba(255,140,90,0.14)'],
