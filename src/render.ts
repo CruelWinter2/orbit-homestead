@@ -1797,14 +1797,14 @@ export class Renderer {
       const sy = m.y + Math.sin(ang) * lead;
       c.fillStyle = col;
       if (i !== 0) {
-        // the faint glow is wider than the beam, so it's cut off at the barrel tip
-        c.save();
-        c.translate(m.x, m.y);
-        c.rotate(ang);
-        c.beginPath();
-        c.rect(0, -2000, 4000, 4000);
-        c.restore();
-        c.clip();
+        // the faint glow is wider than the beam, so on a drone it fades in from nothing at the
+        // barrel tip to full strength a glow's width ahead, instead of spilling back over the drone
+        const fadeLen = (26 + wob) * fat;
+        const fade = c.createLinearGradient(m.x, m.y, m.x + Math.cos(ang) * fadeLen, m.y + Math.sin(ang) * fadeLen);
+        fade.addColorStop(0, hexA(col, 0));
+        fade.addColorStop(0.35, hexA(col, 0.45));
+        fade.addColorStop(1, col);
+        c.fillStyle = fade;
       }
       for (const [w, a] of [[(40 + wob) * fat, 0.12], [(26 + wob) * fat, 0.22]]) {
         c.globalAlpha = a;
