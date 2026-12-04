@@ -111,7 +111,7 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 | Skin | Price | Damage | Fire rate | Fire method |
 |---|---|---|---|---|
 | Hauler | free | | | Single Shot |
-| Patchwork | 100,000 credits | +5% | | Single Shot |
+| Patchwork | 1,000,000 credits | +5% | | Single Shot |
 | Prospector | 5,000,000 credits | +10% | +5% | Single Shot |
 | Redline | 15 | +15% | +5% | **Twin Shot** |
 | Ironclad | 50 | +20% | +10% | Twin Shot |
@@ -127,8 +127,8 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 | Skin | Price | Damage | Fire rate |
 |---|---|---|---|
 | Scrap Drone | free | | |
-| Tin Can | 10,000 credits | +5% | |
-| Rotor | 250,000 credits | +5% | +5% |
+| Tin Can | 1,000,000 credits | +5% | |
+| Rotor | 5,000,000 credits | +5% | +5% |
 | Scout | 30 | +15% | +5%, and Twin Shot |
 | Hornet | 100 | +25% | +10%, and Twin Shot |
 | Firefly | 200 | +35% | +10%, and Twin Shot |
@@ -145,8 +145,8 @@ The pilot sits in the cockpit, visible on screen, and reacts to the game (cheers
 | Pilot | Price | Credits bonus | Parts luck |
 |---|---|---|---|
 | Zib, the green alien | free | none | +3% |
-| Pip-9, a small repair robot | 20,000 credits | +5% | +3% |
-| Barry, a space bear in goggles | 400,000 credits | +10% | +3% |
+| Pip-9, a small repair robot | 1,000,000 credits | +5% | +3% |
+| Barry, a space bear in goggles | 5,000,000 credits | +10% | +3% |
 | Quill, a squid-like navigator | 75 | +15% | +8% |
 | Mason, a grizzled human captain | 250 | +25% | +8% |
 | Fenn, a fox salvager with a welding visor | 450 | +30% | +8% |
