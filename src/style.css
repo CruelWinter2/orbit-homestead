@@ -237,7 +237,12 @@ dialog p { line-height: 1.45; text-align: center; font-size: 1.1rem; }
 .dlg-coin svg { width: 64px; height: 64px; }
 #welcome .primary, #welcome .mini { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
 #welcome .mini { margin-top: 10px; }
-.ad-btn svg { width: 22px; height: 22px; flex: none; }
+.ad-btn { gap: 10px; }
+/* a video play badge, then 2x and a coin */
+.ad-btn .ad-play { display: grid; place-items: center; width: 34px; height: 26px; border-radius: 8px; background: var(--ink); flex: none; }
+.ad-btn .ad-play svg { width: 16px; height: 16px; fill: #fff; color: #fff; }
+.ad-btn .ad-x { font-family: var(--display); font-size: 1.6rem; line-height: 1; }
+.ad-btn .ad-coin { width: 30px; height: 30px; flex: none; }
 #ad-stand-in .ad-left { font-family: var(--display); font-size: 3rem; margin: 4px 0 0; }
 .tip-lines { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .tip-lines li { position: relative; padding-left: 22px; line-height: 1.4; font-size: 1.05rem; }

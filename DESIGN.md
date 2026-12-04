@@ -357,7 +357,7 @@ The **Ranks** button (under Shop on the Belt) opens four online leaderboards: Fu
 Ads and purchases. The only ad that shows by itself is a banner at the bottom of the screen (planned; No Ads removes it). Every other ad is one the player chooses to watch.
 
 ### Rewarded ads (optional, the player chooses to watch)
-- **Double offline earnings** (built): the welcome-back box offers "Watch an ad: double it" above Collect. Watching to the end collects twice what the fleet earned; an ad that doesn't finish doubles nothing and Collect still works. The ad network isn't connected yet (`src/ads.ts`): test builds show a 3-second "Test ad" in its place.
+- **Double offline earnings** (built): the welcome-back box offers a gold button showing a video play badge, "2x" and a coin (read aloud as "Watch an ad to double your credits") above Collect. Watching to the end collects twice what the fleet earned; an ad that doesn't finish doubles nothing and Collect still works. The ad network isn't connected yet (`src/ads.ts`): test builds show a 3-second "Test ad" in its place.
 
 ### Purchases
 The **Shop** (Shop button on the Belt) sells, for real money:
