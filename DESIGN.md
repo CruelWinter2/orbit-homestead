@@ -54,7 +54,7 @@ Each level costs 30% more than the last. The x1, x10 and Max buttons pick how ma
 - A rarity unlocks for building once half the rarity below is built: 3 of the 5 Common weapons unlock Rare, 2 of the 4 Rare unlock Epic, 2 of the 3 Epic unlock Legendary. Owning any weapon of a rarity also counts as unlocked.
 - Weapons are built from parts (see Parts and crafting). Supply crates (credits: at least a minute of what you're earning, or 20 asteroids' pay with every bonus; the price rises a little with each one bought) and rare asteroid drops give parts.
 - Asteroid health grows 1.34x per sector, matched to weapon growth (1.6x every 5 sectors), so a weapon at its usual tier breaks asteroids as fast at every sector. From sector 200, where Legendary Mk X becomes the usual tier and weapons stop climbing, it grows 1.2x per sector (`hpLateGrowth`), a touch under what Laser Power and Cargo upgrades add each sector, so the late regions stay reachable and a fleet that falls behind slowly catches up.
-- Numbers top out near 1.8e308. Laser Power and Cargo show Maxed at the last level whose price still fits (about level 2690, reached around sector 2000), and credits stop at the top instead of turning infinite.
+- Numbers top out near 1.8e308. Laser Power maxes at level 2500 (`maxLevel` in balance.ts) and Cargo at level 2695, the last level whose price still fits; both then show Maxed. Credits stop at the top instead of turning infinite.
 - The "Auto-equip best" switch puts the strongest weapons on the ship and drones.
 - Upgrades multiply every ship; the weapon sets each ship's base damage.
 

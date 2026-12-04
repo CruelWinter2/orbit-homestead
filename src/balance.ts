@@ -9,6 +9,8 @@ export interface UpgradeDef {
   costGrowth: number;
   // Multiplier applied once per level (1.1 = +10% per level, compounding).
   effect: number;
+  // Highest level that can be bought (otherwise the last level whose price fits in a number).
+  maxLevel?: number;
 }
 
 export const BALANCE = {
@@ -50,7 +52,7 @@ export const BALANCE = {
 };
 
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'power', name: 'Laser Power', baseCost: 10, costGrowth: 1.3, effect: 1.15 },
+  { id: 'power', name: 'Laser Power', baseCost: 10, costGrowth: 1.3, effect: 1.15, maxLevel: 2500 },
   { id: 'rate', name: 'Fire Rate', baseCost: 25, costGrowth: 1.3, effect: 1.1 },
   { id: 'cargo', name: 'Cargo Value', baseCost: 12, costGrowth: 1.3, effect: 1.15 },
 ];
@@ -111,9 +113,11 @@ export function asteroidReward(sector: number, boss: boolean): number {
   return boss ? r * BALANCE.bossRewardMult : r;
 }
 
-// The last level whose price still fits in a number (about level 2690 for Laser Power and Cargo).
+// The highest level an upgrade can reach: its maxLevel, or else the last level whose price still
+// fits in a number (2695 for Cargo).
 export function priceLevelCap(def: UpgradeDef): number {
-  return Math.floor(Math.log(Number.MAX_VALUE / def.baseCost) / Math.log(def.costGrowth));
+  const fits = Math.floor(Math.log(Number.MAX_VALUE / def.baseCost) / Math.log(def.costGrowth));
+  return Math.min(def.maxLevel ?? Infinity, fits);
 }
 
 // Fire Rate stops being buyable once it reaches the cap.
