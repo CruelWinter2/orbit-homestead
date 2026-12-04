@@ -711,7 +711,8 @@ export class Game {
 
   // ---- weapons
   cratePrice(): number {
-    const base = asteroidReward(this.s.bestSector, false) * CRATES.rewardsPerCrate;
+    const pays = asteroidReward(this.s.bestSector, false) * this.creditMult() * CRATES.rewardsPerCrate;
+    const base = Math.max(pays, this.incomePerSecond(false) * CRATES.crateSeconds);
     return Math.ceil(base * Math.pow(CRATES.priceGrowth, this.s.cratesBought));
   }
 

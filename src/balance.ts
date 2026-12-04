@@ -233,8 +233,11 @@ export function weaponDamage(code: number): number {
 }
 
 export const CRATES = {
-  // Price follows what an asteroid in your best sector pays, and creeps up with each crate bought.
+  // Price: what rewardsPerCrate asteroids in your best sector pay you (with every credit bonus),
+  // or crateSeconds of your current earnings, whichever is more; then it creeps up with each
+  // crate bought.
   rewardsPerCrate: 20,
+  crateSeconds: 60,
   priceGrowth: 1.03,
   // Crates hand out weapons around (best sector / sectorsPerTier), with a chance of one or two better,
   // but never more than aheadOfBest tiers past the best weapon you own, so a find is a boost, not a skip.
