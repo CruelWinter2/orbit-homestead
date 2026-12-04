@@ -494,6 +494,8 @@ export const COMETS = {
 // whichever open region the player picks at the Docks; each region further out adds to all
 // credits and to parts luck. The sectors carry on the same in every region.
 export const REGION_STEP = { sectors: 100, credits: 0.25, luck: 2 };
+// Regions whose credit bonus is set by hand instead of counted in steps (2.5 = +250%).
+export const REGION_CREDITS: Record<string, number> = { eon: 2.5 };
 export interface RegionDef { id: string; name: string; about: string }
 export const REGIONS: RegionDef[] = [
   { id: 'belt', name: 'The Belt', about: 'Home space, where every fleet starts out.' },
@@ -509,7 +511,7 @@ export const REGIONS: RegionDef[] = [
 ];
 // The furthest sector needed to open a region, and what flying there adds.
 export const regionUnlockSector = (i: number) => i * REGION_STEP.sectors;
-export const regionCredits = (i: number) => i * REGION_STEP.credits;
+export const regionCredits = (i: number) => REGION_CREDITS[REGIONS[i]?.id] ?? i * REGION_STEP.credits;
 export const regionLuck = (i: number) => i * REGION_STEP.luck;
 // whether gem comets fly in region i (COMETS.fromRegion and every region past it)
 export const regionHasComets = (i: number) => i >= REGIONS.findIndex((r) => r.id === COMETS.fromRegion);
