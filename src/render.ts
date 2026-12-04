@@ -450,7 +450,7 @@ export class Renderer {
     const range = Math.max(0, Math.min(home - minX, maxX - home, this.w * 0.2));
     // the open menu only pushes the asteroid when it would sit under the menu; a giant wider
     // than the room beside the menu stays against the right edge
-    const clear = Math.min(minX + this.inset * 0.87, Math.max(minX, maxX));
+    const clear = Math.min(minX + this.inset + 10, Math.max(minX, maxX));
     const sway = this.reduceMotion ? 0 : (Math.sin(this.time * 0.45 + this.swayPhase) + 0.4 * Math.sin(this.time * 0.21 + this.swayPhase * 2)) / 1.4;
     const bob = this.reduceMotion ? 0 : Math.sin(this.time * 0.9 + this.swayPhase) * 8;
     const startY = -R * 1.6;
