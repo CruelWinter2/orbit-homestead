@@ -445,14 +445,16 @@ export class Renderer {
     const k = 1 - Math.max(0, this.game.arriveLeft) / BALANCE.arriveSeconds;
     const e = 1 - (1 - k) * (1 - k);
     const maxX = this.w - 12 - R;
-    // a giant wider than the room beside the open menu sits against the right edge
-    const minX = Math.min(12 + R + this.inset * 0.87, Math.max(12 + R, maxX));
+    const minX = 12 + R;
     const home = Math.max(minX, Math.min(maxX, t.x));
     const range = Math.max(0, Math.min(home - minX, maxX - home, this.w * 0.2));
+    // the open menu only pushes the asteroid when it would sit under the menu; a giant wider
+    // than the room beside the menu stays against the right edge
+    const clear = Math.min(minX + this.inset * 0.87, Math.max(minX, maxX));
     const sway = this.reduceMotion ? 0 : (Math.sin(this.time * 0.45 + this.swayPhase) + 0.4 * Math.sin(this.time * 0.21 + this.swayPhase * 2)) / 1.4;
     const bob = this.reduceMotion ? 0 : Math.sin(this.time * 0.9 + this.swayPhase) * 8;
     const startY = -R * 1.6;
-    this.ax = home + sway * range * e;
+    this.ax = Math.max(clear, home + sway * range * e);
     this.ay = startY + (t.y + bob - startY) * e;
     this.ar = R;
   }

@@ -56,7 +56,7 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 
 ### The Hangar screen
 One screen with three tabs (the separate Skins menu is gone):
-- **Side menu:** Hangar, Colony, Shop and Ranks sit in a menu tucked into the left edge. A small tab on the Hangar button slides it out and back; only the tab moves it. While the menu is out, the ship and the asteroid glide clear of it and stay to its right; tucking it away gives the whole width back. The tab shows the Colony's blue dot while the menu is tucked away.
+- **Side menu:** Hangar, Colony, Shop and Ranks sit in a menu tucked into the left edge. A small tab on the Hangar button slides it out and back; only the tab moves it. While the menu is out, only a ship or asteroid that would sit under it glides out to its right; anything already clear of it stays where it is. Tucking the menu away gives the whole width back. The tab shows the Colony's blue dot while the menu is tucked away.
 - **Weak spot always in reach:** when the ship can't get far enough across to line up (a narrow screen, drones at the edge, or the side menu out), the spot is drawn and counted closer to the middle, so it can always be hit.
 - **Drones at the edges:** a drone never leaves the screen. With a drone on that side, the ship stops a little short of the edge and the drone tucks in against the hull.
 - **Ship:** a big preview of your ship with its damage, fire rate and fire method; its equipped weapon; and the ship skins. Tapping the equipped weapon opens the weapons beneath it (switches, storage, then the supply crate and crafting); tapping again closes them.
