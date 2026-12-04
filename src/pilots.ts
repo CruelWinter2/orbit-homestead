@@ -831,6 +831,111 @@ const FACES: Record<string, (g: Ctx) => void> = {
     }
   },
 
+  // Fenn: a fox salvager. Tall pointed ears with pale inner fluff, a russet head with white
+  // cheek ruffs and muzzle, bright eyes, and a welding visor pushed up on the brow.
+  fenn(g) {
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(s * 2.4, -6.4);
+      g.quadraticCurveTo(s * 4.6, -11.6, s * 6.4, -13.2);
+      g.quadraticCurveTo(s * 8.6, -9.4, s * 8.2, -3.6);
+      g.closePath();
+      g.fillStyle = ball(g, '#ffb070', '#e8742c', '#a8441a', 5, s * 5.6, -8);
+      g.fill();
+      stroke(g, 1.4);
+      g.beginPath();
+      g.moveTo(s * 3.8, -6.2);
+      g.quadraticCurveTo(s * 5.2, -9.8, s * 6.3, -11);
+      g.quadraticCurveTo(s * 7.4, -8.2, s * 7.2, -4.6);
+      g.closePath();
+      g.fillStyle = '#fff1e0';
+      g.fill();
+      stroke(g, 0.5, 'rgba(120,50,20,0.6)');
+      g.fillStyle = '#3a2418';
+      g.beginPath();
+      g.moveTo(s * 6.4, -13.2);
+      g.lineTo(s * 5.6, -11.4);
+      g.lineTo(s * 7.1, -11.6);
+      g.closePath();
+      g.fill();
+    }
+    const head = sym([[0, -7.4], [4.8, -6.6], [7.7, -3.2], [8.7, 1], [6.6, 4.4], [3.2, 6.9], [0, 7.8]]);
+    shape(g, head, 1);
+    g.fillStyle = radial(g, '#ffb878', '#e8742c', '#9a3e16', 9.5);
+    g.fill();
+    g.save();
+    g.clip();
+    // white cheek ruffs and muzzle
+    for (const s of [-1, 1]) {
+      shape(g, [[s * 1.2, 1.4], [s * 5, 0.6], [s * 9.6, 1.8], [s * 7.4, 3.2], [s * 8.6, 4.8], [s * 5.6, 5.4], [s * 6.2, 7.4], [s * 1.6, 8.6]], 0.6);
+      g.fillStyle = '#fff6ea';
+      g.fill();
+    }
+    shape(g, sym([[0, -0.6], [2.4, 1.4], [3.6, 4.6], [2.2, 7], [0, 8]]));
+    g.fillStyle = '#fff6ea';
+    g.fill();
+    soft(g, 0, 8.2, 7, 2.6, '150,90,60', 0.35);
+    // fur flecks on the brow
+    for (let i = 0; i < 18; i++) {
+      const fx = -5.6 + ((i * 53) % 112) / 10;
+      const fy = -6.4 + ((i * 29) % 40) / 10;
+      g.beginPath();
+      g.moveTo(fx, fy);
+      g.lineTo(fx + 0.5, fy + 0.8);
+      stroke(g, 0.3, i % 2 ? 'rgba(255,210,160,0.55)' : 'rgba(110,40,10,0.4)');
+    }
+    g.restore();
+    shape(g, head, 1);
+    stroke(g, 1.6);
+    // welding visor up on the brow: a dark glass band on a strap
+    g.fillStyle = '#3a3150';
+    g.fillRect(-8.4, -5.6, 16.8, 1.6);
+    g.beginPath();
+    g.roundRect(-5.4, -7.6, 10.8, 3.8, 1.6);
+    g.fillStyle = ball(g, '#c7ced8', '#8d97a8', '#4a5262', 6, -1, -6.2);
+    g.fill();
+    stroke(g, 0.9);
+    g.beginPath();
+    g.roundRect(-4.4, -7, 8.8, 2.6, 1.1);
+    const glass = g.createLinearGradient(0, -7, 0, -4.4);
+    glass.addColorStop(0, '#3fd6a0');
+    glass.addColorStop(1, '#0f4a4a');
+    g.fillStyle = glass;
+    g.fill();
+    stroke(g, 0.5);
+    g.fillStyle = 'rgba(255,255,255,0.6)';
+    g.fillRect(-3.6, -6.7, 2.4, 0.6);
+    orb(g, -3.3, -0.4, 2.2, 2.6, '#ffb43c', false, 0.2);
+    orb(g, 3.3, -0.4, 2.2, 2.6, '#ffb43c', false, 0.2);
+    // nose and a sly little grin with one fang
+    g.beginPath();
+    g.ellipse(0, 3.2, 1.3, 0.9, 0, 0, Math.PI * 2);
+    g.fillStyle = ball(g, '#5a4a6b', '#2a2148', INK, 1.3, 0, 3.2);
+    g.fill();
+    shine(g, -0.4, 2.9, 0.45, 0.25, -0.2, 0.8);
+    g.beginPath();
+    g.moveTo(0, 4.1);
+    g.lineTo(0, 4.9);
+    g.moveTo(-2, 4.8);
+    g.quadraticCurveTo(-1, 6, 0, 4.9);
+    g.quadraticCurveTo(1.1, 6.1, 2.3, 4.6);
+    stroke(g, 0.7);
+    g.beginPath();
+    g.moveTo(1, 5.35);
+    g.lineTo(1.3, 6.1);
+    g.lineTo(1.6, 5.2);
+    g.fillStyle = '#ffffff';
+    g.fill();
+    stroke(g, 0.35);
+    blush(g, -5.4, 2.2);
+    blush(g, 5.4, 2.2);
+    // a soot smudge and a little brass ear ring
+    soft(g, 5.2, -2.2, 1.4, 0.8, '60,40,40', 0.45);
+    g.beginPath();
+    g.arc(-7.6, -4.4, 0.8, 0, Math.PI * 2);
+    stroke(g, 0.9, '#d9a233');
+  },
+
   // Lumi: a star spirit. Soft rounded points, a bright core with facets, happy closed eyes
   // with lashes, rosy cheeks and a drift of sparkles.
   lumi(g) {

@@ -321,6 +321,46 @@ const LOOKS: Record<string, Look> = {
       scarf(c, '#f4f1ea', 1);
     },
   },
+  fenn: {
+    legs: '#5a5f3a', boots: '#3a2418', sole: '#1e1a24', sleeve: '#c9a36a', hands: '#3a2418',
+    body: (c) => {
+      // patched canvas work shirt under a many-pocketed salvager's vest
+      fillPath(c, () => torsoPath(c, 1, 0), hgrad(c, '#d8b47a', -11, 11));
+      clipTo(c, () => torsoPath(c, 1, 0), () => {
+        for (const s of [-1, 1]) {
+          c.fillStyle = '#6b7046';
+          c.beginPath();
+          c.moveTo(s * 1.8, -39);
+          c.lineTo(s * 13, -36);
+          c.lineTo(s * 13, -15);
+          c.lineTo(s * 2.4, -15);
+          c.closePath();
+          c.fill();
+        }
+        c.fillStyle = '#4a4f30';
+        for (const [x, y] of [[-8, -30], [-8, -24], [5, -26]]) c.fillRect(x, y, 4, 3.6);
+        c.strokeStyle = 'rgba(255,255,255,0.35)';
+        c.lineWidth = 0.6;
+        for (const [x, y] of [[-8, -30], [-8, -24], [5, -26]]) {
+          c.beginPath();
+          c.moveTo(x, y + 0.9);
+          c.lineTo(x + 4, y + 0.9);
+          c.stroke();
+        }
+        c.fillStyle = '#e07a3a';
+        c.fillRect(6, -34, 3, 3);
+      });
+      belt(c, -18.5, '#5a3a22', '#c7ced8', 11.4);
+      // a spanner hanging from the belt
+      c.strokeStyle = '#9aa3b0';
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.moveTo(7.5, -17);
+      c.lineTo(9, -11);
+      c.stroke();
+    },
+    collar: (c) => scarf(c, '#2a9d8f', 1),
+  },
   lumi: {
     legs: '#f4f1ea', boots: '#ffd166', sleeve: '#f7f2ff', hands: '#fff6c4',
     under: (c) => {
@@ -727,6 +767,7 @@ const SPECIES: Record<string, { hand: HandKind; skin: string | null; feet: FootK
   mora: { hand: 'mitten', skin: '#e8b48a', feet: 'boot' },
   quill: { hand: 'tentacle', skin: '#b48be8', feet: 'tentacles' },
   grizz: { hand: 'paw', skin: '#8a5a3a', feet: 'paw', handR: 1.15 },
+  fenn: { hand: 'paw', skin: '#e8742c', feet: 'boot' },
   lumi: { hand: 'glow', skin: '#fff6c4', feet: 'boot' },
   vex: { hand: 'mitten', skin: null, feet: 'boot' },
   navigator: { hand: 'glow', skin: '#c9faff', feet: 'boot' },

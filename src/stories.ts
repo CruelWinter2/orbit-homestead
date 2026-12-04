@@ -38,6 +38,13 @@ export const STORIES: Record<string, Chapter[]> = {
     { title: 'Big and gentle', text: 'Kids from the docks climb on Barry like a jungle gym. He lets them. "When I was a cub, everybody ran from me. It\'s nice when they run toward you instead."' },
     { title: 'Bear hug', text: 'Barry gives you a hug that lifts you off the ground. "That\'s for being a good friend. I\'d share my honey too, but I have limits." Then he shares the honey.' },
   ],
+  fenn: [
+    { title: 'Finders keepers', text: 'Fenn has pulled something useful out of every wreck in the Belt. "People see junk. I see a door hinge, two good wires and a teapot that only needs a lid." Fenn has found eleven lids. None fit.' },
+    { title: 'The visor', text: 'Fenn\'s welding visor never comes all the way off. "It was my mum\'s. She welded the first dock here, back before anyone else would come out this far. Every seam on that dock is hers."' },
+    { title: 'A tail for balance', text: 'Fenn hangs off hulls by a boot and a tail while working. "Gravity\'s more of a suggestion out here. The tail keeps me honest. Mostly it keeps me from floating off with the spanners."' },
+    { title: 'The ship in pieces', text: 'Behind the docks Fenn keeps a ship that has been almost finished for six years. "Every time it\'s nearly done, someone needs a part. So I give them the part. It\'s a very generous ship."' },
+    { title: 'Salvaged together', text: 'Fenn hands you a little badge welded from scrap: two ships, side by side. "Made from the first piece I pulled off your hull, back when you crashed in. Best salvage I ever found. You, I mean, not the hull."' },
+  ],
   lumi: [
     { title: 'A spark', text: 'Lumi was a spark that fell off a star and didn\'t burn out. "Most of us fade by morning. I didn\'t. I still don\'t know why. I try to make it count."' },
     { title: 'Night light', text: 'The kids in the colony ask Lumi to glow outside their windows at bedtime. Lumi always does. "Darkness isn\'t scary. It just needs a little company."' },

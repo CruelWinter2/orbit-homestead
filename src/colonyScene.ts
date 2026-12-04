@@ -31,12 +31,13 @@ const LINES: Record<string, string[]> = {
   mora: ['Back in my day...', 'Fly safe out there.', 'Good haul today.'],
   quill: ['Stars are aligned.', 'I charted a new route!', 'Mm, ink tea.'],
   grizz: ['Honey rations?', 'Grr... in a friendly way.', 'Nice goggles, right?'],
+  fenn: ['One ship\'s scrap...', 'I can fix that. Probably.', 'Mind the sparks!'],
   lumi: ['Everything sparkles here.', 'Shine on!', 'I feel glowy.'],
   vex: ['Fastest ship in the belt.', 'Race you later!', 'Too easy.'],
   navigator: ['The void remembers.', 'Patience, pilot.', 'All paths return home.'],
 };
 const NAMES: Record<string, string> = {
-  zib: 'Zib', pip: 'Pip-9', mora: 'Mason', quill: 'Quill', grizz: 'Barry', lumi: 'Lumi', vex: 'Vex', navigator: 'The Navigator',
+  zib: 'Zib', pip: 'Pip-9', mora: 'Mason', quill: 'Quill', grizz: 'Barry', fenn: 'Fenn', lumi: 'Lumi', vex: 'Vex', navigator: 'The Navigator',
 };
 // Where the Cantina stands (in screen widths from the colony's left edge) and how wide it is.
 // drop: how far below the ground line the building's footing sits, so it settles into a dip.
