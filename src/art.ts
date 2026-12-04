@@ -736,6 +736,21 @@ function seraphHalo(g: Ctx, half: 'back' | 'front') {
   }
 }
 
+// A small rivet: a dark ring with a lit top.
+function bolt(g: Ctx, x: number, y: number, r = 0.85) {
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fillStyle = '#d7dce8';
+  g.fill();
+  g.strokeStyle = 'rgba(29,20,51,0.75)';
+  g.lineWidth = 0.6;
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.9)';
+  g.beginPath();
+  g.arc(x - r * 0.3, y - r * 0.3, r * 0.35, 0, Math.PI * 2);
+  g.fill();
+}
+
 // Brushed metal across a part's width.
 function metal(g: Ctx, x0: number, x1: number, light = '#c3cbd6', dark = '#4d5766') {
   const m = g.createLinearGradient(x0, 0, x1, 0);
@@ -995,7 +1010,7 @@ export function makeDrone(skinId: string, scale: number, dpr: number, mirror = f
       g.fill();
       outline(2.5);
       // two thin accent stripes across the middle of the wing
-      for (const [x0, y0, x1, y1] of [[19.5, -1.2, 32.5, -4.8], [20.5, 2.2, 34, -1.3]]) {
+      for (const [x0, y0, x1, y1] of [[19.5, -2.2, 32.6, -7.6], [20.5, 3.2, 31.5, 1.3]]) {
         g.beginPath();
         g.moveTo(x0, y0);
         g.lineTo(x1, y1);
@@ -1006,6 +1021,7 @@ export function makeDrone(skinId: string, scale: number, dpr: number, mirror = f
         g.lineWidth = 1.2;
         g.stroke();
       }
+      for (const [x, y] of [[16.5, -2.8], [16.8, 6.6], [26, -9.6], [36, -12.2], [27, 6.2], [39.6, 2.6]]) bolt(g, x, y);
       g.restore();
     }
   } else if (a.style === 'warden') {
@@ -1163,6 +1179,7 @@ export function makeDrone(skinId: string, scale: number, dpr: number, mirror = f
     g.lineTo(0, 5);
     g.lineTo(9, 12);
     g.stroke();
+    for (const [x, y] of [[-10.5, 4], [10.5, 4], [-6.5, -12], [6.5, -12], [0, 14.5]]) bolt(g, x, y);
   } else if (a.style === 'warden') {
     // an orb of light: an inner glow, a notched dial ring, and two crossed gyroscope rings
     const core = g.createRadialGradient(0, 0, 3, 0, 0, 15);
