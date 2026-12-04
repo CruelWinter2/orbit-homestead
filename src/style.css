@@ -921,14 +921,14 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .cal { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: auto; gap: 6px; }
 .cal .day:last-child { grid-column: span 2; }
 .cal .day {
-  display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 4px; align-items: start; justify-items: center; padding: 6px 4px 8px;
+  display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 3px; align-items: start; justify-items: center; padding: 6px 4px 5px;
   background: #fff; border: 2px solid var(--ink); border-radius: 12px; text-align: center;
 }
 .cal .day b { font-family: var(--display); font-weight: 400; font-size: 0.8rem; }
 .day-icon { display: grid; place-items: center; height: 26px; align-self: center; }
 .day-icon svg { width: 24px; height: 24px; }
 .day-icon canvas { width: 26px; height: 26px; }
-.day-what { font-family: var(--display); font-size: 0.85rem; line-height: 1.1; color: var(--ink); }
+.day-what { font-family: var(--display); font-size: 0.85rem; line-height: 1.1; color: var(--ink); align-self: center; }
 .cal .day.k-crystals { background: linear-gradient(#f3e8ff, #dcc8ff); }
 .cal .day.today { background: linear-gradient(#fffbe0, #ffe98a); box-shadow: 0 0 0 3px #ff9f2e; }
 .cal .day.done { opacity: 0.45; }
@@ -1048,3 +1048,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
   font-family: var(--display); font-size: 0.95rem; text-align: center;
 }
 .caption::before { content: "\266A  "; color: var(--gold); }
+
+/* Ondra's and Kip's Claim buttons: an icon, then Claim, at one shared width */
+.mini[data-key="ration"], .mini[data-key="scout"] { min-width: 108px; padding-left: 8px; gap: 5px; }
+.mini[data-key="ration"] .icon-coin svg { margin-left: -2px; }

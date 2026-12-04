@@ -64,7 +64,7 @@ export const TIPS: Record<TipId, Tip> = {
   docks: {
     title: 'The Docks',
     icon: 'i-colony',
-    lines: ['Every 100 sectors opens a new region of space. Travel to it here for more credits and parts luck.'],
+    lines: ['Reaching certain sectors opens new regions of space. Travel to them here for more credits and parts luck.'],
   },
   'region-open': {
     title: 'New region open',

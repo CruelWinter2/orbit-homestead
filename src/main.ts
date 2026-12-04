@@ -3,7 +3,7 @@ import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
 import './fonts.css';
-import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_STEP, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
+import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
 import { fmt, say, sayDuration, money, setExactMoney } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
@@ -505,9 +505,9 @@ game.on((e: GameEvent) => {
         tips.show('colony-open');
         if (inOrbit()) sfx.sfxCollect();
       }
-      // a new region of space opens every REGION_STEP.sectors sectors
-      const reg = e.sector / REGION_STEP.sectors;
-      if (Number.isInteger(reg) && reg < REGIONS.length && game.s.maxSector === e.sector) {
+      // reaching a region's unlock sector opens it
+      const reg = REGION_UNLOCK.indexOf(e.sector);
+      if (reg > 0 && reg < REGIONS.length && game.s.maxSector === e.sector) {
         toast(`New region open: ${REGIONS[reg].name}`);
         announcer.say(`A new region of space is open: ${REGIONS[reg].name}. Travel there from the Docks in the colony.`);
         tips.show('region-open');
@@ -1127,7 +1127,7 @@ welcome.addEventListener('close', () => {
 dailyDlg.addEventListener('close', () => setTimeout(tips.pump, 300));
 tips.show('intro');
 // saves already past the first region boundary hear about regions once
-if (game.s.maxSector >= REGION_STEP.sectors) tips.show('region-open');
+if (game.s.maxSector >= REGION_UNLOCK[1]) tips.show('region-open');
 
 // ---------- gem comets
 // Comets fly from the region named in COMETS.fromRegion outwards. The wait counts only time spent

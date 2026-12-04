@@ -88,8 +88,9 @@ function clump(g: Ctx, x: number, y: number, size: number, seed: number, spread 
 const SUITS = ['#ff9f43', '#4ecdc4', '#c49bff', '#ff7ac6', '#ffd166', '#7fd6ff', '#8ee07a', '#ff6b6b'];
 
 // The dock mast's centre, in from the pad's middle as a share of the screen width, and how far
-// below its first spot it stands (the sign and beacon move with it).
-const MAST_IN = 0.075;
+// below its first spot it stands (the sign and beacon move with it). It stands just off the
+// pad's left edge so a landed shuttle never covers it.
+const MAST_IN = 0.125;
 const MAST_DROP = 8;
 
 export class ColonyScene {
@@ -840,7 +841,7 @@ export class ColonyScene {
     g.stroke();
     g.setLineDash([]);
     const mast = dk.x - sw * MAST_IN - 3;
-    // a tall mast standing on the left side of the pad: the dock sign hangs on it, the beacon sits on top
+    // a tall mast beside the pad's left edge: the dock sign hangs on it, the beacon sits on top
     g.fillStyle = '#5f6878';
     g.fillRect(mast, gy - 78 + MAST_DROP, 6, 96);
     g.strokeStyle = INK;
@@ -1222,7 +1223,8 @@ export class ColonyScene {
     if (this.visible(dk.x, 120)) {
       const label = arrived ? this.signImg('ARRIVED!', '#8dff8a') : this.signImg('DOCKS', '#ffd166');
       const mastX = dk.x - this.w * MAST_IN;
-      c.drawImage(label, Math.min(mastX + 30, this.worldW - 86) - 80, gy - 58 - 16 + MAST_DROP, 160, 32);
+      // the sign hangs centred on the mast
+      c.drawImage(label, mastX - 66, gy - 70 + MAST_DROP, 132, 26);
     }
     if (sh.state === 'away' || !this.visible(dk.x, 120)) return;
     const flying = sh.state !== 'parked';

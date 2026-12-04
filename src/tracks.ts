@@ -13,12 +13,12 @@ export const TRACKS: Track[] = [
   { id: 'low-orbit', title: 'Low Orbit', artist: 'Jobii', region: 'belt' },
   { id: 'orbit', title: 'Orbit', artist: 'Van Sandano', region: 'ember' },
   { id: 'inner-calm', title: 'Inner Calm', artist: 'Resonant Circuits', region: 'frost' },
-  { id: 'pink-lotus', title: 'Pink Lotus', artist: 'Resonant Circuits', region: 'coral' },
+  { id: 'pink-lotus', title: 'Pink Lotus', artist: 'Resonant Circuits', region: 'frost' },
   { id: 'soft-pine', title: 'Soft Pine', artist: 'Jobii', region: 'verdant' },
   { id: 'sloth', title: 'Sloth', artist: 'Auxjack', region: 'sunforge' },
   { id: 'sensai-masopi-sky', title: 'Sensai Masopi Sky', artist: 'DEX 1200', region: 'rift' },
-  { id: 'cyberline', title: 'Cyberline', artist: 'Ben Elson', region: 'prism' },
-  { id: 'empyrean', title: 'Empyrean', artist: 'Boone River', region: 'storm' },
+  { id: 'cyberline', title: 'Cyberline', artist: 'Ben Elson', region: 'rift' },
+  { id: 'empyrean', title: 'Empyrean', artist: 'Boone River', region: 'rift' },
   { id: 'breathing-room', title: 'Breathing Room', artist: 'Dylan Sitts', region: 'eon' },
 ];
 

@@ -35,7 +35,6 @@ const STAR_ALPHAS = [0.35, 0.6, 0.9];
 
 interface Floater { x: number; y: number; vy: number; text: string; life: number; kind: 'ship' | 'tap' | 'drone' | 'cash' | 'boss' | 'crystal'; weak?: boolean }
 interface Shard { a0: number; a1: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number }
-interface Drifter { sprite: AsteroidSprite; x: number; y: number; vx: number; vy: number; rot: number; vr: number; scale: number }
 
 const BOSS_SCALE = 1.2;
 // Room left between a giant's health bar and the rock for the countdown.
@@ -46,7 +45,7 @@ const GIANT_BAR_PULL = 0.15;
 const CHIP_SPINS = 32;
 const CHIP_SIZES = [4, 6, 8];
 const CHIP_CELL = 22;
-// How fast the background (stars, clouds, planets, streaks, drifting rocks) scrolls past.
+// How fast the background (stars, clouds, planets and streaks) scrolls past.
 const BG_SPEED = 0.85;
 // Share of that speed the background keeps with reduced motion on, and in Eco mode (Eco wins
 // when both are on). The fast white streaks only show at full speed.
@@ -115,7 +114,6 @@ export class Renderer {
   private bursts: Burst[] = [];
   private floaters: Floater[] = [];
   private shards: Shard[] = [];
-  private drifters: Drifter[] = [];
   private shardSprite: AsteroidSprite | null = null;
   private sprite: AsteroidSprite | null = null;
   private spriteKey = '';
@@ -217,8 +215,6 @@ export class Renderer {
     this.sprite = null;
     this.spriteKey = '';
     this.twinkles = Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random() * 0.8, s: 1.5 + Math.random() * 2.5, p: Math.random() * 6 }));
-    this.drifters = [];
-    for (let i = 0; i < 4; i++) this.addDrifter(true);
   }
 
   private shipScale() {
@@ -590,22 +586,6 @@ export class Renderer {
     this.ax = Math.min(this.pushedToR, Math.max(this.pushedTo, home + sway * range * e));
     this.ay = startY + (restY + bob - startY) * e;
     this.ar = R;
-  }
-
-  private addDrifter(anywhere: boolean) {
-    const kinds = regionArt(this.region).rocks;
-    const type = kinds[Math.floor(Math.random() * kinds.length)];
-    const R = 10 + Math.random() * 14;
-    this.drifters.push({
-      sprite: makeAsteroid(type, Math.floor(Math.random() * 1e9), R, false, this.dpr),
-      x: Math.random() * this.w,
-      y: anywhere ? Math.random() * this.h : -40,
-      vx: (Math.random() - 0.5) * 10,
-      vy: 45 + Math.random() * 40,
-      rot: Math.random() * 6,
-      vr: (Math.random() - 0.5) * 0.4,
-      scale: 1,
-    });
   }
 
   // ---- events from the game
@@ -990,7 +970,6 @@ export class Renderer {
     }
     this.drawSpace(dt);
     this.drawTwinkles();
-    this.drawDrifters(dt);
     this.placeAsteroid();
     this.drawFleeing(dt);
     this.drawAsteroid(dt);
@@ -1070,26 +1049,6 @@ export class Renderer {
       sparkle(this.c, t.x * this.w, t.y * this.h, t.s, regionArt(this.region).twinkle);
     }
     this.c.globalAlpha = 1;
-  }
-
-  private drawDrifters(dt: number) {
-    const c = this.c;
-    const m = dt * this.bgSpeed();
-    for (const d of this.drifters) {
-      d.x += d.vx * m;
-      d.y += d.vy * m;
-      d.rot += d.vr * m;
-      c.save();
-      c.globalAlpha = 0.7;
-      c.translate(d.x, d.y);
-      c.rotate(d.rot);
-      const s = d.sprite.size;
-      c.drawImage(d.sprite.canvas, -s / 2, -s / 2, s, s);
-      c.restore();
-    }
-    const before = this.drifters.length;
-    prune(this.drifters, (d) => d.y < this.h + 60);
-    for (let i = this.drifters.length; i < before; i++) this.addDrifter(false);
   }
 
   private drawAsteroid(dt: number) {

@@ -83,6 +83,8 @@ export interface SaveData {
   slots: [number | null, number | null, number | null];
   // 2 once weapons are stored as codes; older saves held bare ranks.
   wv?: number;
+  // 2 once regions are numbered without the three retired ones (Coral Nebula, Prism Shoals, Storm Halo)
+  rv?: number;
   drones: number;
   cratesBought: number;
   owned: { ship: string[]; drone: string[]; pilot: string[] };
@@ -192,6 +194,7 @@ export function freshSave(): SaveData {
     weapons: {},
     slots: [0, null, null],
     wv: 3,
+    rv: 2,
     drones: 0,
     cratesBought: 0,
     owned: { ship: ['rustbucket'], drone: ['scrap'], pilot: ['zib'] },
@@ -220,6 +223,17 @@ export function freshSave(): SaveData {
 }
 
 // Fills in anything an older save is missing.
+// Older saves number the regions with Coral Nebula, Prism Shoals and Storm Halo still in the list:
+// a fleet that was in one of those moves to the nearest region before it.
+const OLD_REGION = [0, 1, 2, 2, 3, 4, 5, 5, 5, 6];
+function openRegion(data: Partial<SaveData>): number {
+  let r = data.region;
+  if (!Number.isInteger(r) || r! < 0) return 0;
+  if ((data.rv ?? 1) < 2) r = OLD_REGION[r!] ?? 0;
+  const reached = Math.max(data.maxSector ?? 1, data.bestSector ?? 1);
+  return r! < REGIONS.length && reached >= regionUnlockSector(r!) ? r! : 0;
+}
+
 export function normalizeSave(data: Partial<SaveData>): SaveData {
   const out = normalizeSaveData(data);
   if ((data.wv ?? 1) < 3) oneOfEach(out);
@@ -284,7 +298,8 @@ function normalizeSaveData(data: Partial<SaveData>): SaveData {
     scout: { ...base.scout, ...data.scout },
     maxSector: Math.max(data.maxSector ?? 1, data.bestSector ?? 1),
     // a region the save can't have reached yet falls back to the Belt
-    region: Number.isInteger(data.region) && data.region! >= 0 && data.region! < REGIONS.length && Math.max(data.maxSector ?? 1, data.bestSector ?? 1) >= regionUnlockSector(data.region!) ? data.region! : 0,
+    region: openRegion(data),
+    rv: 2,
     daily: { ...base.daily, ...data.daily },
     purchases: { ...data.purchases },
     seen: [...(data.seen ?? [])],

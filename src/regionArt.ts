@@ -1,6 +1,6 @@
 // The look of each region of space (REGIONS in balance.ts, same order): the sky's colours,
-// the nebula clouds that drift down it, the planets that pass, which kinds of rock drift by,
-// the colour of the twinkling stars, and one landmark painted into the sky itself.
+// the nebula clouds that drift down it, the planets that pass, the colour of the twinkling stars
+// and one landmark painted into the sky itself.
 import { makePlanet, offscreen, rng } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
@@ -11,8 +11,6 @@ export interface RegionArt {
   sky: [string, string, string];
   clouds: string[];
   planets: PlanetStyle[];
-  // asteroid kinds for the small drifting rocks (0 rocky, 1 icy, 2 metal, 3 crystal, 4 molten, 5 void)
-  rocks: number[];
   twinkle: string;
   // paints the region's landmark onto the sky, w by h, with a seeded random source
   landmark?: (g: Ctx, w: number, h: number, r: () => number) => void;
@@ -64,7 +62,6 @@ export const REGION_ART: RegionArt[] = [
       ['#c49bff', '#7b52c7', '#f0e0ff', true],
       ['#ffd166', '#e09a2a', '#fff3c4', false],
     ],
-    rocks: [0, 1, 2],
     twinkle: '#fff8e0',
   },
   // Ember Reach: a dim red giant fills one corner, embers hang in the dark
@@ -77,7 +74,6 @@ export const REGION_ART: RegionArt[] = [
       ['#d9763a', '#7a3418', '#ffd0a0', true, '#ff9a5a'],
       ['#a83a2c', '#4e1410', '#ff9b7a', false],
     ],
-    rocks: [4, 0, 4],
     twinkle: '#ffb070',
     landmark: (g, w, h, r) => {
       const x = w * 0.92, y = h * 0.1, R = w * 0.55;
@@ -96,7 +92,6 @@ export const REGION_ART: RegionArt[] = [
       ['#c2c8ff', '#6a72c0', '#f2f4ff', false],
       ['#7fc9d9', '#2f6f86', '#d6f6ff', false],
     ],
-    rocks: [1, 1, 2],
     twinkle: '#e8fbff',
     landmark: (g, w, h, r) => {
       const x = -w * 0.08, y = h * 0.62, R = w * 0.42;
@@ -128,35 +123,6 @@ export const REGION_ART: RegionArt[] = [
       }
     },
   },
-  // Coral Nebula: pink filaments and drifting bubbles
-  {
-    sky: ['#3a0f3a', '#5b1f5c', '#7a3a6e'],
-    clouds: ['rgba(255,130,200,0.24)', 'rgba(255,190,210,0.18)', 'rgba(220,120,255,0.18)', 'rgba(255,160,120,0.14)'],
-    planets: [
-      ['#ffb3d1', '#c25b8a', '#fff0f6', true, '#ffd6ea'],
-      ['#ff8fa3', '#a83a5a', '#ffe0e6', false],
-      ['#e0a6ff', '#8a4ac2', '#f8e8ff', true, '#ffc6f0'],
-      ['#ffc6a8', '#c27a5a', '#fff2e8', false],
-    ],
-    rocks: [3, 3, 1],
-    twinkle: '#ffe0f0',
-    landmark: (g, w, h, r) => {
-      ribbon(g, w, h * 0.35, h * 0.12, w * 0.18, '#ff7ac6', r);
-      ribbon(g, w, h * 0.7, h * 0.1, w * 0.12, '#ffb36b', r);
-      g.strokeStyle = 'rgba(255,220,240,0.45)';
-      g.lineWidth = 1.5;
-      for (let i = 0; i < 18; i++) {
-        const bx = r() * w, by = r() * h, br = 3 + r() * 9;
-        g.beginPath();
-        g.arc(bx, by, br, 0, Math.PI * 2);
-        g.stroke();
-        g.beginPath();
-        g.arc(bx - br * 0.35, by - br * 0.35, br * 0.25, 0, Math.PI * 2);
-        g.fillStyle = 'rgba(255,255,255,0.5)';
-        g.fill();
-      }
-    },
-  },
   // Verdant Drift: auroras ripple across the top
   {
     sky: ['#06261f', '#0d3b38', '#123a52'],
@@ -167,7 +133,6 @@ export const REGION_ART: RegionArt[] = [
       ['#a7d65a', '#5a8a24', '#f0ffc6', false],
       ['#2f9a6a', '#0f4a34', '#a6f5cc', false],
     ],
-    rocks: [0, 0, 3],
     twinkle: '#d8ffe0',
     landmark: (g, w, h, r) => {
       ribbon(g, w, h * 0.12, h * 0.06, w * 0.12, '#6dffb0', r);
@@ -185,7 +150,6 @@ export const REGION_ART: RegionArt[] = [
       ['#e0b84a', '#8a6414', '#fff0b0', false],
       ['#b8865a', '#5e3a1a', '#f0caa0', true, '#ffd98a'],
     ],
-    rocks: [2, 2, 0],
     twinkle: '#fff0a0',
     landmark: (g, w, h, r) => {
       const x = w * 0.15, y = h * 0.08, R = w * 0.16;
@@ -216,7 +180,6 @@ export const REGION_ART: RegionArt[] = [
       ['#5b4880', '#221838', '#c9a6ff', true, '#9b8cff'],
       ['#2e2b57', '#0d0c20', '#8ef0ff', false],
     ],
-    rocks: [5, 5, 3],
     twinkle: '#c9b8ff',
     landmark: (g, w, h) => {
       const x = w * 0.7, y = h * 0.28, R = w * 0.13;
@@ -245,80 +208,6 @@ export const REGION_ART: RegionArt[] = [
       }
     },
   },
-  // Prism Shoals: rainbow light falls across the sky between crystal spires
-  {
-    sky: ['#14183a', '#22305e', '#2a2050'],
-    clouds: ['rgba(255,120,120,0.14)', 'rgba(120,255,160,0.14)', 'rgba(120,160,255,0.16)', 'rgba(255,230,120,0.14)'],
-    planets: [
-      ['#a8f0ff', '#5a8ad6', '#ffffff', true, '#ffb3f0'],
-      ['#ffd0f6', '#b06ac2', '#ffffff', false],
-      ['#c6ffd8', '#4aa880', '#ffffff', true, '#a8d8ff'],
-      ['#fff0a8', '#c2a24a', '#ffffff', false],
-    ],
-    rocks: [3, 1, 3],
-    twinkle: '#ffffff',
-    landmark: (g, w, h, r) => {
-      const cols = ['#ff5a5a', '#ffa83a', '#ffe84a', '#5aff7a', '#4ad8ff', '#6a7aff', '#c46aff'];
-      g.save();
-      g.globalCompositeOperation = 'lighter';
-      g.globalAlpha = 0.13;
-      cols.forEach((c, i) => {
-        g.strokeStyle = c;
-        g.lineWidth = w * 0.05;
-        g.beginPath();
-        g.moveTo(-w * 0.2 + i * w * 0.05, -h * 0.05);
-        g.lineTo(w * 0.7 + i * w * 0.05, h * 1.05);
-        g.stroke();
-      });
-      g.restore();
-      // crystal spires on the far horizon of a drifting shoal
-      for (let i = 0; i < 7; i++) {
-        const sx = r() * w, sy = h * (0.15 + r() * 0.7), sh = 14 + r() * 26, sw = sh * 0.3;
-        g.fillStyle = `rgba(${150 + r() * 100},${170 + r() * 80},255,0.35)`;
-        g.beginPath();
-        g.moveTo(sx, sy - sh);
-        g.lineTo(sx + sw, sy);
-        g.lineTo(sx, sy + sh * 0.25);
-        g.lineTo(sx - sw, sy);
-        g.closePath();
-        g.fill();
-      }
-    },
-  },
-  // Storm Halo: distant lightning between dark storm banks
-  {
-    sky: ['#0e1030', '#1c1f4e', '#2b1a4a'],
-    clouds: ['rgba(110,120,255,0.2)', 'rgba(70,60,140,0.26)', 'rgba(180,140,255,0.14)', 'rgba(90,200,255,0.12)'],
-    planets: [
-      ['#7f8cff', '#3a3f9a', '#d0d6ff', true, '#b8c0ff'],
-      ['#5e6a8a', '#2a3048', '#b0c0e0', false],
-      ['#9a7aff', '#4a2a9a', '#e0d0ff', false],
-      ['#4aa8d6', '#1a4a6a', '#c0ecff', true, '#9ad8ff'],
-    ],
-    rocks: [2, 1, 5],
-    twinkle: '#cfe0ff',
-    landmark: (g, w, h, r) => {
-      for (let i = 0; i < 5; i++) glow(g, r() * w, r() * h * 0.8, w * (0.25 + r() * 0.2), [[0, 'rgba(30,28,70,0.6)'], [1, 'rgba(30,28,70,0)']]);
-      for (let i = 0; i < 4; i++) {
-        let x = w * (0.1 + r() * 0.8), y = h * (0.05 + r() * 0.3);
-        const pts: [number, number][] = [[x, y]];
-        for (let k = 0; k < 6; k++) {
-          x += (r() - 0.5) * w * 0.08;
-          y += h * (0.03 + r() * 0.04);
-          pts.push([x, y]);
-        }
-        glow(g, pts[0][0], pts[0][1], w * 0.12, [[0, 'rgba(160,180,255,0.35)'], [1, 'rgba(160,180,255,0)']]);
-        for (const [lw, col] of [[5, 'rgba(140,160,255,0.25)'], [1.6, 'rgba(235,240,255,0.85)']] as [number, string][]) {
-          g.strokeStyle = col;
-          g.lineWidth = lw;
-          g.lineJoin = 'round';
-          g.beginPath();
-          pts.forEach(([px, py], k) => (k ? g.lineTo(px, py) : g.moveTo(px, py)));
-          g.stroke();
-        }
-      }
-    },
-  },
   // Eon Core: a spiral galaxy turns behind everything
   {
     sky: ['#0b0820', '#1a1446', '#0f2a4a'],
@@ -328,7 +217,6 @@ export const REGION_ART: RegionArt[] = [
       ['#ffc93c', '#b0781a', '#fff3c4', false],
       ['#b36bff', '#5a2aa0', '#f0e0ff', true, '#8ef0ff'],
     ],
-    rocks: [3, 5, 2],
     twinkle: '#bff6ff',
     landmark: (g, w, h, r) => {
       const x = w * 0.5, y = h * 0.3, R = w * 0.55;
@@ -377,7 +265,7 @@ export function paintRegionSky(g: Ctx, w: number, h: number, i: number) {
 }
 
 // A small picture of a region for the Docks: its sky and landmark, a couple of its nebula
-// clouds, twinkling stars, a few far-off rocks and one of its planets.
+// clouds, twinkling stars and one of its planets.
 export function regionPreview(i: number, w: number, h: number, dpr: number): HTMLCanvasElement {
   const { c, g } = offscreen(w, h, dpr);
   const art = regionArt(i);
@@ -412,17 +300,6 @@ export function regionPreview(i: number, w: number, h: number, dpr: number): HTM
     g.lineTo(x + s, y);
     g.moveTo(x, y - s);
     g.lineTo(x, y + s);
-    g.stroke();
-  }
-  // far-off rocks
-  for (let k = 0; k < 3; k++) {
-    const x = w * (0.1 + r() * 0.5), y = h * (0.45 + r() * 0.45), s = 1.6 + r() * 2;
-    g.beginPath();
-    g.ellipse(x, y, s * 1.2, s, r() * 3, 0, Math.PI * 2);
-    g.fillStyle = 'rgba(150,135,160,0.75)';
-    g.fill();
-    g.strokeStyle = 'rgba(30,20,50,0.8)';
-    g.lineWidth = 1;
     g.stroke();
   }
   const p = makePlanet(h * 0.2, regionArt(i).planets[0], dpr);

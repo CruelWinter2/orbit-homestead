@@ -2,7 +2,7 @@
 // Cantina (residents and kitchen) and the Docks (regions of space). Each is a sheet like the Hangar. Screens
 // rebuild only when something changes state; countdowns tick in place so a screen reader's
 // focus is never thrown around.
-import { BOOSTS, COLONY, CROPS, DAILY, GREENHOUSE, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, REGIONS, REGION_STEP, regionCredits, regionHasComets, regionLuck, regionUnlockSector, type BoostKind, type DailyReward, type Rarity } from './balance';
+import { BOOSTS, COLONY, CROPS, DAILY, GREENHOUSE, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, REGIONS, regionCredits, regionHasComets, regionLuck, regionUnlockSector, type BoostKind, type DailyReward, type Rarity } from './balance';
 import { drawPart, partName } from './partArt';
 import { drawCropIcon, drawPlot } from './cropArt';
 import { money, say, sayMoney } from './format';
@@ -59,7 +59,7 @@ export function dayCell(game: Game, r: DailyReward, k: number, cls: string): HTM
   } else ic.innerHTML = '<svg><use href="#i-bolt"/></svg>';
   const what = document.createElement('span');
   what.className = 'day-what';
-  what.textContent = v.credits ? money(v.credits) : v.crystals ? `${v.crystals}` : v.part ? `${v.n} ${RARITY[v.part].name}` : v.crop ? `${v.n} ${plural(v.crop, v.n!)}` : r.kind === 'boost' ? `2x credits ${r.minutes}m` : t.short;
+  what.textContent = v.credits ? money(v.credits) : v.crystals ? `${v.crystals}` : v.part ? `${v.n} ${partName(v.part, v.n)}` : v.crop ? `${v.n} ${plural(v.crop, v.n!)}` : r.kind === 'boost' ? `2x credits ${r.minutes}m` : t.short;
   li.append(b, ic, what);
   li.setAttribute('aria-label', `Day ${k + 1}, ${t.spoken}${cls === 'done' ? ', claimed' : cls === 'today' ? ', today' : ''}`);
   return li;
@@ -98,6 +98,7 @@ function wait(ms: number) {
 const plural = (id: string, n: number) => (n === 1 ? crop(id).name : crop(id).plural);
 const coin = () => el('span', { cls: 'icon-coin', innerHTML: '<svg aria-hidden="true"><use href="#i-coin"/></svg>' });
 const gem = () => el('span', { cls: 'icon-coin', innerHTML: '<svg aria-hidden="true"><use href="#i-crystal"/></svg>' });
+const gear = () => el('span', { cls: 'icon-coin', innerHTML: '<svg aria-hidden="true"><use href="#i-gear"/></svg>' });
 
 export function initStations(d: StationDeps) {
   const { game, home } = d;
@@ -481,7 +482,7 @@ export function initStations(d: StationDeps) {
     const best = streak >= PARTS.streakMaxDays;
     const streakLine = `Streak ${Math.min(streak, PARTS.streakMaxDays)} of ${PARTS.streakMaxDays} days${best ? ', best odds' : ''}`;
     scout.append(cog, el('span', { cls: 'seed-text' }, el('b', {}, 'Kip, the parts scout'), sStatus));
-    scout.append(button('scout', 'Claim', sLeft > 0
+    scout.append(button('scout', [gear(), 'Claim'], sLeft > 0
       ? `Kip is out scouting. Back with a part in ${wait(sLeft).spoken}. ${streakLine}. Next part odds: ${oddsText}.`
       : `Claim a crafting part from Kip. ${streakLine}. Claiming on days in a row makes rarer parts likelier. Odds: ${oddsText}.`,
       sLeft === 0, () => {
@@ -559,7 +560,7 @@ export function initStations(d: StationDeps) {
   // regions say how far to go.
   function docks(body: HTMLElement) {
     const here = game.s.region;
-    body.append(el('p', { cls: 'hint' }, `Every ${REGION_STEP.sectors} sectors you reach opens a new region of space. Fly in any region you've opened: the further out, the more credits and parts luck it gives. Sectors carry on the same wherever you fly.`));
+    body.append(el('p', { cls: 'hint' }, `Reaching certain sectors opens new regions of space. Fly in any region you've opened: the further out, the more credits and parts luck it gives. Sectors carry on the same wherever you fly.`));
     const list = el('div', { cls: 'regions' });
     REGIONS.forEach((r, i) => {
       const open = game.regionOpen(i);
