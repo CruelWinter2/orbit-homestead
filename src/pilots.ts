@@ -1123,54 +1123,68 @@ const FACES: Record<string, (g: Ctx) => void> = {
   // rim, a starfield with drifting nebulae inside, two calm glowing eyes, a star at the peak
   // and a gem clasp on a patterned hem.
   navigator(g) {
+    // a hood with smooth sides that round off underneath
     const cloak = () => {
       g.beginPath();
       g.moveTo(0, -12.4);
-      g.bezierCurveTo(8.6, -11.6, 10.5, -3, 10.3, 4);
-      // a rounded hem, so the cloak never ends in a flat cut
-      g.ellipse(0, 4, 10.3, 5.8, 0, 0, Math.PI);
-      g.bezierCurveTo(-10.5, -3, -8.6, -11.6, 0, -12.4);
+      g.bezierCurveTo(8.6, -11.6, 10.4, -4, 10.3, 2);
+      g.bezierCurveTo(10.3, 7.5, 6, 10.2, 0, 10.2);
+      g.bezierCurveTo(-6, 10.2, -10.3, 7.5, -10.3, 2);
+      g.bezierCurveTo(-10.4, -4, -8.6, -11.6, 0, -12.4);
       g.closePath();
     };
     cloak();
     g.fillStyle = radial(g, '#6a65bd', '#322e63', '#141230', 13.5, -3, -8);
     g.fill();
     g.save();
+    cloak();
     g.clip();
     // folds: a dark crease with a lit edge beside it
-    for (const [x0, x1, y0] of [[-7.2, -9.2, 0], [7.2, 9.2, 0], [-4.6, -6, 5.4], [4.6, 6, 5.4], [-8.6, -10, -5], [8.6, 10, -5]]) {
+    for (const [x0, x1, y0] of [[-7.2, -8.6, 0], [7.2, 8.6, 0], [-4.6, -5.4, 4.4], [4.6, 5.4, 4.4], [-8.6, -9.6, -5], [8.6, 9.6, -5]]) {
       g.beginPath();
       g.moveTo(x0, y0);
-      g.quadraticCurveTo(x0 + (x1 - x0) * 0.3, y0 + 5, x1, 9.4);
+      g.quadraticCurveTo(x0 + (x1 - x0) * 0.3, y0 + 5, x1, 10);
       stroke(g, 0.8, 'rgba(8,6,26,0.65)');
       g.beginPath();
       g.moveTo(x0 + Math.sign(x0) * 0.55, y0 + 0.4);
-      g.quadraticCurveTo(x0 + (x1 - x0) * 0.3 + Math.sign(x0) * 0.55, y0 + 5, x1 + Math.sign(x0) * 0.55, 9.4);
+      g.quadraticCurveTo(x0 + (x1 - x0) * 0.3 + Math.sign(x0) * 0.55, y0 + 5, x1 + Math.sign(x0) * 0.55, 10);
       stroke(g, 0.3, 'rgba(170,160,255,0.4)');
     }
-    // patterned hem following the rounded edge
-    g.beginPath();
-    g.ellipse(0, 4, 10.3, 5.8, 0, 0, Math.PI);
-    stroke(g, 4.8, '#17153a');
+    // a thin trimmed hem all round the edge: a dark band with a gold inner line
+    cloak();
+    stroke(g, 3.8, '#d9a233');
+    cloak();
+    stroke(g, 3.1, '#221d4f');
+    // small cyan points along the lower hem, pointing inward
+    const bez = (t: number, p: number[][]) => {
+      const u = 1 - t;
+      return [0, 1].map((k) => u * u * u * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t * t * t * p[3][k]);
+    };
+    const low = [[10.3, 2], [10.3, 7.5], [6, 10.2], [0, 10.2]];
     g.fillStyle = '#7fe3ff';
-    for (let i = 2; i <= 12; i++) {
-      const a = (i / 14) * Math.PI;
-      if (Math.abs(a - Math.PI / 2) < 0.3) continue;
-      const x = Math.cos(a) * 9.2;
-      const y = 4 + Math.sin(a) * 4.85;
-      g.beginPath();
-      g.moveTo(x - 0.55, y + 0.5);
-      g.lineTo(x, y - 0.7);
-      g.lineTo(x + 0.55, y + 0.5);
-      g.closePath();
-      g.fill();
+    for (const side of [-1, 1]) {
+      for (const t of [0.08, 0.3, 0.52, 0.74]) {
+        const [x, y] = bez(t, low);
+        const [x2, y2] = bez(t + 0.01, low);
+        const len = Math.hypot(x2 - x, y2 - y);
+        const tx = (x2 - x) / len;
+        const ty = (y2 - y) / len;
+        // inward normal (towards the middle of the hood)
+        const nx = ty;
+        const ny = -tx;
+        const cx = x - nx * 0.05;
+        const cy = y - ny * 0.05;
+        g.beginPath();
+        g.moveTo(side * (cx - tx * 0.4 + nx * 0.2), cy - ty * 0.4 + ny * 0.2);
+        g.lineTo(side * (cx + nx * 1.3), cy + ny * 1.3);
+        g.lineTo(side * (cx + tx * 0.4 + nx * 0.2), cy + ty * 0.4 + ny * 0.2);
+        g.closePath();
+        g.fill();
+      }
     }
     g.restore();
     cloak();
     stroke(g, 1.7);
-    g.beginPath();
-    g.ellipse(0, 4, 10.3 - 2.3, 5.8 - 2.3, 0, -0.08, Math.PI + 0.08);
-    stroke(g, 0.5, '#d9a233');
     const mouth = () => shape(g, sym([[0, -7.2], [4.2, -6], [6.2, -1], [5.2, 4], [0, 6]]));
     mouth();
     g.fillStyle = '#04030d';

@@ -465,7 +465,8 @@ const LOOKS: Record<string, Look> = {
         }
       });
     },
-    over: (c) => {
+    // the mantle sits on the shoulders, under the hood
+    collar: (c) => {
       fillPath(c, () => {
         c.moveTo(-15, -44);
         c.quadraticCurveTo(-17, -39, -14, -35);
