@@ -59,7 +59,7 @@ export function dayCell(game: Game, r: DailyReward, k: number, cls: string): HTM
   } else ic.innerHTML = '<svg><use href="#i-bolt"/></svg>';
   const what = document.createElement('span');
   what.className = 'day-what';
-  what.textContent = v.credits || v.crystals ? t.short : v.part ? `${v.n} ${partName(v.part, v.n)}` : v.crop ? `${v.n} ${plural(v.crop, v.n!)}` : r.kind === 'boost' ? `2x Credits ${r.minutes}m` : t.short;
+  what.textContent = v.credits || v.crystals ? t.short : v.part ? `${v.n} ${partName(v.part, v.n)}` : v.crop ? `${v.n} ${plural(v.crop, v.n!)}` : t.short;
   li.append(b, ic, what);
   li.setAttribute('aria-label', `Day ${k + 1}, ${t.spoken}${cls === 'done' ? ', claimed' : cls === 'today' ? ', today' : ''}`);
   return li;
@@ -72,7 +72,7 @@ export function dailyText(game: Game, r: DailyReward): { short: string; spoken: 
   if (v.crystals) return { short: `${v.crystals} Eon Crystals`, spoken: `${v.crystals} Eon Crystals` };
   if (v.part) return { short: `${v.n} ${partName(v.part, v.n)}`, spoken: `${v.n} ${partName(v.part, v.n)}` };
   if (v.crop) return { short: `${v.n} ${plural(v.crop, v.n!)}`, spoken: `${v.n} ${plural(v.crop, v.n!)}` };
-  if (r.kind === 'boost') return { short: `${BOOSTS[r.boost].label.replace('credits', 'Credits')}, ${r.minutes}m`, spoken: `${BOOSTS[r.boost].label} for ${r.minutes} minutes` };
+  if (r.kind === 'boost') return { short: `${r.boost === 'credits' ? '2x Credits' : BOOSTS[r.boost].label} (${r.minutes}m)`, spoken: `${BOOSTS[r.boost].label} for ${r.minutes} minutes` };
   return { short: '', spoken: '' };
 }
 
