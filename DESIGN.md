@@ -301,7 +301,7 @@ A short pop-up (an icon, a title, a few lines and "Got it") explains things the 
 - **The Hangar** and **the Shop**, the first time each opens.
 - **The colony is open!** on reaching sector 10, and **Welcome home** on the first visit.
 - **The Greenhouse**, **Supply Depot**, **Cantina** and **Docks**, the first time each opens.
-- **New region open** on reaching sector 100 (each later region announces itself with a toast and a spoken line).
+- **New region open** on reaching sector 50 (each later region announces itself with a toast and a spoken line).
 
 The fleet's sounds and vibrations (shots, breaks, giants, part drops) stay quiet while you're in the colony; its music and ambience play instead.
 
@@ -309,7 +309,7 @@ Pop-ups wait for the welcome-back box and daily supplies, and daily supplies wai
 
 ## Regions of space
 
-- Reaching a region's sector (the furthest ever counts) opens it, seven in all: The Belt (from the start), Ember Reach (sector 100), Frostveil Expanse (200), Verdant Drift (300), Sunforge (400), Void Rift (500) and Eon Core (750). The sectors live in `REGION_UNLOCK` in balance.ts. Reaching each one pops a toast and says it out loud; the first also shows a tip pointing to the Docks.
+- Reaching a region's sector (the furthest ever counts) opens it, seven in all: The Belt (from the start), Ember Reach (sector 50), Frostveil Expanse (100), Verdant Drift (200), Sunforge (300), Void Rift (400) and Eon Core (500). The sectors live in `REGION_UNLOCK` in balance.ts. Reaching each one pops a toast and says it out loud; the first also shows a tip pointing to the Docks.
 - The Docks in the colony list every region with a small picture, what it's like and its bonus. Open ones have a Travel button, the current one has a framed You Are Here badge, and locked ones say Unlocked at Sector N. Each picture shows the region's sky, landmark, a couple of its nebula clouds, stars and one of its planets. Travelling closes the colony with the warp transition ("Warping to Verdant Drift") and drops the fleet into the new region's sky.
 - Regions are scenery plus a bonus: sectors, asteroids and giants carry on exactly the same whichever region you fly in. Each region further out adds +25% to all credits and +2% parts luck (so +75% at Verdant Drift, +100% at Sunforge and +125% at Void Rift; Eon Core is the exception at +250% credits, with +12% parts luck). From Verdant Drift outwards, gem comets also fly past (see Gem comets); the Docks cards list them with the bonus. The bonus is the region you're flying in, not the furthest one opened. The steps live in `REGION_STEP` in balance.ts, and `REGION_CREDITS` sets a region's credit bonus by hand.
 - Each region has its own sky colours, nebula clouds, planets (with their own ring colours), twinkle colour, and one landmark painted into the sky: Ember Reach's dim red giant and floating embers, Frostveil's huge pale moon and snow glints, Verdant Drift's auroras, Sunforge's blazing star with rays and gold dust, Void Rift's black hole with its accretion disc, and Eon Core's spiral galaxy. The art lives in `src/regionArt.ts`.

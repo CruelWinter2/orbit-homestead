@@ -499,7 +499,7 @@ export const COMETS = {
 // in whichever open region the player picks at the Docks; each region further out adds
 // REGION_STEP.credits to all credits and REGION_STEP.luck to parts luck. The sectors carry on
 // the same in every region.
-export const REGION_UNLOCK = [0, 100, 200, 300, 400, 500, 750];
+export const REGION_UNLOCK = [0, 50, 100, 200, 300, 400, 500];
 export const REGION_STEP = { credits: 0.25, luck: 2 };
 // Regions whose credit bonus is set by hand instead of counted in steps (2.5 = +250%).
 export const REGION_CREDITS: Record<string, number> = { eon: 2.5 };
