@@ -48,9 +48,11 @@ const HULL = (g: Ctx) => {
 // Celestine's halo: a tilted ring of light with gems riding on it, centred just below the
 // ship's middle and circling the hull. Draw the 'back' half before the hull and the 'front'
 // half after it. k sizes it, glow brightens the light around it (1 is the resting look).
-// time makes the gems wander in small loops around their places on the ring.
+// time makes the gems wander in small loops around their places on the ring. spin turns the
+// ring (radians the gems have travelled round it) and tilt leans it; HALO_TILT is the resting lean.
 export const HALO_FRONT_ALPHA = 0.8;
-export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow = 1, half: 'back' | 'front' = 'back', time = 0) {
+export const HALO_TILT = -0.12;
+export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow = 1, half: 'back' | 'front' = 'back', time = 0, spin = 0, tilt = HALO_TILT) {
   const outline = (lw = 3.5) => { g.strokeStyle = INK; g.lineWidth = lw; g.stroke(); };
   const front = half === 'front';
   g.save();
@@ -67,15 +69,21 @@ export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow
   const [from, to] = front ? [0, Math.PI] : [Math.PI, Math.PI * 2];
   for (const [lw, col] of [[7, INK], [4, color], [1.6, '#fffbe8']] as [number, string][]) {
     g.beginPath();
-    g.ellipse(0, 4, 54 * k, 17 * k, -0.12, from - 0.02, to + 0.02);
+    g.ellipse(0, 4, 54 * k, 17 * k, tilt, from - 0.02, to + 0.02);
     g.strokeStyle = col;
     g.lineWidth = lw;
     g.stroke();
   }
-  [0.4, 2.2, 3.6, 5.2].forEach((t, i) => {
+  if (spin) ringShimmer(g, 0, 4, 54 * k, 17 * k, tilt, from, to, spin, '#ffffff');
+  const cos = Math.cos(tilt);
+  const sin = Math.sin(tilt);
+  [0.4, 2.2, 3.6, 5.2].forEach((t0, i) => {
+    const t = (((t0 + spin) % TAU) + TAU) % TAU;
     if ((t < Math.PI) !== front) return;
-    const x = Math.cos(t) * 54 * k + Math.sin(time * (1.3 + i * 0.17) + i * 2.1) * 3 * k;
-    const y = 4 + Math.sin(t) * 17 * k + Math.cos(time * (1.7 + i * 0.13) + i * 1.3) * 2.2 * k;
+    const ex = Math.cos(t) * 54 * k;
+    const ey = Math.sin(t) * 17 * k;
+    const x = ex * cos - ey * sin + Math.sin(time * (1.3 + i * 0.17) + i * 2.1) * 3 * k;
+    const y = 4 + ex * sin + ey * cos + Math.cos(time * (1.7 + i * 0.13) + i * 1.3) * 2.2 * k;
     g.beginPath();
     g.moveTo(x, y - 4);
     g.lineTo(x + 3, y);
@@ -704,9 +712,33 @@ export const DRONE_ART: Record<string, DroneArt> = {
   warden: { body: '#a8ecff', light: '#ffffff', dark: '#6b5ad6', accent: '#8ef0ff', eye: '#ff7ac6', style: 'warden' },
 };
 
+const TAU = Math.PI * 2;
+
+// Bright dashes running along part of a ring, so it reads as turning. spin is how far round
+// the ring has turned, in radians.
+function ringShimmer(g: Ctx, cx: number, cy: number, rx: number, ry: number, tilt: number, from: number, to: number, spin: number, col: string) {
+  // dashes are measured along the path, so place them by the ring's angle instead
+  const n = 14;
+  g.save();
+  g.strokeStyle = col;
+  g.lineWidth = 1.4;
+  g.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const a = (((i / n) * TAU + spin) % TAU + TAU) % TAU;
+    const b = a + 0.16;
+    if (a < from || b > to) continue;
+    g.globalAlpha = 0.85;
+    g.beginPath();
+    g.ellipse(cx, cy, rx, ry, tilt, a, b);
+    g.stroke();
+  }
+  g.restore();
+}
+
 // A tilted gold ring orbiting the Eon Sentinel. Drawn in two halves: the far half before
-// the body (so the body hides it) and the near half after, with a bright gem riding on it.
-function orbitRing(g: Ctx, half: 'back' | 'front', mirror: boolean) {
+// the body (so the body hides it) and the near half after. spin turns it: a bright gem rides
+// round the ring, passing behind the body on the far side, and light runs along it.
+export function orbitRing(g: Ctx, half: 'back' | 'front', mirror: boolean, spin = 0) {
   const tilt = mirror ? 0.25 : -0.25;
   const [from, to] = half === 'back' ? [Math.PI, Math.PI * 2] : [0, Math.PI];
   for (const [w, col] of [[6.5, INK], [3.6, '#d98a12'], [1.6, '#ffe08a']] as [number, string][]) {
@@ -717,8 +749,10 @@ function orbitRing(g: Ctx, half: 'back' | 'front', mirror: boolean) {
     g.lineCap = 'round';
     g.stroke();
   }
-  if (half === 'front') {
-    const a = mirror ? Math.PI * 0.68 : Math.PI * 0.32;
+  if (spin) ringShimmer(g, 0, 3, 28, 10, tilt, from, to, mirror ? -spin : spin, '#fff6c8');
+  // the left drone's ring is a mirror image, so it turns the other way and the pair stays symmetrical
+  const a = ((((mirror ? Math.PI * 0.68 - spin : Math.PI * 0.32 + spin)) % TAU) + TAU) % TAU;
+  if ((a < Math.PI) === (half === 'front')) {
     const x = Math.cos(a) * 28 * Math.cos(tilt) - Math.sin(a) * 10 * Math.sin(tilt);
     const y = 3 + Math.cos(a) * 28 * Math.sin(tilt) + Math.sin(a) * 10 * Math.cos(tilt);
     g.save();
@@ -904,7 +938,8 @@ function droneWing(g: Ctx, len: number, col: string, kind: 'insect' | 'feather',
 export interface DroneSprite { canvas: HTMLCanvasElement; w: number; h: number; noseY: number; barrels: number[]; exhausts: [number, number][] }
 
 // mirror flips the parts that lean one way (the Sentinel's ring), for the drone on the left.
-export function makeDrone(skinId: string, scale: number, dpr: number, mirror = false): DroneSprite {
+// `live` leaves out the Sentinel's ring, which the game draws turning.
+export function makeDrone(skinId: string, scale: number, dpr: number, mirror = false, live = false): DroneSprite {
   const a = DRONE_ART[skinId] ?? DRONE_ART.scrap;
   const w = 90 * scale;
   const h = 90 * scale;
@@ -929,7 +964,7 @@ export function makeDrone(skinId: string, scale: number, dpr: number, mirror = f
   }
 
   // the far half of the Sentinel's orbit ring sits behind the body
-  if (a.style === 'sentinel') orbitRing(g, 'back', mirror);
+  if (a.style === 'sentinel' && !live) orbitRing(g, 'back', mirror);
 
   // wings / side parts
   const wings = (count: number, len: number, col: string, kind: 'insect' | 'feather', edge: string) => {
@@ -1321,7 +1356,7 @@ export function makeDrone(skinId: string, scale: number, dpr: number, mirror = f
   g.fill();
 
   // the near half of the Sentinel's orbit ring passes in front of the body
-  if (a.style === 'sentinel') orbitRing(g, 'front', mirror);
+  if (a.style === 'sentinel' && !live) orbitRing(g, 'front', mirror);
   if (a.style === 'seraph') seraphHalo(g, 'front');
   if (a.style === 'warden') {
     // three crystal shards hovering around the body

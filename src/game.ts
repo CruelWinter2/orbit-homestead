@@ -22,8 +22,9 @@ export interface Settings {
   shake: boolean;
   damageNumbers: 'all' | 'mine' | 'off';
   effects: 'full' | 'reduced';
-  // 'device' follows the phone's reduced-motion setting; 'reduce' always reduces motion
-  motion: 'device' | 'reduce';
+  // 'device' follows the phone's reduced-motion setting, 'reduce' always reduces motion and
+  // 'full' never does
+  motion: 'device' | 'reduce' | 'full';
   confirmCrystals: boolean;
   // show coin and crystal amounts in full (1,240,512) instead of compact (1.24M)
   exactAmounts: boolean;

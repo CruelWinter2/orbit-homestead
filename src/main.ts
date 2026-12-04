@@ -729,7 +729,7 @@ function applySettings() {
   sfx.setGroups({ ship: s.soundShip, drone: s.soundDrone, asteroid: s.soundAsteroid, ui: s.soundUi });
   music.setMusic(s.music);
   music.setAmbience(s.ambience);
-  const reduce = s.motion === 'reduce' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = s.motion === 'reduce' || (s.motion === 'device' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   renderer.reduceMotion = reduce;
   renderer.opts.shake = s.shake && !reduce;
   renderer.opts.numbers = s.damageNumbers;
@@ -792,7 +792,7 @@ function fillSettings() {
   volume.value = String(s.volume);
   setText($('set-volume-value'), `${s.volume}%`);
   volume.setAttribute('aria-valuetext', `${s.volume} percent`);
-  motion.checked = s.motion === 'reduce';
+  motion.checked = s.motion === 'reduce' || (s.motion === 'device' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   // the sound groups only matter while sound is on
   $('set-groups').classList.toggle('off', !s.sound);
   volume.disabled = !s.sound;
@@ -831,7 +831,7 @@ volume.addEventListener('change', () => {
   save();
 });
 motion.addEventListener('change', () => {
-  st().motion = motion.checked ? 'reduce' : 'device';
+  st().motion = motion.checked ? 'reduce' : 'full';
   applySettings();
   save();
 });

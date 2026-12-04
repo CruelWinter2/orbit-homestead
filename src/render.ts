@@ -1,5 +1,5 @@
 import { BALANCE, RARITY, SHIP_SKINS, TIERS, WEAK_SPOT } from './balance';
-import { DroneSprite, ShipSprite, HALO_FRONT_ALPHA, drawHalo, makeDrone, makeShip } from './art';
+import { DroneSprite, ShipSprite, HALO_FRONT_ALPHA, HALO_TILT, drawHalo, makeDrone, makeShip, orbitRing } from './art';
 import { fmt, money } from './format';
 import type { Game } from './game';
 import {
@@ -48,7 +48,9 @@ const CHIP_SIZES = [4, 6, 8];
 const CHIP_CELL = 22;
 // How fast the background (stars, clouds, planets, streaks, drifting rocks) scrolls past.
 const BG_SPEED = 0.85;
-// Eco mode: background drift speed, and the most pixels per CSS pixel drawn.
+// Share of that speed the background keeps with reduced motion on, and in Eco mode (Eco wins
+// when both are on). Shooting stars only show at full speed and with reduced motion.
+const SKY_PACE = { reduced: 0.6, eco: 0.08 };
 // Eco mode draws fewer pixels.
 const ECO = { maxDpr: 1.5 };
 // Weak-spot damage numbers.
@@ -274,7 +276,6 @@ export class Renderer {
     // one screen height every 110 seconds at full background speed
     this.cloudAnim = this.cloudEl.animate([{ transform: `translateY(${-H}px)` }, { transform: 'translateY(0px)' }], { duration: 110000 / BG_SPEED, iterations: Infinity });
     this.cloudAnim.playbackRate = this.bgSpeed() / BG_SPEED;
-    if (this.stillSky()) this.cloudAnim.pause();
   }
 
   // A bolt's look (glow, outline, colour and shine), drawn once per kind and then stamped.
@@ -420,7 +421,7 @@ export class Renderer {
     this.weakDistance = Infinity;
   }
 
-  // Eco mode (see Settings): still background, fewer chips, fewer pixels.
+  // Eco mode (see Settings): a barely drifting background, fewer chips, fewer pixels.
   eco = false;
   setEco(on: boolean) {
     if (on === this.eco) return;
@@ -436,12 +437,9 @@ export class Renderer {
     this.resize();
   }
 
-  // Eco mode and reduced motion both hold the background still.
-  private stillSky() {
-    return this.eco || this.reduceMotion;
-  }
+  // The background's speed: full, slower with reduced motion, barely drifting in Eco mode.
   private bgSpeed() {
-    return BG_SPEED;
+    return BG_SPEED * (this.eco ? SKY_PACE.eco : this.reduceMotion ? SKY_PACE.reduced : 1);
   }
 
   // ---- player steering (optional; the fleet aims on its own)
@@ -990,12 +988,11 @@ export class Renderer {
   // The fleet is always flying forward, so every background layer scrolls down at its own speed.
   private drawSpace(dt: number) {
     const c = this.c;
-    const m = this.stillSky() ? 0 : dt * this.bgSpeed();
+    const m = dt * this.bgSpeed();
     if (this.cloudAnim) {
       const rate = this.bgSpeed() / BG_SPEED;
       if (this.cloudAnim.playbackRate !== rate) this.cloudAnim.playbackRate = rate;
-      if (this.stillSky() && this.cloudAnim.playState === 'running') this.cloudAnim.pause();
-      else if (!this.stillSky() && this.cloudAnim.playState === 'paused') this.cloudAnim.play();
+      if (this.cloudAnim.playState === 'paused') this.cloudAnim.play();
     } else if (this.sky) {
       c.drawImage(this.sky, 0, 0, this.w, this.h);
     }
@@ -1024,7 +1021,7 @@ export class Renderer {
       c.fillStyle = `rgba(235,240,255,${alpha})`;
       c.fill();
     }
-    if (!this.stillSky() && Math.random() < dt * 1.2) {
+    if (!this.eco && Math.random() < dt * 1.2) {
       this.streaks.push({ x: Math.random() * this.w, y: -60, len: 40 + Math.random() * 50, speed: 500 + Math.random() * 300, life: 2 });
     }
     c.strokeStyle = 'rgba(200,230,255,0.35)';
@@ -1042,12 +1039,12 @@ export class Renderer {
   }
 
   private drawTwinkles() {
-    const m = this.stillSky() ? 0 : this.bgSpeed() / 60;
+    const m = this.bgSpeed() / 60;
     for (const t of this.twinkles) {
       t.y += 0.0004 * m * 60;
       if (t.y > 1) t.y -= 1;
       const a = 0.35 + 0.65 * Math.abs(Math.sin(this.time * 1.3 + t.p));
-      this.c.globalAlpha = this.stillSky() ? 0.8 : a;
+      this.c.globalAlpha = this.eco ? 0.8 : a;
       sparkle(this.c, t.x * this.w, t.y * this.h, t.s, regionArt(this.region).twinkle);
     }
     this.c.globalAlpha = 1;
@@ -1055,7 +1052,7 @@ export class Renderer {
 
   private drawDrifters(dt: number) {
     const c = this.c;
-    const m = this.stillSky() ? 0 : dt * this.bgSpeed();
+    const m = dt * this.bgSpeed();
     for (const d of this.drifters) {
       d.x += d.vx * m;
       d.y += d.vy * m;
@@ -1383,7 +1380,7 @@ export class Renderer {
     for (let i = 0; i < 2; i++) {
       const dk = i < s.drones ? `${s.droneSkin}:${this.shipScale()}` : '';
       if (dk !== this.droneKeys[i]) {
-        this.droneSprites[i] = dk ? makeDrone(s.droneSkin, this.shipScale(), this.dpr, i === 0) : null;
+        this.droneSprites[i] = dk ? makeDrone(s.droneSkin, this.shipScale(), this.dpr, i === 0, true) : null;
         this.droneKeys[i] = dk;
         this.wings[i].x = -1;
       }
@@ -1472,13 +1469,15 @@ export class Renderer {
     c.scale(scale, scale);
     if (kind === 'celestine') {
       const k = 0.93 + 0.13 * p;
-      // Celestine's ring circles the hull: its far half behind the ship, its near half in front
-      drawHalo(c, '#ffd27a', k, 0.5 + 1.8 * p, half, t);
+      // Celestine's ring circles the hull: its far half behind the ship, its near half in front.
+      // It turns slowly and rocks from its resting lean to the same lean the other way and back.
+      const tilt = HALO_TILT * Math.cos(t * 0.9);
+      drawHalo(c, '#ffd27a', k, 0.5 + 1.8 * p, half, t, t * 0.45, tilt);
       c.globalCompositeOperation = 'lighter';
       c.strokeStyle = hexA('#ffd27a', (0.12 + 0.4 * p) * (half === 'front' ? HALO_FRONT_ALPHA : 1));
       c.lineWidth = 7 + 5 * p;
       c.beginPath();
-      c.ellipse(0, 4, 54 * k, 17 * k, -0.12, half === 'front' ? 0 : Math.PI, half === 'front' ? Math.PI : Math.PI * 2);
+      c.ellipse(0, 4, 54 * k, 17 * k, tilt, half === 'front' ? 0 : Math.PI, half === 'front' ? Math.PI : Math.PI * 2);
       c.stroke();
     } else if (kind === 'solar') {
       const k = 0.92 + 0.14 * p;
@@ -1691,6 +1690,16 @@ export class Renderer {
   }
 
   // Drones fly in formation either side of the ship, a little behind, and aim for themselves.
+  // The Sentinel's gold ring, turning around the drone (drawn in the drone's own space).
+  private sentinelRing(half: 'back' | 'front', scale: number, mirror: boolean) {
+    const c = this.c;
+    c.save();
+    c.scale(scale, scale);
+    c.lineJoin = 'round';
+    orbitRing(c, half, mirror, this.time * 1.1);
+    c.restore();
+  }
+
   private drawDrones(dt: number, scale: number) {
     const c = this.c;
     for (let i = 0; i < 2; i++) {
@@ -1719,7 +1728,10 @@ export class Renderer {
       c.translate(0, wg.recoil * 4);
       this.flames([[-8 * scale, 16 * scale], [8 * scale, 16 * scale]], scale * 0.6);
       this.podFlames(sp.exhausts, scale, i);
+      const ring = this.game.s.droneSkin === 'sentinel';
+      if (ring) this.sentinelRing('back', scale, i === 0);
       c.drawImage(sp.canvas, -sp.w / 2, -sp.h / 2, sp.w, sp.h);
+      if (ring) this.sentinelRing('front', scale, i === 0);
       c.restore();
       // side pods puff a little smoke that trails behind as the fleet flies on
       for (const [ex, ey] of sp.exhausts) {
