@@ -82,7 +82,9 @@ function crater(g: Ctx, x: number, y: number, s: number, dark: string, light: st
 }
 
 export interface AsteroidSprite {
-  canvas: HTMLCanvasElement;
+  canvas: HTMLCanvasElement; // the whole asteroid
+  body: HTMLCanvasElement; // everything but the crystals in front of the rock
+  front: HTMLCanvasElement | null; // those front crystals, drawn over hit flashes and cracks
   size: number; // drawn size in CSS px (square)
   radius: number;
   shape: Pt[];
@@ -178,7 +180,22 @@ export function makeAsteroid(type: number, seed: number, radius: number, boss: b
   g.strokeStyle = INK;
   g.stroke();
 
-  if (type === 3) for (const pr of prisms.slice(Math.ceil(prisms.length / 2))) drawPrism(g, pr.a, R * 0.62, pr.len * 0.85, pr.w, p);
+  let front: HTMLCanvasElement | null = null;
+  let whole = c;
+  if (type === 3) {
+    const f = offscreen(size, size, dpr);
+    f.g.translate(size / 2, size / 2);
+    f.g.lineJoin = 'round';
+    f.g.lineCap = 'round';
+    for (const pr of prisms.slice(Math.ceil(prisms.length / 2))) drawPrism(f.g, pr.a, R * 0.62, pr.len * 0.85, pr.w, p);
+    front = f.c;
+    whole = document.createElement('canvas');
+    whole.width = c.width;
+    whole.height = c.height;
+    const w = whole.getContext('2d')!;
+    w.drawImage(c, 0, 0);
+    w.drawImage(front, 0, 0);
+  }
 
   // Precomputed crack paths, revealed as the asteroid takes damage.
   const cracks: Pt[][] = [];
@@ -199,7 +216,7 @@ export function makeAsteroid(type: number, seed: number, radius: number, boss: b
     cracks.push(path);
   }
 
-  return { canvas: c, size, radius: R, shape, cracks };
+  return { canvas: whole, body: c, front, size, radius: R, shape, cracks };
 }
 
 function paintRocky(g: Ctx, r: () => number, R: number, p: Palette) {

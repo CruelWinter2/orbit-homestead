@@ -1042,7 +1042,7 @@ export class Renderer {
     c.translate(this.ax, this.ay);
     c.rotate(this.reduceMotion ? 0 : Math.sin(this.time * 0.4) * 0.12);
     c.scale(squash, 2 - squash);
-    c.drawImage(sp.canvas, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
+    c.drawImage(sp.body, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
 
     // cracks grow with damage
     const dmg = 1 - Math.max(0, a.hp) / a.maxHp;
@@ -1070,6 +1070,8 @@ export class Renderer {
       c.globalAlpha = 1;
     }
     c.restore();
+    // crystals in front of the rock stay clear of the flash and cracks
+    if (sp.front) c.drawImage(sp.front, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
     c.restore();
     this.hitFlash = Math.max(0, this.hitFlash - dt * 8);
     if (this.game.arriveLeft <= 0) this.drawWeakSpot(dt, R, this.weakAngle(a.weakAngle));
