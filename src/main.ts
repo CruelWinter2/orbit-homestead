@@ -74,6 +74,11 @@ function buzz(ms: number | number[]) {
   if (game.s.settings.haptics && 'vibrate' in navigator) navigator.vibrate(ms);
 }
 
+// The fleet keeps mining while you're in the colony; its sounds and buzzes stay out there.
+function inOrbit() {
+  return !document.getElementById('app')?.classList.contains('in-colony');
+}
+
 // ---------- setup
 const game = new Game(load());
 // The scene leaves room for the HUD at the top and the upgrade cards at the bottom.
@@ -360,7 +365,7 @@ game.on((e: GameEvent) => {
         sfx.sfxCloseWin();
         announcer.say('Close one! You broke the giant just in time.');
       }
-      buzz(e.boss ? [40, 40, 80] : e.tier ? [20, 30, 20] : 12);
+      if (inOrbit()) buzz(e.boss ? [40, 40, 80] : e.tier ? [20, 30, 20] : 12);
       if (e.crystals) {
         announcer.say(`${TIERS[e.tier].name} asteroid broken! Plus ${say(e.reward)} credits and ${e.crystals} Eon Crystals.`);
         renderer.crystalDrop(e.crystals);
@@ -379,7 +384,7 @@ game.on((e: GameEvent) => {
       break;
     case 'part':
       if (e.source === 'drop') {
-        sfx.sfxCrate();
+        if (inOrbit()) sfx.sfxCrate();
         const article = /^[AEIOU]/.test(partName(e.id)) ? 'an' : 'a';
         toast([{ text: `Found ${article} `, color: TOAST_GREY }, { text: partName(e.id), color: RARITY[partRarity(e.id)].color }, { text: '!', color: TOAST_GREY }]);
         announcer.say(`The asteroid dropped ${article} ${partName(e.id)}.`);
@@ -388,7 +393,7 @@ game.on((e: GameEvent) => {
       break;
     case 'bossStart':
       sfx.sfxBossStart();
-      buzz([30, 60, 30]);
+      if (inOrbit()) buzz([30, 60, 30]);
       announcer.say(`Giant asteroid! Break it within ${e.seconds} seconds.`);
       break;
     case 'bossWarn':
@@ -410,11 +415,11 @@ game.on((e: GameEvent) => {
       announcer.say(e.newType ? `Sector ${e.sector} reached. ${t} asteroids ahead.` : `Sector ${e.sector} reached.`);
       if (e.sector === COLONY.unlockSector && game.s.maxSector === e.sector) {
         tips.show('colony-open');
-        sfx.sfxCollect();
+        if (inOrbit()) sfx.sfxCollect();
       }
       if (e.sector === RELOCATION.unlockSector && (game.s.maxSector === e.sector || game.s.relocations > 0)) {
         tips.show('relocation-open');
-        sfx.sfxCollect();
+        if (inOrbit()) sfx.sfxCollect();
       }
       save();
       break;

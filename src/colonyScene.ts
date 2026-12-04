@@ -102,6 +102,9 @@ export class ColonyScene {
   private puffs: Puff[] = [];
   private windows: [number, number][] = [];
   reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The porter droid roams its patch of grass by the depot bench: it rolls to a spot, waits,
+  // looks around, and rolls on. x and y are offsets from its home spot.
+  private droid = { homeX: 0, homeY: 0, x: 0, y: 0, tx: 0, ty: 0, wait: 1.5, face: 1, lean: 0, look: 0 };
   // Eco mode draws the colony at a slightly lower resolution.
   eco = false;
 
@@ -793,7 +796,9 @@ export class ColonyScene {
     g.stroke();
     // benches and the depot's porter droid
     bench(g, sw * 0.24, py + 62);
-    porterDroid(g, sw * 2.3, py + 70);
+    // the porter droid is drawn live (see drawDroid); this is where it roams from
+    this.droid.homeX = sw * 2.3;
+    this.droid.homeY = py + 70;
   }
 
   private paintLeisure(g: Ctx, sw: number, gy: number, py: number) {
@@ -875,7 +880,73 @@ export class ColonyScene {
     this.drawDock(dt);
     this.drawOndra();
     this.drawResidents(dt);
+    this.drawDroid(dt);
     this.drawPuffs(dt);
+    c.restore();
+  }
+
+  private drawDroid(dt: number) {
+    const d = this.droid;
+    if (!d.homeX || !this.visible(d.homeX)) return;
+    const moving = Math.hypot(d.tx - d.x, d.ty - d.y) > 0.6;
+    if (!this.reduceMotion) {
+      if (moving) {
+        // rolls at a steady pace, easing in over the last few pixels
+        const dx = d.tx - d.x;
+        const dy = d.ty - d.y;
+        const len = Math.hypot(dx, dy);
+        const step = Math.min(len, 22 * dt * Math.min(1, len / 6 + 0.3));
+        d.x += (dx / len) * step;
+        d.y += (dy / len) * step;
+        if (Math.abs(dx) > 1) d.face = dx > 0 ? 1 : -1;
+        d.lean += ((dx > 0 ? 1 : -1) * Math.min(1, Math.abs(dx) / 8) * 0.07 - d.lean) * Math.min(1, dt * 5);
+      } else {
+        d.lean += (0 - d.lean) * Math.min(1, dt * 6);
+        d.wait -= dt;
+        if (d.wait <= 0) {
+          // somewhere new in the patch: left of the bench, below the path
+          d.tx = -55 + Math.random() * 95;
+          d.ty = -4 + Math.random() * 14;
+          d.wait = 1.8 + Math.random() * 3;
+        }
+      }
+      // while parked it glances one way, then the other
+      d.look = moving ? 0 : Math.sin(this.time * 0.9) > 0.55 ? 1 : Math.sin(this.time * 0.9) < -0.55 ? -1 : 0;
+    }
+    const x = d.homeX + d.x;
+    const y = d.homeY + d.y;
+    const c = this.c;
+    // shadow stays on the ground
+    c.save();
+    shadow(c, x, y + 10, 26, 4.5);
+    c.restore();
+    const img = this.part('droid', 72, 96, (g) => porterDroid(g, 0, 34, false));
+    const bob = this.reduceMotion ? 0 : moving ? Math.sin(this.time * 18) * 0.7 : Math.sin(this.time * 2.2) * 0.5;
+    // everything pivots on the tracks, 10px below its spot; the sprite's spot sits 82px down
+    c.save();
+    c.translate(x, y + 10);
+    c.rotate(d.lean);
+    c.scale(d.face, 1);
+    c.drawImage(img, -36, -92 + bob, 72, 96);
+    // antenna light blinks
+    const blink = this.reduceMotion ? 1 : Math.sin(this.time * 4) > 0.2 ? 1 : 0.35;
+    c.globalAlpha = blink;
+    c.fillStyle = '#ff6b6b';
+    c.beginPath();
+    c.arc(-7, -78.6 + bob, 1.6, 0, Math.PI * 2);
+    c.fill();
+    c.globalAlpha = 1;
+    if (d.look) {
+      // parked, it glances to one side: the eye's shine slides that way
+      c.fillStyle = '#1d1433';
+      c.beginPath();
+      c.arc(1, -61 + bob, 2.9, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.ellipse(1 + d.look * d.face * 1.2, -62 + bob, 1.2, 1, -0.4, 0, Math.PI * 2);
+      c.fill();
+    }
     c.restore();
   }
 
@@ -3565,8 +3636,8 @@ function podHome(g: Ctx, cx: number, base: number, w: number, roof: string, wall
 
 // The depot's porter droid, waiting by the bench: a slim tracked base, a barrel body with a chest
 // panel, a domed head with one big lens and an antenna, and two arms carrying a parts crate.
-function porterDroid(g: Ctx, x: number, y: number) {
-  shadow(g, x, y + 10, 26, 4.5);
+function porterDroid(g: Ctx, x: number, y: number, ground = true) {
+  if (ground) shadow(g, x, y + 10, 26, 4.5);
   const ink = (w: number) => { g.strokeStyle = INK; g.lineWidth = w; g.stroke(); };
   // tracks
   g.beginPath();
