@@ -235,6 +235,10 @@ dialog h2 { margin: 0 0 8px; font-family: var(--display); font-weight: 400; font
 dialog p { line-height: 1.45; text-align: center; font-size: 1.1rem; }
 .dlg-coin { margin: 0; }
 .dlg-coin svg { width: 64px; height: 64px; }
+#welcome .primary, #welcome .mini { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+#welcome .mini { margin-top: 10px; }
+.ad-btn svg { width: 22px; height: 22px; flex: none; }
+#ad-stand-in .ad-left { font-family: var(--display); font-size: 3rem; margin: 4px 0 0; }
 .tip-lines { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .tip-lines li { position: relative; padding-left: 22px; line-height: 1.4; font-size: 1.05rem; }
 .tip-lines li::before {

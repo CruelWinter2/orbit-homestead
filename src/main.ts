@@ -9,6 +9,7 @@ import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from '.
 import { initMenus } from './menus';
 import { PlayLog } from './playlog';
 import { initDevPanel } from './devpanel';
+import { showRewarded } from './ads';
 import { initLeaderboard } from './leaderboard';
 import { initColony } from './colony';
 import { Homestead } from './homestead';
@@ -969,15 +970,35 @@ function applyAway(seconds: number) {
   if (!welcome.open) welcome.showModal();
 }
 
-$('welcome-collect').addEventListener('click', () => {
-  sfx.unlockAudio();
-  game.addCredits(pendingOffline);
-  log.event('offline-collect', { credits: Math.round(pendingOffline) });
+function collectOffline(mult: number) {
+  game.addCredits(pendingOffline * mult);
+  log.event('offline-collect', { credits: Math.round(pendingOffline * mult), doubled: mult > 1 });
   pendingOffline = 0;
   pendingSeconds = 0;
   closePopup(welcome);
   sfx.sfxCollect();
   save();
+}
+$('welcome-collect').addEventListener('click', () => {
+  sfx.unlockAudio();
+  collectOffline(1);
+});
+// watching a rewarded ad doubles what the fleet earned while away
+let adPlaying = false;
+$('welcome-double').addEventListener('click', async () => {
+  sfx.unlockAudio();
+  if (adPlaying) return;
+  adPlaying = true;
+  const doubled = pendingOffline * 2;
+  const watched = await showRewarded((t) => announcer.say(t));
+  adPlaying = false;
+  if (!watched) {
+    announcer.say('The ad didn’t finish, so nothing was doubled. You can still collect.');
+    return;
+  }
+  collectOffline(2);
+  announcer.say(`Doubled! Collected ${say(doubled)} credits.`);
+  toast(`+${money(doubled)} credits`);
 });
 
 // ---------- daily supplies

@@ -354,17 +354,14 @@ The **Ranks** button (under Shop on the Belt) opens four online leaderboards: Fu
 
 ## Money
 
-Both rewarded ads and Eon Crystal purchases. No forced ads, ever.
+Ads and purchases. The only ad that shows by itself is a banner at the bottom of the screen (planned; No Ads removes it). Every other ad is one the player chooses to watch.
 
 ### Rewarded ads (optional, the player chooses to watch)
-- Double offline earnings.
-- 2x credits for 30 minutes.
-- One extra side-mode run before the 4-hour cooldown ends.
-- A free supply crate, a few times a day.
+- **Double offline earnings** (built): the welcome-back box offers "Watch an ad: double it" above Collect. Watching to the end collects twice what the fleet earned; an ad that doesn't finish doubles nothing and Collect still works. The ad network isn't connected yet (`src/ads.ts`): test builds show a 3-second "Test ad" in its place.
 
 ### Purchases
 The **Shop** (Shop button on the Belt) sells, for real money:
-- **No Ads:** $1.99, one-time. Removes the game's ads for good (there are no ads in the game yet).
+- **No Ads:** $1.99, one-time. Removes the banner ad for good (the banner isn't in the game yet). Ads the player chooses to watch, like doubling offline earnings, stay available.
 - Eon Crystals: 100 for $0.99, 500 for $3.99, 1,000 for $7.49, 5,000 for $29.99, 10,000 for $49.99.
 - Crafting parts: 250 Rare Parts for $1.99, 100 Epic Parts for $4.99, 50 Legendary Parts for $9.99.
 - **Longer offline storage** (permanent upgrades): 1 day for $0.99, 3 days for $2.49, 7 days for $4.99. The free limit is 12 hours. Temporary items come later.
@@ -374,7 +371,6 @@ Each purchase takes a second tap to confirm. A Restore Purchases button at the b
 Nothing in the game costs more than 10,000 Eon Crystals.
 
 Planned:
-- **Ad-free pass** (one-time): gives every ad reward without watching an ad.
 - A starter pack: Eon Crystals plus a good weapon, offered once.
 
 Nothing that can only be bought with money is needed to progress. Drones, the colony and every region are all reachable for free.
