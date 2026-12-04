@@ -1437,6 +1437,12 @@ export class Renderer {
     c.translate(this.shipX, this.shipY + bob);
     c.rotate(this.aim);
     c.translate(0, this.recoil * 5);
+    this.bankSquash = 1 - Math.abs(bank) * 0.5;
+    // a legendary ship's glow sits behind everything else, its engine flames included
+    c.save();
+    c.scale(this.bankSquash, 1);
+    this.drawCrownLight(scale);
+    c.restore();
     this.flames(sh.engines, scale);
     // the muzzle flash sits behind the barrels
     if (this.recoil > 0.6) {
@@ -1445,9 +1451,7 @@ export class Renderer {
       c.globalAlpha = 1;
     }
     c.save();
-    this.bankSquash = 1 - Math.abs(bank) * 0.5;
     c.scale(this.bankSquash, 1);
-    this.drawCrownLight(scale);
     c.drawImage(sh.canvas, -sh.w / 2, -sh.h * 0.55, sh.w, sh.h);
     this.drawCrownLight(scale, 'front');
     // wingtip lights blink in the ship's rarity colour (green for common)
