@@ -564,8 +564,7 @@ export class Game {
           continue;
         }
         this.beamIn[sh.index] -= dt;
-        // in eco mode the beam lands a few big hits a second instead of many small ones
-        const ticks = this.s.settings.eco ? ECO.laserTicks : LASER_TICKS_PER_SECOND;
+        const ticks = LASER_TICKS_PER_SECOND;
         const tick = 1 / ticks;
         const perSecond = sh.boltDamage * sh.rate + (held ? sh.boltDamage * LASER_HOLD.boostPerSecond : 0);
         const dmg = perSecond / ticks;

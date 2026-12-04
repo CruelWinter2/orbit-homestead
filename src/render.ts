@@ -1,5 +1,5 @@
 import { BALANCE, RARITY, SHIP_SKINS, TIERS, WEAK_SPOT } from './balance';
-import { DroneSprite, ShipSprite, drawHalo, makeDrone, makeShip } from './art';
+import { DroneSprite, ShipSprite, HALO_FRONT_ALPHA, drawHalo, makeDrone, makeShip } from './art';
 import { fmt, money } from './format';
 import type { Game } from './game';
 import {
@@ -25,7 +25,8 @@ interface Cloud { img: HTMLCanvasElement; x: number; y: number; size: number; sp
 interface Planet { img: HTMLCanvasElement; x: number; y: number; size: number; speed: number; spin: number }
 interface Streak { x: number; y: number; len: number; speed: number; life: number }
 interface Chip { x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number; max: number; color: string; size: number }
-interface Puff { x: number; y: number; r: number; vr: number; life: number; max: number; color: string; vx?: number; vy?: number }
+// `soft` puffs (engine smoke) have no outline and fade lighter.
+interface Puff { x: number; y: number; r: number; vr: number; life: number; max: number; color: string; vx?: number; vy?: number; soft?: boolean }
 interface Burst { x: number; y: number; life: number; size: number; color: string }
 // Damage numbers: the ship's are yellow-orange (auto and tapped alike), drones' are white,
 // and weak-spot hits (from anyone) are light red and a size bigger.
@@ -47,9 +48,8 @@ const CHIP_CELL = 22;
 // How fast the background (stars, clouds, planets, streaks, drifting rocks) scrolls past.
 const BG_SPEED = 0.85;
 // Eco mode: background drift speed, and the most pixels per CSS pixel drawn.
-// Eco mode draws fewer pixels; reduced motion slows the background to this share of full speed.
+// Eco mode draws fewer pixels.
 const ECO = { maxDpr: 1.5 };
-const SLOW_SKY = 0.6;
 // Weak-spot damage numbers.
 const WEAK_TEXT = '#ff5c4d';
 // Number sizes (px) and colours by kind.
@@ -87,6 +87,8 @@ export class Renderer {
   private aimX = -1;
   // room kept clear on the left while the side menu is out; eases between 0 and SIDE_INSET
   private inset = 0;
+  // how narrow the ship is drawn while banking, so its outer barrels move in with it
+  private bankSquash = 1;
   private topFor: unknown = null;
   private topCache = 0;
   // Where the space just under the asteroid's health bar is, for the giant timer.
@@ -419,12 +421,12 @@ export class Renderer {
     this.resize();
   }
 
-  // Eco mode holds the background still; reduced motion lets it drift slowly.
+  // Eco mode and reduced motion both hold the background still.
   private stillSky() {
-    return this.eco;
+    return this.eco || this.reduceMotion;
   }
   private bgSpeed() {
-    return BG_SPEED * (this.reduceMotion ? SLOW_SKY : 1);
+    return BG_SPEED;
   }
 
   // ---- player steering (optional; the fleet aims on its own)
@@ -571,14 +573,24 @@ export class Renderer {
 
   // ---- events from the game
   // Where a shooter's nose is, in screen space.
+  // It follows the same bob and recoil the sprite is drawn with, so shots leave the barrel itself.
   private muzzle(shooter: number) {
     if (shooter === 0) {
-      const reach = this.ship?.noseY ?? -40;
-      return { x: this.shipX - Math.sin(this.aim) * reach, y: this.shipY + Math.cos(this.aim) * reach };
+      const reach = (this.ship?.noseY ?? -40) + this.recoil * 5;
+      return { x: this.shipX - Math.sin(this.aim) * reach, y: this.shipY + this.shipBob() + Math.cos(this.aim) * reach };
     }
-    const wg = this.wings[shooter - 1];
-    const reach = this.droneSprites[shooter - 1]?.noseY ?? -24;
-    return { x: wg.x - Math.sin(wg.aim) * reach, y: wg.y + Math.cos(wg.aim) * reach };
+    const i = shooter - 1;
+    const wg = this.wings[i];
+    const reach = (this.droneSprites[i]?.noseY ?? -24) + wg.recoil * 4;
+    return { x: wg.x - Math.sin(wg.aim) * reach, y: wg.y + this.droneBob(i) + Math.cos(wg.aim) * reach };
+  }
+
+  private shipBob() {
+    return this.reduceMotion ? 0 : Math.sin(this.time * 2.2) * 3;
+  }
+
+  private droneBob(i: number) {
+    return this.reduceMotion ? 0 : Math.sin(this.time * 2.6 + i * 2) * 3;
   }
 
   // Shots land on the side of the asteroid that faces the fleet, or on the weak spot when lined up.
@@ -642,8 +654,9 @@ export class Renderer {
       const k = i - (n - 1) / 2;
       // a shorter barrel's bolt starts further back along the gun
       const back = barrels && shooter === 0 ? this.ship?.setback[i] ?? 0 : 0;
-      const sx = barrels ? m.x + Math.cos(aim) * barrels[i] - Math.sin(aim) * back : m.x + px * k * startGap;
-      const sy = barrels ? m.y + Math.sin(aim) * barrels[i] + Math.cos(aim) * back : m.y + py * k * startGap;
+      const bx = barrels ? barrels[i] * (shooter === 0 ? this.bankSquash : 1) : 0;
+      const sx = barrels ? m.x + Math.cos(aim) * bx - Math.sin(aim) * back : m.x + px * k * startGap;
+      const sy = barrels ? m.y + Math.sin(aim) * bx + Math.cos(aim) * back : m.y + py * k * startGap;
       this.bolts.push({
         x: sx, y: sy,
         ox: centre.x + px * k * endGap, oy: centre.y + py * k * endGap, tx: 0, ty: 0,
@@ -1380,7 +1393,7 @@ export class Renderer {
     // Always turn to face the asteroid; bank a little when moving sideways.
     this.aim += (this.aimAt(this.shipX, this.shipY) - this.aim) * Math.min(1, dt * 10);
     const bank = Math.max(-0.25, Math.min(0.25, vx * 0.04));
-    const bob = this.reduceMotion ? 0 : Math.sin(this.time * 2.2) * 3;
+    const bob = this.shipBob();
     this.recoil = Math.max(0, this.recoil - dt * 10);
 
     // Lined up on the weak spot? The game reads this when it fires.
@@ -1411,9 +1424,11 @@ export class Renderer {
       c.globalAlpha = 1;
     }
     c.save();
-    c.scale(1 - Math.abs(bank) * 0.5, 1);
+    this.bankSquash = 1 - Math.abs(bank) * 0.5;
+    c.scale(this.bankSquash, 1);
     this.drawCrownLight(scale);
     c.drawImage(sh.canvas, -sh.w / 2, -sh.h * 0.55, sh.w, sh.h);
+    this.drawCrownLight(scale, 'front');
     // wingtip lights blink in the ship's rarity colour (green for common)
     const on = Math.sin(this.time * 4) > 0;
     const rarity = SHIP_SKINS.find((k) => k.id === this.game.s.shipSkin)?.rarity ?? 'common';
@@ -1430,9 +1445,9 @@ export class Renderer {
 
   // The legendary ships' light behind the hull, breathing in size and brightness: Celestine's
   // gem ring, Solar Crown's corona with turning rays, Void Monarch's dark eclipse ring.
-  private drawCrownLight(scale: number) {
+  private drawCrownLight(scale: number, half: 'back' | 'front' = 'back') {
     const kind = AURAS[this.game.s.shipSkin];
-    if (!kind) return;
+    if (!kind || (half === 'front' && kind !== 'celestine')) return;
     const c = this.c;
     const t = this.time;
     const p = this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.2);
@@ -1440,12 +1455,13 @@ export class Renderer {
     c.scale(scale, scale);
     if (kind === 'celestine') {
       const k = 0.93 + 0.13 * p;
-      drawHalo(c, '#ffd27a', k, 0.5 + 1.8 * p);
+      // Celestine's ring circles the hull: its far half behind the ship, its near half in front
+      drawHalo(c, '#ffd27a', k, 0.5 + 1.8 * p, half);
       c.globalCompositeOperation = 'lighter';
-      c.strokeStyle = hexA('#ffd27a', 0.12 + 0.4 * p);
+      c.strokeStyle = hexA('#ffd27a', (0.12 + 0.4 * p) * (half === 'front' ? HALO_FRONT_ALPHA : 1));
       c.lineWidth = 7 + 5 * p;
       c.beginPath();
-      c.ellipse(0, 4, 54 * k, 17 * k, -0.12, 0, Math.PI * 2);
+      c.ellipse(0, 4, 54 * k, 17 * k, -0.12, half === 'front' ? 0 : Math.PI, half === 'front' ? Math.PI : Math.PI * 2);
       c.stroke();
     } else if (kind === 'solar') {
       const k = 0.92 + 0.14 * p;
@@ -1507,6 +1523,23 @@ export class Renderer {
       c.stroke();
     }
     c.restore();
+  }
+
+  // Side engine pods burn a small cool-blue flame, unlike the main engines' orange.
+  private podFlames(exhausts: [number, number][], scale: number, seed: number) {
+    const c = this.c;
+    for (const [ex, ey] of exhausts) {
+      const fl = (9 + Math.sin(this.time * 34 + ex + seed) * 2.5 + Math.random() * 2.5) * scale;
+      const layers: [number, number, string][] = [[3.6, 1.9, INK], [2.6, 1.6, '#4fc3ff'], [1.2, 0.9, '#e6fbff']];
+      for (const [wdt, len, col] of layers) {
+        c.beginPath();
+        c.moveTo(ex - wdt * scale, ey);
+        c.quadraticCurveTo(ex, ey + fl * len, ex + wdt * scale, ey);
+        c.closePath();
+        c.fillStyle = col;
+        c.fill();
+      }
+    }
   }
 
   private flames(engines: [number, number][], scale: number) {
@@ -1656,14 +1689,23 @@ export class Renderer {
       wg.y += (hy - wg.y) * lag;
       wg.aim += (this.aimAt(wg.x, wg.y) - wg.aim) * Math.min(1, dt * 10);
       wg.recoil = Math.max(0, wg.recoil - dt * 10);
-      const bob = this.reduceMotion ? 0 : Math.sin(this.time * 2.6 + i * 2) * 3;
+      const bob = this.droneBob(i);
       c.save();
       c.translate(wg.x, wg.y + bob);
       c.rotate(wg.aim);
       c.translate(0, wg.recoil * 4);
       this.flames([[-8 * scale, 16 * scale], [8 * scale, 16 * scale]], scale * 0.6);
+      this.podFlames(sp.exhausts, scale, i);
       c.drawImage(sp.canvas, -sp.w / 2, -sp.h / 2, sp.w, sp.h);
       c.restore();
+      // side pods puff a little smoke that trails behind as the fleet flies on
+      for (const [ex, ey] of sp.exhausts) {
+        if (this.reduceMotion || Math.random() > dt * 9) continue;
+        const cos = Math.cos(wg.aim);
+        const sin = Math.sin(wg.aim);
+        const ly = ey + 6 * scale + wg.recoil * 4;
+        this.puff({ x: wg.x + ex * cos - ly * sin, y: wg.y + bob + ex * sin + ly * cos, r: 1.4 * scale + 0.6, vr: 7, vx: (Math.random() - 0.5) * 10, vy: 55, life: 0.55, max: 0.55, color: '#d9d4ee', soft: true });
+      }
     }
   }
 
@@ -1743,13 +1785,14 @@ export class Renderer {
       if (p.vy) p.y += p.vy * dt;
       p.life -= dt;
       const a = Math.max(0, p.life / p.max);
-      c.globalAlpha = a * 0.9;
+      c.globalAlpha = a * (p.soft ? 0.45 : 0.9);
       c.fillStyle = p.color;
-      c.strokeStyle = INK;
-      c.lineWidth = 3;
       c.beginPath();
       c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       c.fill();
+      if (p.soft) continue;
+      c.strokeStyle = INK;
+      c.lineWidth = 3;
       c.stroke();
     }
     c.globalAlpha = 1;

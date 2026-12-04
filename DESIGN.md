@@ -44,6 +44,7 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 - The asteroid type changes every 10 sectors (rocky, icy, metallic, crystal, then more), each with its own look and break sound.
 
 ### The Hangar
+- Shots and Eon Laser beams leave from each gun's own barrel tip, following the ship's and drones' bob, recoil and banking. Drones with engine pods on their sides (Scrap Drone, Tin Can, Scout, Wraith, Eon Sentinel) burn a small blue flame from each pod and trail a light, soft smoke.
 - Three ship slots: your ship, plus two drones unlocked with credits (1M for Drone 1, 1T for Drone 2), in order; a locked drone card says what to unlock first. Each drone is a second gun with its own weapon (about +1x damage with a weapon as strong as the ship's); its card shows the damage a second it adds, and the Ship and Drones tabs show the fleet's total damage a second with each ship's share.
 - Each ship equips one weapon.
 - One damage ladder of 40 ranks, ten per rarity: Common ranks 1 to 10, Rare 11 to 20, Epic 21 to 30, Legendary 31 to 40, each rarity's marks running Mk I to Mk X. Each rank is 1.6x the damage of the one below, so each mark upgrade is +60%, and a rarity's Mk I beats the rarity below at Mk X.
@@ -79,7 +80,7 @@ One colour scheme ranks everything in the game: **Common** grey-white, **Rare** 
 
 Everything you can buy or collect carries a rarity, shown as a coloured frame and label:
 - Ships: Hauler, Patchwork, Prospector Common; Redline, Ironclad, Comet Rare; Aurora, Nebula Runner, Tempest Epic; Solar Crown, Void Monarch, Celestine Legendary.
-- Each Legendary ship carries a drifting aura in its own theme: Solar Crown throws off embers and curved flares, Void Monarch trails dark wisps and pulls motes of starlight into itself, Celestine floats in white, gold and pink sparkles. Behind each, a light breathes in size and brightness while flying: Celestine's gem ring, Solar Crown's corona with slowly turning rays, Void Monarch's dark eclipse ring (which swells as it dims). Eco mode halves the particles and reduced motion turns them off.
+- Each Legendary ship carries a drifting aura in its own theme: Solar Crown throws off embers and curved flares, Void Monarch trails dark wisps and pulls motes of starlight into itself, Celestine floats in white, gold and pink sparkles. Behind each, a light breathes in size and brightness while flying: Celestine's gem ring (which circles the hull, its near half crossing in front of the ship at 80% opacity), Solar Crown's corona with slowly turning rays, Void Monarch's dark eclipse ring (which swells as it dims). Eco mode halves the particles and reduced motion turns them off.
 - Drone skins: Scrap Drone, Tin Can, Rotor Common; Scout, Hornet, Firefly Rare; Starling, Wraith, Valkyrie Epic; Seraph, Eon Sentinel, Halo Warden Legendary.
 - Three skins of each rarity, for ships and drones alike. A skin's rarity sets how it fires: Common Single Shot, Rare Twin Shot, Epic Triple Shot, Legendary the Eon Laser.
 - Pilots: Zib, Pip-9, Barry Common; Quill, Mason, Fenn Rare; Lumi, Vex, The Navigator Epic. Legendary pilots come later.
@@ -419,13 +420,13 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 
 ## Eco mode
 
-A leaf "Eco" switch sits under the settings gear (and in Settings, Visuals). It saves battery while still looking finished: the game draws 30 frames a second instead of the screen's full rate, at a slightly lower resolution on sharp screens; the background holds still (stars, clouds, planets and drifting rocks stop, and the stars stop twinkling); fewer rock chips and dust puffs fly (the same as Reduced effects); the crystal icon stops twinkling; and every gun fires at a slow, zen pace of about 1.2 shots a second (Fire Rate level 2) with each shot carrying the damage of the shots it skips, so damage and income don't change. Eon Laser beams land 2 big hits a second instead of 20 small ones. Taps and the Eon Laser hold work as normal.
+A leaf "Eco" switch sits under the settings gear (and in Settings, Visuals). It saves battery while still looking finished: the game draws 30 frames a second instead of the screen's full rate, at a slightly lower resolution on sharp screens; the background holds still (stars, clouds, planets and drifting rocks stop, and the stars stop twinkling); fewer rock chips and dust puffs fly (the same as Reduced effects); the crystal icon stops twinkling; and every gun fires at a slow, zen pace of about 1.2 shots a second (Fire Rate level 2) with each shot carrying the damage of the shots it skips, so damage and income don't change. Eon Laser beams stay a steady, unbroken beam. Taps and the Eon Laser hold work as normal.
 
 ## Settings
 
 The Settings sheet has four sections, plus a fifth in the browser version only.
 - **Sound:** a master switch and volume slider, plus separate switches for ship sounds (shots, taps, Eon Laser), drone sounds, asteroid sounds (explosions, weak-spot pings, rare and giant asteroid alerts), menu sounds (buttons, crates, building and upgrades, collecting), music and colony sounds.
-- **Visuals:** Eco mode; exact coin and crystal amounts (1,240,512 instead of 1.24M; damage numbers stay compact); screen shake; damage numbers (all, my ship only, off); effects (full, or reduced with fewer chips and dust; Eco mode always reduces them); reduce motion (also on when the phone asks for it; among other things the background drifts at 60% speed instead of full, and screen shake and the asteroid's squash on hits keep only a tenth of their strength).
+- **Visuals:** Eco mode; exact coin and crystal amounts (1,240,512 instead of 1.24M; damage numbers stay compact); screen shake; damage numbers (all, my ship only, off); effects (full, or reduced with fewer chips and dust; Eco mode always reduces them); reduce motion (also on when the phone asks for it; among other things the background holds still, the same as in Eco mode, and screen shake and the asteroid's squash on hits keep only a tenth of their strength).
 - **Gameplay:** swipe sensitivity (50% to 250%, default 130%: the ship moves 30% further than the finger), retry giants automatically, auto-equip, confirm before spending Eon Crystals (a crystal purchase then takes a second tap within 4 seconds), and reminders (phone apps only).
 - **Accessibility:** vibration and spoken updates.
 - **Get the app** (browser only): a Download for Android button that opens the download page.

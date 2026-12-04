@@ -46,23 +46,33 @@ const HULL = (g: Ctx) => {
 };
 
 // Celestine's halo: a tilted ring of light with gems riding on it, centred just below the
-// ship's middle. k sizes it, glow brightens the light around it (1 is the resting look).
-export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow = 1) {
+// ship's middle and circling the hull. Draw the 'back' half before the hull and the 'front'
+// half after it. k sizes it, glow brightens the light around it (1 is the resting look).
+export const HALO_FRONT_ALPHA = 0.8;
+export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow = 1, half: 'back' | 'front' = 'back') {
   const outline = (lw = 3.5) => { g.strokeStyle = INK; g.lineWidth = lw; g.stroke(); };
-  const soft = g.createRadialGradient(0, 4, 20 * k, 0, 4, 62 * k);
-  soft.addColorStop(0, 'rgba(0,0,0,0)');
-  soft.addColorStop(0.75, hexAlpha(color, Math.min(1, 0.25 * glow)));
-  soft.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = soft;
-  g.fillRect(-64 * k, 4 - 64 * k, 128 * k, 128 * k);
+  const front = half === 'front';
+  g.save();
+  if (front) g.globalAlpha *= HALO_FRONT_ALPHA;
+  else {
+    const soft = g.createRadialGradient(0, 4, 20 * k, 0, 4, 62 * k);
+    soft.addColorStop(0, 'rgba(0,0,0,0)');
+    soft.addColorStop(0.75, hexAlpha(color, Math.min(1, 0.25 * glow)));
+    soft.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = soft;
+    g.fillRect(-64 * k, 4 - 64 * k, 128 * k, 128 * k);
+  }
+  // the far half runs over the top of the ellipse, the near half along the bottom
+  const [from, to] = front ? [0, Math.PI] : [Math.PI, Math.PI * 2];
   for (const [lw, col] of [[7, INK], [4, color], [1.6, '#fffbe8']] as [number, string][]) {
     g.beginPath();
-    g.ellipse(0, 4, 54 * k, 17 * k, -0.12, 0, Math.PI * 2);
+    g.ellipse(0, 4, 54 * k, 17 * k, -0.12, from - 0.02, to + 0.02);
     g.strokeStyle = col;
     g.lineWidth = lw;
     g.stroke();
   }
   for (const t of [0.4, 2.2, 3.6, 5.2]) {
+    if ((t < Math.PI) !== front) continue;
     const x = Math.cos(t) * 54 * k;
     const y = 4 + Math.sin(t) * 17 * k;
     g.beginPath();
@@ -75,6 +85,7 @@ export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow
     g.fill();
     outline(1.4);
   }
+  g.restore();
 }
 
 // `live` leaves out parts the game animates itself (Celestine's ring), for the ship in flight.
@@ -377,6 +388,8 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
     }
   }
 
+  if (a.halo && !live) drawHalo(g, a.halo, 1, 1, 'front');
+
   const gun = GUNS[method];
   return {
     canvas: c, w, h,
@@ -393,7 +406,7 @@ const GUNS: Record<FireMethod, { muzzle: number; xs: number[] }> = {
   single: { muzzle: -80, xs: [0] },
   twin: { muzzle: -77, xs: [-10, 10] },
   triple: { muzzle: -81, xs: [-13, 0, 13] },
-  laser: { muzzle: -95, xs: [0] },
+  laser: { muzzle: -85, xs: [0] },
 };
 
 // A cargo container slung where an engine pod would be, with its own small nozzle.
@@ -886,7 +899,8 @@ function droneWing(g: Ctx, len: number, col: string, kind: 'insect' | 'feather',
   g.stroke();
 }
 
-export interface DroneSprite { canvas: HTMLCanvasElement; w: number; h: number; noseY: number; barrels: number[] }
+// `exhausts` are the mouths of side engine pods (px from the centre), for drones that have them.
+export interface DroneSprite { canvas: HTMLCanvasElement; w: number; h: number; noseY: number; barrels: number[]; exhausts: [number, number][] }
 
 // mirror flips the parts that lean one way (the Sentinel's ring), for the drone on the left.
 export function makeDrone(skinId: string, scale: number, dpr: number, mirror = false): DroneSprite {
@@ -899,6 +913,7 @@ export function makeDrone(skinId: string, scale: number, dpr: number, mirror = f
   g.lineJoin = 'round';
   g.lineCap = 'round';
   const outline = (lw = 3) => { g.strokeStyle = INK; g.lineWidth = lw; g.stroke(); };
+  let pods = false;
 
   if (a.style === 'wraith' || a.style === 'seraph' || a.style === 'sentinel' || a.style === 'valkyrie' || a.style === 'warden') {
     g.save();
@@ -1012,6 +1027,7 @@ export function makeDrone(skinId: string, scale: number, dpr: number, mirror = f
     // no side parts: crystal shards float around it instead (drawn after the body)
   } else {
     for (const side of [-1, 1]) dronePod(g, side, a);
+    pods = true;
   }
 
   if (a.style === 'firefly') {
@@ -1338,7 +1354,8 @@ export function makeDrone(skinId: string, scale: number, dpr: number, mirror = f
     g.fillStyle = INK;
     g.fill();
   }
-  return { canvas: c, w, h, noseY: (dm === 'laser' ? -38 : -30) * scale, barrels: gunXs.map((x) => x * scale) };
+  const exhausts: [number, number][] = pods ? [[-22 * scale, 13.5 * scale], [22 * scale, 13.5 * scale]] : [];
+  return { canvas: c, w, h, noseY: (dm === 'laser' ? -38 : -30) * scale, barrels: gunXs.map((x) => x * scale), exhausts };
 }
 
 // A preview of a ship skin, for the Skins menu.
