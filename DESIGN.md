@@ -79,7 +79,7 @@ One colour scheme ranks everything in the game: **Common** grey-white, **Rare** 
 Everything you can buy or collect carries a rarity, shown as a coloured frame and label:
 - Ships: Hauler, Patchwork, Prospector Common; Redline, Ironclad, Comet Rare; Aurora, Nebula Runner, Tempest Epic; Solar Crown, Void Monarch, Celestine Legendary.
 - Each Legendary ship carries a drifting aura in its own theme: Solar Crown throws off embers and curved flares, Void Monarch trails dark wisps and pulls motes of starlight into itself, Celestine floats in white, gold and pink sparkles. Behind each, a light breathes in size and brightness while flying: Celestine's gem ring, Solar Crown's corona with slowly turning rays, Void Monarch's dark eclipse ring (which swells as it dims). Eco mode halves the particles and reduced motion turns them off.
-- Drone skins: Scrap Drone, Tin Can, Buzzer Common; Scout, Hornet, Firefly Rare; Starling, Wraith, Valkyrie Epic; Seraph, Eon Sentinel, Halo Warden Legendary.
+- Drone skins: Scrap Drone, Tin Can, Rotor Common; Scout, Hornet, Firefly Rare; Starling, Wraith, Valkyrie Epic; Seraph, Eon Sentinel, Halo Warden Legendary.
 - Three skins of each rarity, for ships and drones alike. A skin's rarity sets how it fires: Common Single Shot, Rare Twin Shot, Epic Triple Shot, Legendary the Eon Laser.
 - Pilots: Zib, Pip-9, Barry Common; Quill, Mason, Fenn Rare; Lumi, Vex, The Navigator Epic. Legendary pilots come later.
 - Weapon damage by rarity: Common up to about 343 (Mk X), Rare up to about 37.7K, Epic up to about 4.1M, Legendary up to about 455M.
@@ -126,7 +126,7 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 |---|---|---|---|
 | Scrap Drone | free | | |
 | Tin Can | 10,000 credits | +5% | |
-| Buzzer | 250,000 credits | +5% | +5% |
+| Rotor | 250,000 credits | +5% | +5% |
 | Scout | 30 | +15% | +5%, and Twin Shot |
 | Hornet | 100 | +25% | +10%, and Twin Shot |
 | Firefly | 200 | +35% | +10%, and Twin Shot |

@@ -678,7 +678,7 @@ interface DroneArt { body: string; light: string; dark: string; accent: string; 
 export const DRONE_ART: Record<string, DroneArt> = {
   scrap: { body: '#a89a84', light: '#d6cbb8', dark: '#6e6352', accent: '#c96a1a', eye: '#ffd166', style: 'scrap' },
   tincan: { body: '#c9d3dd', light: '#f0f5fa', dark: '#7d8a99', accent: '#5ae0ff', eye: '#5ae0ff', style: 'can' },
-  buzzer: { body: '#ffd166', light: '#fff0b8', dark: '#c98a12', accent: '#3a3150', eye: '#ff5a5a', style: 'bee' },
+  buzzer: { body: '#ff9a4a', light: '#ffd2a8', dark: '#c45f1a', accent: '#3a3150', eye: '#7fe3ff', style: 'rotor' },
   scout: { body: '#4ecdc4', light: '#a6f5ee', dark: '#2a9d8f', accent: '#ffffff', eye: '#ffffff', style: 'sleek' },
   hornet: { body: '#ff9f43', light: '#ffd09a', dark: '#c96a1a', accent: '#3a3150', eye: '#ffe08a', style: 'hornet' },
   starling: { body: '#e8f6ff', light: '#ffffff', dark: '#9fc6e0', accent: '#3aa0ff', eye: '#3aa0ff', style: 'wings' },
@@ -913,7 +913,51 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
       }
     }
   };
-  if (a.style === 'bee') wings(1, 18, 'rgba(235,250,255,0.9)', 'insect', 'rgba(170,215,240,0.8)');
+  if (a.style === 'rotor') {
+    // two outrigger arms, each holding a spinning rotor over a little motor hub
+    for (const side of [-1, 1]) {
+      g.save();
+      g.scale(side, 1);
+      g.beginPath();
+      g.moveTo(11, -3);
+      g.lineTo(25, -11);
+      g.lineTo(26.5, -8);
+      g.lineTo(13, 2);
+      g.closePath();
+      g.fillStyle = '#5f6878';
+      g.fill();
+      outline(2);
+      g.beginPath();
+      g.ellipse(26, -11, 13, 3.6, -0.06, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(220,240,255,0.42)';
+      g.fill();
+      g.strokeStyle = 'rgba(29,20,51,0.55)';
+      g.lineWidth = 1.2;
+      g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.8)';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(15, -12.2);
+      g.lineTo(37, -9.8);
+      g.stroke();
+      g.strokeStyle = 'rgba(29,20,51,0.35)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(19, -8.4);
+      g.lineTo(33, -13.6);
+      g.stroke();
+      g.beginPath();
+      g.arc(26, -11, 3, 0, Math.PI * 2);
+      const hub = g.createRadialGradient(25, -12, 0.3, 26, -11, 3);
+      hub.addColorStop(0, a.light);
+      hub.addColorStop(0.6, a.body);
+      hub.addColorStop(1, a.dark);
+      g.fillStyle = hub;
+      g.fill();
+      outline(1.6);
+      g.restore();
+    }
+  }
   else if (a.style === 'wings') wings(1, 24, '#ffffff', 'feather', a.dark);
   else if (a.style === 'seraph') wings(2, 24, '#ffffff', 'feather', '#ffe6a6');
   else if (a.style === 'hornet') wings(1, 20, 'rgba(255,240,205,0.9)', 'insect', 'rgba(240,190,120,0.8)');
@@ -936,12 +980,25 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
       g.fillStyle = bw;
       g.fill();
       outline(2.5);
+      // a pink stripe along the blade, kept inside the wing and stopping short of the tip
+      g.save();
+      g.clip();
+      g.strokeStyle = a.dark;
+      g.lineWidth = 3.4;
+      g.beginPath();
+      g.moveTo(19, 1);
+      g.lineTo(34, -9.6);
+      g.stroke();
       g.strokeStyle = a.body;
       g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(18, 2);
-      g.lineTo(38, -12);
       g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.55)';
+      g.lineWidth = 0.7;
+      g.beginPath();
+      g.moveTo(19.4, 0.3);
+      g.lineTo(34, -10.2);
+      g.stroke();
+      g.restore();
       g.restore();
     }
   } else if (a.style === 'warden') {
@@ -1046,16 +1103,8 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
   // body: kept as its own shape so the outline below traces the body, not the last detail drawn
   const body = new Path2D();
   if (a.style === 'can') body.roundRect(-14, -15, 28, 30, 7);
-  else if (a.style === 'warden') {
-    for (let i = 0; i < 6; i++) {
-      const t = (i / 6) * Math.PI * 2 + Math.PI / 6;
-      const x = Math.cos(t) * 17;
-      const y = Math.sin(t) * 17;
-      if (i) body.lineTo(x, y);
-      else body.moveTo(x, y);
-    }
-    body.closePath();
-  } else if (a.style === 'sleek' || a.style === 'hornet' || a.style === 'valkyrie') {
+  else if (a.style === 'warden') body.arc(0, 0, 17, 0, Math.PI * 2);
+  else if (a.style === 'sleek' || a.style === 'hornet' || a.style === 'valkyrie') {
     body.moveTo(0, -20);
     body.quadraticCurveTo(17, -8, 14, 14);
     body.quadraticCurveTo(0, 20, -14, 14);
@@ -1069,7 +1118,7 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
   g.fill(body);
   g.save();
   g.clip(body);
-  if (a.style === 'bee' || a.style === 'hornet') {
+  if (a.style === 'hornet') {
     g.fillStyle = a.accent;
     for (const y of [2, 10]) g.fillRect(-20, y, 40, 4);
   } else if (a.style === 'scrap') {
@@ -1090,16 +1139,49 @@ export function makeDrone(skinId: string, scale: number, dpr: number): DroneSpri
     g.lineTo(9, 12);
     g.stroke();
   } else if (a.style === 'warden') {
-    // crystal facets
-    g.strokeStyle = 'rgba(255,255,255,0.7)';
-    g.lineWidth = 1.2;
+    // an orb of light: an inner glow, a notched dial ring, and two crossed gyroscope rings
+    const core = g.createRadialGradient(0, 0, 3, 0, 0, 15);
+    core.addColorStop(0, 'rgba(255,255,255,0.9)');
+    core.addColorStop(0.5, 'rgba(142,240,255,0.35)');
+    core.addColorStop(1, 'rgba(107,90,214,0)');
+    g.fillStyle = core;
     g.beginPath();
-    g.moveTo(-15, -8);
-    g.lineTo(0, 4);
-    g.lineTo(15, -8);
-    g.moveTo(0, 4);
-    g.lineTo(0, 17);
+    g.arc(0, 0, 15, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.75)';
+    g.lineWidth = 1.1;
+    g.beginPath();
+    g.arc(0, 0, 13.2, 0, Math.PI * 2);
     g.stroke();
+    g.strokeStyle = 'rgba(107,90,214,0.8)';
+    g.lineWidth = 1;
+    for (let i = 0; i < 24; i++) {
+      const t = (i / 24) * Math.PI * 2;
+      const r0 = i % 3 ? 14.6 : 13.8;
+      g.beginPath();
+      g.moveTo(Math.cos(t) * r0, Math.sin(t) * r0);
+      g.lineTo(Math.cos(t) * 16.4, Math.sin(t) * 16.4);
+      g.stroke();
+    }
+    for (const tilt of [0.55, -0.55]) {
+      g.save();
+      g.rotate(tilt);
+      g.strokeStyle = 'rgba(29,20,51,0.45)';
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.ellipse(0, 0, 16.5, 5.2, 0, 0, Math.PI * 2);
+      g.stroke();
+      g.strokeStyle = '#ffe9a8';
+      g.lineWidth = 1.3;
+      g.stroke();
+      g.restore();
+    }
+    for (const t of [0.3, 2.1, 3.9, 5.4]) {
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.arc(Math.cos(t) * 9.5, Math.sin(t) * 9.5, 0.7, 0, Math.PI * 2);
+      g.fill();
+    }
   } else if (a.style === 'wraith') {
     const r = rng(7);
     for (let i = 0; i < 12; i++) {
