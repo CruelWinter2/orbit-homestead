@@ -54,7 +54,7 @@ export const TIPS: Record<TipId, Tip> = {
   depot: {
     title: 'The Supply Depot',
     icon: 'i-coin',
-    lines: ['Sell crops for credits. Free rewards wait under Rewards.'],
+    lines: ['Free rewards are at the top. Below them, sell crops for credits and catch special offers.'],
   },
   cantina: {
     title: 'The Cantina',

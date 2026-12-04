@@ -508,7 +508,8 @@ export function initStations(d: StationDeps) {
     }
     scout.append(streakRow, hint, oddsRow);
     rewards.append(scout);
-    body.append(rewards);
+    // rewards lead the depot, above the trading post and special offers
+    body.prepend(rewards);
   }
 
   // Daily supplies: a seven-day calendar, one claim a day.

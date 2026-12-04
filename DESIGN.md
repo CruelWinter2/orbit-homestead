@@ -217,7 +217,7 @@ Residents (every pilot you own) each have a home stretch of the colony, so diffe
 ### Stations
 Tapping a station opens its own screen.
 - **Greenhouse:** the garden (see Greenhouse below).
-- **Supply Depot:** a trading post where harvested plants sell for credits, with special offers for Eon Crystals or crafting parts, at prices that change every few hours, and a Rewards section with daily supplies, Ondra's crystal ration and Kip the scout.
+- **Supply Depot:** top to bottom, Rewards (daily supplies, Ondra's crystal ration and Kip the scout), the trading post where harvested plants sell for credits, and special offers for Eon Crystals or crafting parts, at prices that change every few hours.
 - **Cantina:** residents sit at tables. Each one has a request (bring some crops) that pays a reward and raises friendship, and the cook turns crops into meals that give the fleet a timed boost.
 - **Docks:** travel between regions of space (see Regions below). Tapping the dock pad opens it, unless Ondra's shuttle is waiting there.
 
