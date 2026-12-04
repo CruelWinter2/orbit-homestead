@@ -14,6 +14,7 @@ import { initColony } from './colony';
 import { Homestead } from './homestead';
 import { dailyText, dayCell, initStations } from './stations';
 import { warp } from './warp';
+import { watchForUpdates } from './update';
 import { initNotify } from './notify';
 import { Capacitor } from '@capacitor/core';
 import { initShop } from './shop';
@@ -1114,3 +1115,11 @@ requestAnimationFrame(frame);
 
 // Exposed for testing in the browser console.
 (window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony };
+// the web version reloads itself when a newer build is published
+watchForUpdates({
+  save,
+  warn: (text) => {
+    toast(text);
+    announcer.say(text);
+  },
+});

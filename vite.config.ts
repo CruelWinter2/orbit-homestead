@@ -1,9 +1,20 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+
+// Every build gets its own id. The game is built with it, and version.json next to index.html
+// carries it, so an open web page can tell when a newer build has been published (src/update.ts).
+const buildId = String(Date.now());
+const versionFile = (): Plugin => ({
+  name: 'version-file',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ id: buildId }) });
+  },
+});
 
 // "single" mode inlines everything into one HTML file for quick sharing.
 export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: mode === 'single' ? [viteSingleFile()] : [],
+  define: { __BUILD_ID__: JSON.stringify(buildId) },
+  plugins: mode === 'single' ? [viteSingleFile()] : [versionFile()],
   build: { outDir: mode === 'single' ? 'dist-single' : 'dist' },
 }));
