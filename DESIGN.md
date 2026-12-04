@@ -428,12 +428,12 @@ Fourteen recorded songs play in orbit, one after another, never overlapping: a s
 |---|---|---|
 | From the start | Adrift | Hanna Lindgren |
 | From the start | Deja Vu | Auxjack |
-| Ember Reach | Low Orbit | Jobii |
+| Ember Reach | Letting Go of the Day | Hanna Lindgren |
 | Ember Reach | Orbit | Van Sandano |
 | Frostveil Expanse | Inner Calm | Resonant Circuits |
 | Frostveil Expanse | Pink Lotus | Resonant Circuits |
 | Verdant Drift | Soft Pine | Jobii |
-| Verdant Drift | Letting Go of the Day | Hanna Lindgren |
+| Verdant Drift | Low Orbit | Jobii |
 | Sunforge | Sloth | Auxjack |
 | Sunforge | Nostalgia | Aiyo |
 | Void Rift | Sensai Masopi Sky | DEX 1200 |
