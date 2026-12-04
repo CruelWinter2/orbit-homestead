@@ -1473,7 +1473,7 @@ export class Renderer {
     if (kind === 'celestine') {
       const k = 0.93 + 0.13 * p;
       // Celestine's ring circles the hull: its far half behind the ship, its near half in front
-      drawHalo(c, '#ffd27a', k, 0.5 + 1.8 * p, half);
+      drawHalo(c, '#ffd27a', k, 0.5 + 1.8 * p, half, t);
       c.globalCompositeOperation = 'lighter';
       c.strokeStyle = hexA('#ffd27a', (0.12 + 0.4 * p) * (half === 'front' ? HALO_FRONT_ALPHA : 1));
       c.lineWidth = 7 + 5 * p;
@@ -1581,7 +1581,7 @@ export class Renderer {
   private drawShipAura(dt: number, scale: number) {
     const kind = AURAS[this.game.s.shipSkin];
     const c = this.c;
-    if (kind && !this.reduceMotion) {
+    if (kind) {
       this.auraIn -= dt;
       const cap = this.game.s.settings.eco ? 20 : 40;
       while (this.auraIn <= 0) {

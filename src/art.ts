@@ -48,8 +48,9 @@ const HULL = (g: Ctx) => {
 // Celestine's halo: a tilted ring of light with gems riding on it, centred just below the
 // ship's middle and circling the hull. Draw the 'back' half before the hull and the 'front'
 // half after it. k sizes it, glow brightens the light around it (1 is the resting look).
+// time makes the gems wander in small loops around their places on the ring.
 export const HALO_FRONT_ALPHA = 0.8;
-export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow = 1, half: 'back' | 'front' = 'back') {
+export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow = 1, half: 'back' | 'front' = 'back', time = 0) {
   const outline = (lw = 3.5) => { g.strokeStyle = INK; g.lineWidth = lw; g.stroke(); };
   const front = half === 'front';
   g.save();
@@ -71,10 +72,10 @@ export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow
     g.lineWidth = lw;
     g.stroke();
   }
-  for (const t of [0.4, 2.2, 3.6, 5.2]) {
-    if ((t < Math.PI) !== front) continue;
-    const x = Math.cos(t) * 54 * k;
-    const y = 4 + Math.sin(t) * 17 * k;
+  [0.4, 2.2, 3.6, 5.2].forEach((t, i) => {
+    if ((t < Math.PI) !== front) return;
+    const x = Math.cos(t) * 54 * k + Math.sin(time * (1.3 + i * 0.17) + i * 2.1) * 3 * k;
+    const y = 4 + Math.sin(t) * 17 * k + Math.cos(time * (1.7 + i * 0.13) + i * 1.3) * 2.2 * k;
     g.beginPath();
     g.moveTo(x, y - 4);
     g.lineTo(x + 3, y);
@@ -84,7 +85,7 @@ export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow
     g.fillStyle = '#fffbe8';
     g.fill();
     outline(1.4);
-  }
+  });
   g.restore();
 }
 
