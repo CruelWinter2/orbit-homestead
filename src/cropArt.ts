@@ -90,26 +90,75 @@ const ICONS: Record<string, (g: Ctx, x: number, y: number, r: number) => void> =
     g.arc(x - r * 0.15, y - r * 0.9, r * 0.12, 0, Math.PI * 2);
     g.fill();
   },
+  // A round pale-blue melon: soft ribs that curve from the stem to the base, faint crater spots,
+  // a dimple where the stem sits, and a short stem with a leaf.
   moonmelon(g, x, y, r) {
-    g.beginPath();
-    g.ellipse(x, y + r * 0.1, r * 0.95, r * 0.8, 0, 0, Math.PI * 2);
+    const cy = y + r * 0.1;
+    const rx = r * 0.95;
+    const ry = r * 0.8;
+    const top = cy - ry;
+    const body = () => {
+      g.beginPath();
+      g.ellipse(x, cy, rx, ry, 0, 0, Math.PI * 2);
+    };
+    body();
     g.fillStyle = radial(g, x, y, r, '#f2fbff', '#a9d8f0', '#5f9ab3');
     g.fill();
-    ink(g, r * 0.1);
-    g.strokeStyle = 'rgba(70,120,160,0.6)';
-    g.lineWidth = r * 0.07;
-    for (const k of [-0.5, 0, 0.5]) {
+    g.save();
+    body();
+    g.clip();
+    // ribs: each runs from just under the stem to the base, bowing out with the melon's curve
+    for (const k of [-0.62, 0, 0.62]) {
+      const lean = k * rx * 1.2;
       g.beginPath();
-      g.ellipse(x + k * r * 0.6, y + r * 0.1, r * 0.25, r * 0.74, 0, -Math.PI / 2, Math.PI / 2, k > 0);
+      g.moveTo(x + k * rx * 0.08, top + ry * 0.12);
+      g.bezierCurveTo(x + lean, cy - ry * 0.55, x + lean, cy + ry * 0.55, x + k * rx * 0.12, cy + ry * 0.98);
+      g.strokeStyle = 'rgba(70,120,160,0.2)';
+      g.lineWidth = r * 0.2;
+      g.stroke();
+      g.strokeStyle = 'rgba(60,105,145,0.4)';
+      g.lineWidth = r * 0.04;
       g.stroke();
     }
-    g.strokeStyle = '#3f8f5a';
-    g.lineWidth = r * 0.12;
+    // faint crater spots
+    for (const [dx, dy, s] of [[0.42, 0.25, 0.13], [-0.25, 0.48, 0.09], [0.12, -0.18, 0.07], [0.58, -0.22, 0.06]]) {
+      g.beginPath();
+      g.ellipse(x + dx * rx, cy + dy * ry, s * r, s * r * 0.8, 0, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(235,248,255,0.45)';
+      g.fill();
+      g.strokeStyle = 'rgba(80,130,170,0.35)';
+      g.lineWidth = r * 0.025;
+      g.stroke();
+    }
+    // shade under the stem
     g.beginPath();
-    g.moveTo(x, y - r * 0.65);
-    g.quadraticCurveTo(x + r * 0.15, y - r * 0.95, x + r * 0.35, y - r * 0.95);
+    g.ellipse(x, top + ry * 0.08, rx * 0.22, ry * 0.1, 0, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(60,105,145,0.35)';
+    g.fill();
+    g.restore();
+    body();
+    ink(g, r * 0.1);
+    // stem with a small leaf
+    const sx = x + r * 0.02;
+    const sy = top + ry * 0.06;
+    g.beginPath();
+    g.moveTo(sx, sy);
+    g.quadraticCurveTo(sx - r * 0.02, sy - r * 0.2, sx + r * 0.1, sy - r * 0.3);
+    g.strokeStyle = INK;
+    g.lineWidth = r * 0.17;
+    g.lineCap = 'round';
     g.stroke();
-    shine(g, x - r * 0.4, y - r * 0.3, r * 0.22, r * 0.12);
+    g.strokeStyle = '#6b8f3a';
+    g.lineWidth = r * 0.09;
+    g.stroke();
+    g.beginPath();
+    g.moveTo(sx + r * 0.02, sy - r * 0.12);
+    g.quadraticCurveTo(sx - r * 0.25, sy - r * 0.35, sx - r * 0.5, sy - r * 0.18);
+    g.quadraticCurveTo(sx - r * 0.25, sy - r * 0.02, sx + r * 0.02, sy - r * 0.12);
+    g.fillStyle = '#7ed07a';
+    g.fill();
+    ink(g, r * 0.06);
+    shine(g, x - r * 0.45, y - r * 0.25, r * 0.2, r * 0.11);
   },
   glowcap(g, x, y, r) {
     const glow = g.createRadialGradient(x, y - r * 0.2, 0, x, y - r * 0.2, r * 1.2);
