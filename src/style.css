@@ -207,7 +207,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .card .c-next { font-size: 0.72rem; color: #1f5f50; font-weight: 700; min-height: 1em; }
 .card .c-cost {
-  display: flex; align-items: center; gap: 4px; margin-top: 4px;
+  display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 4px;
   background: var(--ink); color: #fff; border-radius: 999px; padding: 3px 10px 3px 4px;
   font-family: var(--display); font-size: 1rem; white-space: nowrap; max-width: 100%; box-sizing: border-box;
 }
@@ -216,7 +216,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .card .c-cost svg { flex: none; }
 .card[aria-disabled="true"] { background: linear-gradient(#cfe3dd, var(--mint-dim)); box-shadow: 0 5px 0 var(--ink); }
 .card[aria-disabled="true"] .c-cost { color: #ff9b9b; }
-.card.maxed .c-cost { background: var(--mint-deep); }
+.card.maxed .c-cost { background: var(--mint-deep); color: #fff; padding: 3px 10px; }
 .card:active:not([aria-disabled="true"]) { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 .card.bought { animation: pop 0.25s ease-out; }
 @keyframes pop { 40% { transform: scale(1.06); } }

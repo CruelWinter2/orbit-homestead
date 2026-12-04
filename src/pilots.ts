@@ -1126,9 +1126,10 @@ const FACES: Record<string, (g: Ctx) => void> = {
     const cloak = () => {
       g.beginPath();
       g.moveTo(0, -12.4);
-      g.bezierCurveTo(8.6, -11.6, 10.6, -3, 10.4, 9);
-      g.lineTo(-10.4, 9);
-      g.bezierCurveTo(-10.6, -3, -8.6, -11.6, 0, -12.4);
+      g.bezierCurveTo(8.6, -11.6, 10.5, -3, 10.3, 4);
+      // a rounded hem, so the cloak never ends in a flat cut
+      g.ellipse(0, 4, 10.3, 5.8, 0, 0, Math.PI);
+      g.bezierCurveTo(-10.5, -3, -8.6, -11.6, 0, -12.4);
       g.closePath();
     };
     cloak();
@@ -1147,16 +1148,20 @@ const FACES: Record<string, (g: Ctx) => void> = {
       g.quadraticCurveTo(x0 + (x1 - x0) * 0.3 + Math.sign(x0) * 0.55, y0 + 5, x1 + Math.sign(x0) * 0.55, 9.4);
       stroke(g, 0.3, 'rgba(170,160,255,0.4)');
     }
-    // patterned hem
-    g.fillStyle = '#17153a';
-    g.fillRect(-11, 6.9, 22, 2.4);
+    // patterned hem following the rounded edge
+    g.beginPath();
+    g.ellipse(0, 4, 10.3, 5.8, 0, 0, Math.PI);
+    stroke(g, 4.8, '#17153a');
     g.fillStyle = '#7fe3ff';
-    for (let x = -9; x <= 9; x += 1.8) {
-      if (Math.abs(x) < 1.4) continue;
+    for (let i = 2; i <= 12; i++) {
+      const a = (i / 14) * Math.PI;
+      if (Math.abs(a - Math.PI / 2) < 0.3) continue;
+      const x = Math.cos(a) * 9.2;
+      const y = 4 + Math.sin(a) * 4.85;
       g.beginPath();
-      g.moveTo(x - 0.55, 8.6);
-      g.lineTo(x, 7.4);
-      g.lineTo(x + 0.55, 8.6);
+      g.moveTo(x - 0.55, y + 0.5);
+      g.lineTo(x, y - 0.7);
+      g.lineTo(x + 0.55, y + 0.5);
       g.closePath();
       g.fill();
     }
@@ -1164,8 +1169,7 @@ const FACES: Record<string, (g: Ctx) => void> = {
     cloak();
     stroke(g, 1.7);
     g.beginPath();
-    g.moveTo(-10.3, 6.9);
-    g.lineTo(10.3, 6.9);
+    g.ellipse(0, 4, 10.3 - 2.3, 5.8 - 2.3, 0, -0.08, Math.PI + 0.08);
     stroke(g, 0.5, '#d9a233');
     const mouth = () => shape(g, sym([[0, -7.2], [4.2, -6], [6.2, -1], [5.2, 4], [0, 6]]));
     mouth();
