@@ -283,6 +283,7 @@ function tick() {
   const now = performance.now();
   const dt = Math.min(0.5, (now - last) / 1000);
   last = now;
+  if (document.hidden) return;
   if (!g) g = build();
   if (!g || g.ctx.state !== 'running') return;
   const { ctx } = g;

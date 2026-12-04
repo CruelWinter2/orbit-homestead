@@ -1,14 +1,21 @@
-// The orbit soundtrack: the unlocked songs play one after another in orbit, fading into each
-// other, and go quiet in the colony (which has its own music) and while the app is away.
+// The orbit soundtrack: the unlocked songs play one after another in orbit, and go quiet in the
+// colony (which has its own music) and while the app is away. Songs never overlap: one fades
+// out, a moment of quiet follows, then the next fades in.
 // A small player sits under the Eco button: a disc, a pause/play button and a skip button.
-// When a song starts, a card with its title and artist rolls out of the player and back.
+// When a song starts, or the disc is tapped, a card with its title and artist rolls out of the
+// player and back.
 import { audioRunning, graph } from './audio';
 import { SONGS_AT_START, TRACKS, Track, trackUrl } from './tracks';
 
-// loudness of the songs against the game's sounds at full Music volume, and fade lengths in seconds
+// loudness of the songs against the game's sounds at full Music volume
 const LEVEL = 0.3;
-const CROSSFADE = 4;
-const SKIP_FADE = 1.2;
+// between songs, in seconds: the end of a song fades over its last END_FADE, then GAP of quiet,
+// then the next fades in over START_FADE. Skipping fades out over SKIP_FADE with a SKIP_GAP.
+const END_FADE = 3;
+const GAP = 1.5;
+const START_FADE = 1.5;
+const SKIP_FADE = 0.8;
+const SKIP_GAP = 0.4;
 const PAUSE_FADE = 0.4;
 // how long the title card stays out before rolling back, in ms
 const CARD_MS = 5000;
@@ -33,7 +40,9 @@ export class Jukebox {
   private musicOn = true;
   private visible = true;
   private playing = false;
+  // set while one song fades out and the quiet before the next passes
   private advancing = false;
+  private gapTimer = 0;
   reduceMotion = false;
   eco = false;
   private cardTimer = 0;
@@ -57,7 +66,12 @@ export class Jukebox {
         st.songPaused = false;
         this.host.save();
       }
-      this.advance(SKIP_FADE);
+      this.advance(SKIP_FADE, SKIP_GAP);
+    });
+    // tapping the disc shows what's playing
+    this.disc.addEventListener('click', () => {
+      const c = this.ch[this.cur];
+      if (c && c.track >= 0) this.showCard(TRACKS[c.track], false, true);
     });
     window.setInterval(() => this.tick(), 250);
     this.refresh();
@@ -85,8 +99,18 @@ export class Jukebox {
     return LEVEL * this.volume;
   }
 
+  // Leaving the app or the screen turning off stops the song at once (no fade, since the
+  // sound engine is put to sleep straight after); coming back carries on where it stopped.
   setVisible(on: boolean) {
     this.visible = on;
+    if (!on) {
+      window.clearTimeout(this.gapTimer);
+      this.advancing = false;
+      for (const c of this.ch) c.el.pause();
+      this.playing = false;
+      this.refresh();
+      return;
+    }
     this.tick();
   }
 
@@ -154,28 +178,38 @@ export class Jukebox {
     return { i: (st.song + 1) % n, fresh: false };
   }
 
-  private advance(fadeSecs: number) {
+  // Fades the current song out over `fadeOut` seconds, waits `gap` seconds, then starts the next.
+  private advance(fadeOut: number, gap: number) {
     if (!this.wire()) return;
+    window.clearTimeout(this.gapTimer);
+    const old = this.ch[this.cur];
+    const sounding = old && old.track >= 0 && !old.el.paused;
+    if (!sounding) {
+      this.startNext();
+      return;
+    }
+    this.advancing = true;
+    this.fade(old, 0, fadeOut);
+    this.gapTimer = window.setTimeout(() => {
+      old.el.pause();
+      this.startNext();
+    }, (fadeOut + gap) * 1000);
+  }
+
+  private startNext() {
     const { i, fresh } = this.nextTrack();
     const st = this.host.state();
-    const old = this.ch[this.cur];
-    const nc = this.ch[this.cur === 0 ? 1 : 0];
     this.cur = this.cur === 0 ? 1 : 0;
+    const nc = this.ch[this.cur];
     nc.track = i;
     nc.el.src = trackUrl(TRACKS[i]);
     nc.el.currentTime = 0;
     this.advancing = false;
+    this.playing = false;
     if (this.wanted()) {
       nc.el.play().catch(() => (this.playing = false));
-      this.fade(nc, this.level(), Math.min(2, fadeSecs));
+      this.fade(nc, this.level(), START_FADE);
       this.playing = true;
-    }
-    if (old && old.track >= 0) {
-      this.fade(old, 0, fadeSecs);
-      const el = old.el;
-      window.setTimeout(() => {
-        if (this.ch[this.cur].el !== el) el.pause();
-      }, fadeSecs * 1000 + 100);
     }
     st.song = i;
     st.songsHeard = Math.max(st.songsHeard, i + 1);
@@ -185,13 +219,15 @@ export class Jukebox {
   }
 
   private tick() {
+    if (document.hidden) return;
     const want = this.wanted();
     const c = this.ch[this.cur];
     if (want) {
       // nothing starts before the first tap has woken the game's sound
       if (!audioRunning()) return;
+      if (this.advancing) return;
       if (!c || c.track < 0) {
-        this.advance(0.1);
+        this.startNext();
         return;
       }
       if (!this.playing) {
@@ -201,12 +237,9 @@ export class Jukebox {
         this.playing = true;
         this.refresh();
       }
-      // a song nearing its end fades into the next one
+      // a song nearing its end fades out over what's left of it, then the next one follows
       const left = c.el.duration - c.el.currentTime;
-      if (!this.advancing && isFinite(left) && (left < CROSSFADE || c.el.ended)) {
-        this.advancing = true;
-        this.advance(CROSSFADE);
-      }
+      if (isFinite(left) && (left < END_FADE || c.el.ended)) this.advance(Math.max(0.1, left), GAP);
     } else if (this.playing && c) {
       this.playing = false;
       this.fade(c, 0, PAUSE_FADE);
@@ -219,14 +252,15 @@ export class Jukebox {
   }
 
   // Rolls the title card out of the player, holds it, then rolls it back in.
-  private showCard(t: Track, fresh: boolean) {
+  // `asked` is a tap on the disc: the card shows even while paused.
+  private showCard(t: Track, fresh: boolean, asked = false) {
     this.root.querySelector('.np-label')!.textContent = 'NEW';
     this.root.classList.toggle('fresh', fresh);
     this.root.querySelector('.np-title')!.textContent = t.title;
     this.root.querySelector('.np-artist')!.textContent = t.artist;
     this.root.setAttribute('aria-label', `Music: ${t.title} by ${t.artist}`);
     this.nextBtn.setAttribute('aria-label', 'Next song');
-    if (!this.wanted()) return;
+    if (!this.wanted() && !asked) return;
     this.host.say(`${fresh ? 'New song unlocked' : 'Now playing'}: ${t.title} by ${t.artist}`);
     window.clearTimeout(this.cardTimer);
     this.roll(true);
@@ -248,7 +282,8 @@ export class Jukebox {
     this.info.style.width = `${to}px`;
     // the disc rolls along as the card unrolls, and back the other way as it rolls up
     this.disc.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${open ? 360 : -360}deg)` }], { duration: ms, easing: ease });
-    text.animate(open ? [{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: 1 }, { opacity: 0 }], { duration: open ? ms : 220, easing: 'ease-out', fill: 'none' });
+    // the words slide in as it opens and fade out over the whole roll back, never cut short
+    text.animate(open ? [{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-10px)' }], { duration: ms, easing: open ? ease : 'ease-in', fill: 'forwards' });
   }
 
   // Shows the player only where the songs play, and keeps its buttons in step.

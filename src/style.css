@@ -636,6 +636,7 @@ dialog.sheet[open] { display: flex; }
 .set-hint { display: block; font-size: 0.85rem; color: #5b4f7a; margin: -2px 0 6px; }
 .set-group { border-left: 4px solid #ffd9a8; padding-left: 10px; margin-top: 4px; }
 .set-group.off { opacity: 0.45; }
+#set-music-group { border-left: 0; padding-left: 0; margin-top: 0; }
 .confirming { background: #ffc93c !important; color: var(--ink) !important; font-family: var(--display); }
 
 /* ---------- colony stations */
@@ -814,7 +815,9 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
   background: rgba(20,16,58,0.88); color: #e8e2ff; white-space: nowrap;
 }
 .np[hidden] { display: none; }
-.np-disc { display: grid; place-items: center; width: 30px; height: 30px; flex: none; }
+.np-disc { display: grid; place-items: center; width: 30px; height: 30px; flex: none; padding: 0; border: 0; background: none; border-radius: 50%; position: relative; }
+.np-disc::before { content: ''; position: absolute; inset: -6px -4px; }
+.np-disc:active svg { transform: scale(0.9); }
 .np-disc svg { width: 28px; height: 28px; }
 /* the disc turns slowly and calmly while a song plays, holding its place when paused */
 .np-disc svg { animation: np-spin 9s linear infinite paused; }

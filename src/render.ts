@@ -49,8 +49,8 @@ const CHIP_CELL = 22;
 // How fast the background (stars, clouds, planets, streaks, drifting rocks) scrolls past.
 const BG_SPEED = 0.85;
 // Share of that speed the background keeps with reduced motion on, and in Eco mode (Eco wins
-// when both are on). Shooting stars only show at full speed and with reduced motion.
-const SKY_PACE = { reduced: 0.6, eco: 0.08 };
+// when both are on). The fast white streaks only show at full speed.
+const SKY_PACE = { reduced: 0.45, eco: 0.08 };
 // Eco mode draws fewer pixels.
 const ECO = { maxDpr: 1.5 };
 // Weak-spot damage numbers.
@@ -1028,7 +1028,7 @@ export class Renderer {
       c.fillStyle = `rgba(235,240,255,${alpha})`;
       c.fill();
     }
-    if (!this.eco && Math.random() < dt * 1.2) {
+    if (!this.eco && !this.reduceMotion && Math.random() < dt * 1.2) {
       this.streaks.push({ x: Math.random() * this.w, y: -60, len: 40 + Math.random() * 50, speed: 500 + Math.random() * 300, life: 2 });
     }
     c.strokeStyle = 'rgba(200,230,255,0.35)';

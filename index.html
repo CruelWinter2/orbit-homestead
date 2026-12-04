@@ -138,7 +138,7 @@
         <button id="eco-btn" type="button" class="eco-btn" aria-pressed="false"><svg aria-hidden="true"><use href="#i-leaf"/></svg><span>Eco</span></button>
         <div class="np-slot">
           <div id="np" class="np" role="group" aria-label="Music" hidden>
-            <span class="np-disc" aria-hidden="true"><svg><use href="#i-disc"/></svg></span>
+            <button type="button" class="np-disc" aria-label="Show the song playing"><svg aria-hidden="true"><use href="#i-disc"/></svg></button>
             <span class="np-info" aria-hidden="true"><span class="np-text"><small class="np-label">Now playing</small><b class="np-title"></b><span class="np-artist"></span></span></span>
             <button id="np-toggle" type="button" class="np-btn" aria-label="Pause music"><svg aria-hidden="true"><use href="#i-pause"/></svg></button>
             <button id="np-next" type="button" class="np-btn" aria-label="Next song"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
@@ -265,6 +265,11 @@
           <label class="toggle"><input type="checkbox" id="set-snd-drone"> <span class="t-text">Drone sounds<small>your drones' shots and lasers</small></span></label>
           <label class="toggle"><input type="checkbox" id="set-snd-asteroid"> <span class="t-text">Asteroid sounds<small>explosions, weak spots, rare and giant asteroids</small></span></label>
           <label class="toggle"><input type="checkbox" id="set-snd-ui"> <span class="t-text">Menu sounds<small>buttons, crates, upgrades and collecting</small></span></label>
+        </div>
+      </section>
+      <section class="set-sec">
+        <h3>Music</h3>
+        <div class="set-group" id="set-music-group">
           <label class="toggle"><input type="checkbox" id="set-music"> <span class="t-text">Music<small>the soundtrack's songs in orbit and soft music in the colony</small></span></label>
           <label class="slider" for="set-music-volume">Music volume <span id="set-music-volume-value" aria-hidden="true"></span></label>
           <input type="range" id="set-music-volume" min="0" max="100" step="5">
@@ -272,22 +277,20 @@
         </div>
       </section>
       <section class="set-sec">
-        <h3>Visuals</h3>
-        <label class="toggle"><input type="checkbox" id="set-shake"> Screen shake</label>
+        <h3>Display</h3>
+        <label class="toggle"><input type="checkbox" id="set-eco"> <span class="t-text">Eco mode<small>a calm, battery-saving way to play: 30 frames a second, a background that barely drifts, calmer effects, and the fleet fires slowly with much bigger hits</small></span></label>
+        <fieldset>
+          <legend>Effects</legend>
+          <label><input type="radio" name="effects" value="full"> Full</label>
+          <label><input type="radio" name="effects" value="reduced"> Reduced (fewer chips and dust, also on in Eco mode)</label>
+        </fieldset>
         <fieldset>
           <legend>Damage numbers</legend>
           <label><input type="radio" name="dmgnum" value="all"> All</label>
           <label><input type="radio" name="dmgnum" value="mine"> My ship only</label>
           <label><input type="radio" name="dmgnum" value="off"> Off</label>
         </fieldset>
-        <fieldset>
-          <legend>Effects</legend>
-          <label><input type="radio" name="effects" value="full"> Full</label>
-          <label><input type="radio" name="effects" value="reduced"> Reduced (fewer chips and dust, also on in Eco mode)</label>
-        </fieldset>
         <label class="toggle"><input type="checkbox" id="set-exact"> <span class="t-text">Exact coin and crystal amounts<small>1,240,512 instead of 1.24M</small></span></label>
-        <label class="toggle"><input type="checkbox" id="set-eco"> <span class="t-text">Eco mode<small>a calm, battery-saving way to play: 30 frames a second, a background that barely drifts, calmer effects, and the fleet fires slowly with much bigger hits</small></span></label>
-        <label class="toggle"><input type="checkbox" id="set-motion"> <span class="t-text">Reduce motion<small>a slower background and steadier effects. Follows your phone until you switch it yourself</small></span></label>
       </section>
       <section class="set-sec">
         <h3>Gameplay</h3>
@@ -301,13 +304,15 @@
       </section>
       <section class="set-sec">
         <h3>Accessibility</h3>
-        <label class="toggle"><input type="checkbox" id="set-haptics"> Vibration</label>
         <fieldset>
           <legend>Spoken updates</legend>
           <label><input type="radio" name="speech" value="off"> Off</label>
           <label><input type="radio" name="speech" value="key"> Key moments</label>
           <label><input type="radio" name="speech" value="all"> Everything, including each asteroid</label>
         </fieldset>
+        <label class="toggle"><input type="checkbox" id="set-motion"> <span class="t-text">Reduce motion<small>a slower background and steadier effects. Follows your phone until you switch it yourself</small></span></label>
+        <label class="toggle"><input type="checkbox" id="set-shake"> Screen shake</label>
+        <label class="toggle"><input type="checkbox" id="set-haptics"> Vibration</label>
       </section>
       <section class="set-sec get-app" id="get-app" hidden>
         <h3>Get the app</h3>

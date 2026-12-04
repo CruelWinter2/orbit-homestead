@@ -67,6 +67,11 @@ export function audioRunning(): boolean {
 
 // Coming back to the app: the system pauses audio in the background ("suspended", or
 // "interrupted" on iPhone). Resuming can be refused until the next tap, which calls this again.
+// Leaving the app (or the screen turning off): stop all sound processing until it comes back.
+export function suspendAudio() {
+  if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
+}
+
 export function resumeAudio() {
   if (ctx && ctx.state !== 'running' && (ctx.state as string) !== 'closed') ctx.resume().catch(() => {});
 }

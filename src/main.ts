@@ -832,6 +832,7 @@ function fillSettings() {
   motion.checked = s.motion === 'reduce' || (s.motion === 'device' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   // the sound groups only matter while sound is on
   $('set-groups').classList.toggle('off', !s.sound);
+  $('set-music-group').classList.toggle('off', !s.sound);
   volume.disabled = !s.sound;
 }
 
@@ -1127,6 +1128,7 @@ document.addEventListener('visibilitychange', () => {
   jukebox.setVisible(!document.hidden);
   if (document.hidden) {
     setHold(false);
+    sfx.suspendAudio();
     save();
     notify.schedule();
     log.event('hidden');
