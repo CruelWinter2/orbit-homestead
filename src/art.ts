@@ -994,8 +994,8 @@ export function makeDrone(skinId: string, scale: number, dpr: number, mirror = f
       g.fillStyle = bw;
       g.fill();
       outline(2.5);
-      // two thin accent stripes running along the blade, well inside its edges
-      for (const [x0, y0, x1, y1] of [[22.5, -5, 35, -10.9], [25.2, -3, 33.2, -6.8]]) {
+      // two thin accent stripes across the middle of the wing
+      for (const [x0, y0, x1, y1] of [[19.5, -1.2, 32.5, -4.8], [20.5, 2.2, 34, -1.3]]) {
         g.beginPath();
         g.moveTo(x0, y0);
         g.lineTo(x1, y1);
