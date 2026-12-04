@@ -446,8 +446,8 @@ A leaf "Eco" switch sits under the settings gear (and in Settings, Visuals). It 
 ## Settings
 
 The Settings sheet has five sections, plus a sixth in the browser version only. While the master Sound switch is off, the sound and music switches under it dim.
-- **Sound:** a master switch and volume slider, then separate switches for ship sounds (shots, taps, Eon Laser), drone sounds, asteroid sounds (explosions, weak-spot pings, rare and giant asteroid alerts) and menu sounds (buttons, crates, building and upgrades, collecting).
-- **Music:** the Music switch, the Music volume slider (the songs and the colony's music on their own, on top of the main Volume) and colony sounds.
+- **Sound:** a master switch and volume slider, then separate switches for ship sounds (shots, taps, Eon Laser), drone sounds, asteroid sounds (explosions, weak-spot pings, rare and giant asteroid alerts), menu sounds (buttons, crates, building and upgrades, collecting) and colony sounds (the fountain, birds, chatter and the docks).
+- **Music:** the Music switch, the Music volume slider (the songs and the colony's music on their own, on top of the main Volume).
 - **Display:** Eco mode; effects (full, or reduced with fewer chips and dust; Eco mode always reduces them); damage numbers (all, my ship only, off); exact coin and crystal amounts (1,240,512 instead of 1.24M; damage numbers stay compact).
 - **Gameplay:** swipe sensitivity (50% to 250%, default 130%: the ship moves 30% further than the finger), retry giants automatically, auto-equip, confirm before spending Eon Crystals (a crystal purchase then takes a second tap within 4 seconds), and reminders (phone apps only).
 - **Accessibility:** spoken updates; reduce motion (follows the phone's own setting until the player switches it, after which the switch alone decides; among other things the background moves at 45% speed with no fast white streaks, between full speed and Eco mode's slow drift, and screen shake and the asteroid's squash on hits keep only a tenth of their strength); screen shake; vibration.
