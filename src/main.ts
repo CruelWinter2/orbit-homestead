@@ -969,6 +969,8 @@ welcome.addEventListener('close', () => {
 });
 dailyDlg.addEventListener('close', () => setTimeout(tips.pump, 300));
 tips.show('intro');
+// saves already past the first region boundary hear about regions once
+if (game.s.maxSector >= REGION_STEP.sectors) tips.show('region-open');
 
 // ---------- gem comets
 // The wait counts only time spent watching the Belt: at least COMETS.minMinutes, plus a random

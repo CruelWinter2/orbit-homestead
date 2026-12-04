@@ -556,7 +556,7 @@ export function initStations(d: StationDeps) {
     REGIONS.forEach((r, i) => {
       const open = game.regionOpen(i);
       const card = el('div', { cls: `region${i === here ? ' here' : ''}${open ? '' : ' locked'}` });
-      const pic = regionPreview(i, 112, 70, Math.min(window.devicePixelRatio || 1, 2));
+      const pic = regionPreview(i, 96, 60, Math.min(window.devicePixelRatio || 1, 2));
       pic.className = 'region-pic';
       pic.setAttribute('aria-hidden', 'true');
       const perks = i ? `+${Math.round(regionCredits(i) * 100)}% credits, +${regionLuck(i)}% parts luck` : 'No bonus';
