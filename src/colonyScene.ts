@@ -280,7 +280,7 @@ export class ColonyScene {
 
   private hit(x: number, y: number): Hit {
     const o = this.spots.ondra;
-    if (Math.abs(x - o.x) < 42 && y > o.y - 110 && y < o.y + 20) return 'ondra';
+    if (Math.abs(x - o.x) < 42 && y > o.y - 110 * ColonyScene.PERSON_SIZE && y < o.y + 20) return 'ondra';
     const g = this.spots.greenhouse;
     if (Math.abs(x - g.x) < g.r && y > g.y - g.r * 1.1 && y < g.y + 20) return 'greenhouse';
     // a building: its walls, roof and the ground just in front
@@ -1745,8 +1745,13 @@ export class ColonyScene {
     }), x - 20, y - 48, 40, 26);
   }
 
-  private person(x: number, y: number, suit: string, step: number, wave: number, faceId: string, scale: number, flip = false) {
+  // Everyone in the colony (Ondra and the residents) is drawn at this share of their set size,
+  // standing on the same spot. The marker, speech bubbles and Ondra's tap area above them shrink with it.
+  private static readonly PERSON_SIZE = 0.9;
+
+  private person(x: number, y: number, suit: string, step: number, wave: number, faceId: string, size: number, flip = false) {
     const c = this.c;
+    const scale = size * ColonyScene.PERSON_SIZE;
     c.save();
     c.translate(x, y);
     if (hasOutfit(faceId)) {
@@ -1769,7 +1774,7 @@ export class ColonyScene {
     c.drawImage(this.stall(), x - 40, y - 40, 80, 44);
     if (this.rationReady) {
       const bob = this.reduceMotion ? 0 : Math.sin(this.time * 4) * 3;
-      const by = y - 104 + bob;
+      const by = y - 104 * ColonyScene.PERSON_SIZE + bob;
       c.drawImage(this.glow('rgba(90,224,255,0.7)', 'rgba(90,224,255,0)', 8 / 24), x - 24, by - 24, 48, 48);
       c.fillStyle = '#5ae0ff';
       c.beginPath();
@@ -1817,7 +1822,7 @@ export class ColonyScene {
       const yy = py + 8 + r.lane;
       const step = r.pause > 0 ? 0 : this.time * 9;
       this.person(r.x, yy - (r.pause > 0 || hasOutfit(r.id) ? 0 : Math.abs(Math.sin(step)) * 2), r.suit, step, r.wave, r.id, 1.35, r.dir < 0);
-      if (r.sayFor > 0) this.bubble(r.x, yy - 100, r.say);
+      if (r.sayFor > 0) this.bubble(r.x, yy - 100 * ColonyScene.PERSON_SIZE, r.say);
     }
   }
 
