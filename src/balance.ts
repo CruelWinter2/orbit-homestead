@@ -479,7 +479,7 @@ export const SHOP_STORAGE: (ShopItem & { hours: number })[] = [
 // you're flying in one of those regions: the timer counts time watching them, at least
 // minMinutes apart (so 6 an hour at most), about 3 to 4 an hour on average.
 export const COMETS = {
-  fromRegion: 'coral',
+  fromRegion: 'verdant',
   minMinutes: 10,
   // average extra wait on top of the minimum (random, so arrivals stay unpredictable)
   extraMeanMinutes: 7,
@@ -499,8 +499,8 @@ export const REGIONS: RegionDef[] = [
   { id: 'belt', name: 'The Belt', about: 'Home space, where every fleet starts out.' },
   { id: 'ember', name: 'Ember Reach', about: 'A smouldering red nebula of molten rock and burning worlds.' },
   { id: 'frost', name: 'Frostveil Expanse', about: 'Ice comets, pale moons and drifting frost.' },
-  { id: 'verdant', name: 'Verdant Drift', about: 'Green auroras ripple over mossy, living moons.' },
   { id: 'coral', name: 'Coral Nebula', about: 'Pink crystal shoals and ringed pastel worlds.' },
+  { id: 'verdant', name: 'Verdant Drift', about: 'Green auroras ripple over mossy, living moons.' },
   { id: 'sunforge', name: 'Sunforge', about: 'Golden dust swirling round a blazing star.' },
   { id: 'rift', name: 'Void Rift', about: 'A black hole bends the starlight around it.' },
   { id: 'prism', name: 'Prism Shoals', about: 'Rainbow crystals split every beam of light.' },

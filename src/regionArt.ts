@@ -128,24 +128,6 @@ export const REGION_ART: RegionArt[] = [
       }
     },
   },
-  // Verdant Drift: auroras ripple across the top
-  {
-    sky: ['#06261f', '#0d3b38', '#123a52'],
-    clouds: ['rgba(90,255,170,0.18)', 'rgba(40,200,190,0.18)', 'rgba(180,255,120,0.12)', 'rgba(80,160,255,0.14)'],
-    planets: [
-      ['#6fcf6a', '#2c7a3a', '#d4ffc0', false],
-      ['#3fb8a6', '#16615a', '#c6fff4', true, '#b8ffd8'],
-      ['#a7d65a', '#5a8a24', '#f0ffc6', false],
-      ['#2f9a6a', '#0f4a34', '#a6f5cc', false],
-    ],
-    rocks: [0, 0, 3],
-    twinkle: '#d8ffe0',
-    landmark: (g, w, h, r) => {
-      ribbon(g, w, h * 0.12, h * 0.06, w * 0.12, '#6dffb0', r);
-      ribbon(g, w, h * 0.22, h * 0.05, w * 0.08, '#4fd8ff', r);
-      ribbon(g, w, h * 0.3, h * 0.04, w * 0.05, '#b6ff7a', r);
-    },
-  },
   // Coral Nebula: pink filaments and drifting bubbles
   {
     sky: ['#3a0f3a', '#5b1f5c', '#7a3a6e'],
@@ -173,6 +155,24 @@ export const REGION_ART: RegionArt[] = [
         g.fillStyle = 'rgba(255,255,255,0.5)';
         g.fill();
       }
+    },
+  },
+  // Verdant Drift: auroras ripple across the top
+  {
+    sky: ['#06261f', '#0d3b38', '#123a52'],
+    clouds: ['rgba(90,255,170,0.18)', 'rgba(40,200,190,0.18)', 'rgba(180,255,120,0.12)', 'rgba(80,160,255,0.14)'],
+    planets: [
+      ['#6fcf6a', '#2c7a3a', '#d4ffc0', false],
+      ['#3fb8a6', '#16615a', '#c6fff4', true, '#b8ffd8'],
+      ['#a7d65a', '#5a8a24', '#f0ffc6', false],
+      ['#2f9a6a', '#0f4a34', '#a6f5cc', false],
+    ],
+    rocks: [0, 0, 3],
+    twinkle: '#d8ffe0',
+    landmark: (g, w, h, r) => {
+      ribbon(g, w, h * 0.12, h * 0.06, w * 0.12, '#6dffb0', r);
+      ribbon(g, w, h * 0.22, h * 0.05, w * 0.08, '#4fd8ff', r);
+      ribbon(g, w, h * 0.3, h * 0.04, w * 0.05, '#b6ff7a', r);
     },
   },
   // Sunforge: a blazing star with rays, gold dust in the air
