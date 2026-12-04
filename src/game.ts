@@ -39,6 +39,11 @@ export interface Settings {
   notifications: boolean;
   // how many levels the upgrade cards buy per tap: 1, 10, or 0 for as many as you can afford
   buyAmount: number;
+  // the orbit soundtrack: the last song started (index in TRACKS, -1 none yet), how many unlocked
+  // songs have been played at least once, and whether the player paused it
+  song: number;
+  songsHeard: number;
+  songPaused: boolean;
 }
 
 export type SkinKind = 'ship' | 'drone' | 'pilot';
@@ -193,7 +198,7 @@ export function freshSave(): SaveData {
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
-      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1,
+      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1, song: -1, songsHeard: 0, songPaused: false,
       music: true, ambience: true, notifications: true,
     },
   };

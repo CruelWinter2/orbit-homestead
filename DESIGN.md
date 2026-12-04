@@ -384,7 +384,7 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 - Every button, number and screen works with VoiceOver and TalkBack.
 - Spoken updates are short and spaced out so the screen reader isn't flooded.
 - Asteroids break with a real explosion: a crack, a deep boom, a rumble with a light reverb tail of about a second (longer for giants) and debris raining down, plus each type's own flavour; haptics on big hits and boss kills.
-- Colony life is carried by sound too. Built now: soft generated music in the colony (warm and wandering) and an orbit soundtrack in the Belt: five pieces (Drift, Glide, Nebula, Starlight, Homeward, the `ORBIT` list in `music.ts`), about two minutes each, played in turn from a random first piece. Each has an intro, a tune of two or three phrases that come back (the later ones an octave up), a fade and one bridging bar on a chord that leads into the next piece, so they run into each other. Their tunes are made once from each piece's seed, so a piece sounds the same each time. The Music switch turns it off; the plaza fountain with splashing droplets, muffled chatter by the Cantina and the Supply Depot, birds over the gardens and the docks beacon. Each colony sound gets louder and moves left or right as you scroll towards it, so you can hear where you are. Planned: footsteps and docking ships.
+- Colony life is carried by sound too. Built now: soft generated music in the colony (warm and wandering) and a soundtrack of recorded songs in orbit (see Orbit soundtrack below); the plaza fountain with splashing droplets, muffled chatter by the Cantina and the Supply Depot, birds over the gardens and the docks beacon. Each colony sound gets louder and moves left or right as you scroll towards it, so you can hear where you are. Planned: footsteps and docking ships.
 - A "What's happening" feed narrates the colony ("Grenn is watering the greenhouse. A trader just docked."). New lines are read aloud only if the player turns that on.
 - Visitor prompts are normal dialogs with the resident's name, their message and clear buttons.
 - Greenhouse plots read their state: "Plot 3, Starbloom, needs water, ready in 40 minutes."
@@ -416,6 +416,14 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 6. **Colony Shield and raids.**
 7. **Store builds,** TestFlight and the Google Play closed test.
 8. **Launch.**
+
+## Orbit soundtrack
+
+Twelve recorded songs play in orbit, one after another, each fading into the next over 4 seconds. The colony keeps its own soft music; the song pauses there, and while the app is in the background, and carries on where it stopped. Songs are listed in `src/tracks.ts` in unlock order with their titles and artists; the source files are in `music/orbit` and `scripts/encode-music.sh` turns them into the game's copies in `public/music` (AAC 96 kbps, all evened out to the same loudness).
+
+- **Unlocking:** 3 songs from the start, then one more for each region opened (3 + 9 = all 12 by the last region). A newly unlocked song plays next, and its card says NEW.
+- **Order:** songs nobody has heard yet play first, in unlock order; after that the unlocked songs cycle in order, carrying on from the last one after a restart.
+- **Player:** a small pill under the Eco button with a disc, a Pause/Play button and a Next song button. When a song starts, a card with its title and artist rolls out of the pill (the disc rolls with it) and rolls back in after 5 seconds; screen readers hear "Now playing: title by artist". Pausing is remembered across restarts. The disc turns slowly while a song plays (not with reduced motion or in Eco mode). The player hides in the colony and when the Music switch is off.
 
 ## Eco mode
 

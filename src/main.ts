@@ -22,6 +22,8 @@ import { partName, partRarity } from './partArt';
 import { Renderer } from './render';
 import * as sfx from './audio';
 import * as music from './music';
+import { Jukebox } from './jukebox';
+import { songsUnlocked } from './tracks';
 import { initTips } from './tips';
 import { closePopup, initPopups } from './popups';
 
@@ -93,6 +95,13 @@ const renderer = new Renderer($('space'), game, () => {
 // the sky of the region the save is in
 renderer.setRegion(game.s.region);
 const announcer = new Announcer($('announcer'));
+// the orbit soundtrack and its little player under the Eco button
+const jukebox = new Jukebox({
+  unlocked: () => songsUnlocked(game.regionsOpen()),
+  state: () => game.s.settings,
+  save: () => save(),
+  say: (text) => announcer.say(text),
+});
 // Dropped Eon Crystals fly into the crystal counter, which pops and chimes as they land. The
 // counter's position is measured at most twice a second, and a burst of landings pops and
 // chimes at most every 90 ms, so a big drop doesn't force the page to re-measure every frame.
@@ -532,7 +541,16 @@ challengeBtn.addEventListener('click', () => {
   game.challengeBoss();
 });
 // every tap, so audio paused in the background comes back on the first touch
-document.addEventListener('pointerdown', () => sfx.unlockAudio(), { capture: true });
+document.addEventListener(
+  'pointerdown',
+  () => {
+    sfx.unlockAudio();
+    jukebox.prime();
+  },
+  { capture: true },
+);
+// a screen reader's double tap and the keyboard arrive as clicks and keys, not touches
+for (const type of ['click', 'keydown']) document.addEventListener(type, () => jukebox.prime(), { capture: true });
 
 // Start screen: shown on open while sound is on but not yet allowed by the browser.
 const startScreen = $<HTMLButtonElement>('start-screen');
@@ -694,6 +712,7 @@ const colony = initColony({
     renderer.setShown(false);
     sfx.setBeltMuted(true);
     music.setScene('colony');
+    jukebox.setOrbit(false);
   },
   onLeave: () => {
     game.s.colonySeenAt = Date.now();
@@ -701,6 +720,7 @@ const colony = initColony({
     renderer.setShown(true);
     sfx.setBeltMuted(false);
     music.setScene('belt');
+    jukebox.setOrbit(true);
     log.event('leave-colony');
   },
 });
@@ -728,6 +748,7 @@ function applySettings() {
   setExactMoney(s.exactAmounts);
   sfx.setGroups({ ship: s.soundShip, drone: s.soundDrone, asteroid: s.soundAsteroid, ui: s.soundUi });
   music.setMusic(s.music);
+  jukebox.setMusic(s.music);
   music.setAmbience(s.ambience);
   const reduce = s.motion === 'reduce' || (s.motion === 'device' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   renderer.reduceMotion = reduce;
@@ -738,6 +759,8 @@ function applySettings() {
   colony.setReduceMotion(reduce);
   document.documentElement.classList.toggle('reduce-motion', reduce);
   renderer.setEco(s.eco);
+  jukebox.reduceMotion = reduce;
+  jukebox.eco = s.eco;
   colony.setEco(s.eco);
   document.documentElement.classList.toggle('eco', s.eco);
   document.querySelectorAll('.eon-glow, .eon-spark, .eon-spin, .eon-flare').forEach((el) => el.classList.toggle('still', s.eco));
@@ -1087,6 +1110,7 @@ function frame(now: number) {
 }
 
 document.addEventListener('visibilitychange', () => {
+  jukebox.setVisible(!document.hidden);
   if (document.hidden) {
     setHold(false);
     save();
@@ -1120,7 +1144,7 @@ refreshUpgrades(true);
 requestAnimationFrame(frame);
 
 // Exposed for testing in the browser console.
-(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony };
+(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony, jukebox };
 // the web version reloads itself when a newer build is published
 watchForUpdates({
   save,
