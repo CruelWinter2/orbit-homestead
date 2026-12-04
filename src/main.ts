@@ -1098,7 +1098,13 @@ document.addEventListener('visibilitychange', () => {
     notify.clear();
     sfx.resumeAudio();
     log.event('visible', { awaySeconds: Math.round((Date.now() - game.s.lastSeen) / 1000) });
-    applyAway((Date.now() - game.s.lastSeen) / 1000);
+    const away = (Date.now() - game.s.lastSeen) / 1000;
+    applyAway(away);
+    // back after a proper break: a tidy screen with the menu tucked away and the fleet centred
+    if (away >= BALANCE.offlineMinSeconds) {
+      setSide(false);
+      renderer.recentre();
+    }
     setTimeout(offerDaily, 600);
     running = true;
     last = performance.now();

@@ -228,6 +228,13 @@ export class Renderer {
     return this.area().bottom - 70 * this.shipScale();
   }
 
+  // Puts the fleet back in the middle of the screen at its resting height.
+  recentre() {
+    if (this.w <= 0) return;
+    this.shipX = this.aimX = this.w / 2;
+    this.shipY = this.aimY = this.homeY();
+  }
+
   // The side menu coming out pushes the ship and the asteroid clear of it; tucking it away
   // gives the whole width back.
   setSideOpen(open: boolean) {
