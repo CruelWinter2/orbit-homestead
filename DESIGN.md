@@ -44,7 +44,7 @@ Each level costs 30% more than the last. "Buy 1 / Buy 10 / Buy max" buttons.
 - The asteroid type changes every 10 sectors (rocky, icy, metallic, crystal, then more), each with its own look and break sound.
 
 ### The Hangar
-- Three ship slots: your ship, plus two drones unlocked with Eon Crystals (250 and 750), in order; a locked drone card says what to unlock first. Each drone is a second gun with its own weapon (about +1x damage with a weapon as strong as the ship's); its card shows the damage a second it adds, and the Ship and Drones tabs show the fleet's total damage a second with each ship's share.
+- Three ship slots: your ship, plus two drones unlocked with credits (1M for Drone 1, 1T for Drone 2), in order; a locked drone card says what to unlock first. Each drone is a second gun with its own weapon (about +1x damage with a weapon as strong as the ship's); its card shows the damage a second it adds, and the Ship and Drones tabs show the fleet's total damage a second with each ship's share.
 - Each ship equips one weapon.
 - One damage ladder of 40 ranks, ten per rarity: Common ranks 1 to 10, Rare 11 to 20, Epic 21 to 30, Legendary 31 to 40, each rarity's marks running Mk I to Mk X. Each rank is 1.6x the damage of the one below, so each mark upgrade is +60%, and a rarity's Mk I beats the rarity below at Mk X.
 - Fourteen weapons: 5 Common, 4 Rare, 3 Epic, 2 Legendary. Every weapon of a rarity has the same base damage at the same mark (cards show damage a shot, with the weapon's own damage perk or drawback applied); what sets them apart is a perk and a drawback that suit different ways of playing (see Weapons below).
@@ -175,7 +175,7 @@ Tiers only replace ordinary asteroids, never the giant one, and they count towar
 - **Debris Run:** 60 seconds of fast salvage.
 - Each can be played once every 4 hours. Both pay Eon Crystals.
 - Daily supplies (see below).
-- Eon Crystals buy drone slots, 30-minute 2x credit boosts, seeds and decorations.
+- Eon Crystals buy 30-minute 2x credit boosts, seeds and decorations.
 
 ### Gem comets
 Now and then a small comet with an Eon Crystal for a head streaks across the upper part of the Belt, trailing a cyan and violet glow, taking about 7 seconds to cross. Tap it to shatter it (a flash, flying crystal shards and sparkles, a glassy chime) for 1 to 3 Eon Crystals, which fly into the crystal counter. A tap on the comet never fires a shot or steers. They come only while you're watching the Belt: at least 10 minutes of Belt time apart (6 an hour at most), about 3 to 4 an hour on average. Screen readers hear "A gem comet is streaking past!" and get a "Catch the gem comet" button while it's on screen.
@@ -369,7 +369,7 @@ The **Shop** (Shop button on the Belt) sells, for real money:
 
 Each purchase takes a second tap to confirm. The stores' billing is not connected yet: in test builds purchases complete without a charge and the Shop says so.
 
-Nothing in the game costs more than 10,000 Eon Crystals. Drone slots cost 250 Eon Crystals (Drone 1) and 750 (Drone 2).
+Nothing in the game costs more than 10,000 Eon Crystals.
 
 Planned:
 - **Ad-free pass** (one-time): gives every ad reward without watching an ad.

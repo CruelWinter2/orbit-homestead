@@ -581,20 +581,16 @@ export function initMenus(d: MenuDeps) {
         card.append(el('b', {}, game.droneName(i)), el('span', { cls: 's-lock' }, cost ? 'Unlock' : 'Locked'), el('span', { cls: 'dslot-dmg' }, '+1x damage'));
         if (cost) {
           const pr = el('span', { cls: 'price' });
-          if (armed === `drone:${i}`) {
-            pr.textContent = 'Tap to confirm';
-            pr.classList.add('confirming');
-          } else pr.innerHTML = `<svg aria-hidden="true"><use href="#i-crystal"/></svg>${money(cost)}`;
-          if (s.crystals < cost) pr.classList.add('short');
+          pr.innerHTML = `<svg aria-hidden="true"><use href="#i-coin"/></svg>${money(cost)}`;
+          if (s.credits < cost) pr.classList.add('short');
           card.append(pr);
-          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Adds 1x more damage: it fires beside your ship with its own weapon. Unlock for ${say(cost)} Eon Crystals.${s.crystals < cost ? ' Not enough Eon Crystals.' : ''}`);
+          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Adds 1x more damage: it fires beside your ship with its own weapon. Unlock for ${say(cost)} credits.${s.credits < cost ? ' Not enough credits.' : ''}`);
           card.onclick = () => {
-            if (s.crystals < cost) {
+            if (s.credits < cost) {
               d.sound.no();
-              d.speak(`You need ${say(cost - s.crystals)} more Eon Crystals to unlock ${game.droneName(i)}.`);
+              d.speak(`You need ${say(cost - s.credits)} more credits to unlock ${game.droneName(i)}.`);
               return;
             }
-            if (!confirmSpend(`drone:${i}`, cost, game.droneName(i))) return;
             if (game.unlockDrone()) {
               d.log('drone-unlocked', { drones: s.drones });
               d.sound.ok();
@@ -604,7 +600,7 @@ export function initMenus(d: MenuDeps) {
               d.save();
             } else {
               d.sound.no();
-              d.speak(`You need ${say(cost - s.crystals)} more Eon Crystals.`);
+              d.speak(`You need ${say(cost - s.credits)} more credits.`);
             }
             render();
           };

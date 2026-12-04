@@ -238,7 +238,8 @@ export const CRATES = {
   bonusTierChances: [70, 25, 5],
 };
 
-export const DRONE_SLOT_COSTS = [250, 750];
+// Drone slots are bought with credits: Drone 1, then Drone 2.
+export const DRONE_SLOT_COSTS = [1e6, 1e12];
 
 // ---------------------------------------------------------------- skins and pilots
 

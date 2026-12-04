@@ -1042,8 +1042,8 @@ export class Game {
 
   unlockDrone(): boolean {
     const cost = this.nextDroneCost();
-    if (cost === null || this.s.crystals < cost) return false;
-    this.s.crystals -= cost;
+    if (cost === null || this.s.credits < cost) return false;
+    this.s.credits -= cost;
     this.s.drones++;
     // Every new drone arrives with a starter weapon so it helps straight away.
     this.s.weapons[wCode(0, 0)] = (this.s.weapons[wCode(0, 0)] ?? 0) + 1;
