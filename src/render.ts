@@ -1756,8 +1756,9 @@ export class Renderer {
       const tx = m.x + (this.ax + off.x - m.x) * reach;
       const ty = m.y + (this.ay + off.y - m.y) * reach;
       const wob = this.reduceMotion ? 0 : Math.sin(this.time * 40) * 1.5;
-      // The ship's Eon Laser is gold; drones' beams keep the drones' blue.
-      const col = i === 0 ? RARITY.legendary.color : '#6fc8ff';
+      // The ship's Eon Laser takes its ship's colours (BEAM_THEMES); drones' beams keep the drones' blue.
+      const theme = i === 0 ? BEAM_THEMES[this.game.s.shipSkin] ?? BEAM_THEMES.solar : DRONE_BEAM;
+      const col = theme.glow;
       c.save();
       const target = b.burstUntil > this.time ? 1.8 : 1;
       b.fat += (target - b.fat) * Math.min(1, dt * (this.reduceMotion ? 30 : target > b.fat ? 10 : 7));
@@ -1787,7 +1788,7 @@ export class Renderer {
         beamShape(c, sx, sy, tx, ty, w);
       }
       c.globalAlpha = 1;
-      for (const [w, fill] of [[(16 + wob) * fat, INK], [(11 + wob) * fat, col], [4 * fat, '#ffffff']] as [number, string][]) {
+      for (const [w, fill] of [[(16 + wob) * fat, INK], [(11 + wob) * fat, theme.body], [4 * fat, theme.core]] as [number, string][]) {
         c.fillStyle = fill;
         beamShape(c, sx, sy, tx, ty, w);
       }
@@ -2000,6 +2001,15 @@ export class Renderer {
 // Drops finished effects in place, so the arrays aren't rebuilt every frame.
 // Which legendary ships carry an aura, and of what sort.
 const AURAS: Record<string, 'solar' | 'void' | 'celestine'> = { solar: 'solar', void: 'void', celestine: 'celestine' };
+// Eon Laser colours for each ship that fires one: `glow` is the soft light around the beam and
+// where it hits, `body` the beam itself, `core` the bright line down its middle.
+interface BeamTheme { glow: string; body: string; core: string }
+const BEAM_THEMES: Record<string, BeamTheme> = {
+  solar: { glow: RARITY.legendary.color, body: RARITY.legendary.color, core: '#ffffff' },
+  void: { glow: '#7f6bff', body: '#a08cff', core: '#efe9ff' },
+  celestine: { glow: '#ffd27a', body: '#fff3d6', core: '#ffffff' },
+};
+const DRONE_BEAM: BeamTheme = { glow: '#6fc8ff', body: '#6fc8ff', core: '#ffffff' };
 // `form` picks a variant within the kind (ember or flame lick, wisp or mote, sparkle colour).
 interface AuraBit { kind: 'solar' | 'void' | 'celestine'; x: number; y: number; vx: number; vy: number; life: number; age: number; size: number; spin: number; form: number }
 

@@ -17,7 +17,7 @@ Status: design for the owner to approve. Nothing built yet.
 - Each asteroid drifts slowly in from the top, settles in front of the fleet and sways side to side. The fleet (bolts, drones and the Eon Laser alike) opens fire once it is about three quarters of the way in, so even a very strong fleet lets each asteroid arrive before breaking it. Taps wait for that moment too. The weak spot appears once it has settled.
 - Your ship fires automatically and always turns to aim at the asteroid. Tapping empty space fires an extra volley the way the ship fires (every barrel for Twin and Triple Shot). The Eon Laser is held instead: while you hold, the beam runs extra thick and adds 5 extra volleys of damage a second; let go and the beam pauses for 0.2 seconds before its idle beam resumes. The Eon Laser sound is the "Plasma Hum" (placeholder, to be reworked): a low, warm energy-blade hum. The passive beam plays it quiet and muffled; holding plays it full, with a pitch rise as it charges and a downward glide on release. It is one continuous sound: holding glides it up to full intensity and letting go glides it back down, without restarting. The hum stops only when no beam is firing: between asteroids and whenever no asteroid is in range. Letting go never stops it; it eases back to the passive level, through the short pause too. The beam itself does the same visually: it swells to full thickness when held and shrinks smoothly back to the thin passive beam on release, staying visible through the pause. Dragging steers the ship: the drag has to start on the ship itself (a round area a little bigger than the ship), and only that finger steers, so rapid tapping with both thumbs never moves it. Neither is ever required.
 - Screen reader players get a hidden "Fire an extra shot" button instead of tapping the scene.
-- Shot colours say who fired: the ship's bolts are always orange (tapped ones a little longer and thicker), drones' bolts always blue, the Eon Laser always gold. Damage numbers: ship yellow-orange, drones white, and any weak-spot hit light red and a size bigger. A weak-spot hit never changes a shot's colour; it also shows a lock ring and plays a higher ping.
+- Shot colours say who fired: the ship's bolts are always orange (tapped ones a little longer and thicker), drones' bolts always blue, and the ship's Eon Laser in its ship's colours: Solar Crown gold, Void Monarch violet-blue with a pale lavender core, Celestine shining white with a gold glow (`BEAM_THEMES` in render.ts). Drones' Eon beams stay blue. Damage numbers: ship yellow-orange, drones white, and any weak-spot hit light red and a size bigger. A weak-spot hit never changes a shot's colour; it also shows a lock ring and plays a higher ping.
 - Each broken asteroid pays credits.
 
 ### Weak spots
@@ -102,7 +102,7 @@ Each weapon has one perk and one drawback. Perks and drawbacks to damage, fire r
 | Single Shot | one bolt per shot (every ship starts here) |
 | Twin Shot | two bolts per shot, 1.5x damage in total |
 | Triple Shot | three bolts in a fan, 2x damage in total |
-| Eon Laser | an unbroken golden beam that hits 20 times a second; total damage is 3x what the ship's bolts would do. The fastest damage in the game, top-tier premium only. |
+| Eon Laser | an unbroken beam (gold, violet-blue or white-gold depending on the ship) that hits 20 times a second; total damage is 3x what the ship's bolts would do. The fastest damage in the game, top-tier premium only. |
 
 Fire-rate bonuses from skins stack on top of the Fire Rate upgrade cap.
 
