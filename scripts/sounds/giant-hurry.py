@@ -12,6 +12,7 @@ STEP = 0.1           # seconds per step (an eighth note at 150 bpm)
 BAR = 8              # steps per riff
 ROOTS = (67, 69)     # MIDI root of each pass (G4, then A4)
 RIFF = [(0, 0, 1), (7, 1, 1), (12, 2, 1), (7, 3, 1), (10, 4, 1)]  # (semitones, start, length) in steps
+LOWPASS = 2200       # Hz: everything above this is rolled off to soften the bright retro tone
 HOLD = 7             # length of the last riff's top note, in steps (it starts on step 5)
 OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'public', 'sfx', 'giant-hurry.m4a')
 
@@ -57,5 +58,7 @@ with tempfile.TemporaryDirectory() as tmp:
     wav = os.path.join(tmp, 'j.wav')
     with wave.open(wav, 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((out * 32767).astype(np.int16).tobytes())
-    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', wav, '-c:a', 'aac', '-b:a', '96k', OUT], check=True)
+    # two passes of a two-pole low-pass give a steep, smooth roll-off, then the level is restored
+    soft = f'lowpass=f={LOWPASS}:poles=2,lowpass=f={LOWPASS}:poles=2,loudnorm=I=-15:TP=-2:linear=true'
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', wav, '-af', soft, '-ar', str(SR), '-c:a', 'aac', '-b:a', '96k', OUT], check=True)
 print(os.path.normpath(OUT))
