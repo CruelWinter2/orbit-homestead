@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Publishes the Android download page to https://cruelwinter.org/orbit-app/ with the APK in
-# release/. The version shown comes from android/app/build.gradle.
+# release/. The version shown comes from android/app/build.gradle. The iPhone build in release/,
+# if there is one, goes alongside it at orbit-app/Orbit-Homestead.ipa (not linked from the page).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 apk=release/orbit-homestead.apk
@@ -13,3 +14,8 @@ docker exec -i -u www-data cruelwinter_site sh -c "cat > $dir/orbit-homestead.ap
 sed -e "s/__VERSION__/$ver/g" -e "s/__SIZE__/$size/g" server/orbit-app/index.html \
   | docker exec -i -u www-data cruelwinter_site sh -c "cat > $dir/index.html"
 echo "Android $ver published to https://cruelwinter.org/orbit-app/"
+ipa=release/Orbit-Homestead.ipa
+if [ -f "$ipa" ]; then
+  docker exec -i -u www-data cruelwinter_site sh -c "cat > $dir/Orbit-Homestead.ipa.new && mv $dir/Orbit-Homestead.ipa.new $dir/Orbit-Homestead.ipa" < "$ipa"
+  echo "iPhone build at https://cruelwinter.org/orbit-app/Orbit-Homestead.ipa"
+fi
