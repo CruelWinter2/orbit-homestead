@@ -3,7 +3,7 @@ import {
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, HOMESTEAD, BOOSTS, BoostKind,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
-  RELOCATION, DAILY, DailyReward, PILOT_PART_LUCK, WEAPON_UPGRADE, UNLOCK_SHARE, ECO,
+  REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, PILOT_PART_LUCK, WEAPON_UPGRADE, UNLOCK_SHARE, ECO,
 } from './balance';
 
 export interface Settings {
@@ -46,12 +46,11 @@ export interface SaveData {
   crystals: number;
   totalEarned: number;
   sector: number;
-  // The furthest sector this run (since the last relocation), and the furthest ever.
+  // The furthest sector reached, and the furthest ever (the same unless a save is edited).
   bestSector: number;
   maxSector: number;
-  // Star Charts from relocating, and how many times the fleet has relocated.
-  charts: number;
-  relocations: number;
+  // The region of space the fleet flies in (an index into REGIONS).
+  region: number;
   // Daily supplies: the local day of the last claim, and how many days of the calendar are claimed.
   daily: { day: number; claimed: number };
   kills: number;
@@ -161,8 +160,7 @@ export function freshSave(): SaveData {
     sector: 1,
     bestSector: 1,
     maxSector: 1,
-    charts: 0,
-    relocations: 0,
+    region: 0,
     daily: { day: 0, claimed: 0 },
     kills: 0,
     bossFailed: false,
@@ -239,7 +237,7 @@ function oneOfEach(s: SaveData) {
 
 function normalizeSaveData(data: Partial<SaveData>): SaveData {
   const base = freshSave();
-  const { droneSkins: _old, ...rest } = data as Partial<SaveData> & { droneSkins?: string[] };
+  const { droneSkins: _old, charts: _c, relocations: _r, ...rest } = data as Partial<SaveData> & { droneSkins?: string[]; charts?: number; relocations?: number };
   return {
     ...base,
     ...rest,
@@ -261,6 +259,8 @@ function normalizeSaveData(data: Partial<SaveData>): SaveData {
     parts: generalParts(data.parts),
     scout: { ...base.scout, ...data.scout },
     maxSector: Math.max(data.maxSector ?? 1, data.bestSector ?? 1),
+    // a region the save can't have reached yet falls back to the Belt
+    region: Number.isInteger(data.region) && data.region! >= 0 && data.region! < REGIONS.length && Math.max(data.maxSector ?? 1, data.bestSector ?? 1) >= regionUnlockSector(data.region!) ? data.region! : 0,
     daily: { ...base.daily, ...data.daily },
     purchases: { ...data.purchases },
     seen: [...(data.seen ?? [])],
@@ -389,12 +389,7 @@ export class Game {
   }
 
   creditMult(cargoLevel = this.s.levels.cargo): number {
-    return this.cargoMult(cargoLevel) * (1 + this.pilotDef().credits / 100) * this.chartMult();
-  }
-
-  // Star Charts: +10% credits each, kept through every relocation.
-  chartMult(charts = this.s.charts): number {
-    return 1 + charts * RELOCATION.chartBonus;
+    return this.cargoMult(cargoLevel) * (1 + this.pilotDef().credits / 100) * (1 + regionCredits(this.s.region));
   }
 
   // Everything that fires: the ship, then each unlocked drone with a weapon.
@@ -840,8 +835,9 @@ export class Game {
   }
 
   // The pilot's parts luck, in percent (see PILOT_PART_LUCK).
+  // The pilot's parts luck plus the region's.
   partLuck(): number {
-    return PILOT_PART_LUCK[this.pilotDef().rarity] ?? 0;
+    return (PILOT_PART_LUCK[this.pilotDef().rarity] ?? 0) + regionLuck(this.s.region);
   }
 
   // A part has the pilot's parts luck as its chance to come one rarity better.
@@ -1110,38 +1106,20 @@ export class Game {
     return this.s.maxSector >= COLONY.unlockSector;
   }
 
-  // ---- relocation
-  relocationOpen(): boolean {
-    return this.s.maxSector >= RELOCATION.unlockSector;
+  // ---- regions
+  regionOpen(i: number): boolean {
+    return i >= 0 && i < REGIONS.length && this.s.maxSector >= regionUnlockSector(i);
   }
 
-  // Star Charts relocating now would earn: one for each sector this run reached past sector 45.
-  chartsNow(): number {
-    return this.s.bestSector >= RELOCATION.unlockSector ? this.s.bestSector - RELOCATION.chartsFromSector : 0;
+  // How many regions are open, counting the Belt.
+  regionsOpen(): number {
+    return REGIONS.filter((_, i) => this.regionOpen(i)).length;
   }
 
-  // Starts the Belt over from sector 1 with no credits or upgrades, for Star Charts.
-  // Weapons, drones, skins, pilots, crystals, parts and the whole colony are kept.
-  relocate(): number {
-    const earned = this.chartsNow();
-    if (earned <= 0) return 0;
-    const s = this.s;
-    s.charts += earned;
-    s.relocations++;
-    s.credits = 0;
-    s.levels = { power: 0, rate: 0, cargo: 0 };
-    s.sector = 1;
-    s.bestSector = 1;
-    s.kills = 0;
-    s.bossFailed = false;
-    s.cratesBought = 0;
-    this.asteroid = null;
-    this.respawnIn = 0;
-    this.bossLeft = 0;
-    this.fireIn = [0, 0, 0];
-    this.beamIn = [0, 0, 0];
-    this.emit({ kind: 'loadout' });
-    return earned;
+  travelTo(i: number): boolean {
+    if (!this.regionOpen(i) || i === this.s.region) return false;
+    this.s.region = i;
+    return true;
   }
 
   // ---- daily supplies

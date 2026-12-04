@@ -486,16 +486,29 @@ export const COMETS = {
   seconds: 7,
 };
 
-// ---------------------------------------------------------------- relocation
+// ---------------------------------------------------------------- regions
 
-// From sector 50 the fleet can relocate: credits, upgrades and the sector start over, and you
-// earn Star Charts for how far this run went. Each chart adds to every credit you earn, for good.
-export const RELOCATION = {
-  unlockSector: 50,
-  // One chart for each sector reached past this one (sector 50 gives 5, sector 80 gives 35).
-  chartsFromSector: 45,
-  chartBonus: 0.1,
-};
+// Every REGION_STEP.sectors sectors reached opens a new region of space. The fleet flies in
+// whichever open region the player picks at the Docks; each region further out adds to all
+// credits and to parts luck. The sectors carry on the same in every region.
+export const REGION_STEP = { sectors: 100, credits: 0.25, luck: 2 };
+export interface RegionDef { id: string; name: string; about: string }
+export const REGIONS: RegionDef[] = [
+  { id: 'belt', name: 'The Belt', about: 'Home space, where every fleet starts out.' },
+  { id: 'ember', name: 'Ember Reach', about: 'A smouldering red nebula of molten rock and burning worlds.' },
+  { id: 'frost', name: 'Frostveil Expanse', about: 'Ice comets, pale moons and drifting frost.' },
+  { id: 'verdant', name: 'Verdant Drift', about: 'Green auroras ripple over mossy, living moons.' },
+  { id: 'coral', name: 'Coral Nebula', about: 'Pink crystal shoals and ringed pastel worlds.' },
+  { id: 'sunforge', name: 'Sunforge', about: 'Golden dust swirling round a blazing star.' },
+  { id: 'rift', name: 'Void Rift', about: 'A black hole bends the starlight around it.' },
+  { id: 'prism', name: 'Prism Shoals', about: 'Rainbow crystals split every beam of light.' },
+  { id: 'storm', name: 'Storm Halo', about: 'Lightning crackles between giant storm worlds.' },
+  { id: 'eon', name: 'Eon Core', about: 'The bright heart of a spiral galaxy, where Eon Crystals form.' },
+];
+// The furthest sector needed to open a region, and what flying there adds.
+export const regionUnlockSector = (i: number) => i * REGION_STEP.sectors;
+export const regionCredits = (i: number) => i * REGION_STEP.credits;
+export const regionLuck = (i: number) => i * REGION_STEP.luck;
 
 // ---------------------------------------------------------------- daily supplies
 
@@ -518,8 +531,7 @@ export const DAILY: DailyReward[] = [
 
 // ---------------------------------------------------------------- greenhouse upgrades
 
-// Prices in credits are counted in asteroid pays at the furthest sector you have ever reached,
-// so relocating doesn't make them cheap.
+// Prices in credits are counted in asteroid pays at the furthest sector you have ever reached.
 export const GREENHOUSE = {
   // Plots 5 to 8 cost credits, plots 9 to 12 cost Eon Crystals.
   plotPays: [100, 250, 500, 1000],

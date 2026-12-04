@@ -3,8 +3,9 @@ import { DroneSprite, ShipSprite, HALO_FRONT_ALPHA, drawHalo, makeDrone, makeShi
 import { fmt, money } from './format';
 import type { Game } from './game';
 import {
-  ASTEROID_PALETTES, AsteroidSprite, INK, blob, drawEonCrystal, makeAsteroid, makeCloud, makePlanet, makeSky, sparkle,
+  ASTEROID_PALETTES, AsteroidSprite, INK, blob, drawEonCrystal, makeAsteroid, makeCloud, makePlanet, offscreen, sparkle,
 } from './sprites';
+import { paintRegionSky, regionArt } from './regionArt';
 
 interface Twinkle { x: number; y: number; s: number; p: number }
 interface Bolt { x: number; y: number; ox: number; oy: number; tx: number; ty: number; t: number; dur: number; tap: boolean; damage: number; weak: boolean; drone: boolean }
@@ -87,6 +88,8 @@ export class Renderer {
   private aimX = -1;
   // room kept clear on the left while the side menu is out; eases between 0 and SIDE_INSET
   private inset = 0;
+  // The region of space being shown (an index into REGIONS).
+  region = 0;
   // how narrow the ship is drawn while banking, so its outer barrels move in with it
   private bankSquash = 1;
   private topFor: unknown = null;
@@ -181,13 +184,17 @@ export class Renderer {
     this.canvas.width = Math.round(r.width * this.dpr);
     this.canvas.height = Math.round(r.height * this.dpr);
     this.c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.sky = makeSky(this.w, this.h, this.dpr);
+    // the region's sky, landmark, clouds, planets, rocks and star colour
+    const art = regionArt(this.region);
+    const sky = offscreen(this.w, this.h, this.dpr);
+    paintRegionSky(sky.g, this.w, this.h, this.region);
+    this.sky = sky.c;
     this.stars = [];
     const layers: [number, number, number, number][] = [[70, 14, 0.8, STAR_ALPHAS[0]], [45, 38, 1.4, STAR_ALPHAS[1]], [18, 90, 2.1, STAR_ALPHAS[2]]];
     for (const [n, speed, size, alpha] of layers) {
       for (let i = 0; i < n; i++) this.stars.push({ x: Math.random() * this.w, y: Math.random() * this.h, size: size * (0.7 + Math.random() * 0.6), speed: speed * (0.8 + Math.random() * 0.4), alpha });
     }
-    const cloudColors = ['rgba(255,120,200,0.2)', 'rgba(120,220,255,0.18)', 'rgba(160,120,255,0.2)', 'rgba(255,190,120,0.15)'];
+    const cloudColors = art.clouds;
     this.clouds = cloudColors.map((col, i) => {
       const size = this.w * (0.9 + Math.random() * 0.5);
       return { img: makeCloud(size, col, this.dpr), x: Math.random() * this.w - size / 2, y: (i / cloudColors.length) * (this.h + size) - size, size, speed: 6 + Math.random() * 6 };
@@ -421,6 +428,14 @@ export class Renderer {
     this.resize();
   }
 
+  // Moves the scene to another region: a fresh sky, clouds, planets and rocks.
+  setRegion(i: number) {
+    if (i === this.region) return;
+    this.region = i;
+    this.planetStyle = 0;
+    this.resize();
+  }
+
   // Eco mode and reduced motion both hold the background still.
   private stillSky() {
     return this.eco || this.reduceMotion;
@@ -485,7 +500,8 @@ export class Renderer {
 
   private addPlanet(y?: number) {
     const R = Math.min(this.w, this.h) * (0.08 + Math.random() * 0.14);
-    const p = makePlanet(R, this.planetStyle++, this.dpr);
+    const styles = regionArt(this.region).planets;
+    const p = makePlanet(R, styles[this.planetStyle++ % styles.length], this.dpr);
     const left = Math.random() < 0.5;
     this.planets.push({
       img: p.canvas, size: p.size, speed: 8 + R * 0.06,
@@ -557,7 +573,8 @@ export class Renderer {
   }
 
   private addDrifter(anywhere: boolean) {
-    const type = Math.floor(Math.random() * 3);
+    const kinds = regionArt(this.region).rocks;
+    const type = kinds[Math.floor(Math.random() * kinds.length)];
     const R = 10 + Math.random() * 14;
     this.drifters.push({
       sprite: makeAsteroid(type, Math.floor(Math.random() * 1e9), R, false, this.dpr),
@@ -1031,7 +1048,7 @@ export class Renderer {
       if (t.y > 1) t.y -= 1;
       const a = 0.35 + 0.65 * Math.abs(Math.sin(this.time * 1.3 + t.p));
       this.c.globalAlpha = this.stillSky() ? 0.8 : a;
-      sparkle(this.c, t.x * this.w, t.y * this.h, t.s, '#fff8e0');
+      sparkle(this.c, t.x * this.w, t.y * this.h, t.s, regionArt(this.region).twinkle);
     }
     this.c.globalAlpha = 1;
   }

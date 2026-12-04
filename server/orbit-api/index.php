@@ -11,7 +11,6 @@ const BOARDS = [
     'sector' => 1e6,   // furthest sector ever reached
     'credits' => 1e300, // credits earned in total
     'weapon' => 1000,  // strongest weapon rank owned
-    'charts' => 1e9,   // Star Charts
     'crops' => 1e9,    // crops harvested
 ];
 const TOP = 50;

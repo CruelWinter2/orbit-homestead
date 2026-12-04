@@ -209,7 +209,7 @@ A seven-day calendar of rewards, one claim a day (days start at local midnight).
 **A swipeable panorama.** The colony is three screens wide; swipe left and right (or use the arrows either side of the district name, and the dots above "Back to Orbit") to move between districts. You arrive in the Greenhouse District. Each district's name appears as you reach it. The sky scrolls slower than the ground for depth.
 - **Leisure District** (left): the Cantina with steam from its chimney and outdoor tables, residents' homes, and the plaza with its fountain and benches.
 - **Greenhouse District** (middle, where you arrive): the big greenhouse dome, a gardening shed with garden tools, a lily pond and flower beds.
-- **Trade District** (right): Ondra's Supply Depot with her stall and crates, a notice board, a porter droid carrying a parts crate that rolls around its patch of grass beside the bench (it pauses, glances about and blinks its antenna light), and at the far edge the docks, where the fleet relocates.
+- **Trade District** (right): Ondra's Supply Depot with her stall and crates, a notice board, a porter droid carrying a parts crate that rolls around its patch of grass beside the bench (it pauses, glances about and blinks its antenna light), and at the far edge the docks, where the fleet sets off for other regions of space.
 Residents (every pilot you own) each have a home stretch of the colony, so different people are found in different districts. Each walks around in their own colony outfit: Zib a starry hoodie, Pip-9 a repair chassis, Mason a captain's greatcoat, Quill a deep-sea diving suit, Barry a bomber jacket, Lumi a comet cloak, Vex a leather ace jacket, and the Navigator an astral mantle with a staff in hand. Screen readers get the arrows as "Go left/right to the ..." buttons, the district name and description on arrival, a list of people and places, and a "What's happening" feed of what residents nearby say.
 
 **Ondra's crystal ration.** Ondra, the colony's quartermaster, hands out 5 Eon Crystals every 12 hours of real time. A glowing marker appears over her when a ration is ready; tapping her opens the Supply Depot at its Rewards section, with the Claim button or a countdown to the next ration. When a ration is ready, Ondra's supply shuttle lands on the dock pad in the Trade District and the dock sign switches from "DOCKS" to a green "ARRIVED!"; tapping the shuttle collects the crystals on the spot and it lifts off again. A shipment that comes in while you're watching descends and lands. Screen readers get a "Collect Ondra's shipment at the docks" button while one waits. Epic asteroids (from sector 10) drop 2 Eon Crystals and Legendary ones (from sector 25) drop 5; this ration is the first steady source of Eon Crystals: 10 a day at most, so they stay precious. The Colony button shows a glowing dot when something new is waiting in the colony (see Colony button dot).
@@ -219,7 +219,7 @@ Tapping a station opens its own screen.
 - **Greenhouse:** the garden (see Greenhouse below).
 - **Supply Depot:** a trading post where harvested plants sell for credits, with special offers for Eon Crystals or crafting parts, at prices that change every few hours, and a Rewards section with daily supplies, Ondra's crystal ration and Kip the scout.
 - **Cantina:** residents sit at tables. Each one has a request (bring some crops) that pays a reward and raises friendship, and the cook turns crops into meals that give the fleet a timed boost.
-- **Docks:** relocation (see Relocation below). Tapping the dock pad opens it, unless Ondra's shuttle is waiting there.
+- **Docks:** travel between regions of space (see Regions below). Tapping the dock pad opens it, unless Ondra's shuttle is waiting there.
 
 ### Parts and crafting
 Weapons, ships and drones are crafted from **parts** instead of being found outright.
@@ -271,7 +271,7 @@ Supply Depot trading post: every crop sells for credits at a price that swings b
 
 Cantina: each resident (every pilot you own) asks for 3 to 6 of one crop and pays 2.5 times its trading price. Filling a request adds a heart (up to 5) and the resident asks again 30 minutes later; reaching 5 hearts gives a one-time gift of 5 Eon Crystals. The kitchen cooks meals from crops: Ember Stew (+25% fire rate), Moonmelon Pie (+50% damage), Glowcap Soup (+100% credits), 30 minutes each, stacking up to 2 hours. Running boosts show under the income on the Belt. Offline earnings don't count boosts.
 
-Greenhouse upgrades (kept forever, through relocation). Credit prices are counted in asteroid pays at the furthest sector ever reached, so relocating never makes them cheap.
+Greenhouse upgrades (kept forever). Credit prices are counted in asteroid pays at the furthest sector ever reached.
 
 | Upgrade | Levels | Price | Effect |
 |---|---|---|---|
@@ -299,19 +299,18 @@ A short pop-up (an icon, a title, a few lines and "Got it") explains things the 
 - **The Hangar** and **the Shop**, the first time each opens.
 - **The colony is open!** on reaching sector 10, and **Welcome home** on the first visit.
 - **The Greenhouse**, **Supply Depot**, **Cantina** and **Docks**, the first time each opens.
-- **Relocation unlocked** on reaching sector 50.
+- **New region open** on reaching sector 100 (each later region announces itself with a toast and a spoken line).
 
 The fleet's sounds and vibrations (shots, breaks, giants, part drops) stay quiet while you're in the colony; its music and ambience play instead.
 
 Pop-ups wait for the welcome-back box and daily supplies, and daily supplies wait for them. A pop-up about a menu shows over that menu.
 
-## Relocation (the reset system)
+## Regions of space
 
-- Unlocks at sector 50 (the furthest sector ever reached counts), at the Docks in the Trade District. Reaching sector 50 announces it.
-- "Relocate" (a second tap confirms) starts the Belt over at sector 1 with no credits, Laser, Fire Rate and Cargo back to level 0, and supply crate prices back to the start. It awards **Star Charts**: one for each sector this run reached past sector 45 (sector 50 gives 5, sector 62 gives 17, sector 100 gives 55).
-- Each Star Chart gives a permanent +10% to all credits (asteroids, offline earnings and everything priced in asteroid pays).
-- Weapons, drones, ships, pilots, Eon Crystals, parts, the colony, residents, friendships and the greenhouse are kept. The colony is the part of the game that never resets: it stays open, and crops stay unlocked, by the furthest sector ever reached.
-- Things that scale with this run (seed and crop prices, crates and the parts they hold, Day 1 and 6 of daily supplies) follow the furthest sector this run.
+- Every 100 sectors reached (the furthest ever counts) opens a new region, up to ten in all: The Belt (from the start), Ember Reach (sector 100), Frostveil Expanse (200), Verdant Drift (300), Coral Nebula (400), Sunforge (500), Void Rift (600), Prism Shoals (700), Storm Halo (800) and Eon Core (900). Reaching each one pops a toast and says it out loud; the first also shows a tip pointing to the Docks.
+- The Docks in the colony list every region with a small picture, what it's like and its bonus. Open ones have a Travel button, the current one says Here, and locked ones show the sector that opens them. Travelling closes the colony with the warp transition ("Warping to Coral Nebula") and drops the fleet into the new region's sky.
+- Regions are scenery plus a bonus: sectors, asteroids and giants carry on exactly the same whichever region you fly in. Each region further out adds +25% to all credits and +2% parts luck (Eon Core: +225% credits, +18% parts luck). The bonus is the region you're flying in, not the furthest one opened. Values live in `REGION_STEP` in balance.ts.
+- Each region has its own sky colours, nebula clouds, planets (with their own ring colours), kinds of drifting rock, twinkle colour, and one landmark painted into the sky: Ember Reach's dim red giant and floating embers, Frostveil's huge pale moon and snow glints, Verdant Drift's auroras, Coral Nebula's pink filaments and bubbles, Sunforge's blazing star with rays and gold dust, Void Rift's black hole with its accretion disc, Prism Shoals' rainbow light and crystal spires, Storm Halo's distant lightning in dark storm banks, and Eon Core's spiral galaxy. The art lives in `src/regionArt.ts`.
 
 ## Colony Shield and raids (online, no live connection)
 
@@ -344,7 +343,7 @@ Nothing happens live and players never connect to each other. Each phone uploads
 
 ## Leaderboards
 
-The **Ranks** button (under Shop on the Belt) opens five online leaderboards: Furthest sector, Credits earned, Strongest weapon (its rank), Star Charts and Crops harvested. Each shows the top 50 and, if you're outside them, your own place.
+The **Ranks** button (under Shop on the Belt) opens four online leaderboards: Furthest sector, Credits earned, Strongest weapon (its rank) and Crops harvested. Each shows the top 50 and, if you're outside them, your own place.
 
 - To appear, you pick a username once: 3 to 16 letters, numbers, spaces or underscores. No two players can share a name, ignoring capitals. Names with rude or staff-sounding words are refused, including ones spelled with digits ("sh1t"), stretched letters or gaps between letters; the word lists are at the top of `server/orbit-api/index.php`. A name can't be changed yet.
 - No account or password. Joining hands the phone a secret key, kept with the save, so only that phone can post scores under the name. Starting a new game keeps the name.
@@ -376,7 +375,7 @@ Planned:
 - **Ad-free pass** (one-time): gives every ad reward without watching an ad.
 - A starter pack: Eon Crystals plus a good weapon, offered once.
 
-Nothing that can only be bought with money is needed to progress. Drones, the colony and relocation are all reachable for free.
+Nothing that can only be bought with money is needed to progress. Drones, the colony and every region are all reachable for free.
 
 ## Accessibility
 

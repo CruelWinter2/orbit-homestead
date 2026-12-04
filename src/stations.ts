@@ -1,8 +1,8 @@
 // The station screens in the colony: Greenhouse, Supply Depot (trading post and rewards),
-// Cantina (residents and kitchen) and the Docks (relocation). Each is a sheet like the Hangar. Screens
+// Cantina (residents and kitchen) and the Docks (regions of space). Each is a sheet like the Hangar. Screens
 // rebuild only when something changes state; countdowns tick in place so a screen reader's
 // focus is never thrown around.
-import { BOOSTS, COLONY, CROPS, DAILY, GREENHOUSE, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, RELOCATION, type BoostKind, type DailyReward, type Rarity } from './balance';
+import { BOOSTS, COLONY, CROPS, DAILY, GREENHOUSE, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, REGIONS, REGION_STEP, regionCredits, regionLuck, regionUnlockSector, type BoostKind, type DailyReward, type Rarity } from './balance';
 import { drawPart, partName } from './partArt';
 import { drawCropIcon, drawPlot } from './cropArt';
 import { money, say, sayMoney } from './format';
@@ -10,6 +10,7 @@ import type { Game } from './game';
 import { Homestead, crop } from './homestead';
 import { makePilotPortrait } from './art';
 import { closePopup } from './popups';
+import { regionPreview } from './regionArt';
 
 export type Station = 'greenhouse' | 'depot' | 'cantina' | 'docks';
 
@@ -23,8 +24,8 @@ export interface StationDeps {
   log: (k: string, data?: Record<string, unknown>) => void;
   // Called after anything that changes credits, crystals or the colony.
   changed: () => void;
-  // Called after the fleet relocates, with the Star Charts earned.
-  relocated: (charts: number) => void;
+  // Called after the player picks a new region at the Docks.
+  travelled: (region: number) => void;
 }
 
 // One day of the daily supplies calendar: its number, an icon and what it gives.
@@ -101,10 +102,10 @@ export function initStations(d: StationDeps) {
   // A purchase waiting for its confirming second tap (see confirmSpend).
   let armed: string | null = null;
   let armTimer = 0;
-  // Crystal spends take a second tap when "Confirm before spending Eon Crystals" is on;
-  // relocating always does. Returns true when the action should go ahead.
-  function confirmSpend(key: string, crystals: number, what: string, always = false): boolean {
-    if ((!always && (!crystals || !game.s.settings.confirmCrystals || game.s.crystals < crystals)) || armed === key) {
+  // Crystal spends take a second tap when "Confirm before spending Eon Crystals" is on.
+  // Returns true when the action should go ahead.
+  function confirmSpend(key: string, crystals: number, what: string): boolean {
+    if (!crystals || !game.s.settings.confirmCrystals || game.s.crystals < crystals || armed === key) {
       armed = null;
       return true;
     }
@@ -114,7 +115,7 @@ export function initStations(d: StationDeps) {
       armed = null;
       render(true);
     }, 4000);
-    d.speak(always ? `Tap again to ${what}.` : `Tap again to spend ${say(crystals)} Eon Crystals on ${what}.`);
+    d.speak(`Tap again to spend ${say(crystals)} Eon Crystals on ${what}.`);
     render(true);
     return false;
   }
@@ -545,46 +546,48 @@ export function initStations(d: StationDeps) {
     after(`Day ${day} supplies: ${t.spoken}! Come back tomorrow for day ${(day % DAILY.length) + 1}.`, `+${t.short}`);
   }
 
-  // ---------------------------------------------------------------- docks: relocation
+  // ---------------------------------------------------------------- docks: regions
+  // Every open region of space, with its look, its bonuses and a Travel button. Locked
+  // regions say how far to go.
   function docks(body: HTMLElement) {
-    const charts = game.s.charts;
-    const bonus = Math.round(charts * RELOCATION.chartBonus * 100);
-    body.append(el('p', { cls: 'hint' }, 'Relocate the fleet to a fresh stretch of the Belt. Your credits, upgrades and sector start over, and you earn Star Charts for how far you got. Every Star Chart adds 10% to all the credits you earn, for good.'));
-    const have = el('div', { cls: 'charts' },
-      el('span', { cls: 'chart-big' }, String(charts)),
-      el('span', { cls: 'seed-text' }, el('b', {}, `Star Chart${charts === 1 ? '' : 's'}`), el('small', {}, charts ? `+${bonus}% credits from everything` : 'Relocate to earn your first')));
-    have.setAttribute('role', 'group');
-    have.setAttribute('aria-label', `You have ${charts} Star Chart${charts === 1 ? '' : 's'}, plus ${bonus} percent credits.`);
-    body.append(have);
-
-    body.append(el('h3', {}, 'Relocate'));
-    if (!game.relocationOpen()) {
-      body.append(el('p', { cls: 'hint' }, `The fleet can relocate once you reach sector ${RELOCATION.unlockSector}. Your furthest so far is sector ${game.s.maxSector}.`));
-    } else {
-      const earn = game.chartsNow();
-      const after2 = Math.round((charts + earn) * RELOCATION.chartBonus * 100);
-      const info = earn
-        ? `Relocating now earns ${earn} Star Chart${earn === 1 ? '' : 's'} (one for every sector past ${RELOCATION.chartsFromSector}; this run reached sector ${game.s.bestSector}). Your credits bonus becomes +${after2}%.`
-        : `This run has reached sector ${game.s.bestSector}. Reach sector ${RELOCATION.unlockSector} again to earn Star Charts.`;
-      body.append(el('p', { cls: 'hint' }, info));
-      const keep = el('ul', { cls: 'keep' },
-        el('li', {}, 'Starts over: credits, Laser, Fire Rate and Cargo levels, the sector and supply crate prices.'),
-        el('li', {}, 'You keep: weapons, drones, ships, pilots, Eon Crystals, parts, and the whole colony.'));
-      body.append(keep);
-      const key = 'relocate';
-      body.append(el('div', { cls: 'row-actions' }, button(key, armed === key ? 'Tap again to relocate' : `Relocate for ${earn} Star Chart${earn === 1 ? '' : 's'}`,
-        earn ? `Relocate the fleet for ${earn} Star Charts. Credits, upgrades and the sector start over.` : `Reach sector ${RELOCATION.unlockSector} this run to relocate.`,
-        earn > 0, () => {
-          if (!confirmSpend(key, 0, `relocate the fleet. Credits, upgrades and the sector start over, for ${earn} Star Charts`, true)) return;
-          const got = game.relocate();
-          d.log('relocate', { charts: got, total: game.s.charts });
-          d.save();
-          d.changed();
-          shut(sheets.docks);
-          d.relocated(got);
-        }, armed === key ? 'primary confirming' : 'primary')));
-    }
-    if (game.s.relocations) body.append(el('p', { cls: 'hint' }, `The fleet has relocated ${game.s.relocations} time${game.s.relocations === 1 ? '' : 's'}. Furthest ever: sector ${game.s.maxSector}.`));
+    const here = game.s.region;
+    body.append(el('p', { cls: 'hint' }, `Every ${REGION_STEP.sectors} sectors you reach opens a new region of space. Fly in any region you've opened: the further out, the more credits and parts luck it gives. Sectors carry on the same wherever you fly.`));
+    const list = el('div', { cls: 'regions' });
+    REGIONS.forEach((r, i) => {
+      const open = game.regionOpen(i);
+      const card = el('div', { cls: `region${i === here ? ' here' : ''}${open ? '' : ' locked'}` });
+      const pic = regionPreview(i, 112, 70, Math.min(window.devicePixelRatio || 1, 2));
+      pic.className = 'region-pic';
+      pic.setAttribute('aria-hidden', 'true');
+      const perks = i ? `+${Math.round(regionCredits(i) * 100)}% credits, +${regionLuck(i)}% parts luck` : 'No bonus';
+      const text = el('div', { cls: 'region-text' }, el('b', {}, r.name), el('small', {}, r.about), el('span', { cls: 'region-perks' }, perks));
+      card.append(pic, text);
+      const perksSpoken = i ? `Plus ${Math.round(regionCredits(i) * 100)} percent credits and ${regionLuck(i)} percent parts luck.` : 'No bonus.';
+      if (i === here) {
+        card.append(el('span', { cls: 'region-state' }, 'Here'));
+        card.setAttribute('aria-label', `${r.name}, where the fleet is now. ${r.about} ${perksSpoken}`);
+        card.setAttribute('role', 'group');
+        list.append(card);
+        return;
+      }
+      if (!open) {
+        const need = regionUnlockSector(i);
+        card.append(el('span', { cls: 'region-state' }, `Sector ${need}`));
+        card.setAttribute('role', 'group');
+        card.setAttribute('aria-label', `${r.name}, locked. Opens at sector ${need}; your furthest is sector ${game.s.maxSector}. ${perksSpoken}`);
+        list.append(card);
+        return;
+      }
+      card.append(button(`region:${i}`, 'Travel', `Travel to ${r.name}. ${r.about} ${perksSpoken}`, true, () => {
+        if (!game.travelTo(i)) return;
+        d.log('travel', { region: r.id });
+        d.save();
+        shut(sheets.docks);
+        d.travelled(i);
+      }, 'mini buy primary'));
+      list.append(card);
+    });
+    body.append(list);
   }
 
   // ---------------------------------------------------------------- cantina
@@ -687,7 +690,7 @@ export function initStations(d: StationDeps) {
       // what's affordable
       CROPS.map((c) => game.s.credits >= home.seedPrice(c.id)).join(','),
       JSON.stringify(h.upgrades), (['plot', 'lamp', 'soil', 'sprinkler'] as const).map((k) => { const p = home.upgradePrice(k); return p ? game.canAfford(p) : 'max'; }).join(','),
-      game.dailyReady(now), game.s.daily.claimed, game.chartsNow(), game.s.charts,
+      game.dailyReady(now), game.s.daily.claimed, game.s.region, game.s.maxSector,
     ].join('|');
   }
 

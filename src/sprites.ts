@@ -572,16 +572,6 @@ export function sparkle(g: Ctx, x: number, y: number, s: number, color: string) 
 // ---------------------------------------------------------------- background
 
 // Static sky gradient; everything that moves is drawn on top by the renderer.
-export function makeSky(w: number, h: number, dpr: number): HTMLCanvasElement {
-  const { c, g } = offscreen(w, h, dpr);
-  const sky = g.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#2a1d5e');
-  sky.addColorStop(0.5, '#33307a');
-  sky.addColorStop(1, '#1f4f7d');
-  g.fillStyle = sky;
-  g.fillRect(0, 0, w, h);
-  return c;
-}
 
 export function makeCloud(size: number, color: string, dpr: number): HTMLCanvasElement {
   const { c, g } = offscreen(size, size, Math.min(dpr, 1));
@@ -593,23 +583,16 @@ export function makeCloud(size: number, color: string, dpr: number): HTMLCanvasE
   return c;
 }
 
-export const PLANET_STYLES: [string, string, string, boolean][] = [
-  ['#ff9f6b', '#d8604a', '#ffd1a8', true],
-  ['#c7d3e8', '#8794b0', '#ffffff', false],
-  ['#7ee8c9', '#2a9d8f', '#d8fff2', false],
-  ['#c49bff', '#7b52c7', '#f0e0ff', true],
-  ['#ffd166', '#e09a2a', '#fff3c4', false],
-];
-
-export function makePlanet(R: number, style: number, dpr: number): { canvas: HTMLCanvasElement; size: number } {
-  const [base, dark, light, rings] = PLANET_STYLES[style % PLANET_STYLES.length];
+// style: base, shadow side, lit side, rings, ring colour (each region has its own set)
+export function makePlanet(R: number, style: [string, string, string, boolean, string?], dpr: number): { canvas: HTMLCanvasElement; size: number } {
+  const [base, dark, light, rings, ring] = style;
   const size = R * 4.2;
   const { c, g } = offscreen(size, size, dpr);
-  planet(g, size / 2, size / 2, R, base, dark, light, rings);
+  planet(g, size / 2, size / 2, R, base, dark, light, rings, ring ?? '#ffd98a');
   return { canvas: c, size };
 }
 
-function planet(g: Ctx, x: number, y: number, R: number, base: string, dark: string, light: string, rings: boolean) {
+function planet(g: Ctx, x: number, y: number, R: number, base: string, dark: string, light: string, rings: boolean, ring: string) {
   g.save();
   g.globalAlpha = 0.85;
   if (rings) {
@@ -618,7 +601,7 @@ function planet(g: Ctx, x: number, y: number, R: number, base: string, dark: str
     g.strokeStyle = INK;
     g.lineWidth = R * 0.22;
     g.stroke();
-    g.strokeStyle = '#ffd98a';
+    g.strokeStyle = ring;
     g.lineWidth = R * 0.14;
     g.stroke();
   }
@@ -652,7 +635,7 @@ function planet(g: Ctx, x: number, y: number, R: number, base: string, dark: str
     g.strokeStyle = INK;
     g.lineWidth = R * 0.22;
     g.stroke();
-    g.strokeStyle = '#ffd98a';
+    g.strokeStyle = ring;
     g.lineWidth = R * 0.14;
     g.stroke();
   }

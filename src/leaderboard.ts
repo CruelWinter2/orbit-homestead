@@ -8,12 +8,11 @@ import { closePopup } from './popups';
 const API = 'https://cruelwinter.org/orbit-api/index.php';
 const SUBMIT_EVERY = 5 * 60 * 1000;
 
-type BoardId = 'sector' | 'credits' | 'weapon' | 'charts' | 'crops';
+type BoardId = 'sector' | 'credits' | 'weapon' | 'crops';
 const BOARDS: { id: BoardId; tab: string; title: string; unit: (n: number) => string; spoken: (n: number) => string }[] = [
   { id: 'sector', tab: 'Sector', title: 'Furthest sector', unit: (n) => `Sector ${fmt(n)}`, spoken: (n) => `sector ${say(n)}` },
   { id: 'credits', tab: 'Credits', title: 'Credits earned', unit: (n) => fmt(n), spoken: (n) => `${say(n)} credits` },
   { id: 'weapon', tab: 'Weapon', title: 'Strongest weapon', unit: (n) => `Rank ${n}`, spoken: (n) => `weapon rank ${n}` },
-  { id: 'charts', tab: 'Charts', title: 'Star Charts', unit: (n) => fmt(n), spoken: (n) => `${say(n)} Star Charts` },
   { id: 'crops', tab: 'Crops', title: 'Crops harvested', unit: (n) => fmt(n), spoken: (n) => `${say(n)} crops` },
 ];
 
@@ -52,7 +51,6 @@ export function initLeaderboard(o: {
       sector: s.maxSector,
       credits: Math.floor(s.totalEarned),
       weapon: game.bestWeaponTier() + 1,
-      charts: s.charts,
       crops: Object.values(s.home.grown).reduce((a, b) => a + b, 0),
     };
   };

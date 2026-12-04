@@ -28,7 +28,7 @@ export class Homestead {
   }
 
   // What an ordinary asteroid paid at the furthest sector ever reached: greenhouse upgrades are
-  // priced in these, so they don't get cheaper after relocating.
+  // priced in these.
   bigPay(): number {
     return asteroidReward(this.game.s.maxSector, false) * this.game.creditMult();
   }

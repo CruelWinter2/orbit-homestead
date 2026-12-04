@@ -3,7 +3,7 @@ import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
 import './fonts.css';
-import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, RELOCATION, TIERS, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
+import { ASTEROID_TYPES, BALANCE, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_STEP, TIERS, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
 import { fmt, say, sayDuration, money, setExactMoney } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
@@ -89,6 +89,8 @@ const renderer = new Renderer($('space'), game, () => {
   const cards = document.querySelector('.upgrades')!.getBoundingClientRect();
   return { top: hud.bottom - app.top + 30, bottom: cards.top - app.top };
 });
+// the sky of the region the save is in
+renderer.setRegion(game.s.region);
 const announcer = new Announcer($('announcer'));
 // Dropped Eon Crystals fly into the crystal counter, which pops and chimes as they land. The
 // counter's position is measured at most twice a second, and a burst of landings pops and
@@ -430,8 +432,12 @@ game.on((e: GameEvent) => {
         tips.show('colony-open');
         if (inOrbit()) sfx.sfxCollect();
       }
-      if (e.sector === RELOCATION.unlockSector && (game.s.maxSector === e.sector || game.s.relocations > 0)) {
-        tips.show('relocation-open');
+      // a new region of space opens every REGION_STEP.sectors sectors
+      const reg = e.sector / REGION_STEP.sectors;
+      if (Number.isInteger(reg) && reg < REGIONS.length && game.s.maxSector === e.sector) {
+        toast(`New region open: ${REGIONS[reg].name}`);
+        announcer.say(`A new region of space is open: ${REGIONS[reg].name}. Travel there from the Docks in the colony.`);
+        tips.show('region-open');
         if (inOrbit()) sfx.sfxCollect();
       }
       save();
@@ -649,15 +655,18 @@ const stations = initStations({
     colony.refresh();
     menus.refresh();
   },
-  relocated: (charts) => {
-    refreshHud();
-    refreshUpgrades(true);
-    colony.refresh();
-    menus.refresh();
-    sfx.sfxCollect();
+  // the fleet warps out of the colony into the region just picked
+  travelled: (i) => {
+    const name = REGIONS[i].name;
+    warp(null, `Warping to ${name}`, 'i-hangar', renderer.reduceMotion, () => {
+      renderer.setRegion(i);
+      colony.leave();
+      refreshHud();
+      refreshUpgrades(true);
+      menus.refresh();
+    });
     buzz([30, 40, 60]);
-    toast(`Relocated! +${charts} Star Charts`);
-    announcer.say(`The fleet has relocated to sector 1. Plus ${charts} Star Charts: all your credits are now worth ${Math.round(game.s.charts * RELOCATION.chartBonus * 100)} percent more.`);
+    announcer.say(`Warping to ${name}.`);
   },
 });
 const colony = initColony({

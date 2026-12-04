@@ -5,7 +5,7 @@ import { closePopup } from './popups';
 export type TipId =
   | 'intro' | 'hangar' | 'shop'
   | 'colony-open' | 'colony' | 'greenhouse' | 'depot' | 'cantina' | 'docks'
-  | 'relocation-open';
+  | 'region-open';
 
 export interface Tip { title: string; icon: string; lines: string[] }
 
@@ -64,12 +64,12 @@ export const TIPS: Record<TipId, Tip> = {
   docks: {
     title: 'The Docks',
     icon: 'i-colony',
-    lines: ['From sector 50, relocate here for Star Charts: more credits forever.'],
+    lines: ['Every 100 sectors opens a new region of space. Travel to it here for more credits and parts luck.'],
   },
-  'relocation-open': {
-    title: 'Relocation unlocked',
+  'region-open': {
+    title: 'New region open',
     icon: 'i-crystal',
-    lines: ['Start over at sector 1 for Star Charts, which raise all credits for good. You keep your gear and colony.'],
+    lines: ['Travel to it from the Docks in the colony.', 'Each region further out gives more credits and parts luck.'],
   },
 };
 
