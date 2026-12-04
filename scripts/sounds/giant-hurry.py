@@ -9,7 +9,7 @@ import numpy as np
 
 SR = 44100
 STEP = 0.11          # seconds per step (an eighth note at about 136 bpm)
-FADE = 1.0           # seconds of fade-out at the end
+FADE = 0.5           # seconds of fade-out at the end
 BAR = 8              # steps per riff
 ROOTS = (67, 69)     # MIDI root of each pass (G4, then A4)
 RIFF = [(0, 0, 1), (7, 1, 1), (12, 2, 1), (7, 3, 1), (10, 4, 1)]  # (semitones, start, length) in steps

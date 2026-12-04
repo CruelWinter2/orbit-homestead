@@ -363,7 +363,7 @@ Both rewarded ads and Eon Crystal purchases. No forced ads, ever.
 
 ### Purchases
 The **Shop** (Shop button on the Belt) sells, for real money:
-- **No Ads:** $3.99, one-time. Removes the game's ads for good (there are no ads in the game yet).
+- **No Ads:** $1.99, one-time. Removes the game's ads for good (there are no ads in the game yet).
 - Eon Crystals: 100 for $0.99, 500 for $3.99, 1,000 for $7.49, 5,000 for $29.99, 10,000 for $49.99.
 - Crafting parts: 250 Rare Parts for $1.99, 100 Epic Parts for $4.99, 50 Legendary Parts for $9.99.
 - **Longer offline storage** (permanent upgrades): 1 day for $0.99, 3 days for $2.49, 7 days for $4.99. The free limit is 12 hours. Temporary items come later.
