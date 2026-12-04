@@ -420,24 +420,26 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 
 ## Orbit soundtrack
 
-Twelve recorded songs play in orbit, one after another, never overlapping: a song fades out over its last 3 seconds, 1.5 seconds of quiet follow, then the next fades in over 1.5 seconds (skipping fades out over 0.8 seconds with a short pause). The colony keeps its own soft music; the song pauses there and carries on where it stopped. When the app is left or the phone's screen turns off, all sound stops at once and the sound engine sleeps until the game is back on screen. Songs are listed in `src/tracks.ts` in unlock order with their titles and artists; the source files are in `music/orbit` and `scripts/encode-music.sh` turns them into the game's copies in `public/music` (AAC 96 kbps, each measured and set to the same loudness, -16 LUFS, with one steady change in volume).
+Fourteen recorded songs play in orbit, one after another, never overlapping: a song fades out over its last 3 seconds, 1.5 seconds of quiet follow, then the next fades in over 1.5 seconds (skipping fades out over 0.8 seconds with a short pause). The colony keeps its own soft music; the song pauses there and carries on where it stopped. When the app is left or the phone's screen turns off, all sound stops at once and the sound engine sleeps until the game is back on screen. Songs are listed in `src/tracks.ts` in unlock order with their titles and artists; the source files are in `music/orbit` and `scripts/encode-music.sh` turns them into the game's copies in `public/music` (AAC 96 kbps, each measured and set to the same loudness, -16 LUFS, with one steady change in volume).
 
-- **Unlocking:** 3 songs from the start, then each region brings its own song (3 + 9 = all 12 by the last region). A newly unlocked song plays next, and its card says NEW.
+- **Unlocking:** 2 songs from the start, then each region brings two more (2 + 12 = all 14 by the last region). A newly unlocked song plays next, and its card says NEW.
 
 | Unlocks | Song | Artist |
 |---|---|---|
 | From the start | Adrift | Hanna Lindgren |
 | From the start | Deja Vu | Auxjack |
-| From the start | Low Orbit | Jobii |
+| Ember Reach | Low Orbit | Jobii |
 | Ember Reach | Orbit | Van Sandano |
 | Frostveil Expanse | Inner Calm | Resonant Circuits |
 | Frostveil Expanse | Pink Lotus | Resonant Circuits |
 | Verdant Drift | Soft Pine | Jobii |
+| Verdant Drift | Letting Go of the Day | Hanna Lindgren |
 | Sunforge | Sloth | Auxjack |
+| Sunforge | Cyberline | Ben Elson |
 | Void Rift | Sensai Masopi Sky | DEX 1200 |
-| Void Rift | Cyberline | Ben Elson |
 | Void Rift | Empyrean | Boone River |
 | Eon Core | Breathing Room | Dylan Sitts |
+| Eon Core | Nostalgia | Aiyo |
 - **Order:** songs nobody has heard yet play first, in unlock order; after that the unlocked songs cycle in order, carrying on from the last one after a restart.
 - **Player:** a small pill under the Eco button with a disc, a Pause/Play button and a Next song button. When a song starts, or the disc is tapped, a card with its title and artist rolls out of the pill (the disc rolls with it) and rolls back in after 5 seconds, its words fading out as it shrinks (tapping the disc while the card is out leaves it in place, turns the disc once more and restarts the 5 seconds); screen readers hear "Now playing: title by artist". Pausing is remembered across restarts. The disc turns slowly and calmly while a song plays (once every 9 seconds, every 16 with reduced motion or in Eco mode) and holds its place while paused. Settings has a Music volume slider under the Music switch that sets the songs and the colony's music on their own, on top of the main Volume. The player hides in the colony and when the Music switch is off.
 

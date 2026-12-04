@@ -16,3 +16,5 @@ Title and artist for each file in this folder.
 | breathing-room.mp3 | Breathing Room | Dylan Sitts |
 | cyberline.mp3 | Cyberline | Ben Elson |
 | deja-vu.mp3 | Deja Vu | Auxjack |
+| letting-go-of-the-day.mp3 | Letting Go of the Day | Hanna Lindgren |
+| nostalgia.mp3 | Nostalgia | Aiyo |
