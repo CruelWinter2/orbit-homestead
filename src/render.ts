@@ -1764,15 +1764,32 @@ export class Renderer {
       // drones' beams are a quarter thinner than the ship's
       const fat = b.fat * (i === 0 ? 1 : 0.75);
       // the glow is two wide, faint strokes under the beam
+      // The ship's beam starts at its emitter, which is drawn over it. A drone's beam is drawn
+      // over the drone, so its rounded end starts half a beam ahead of the barrel: the back of
+      // the curve touches the tip and nothing wraps behind it, however thick the beam gets.
+      const ang = Math.atan2(ty - m.y, tx - m.x);
+      const lead = i === 0 ? 0 : Math.min(Math.hypot(tx - m.x, ty - m.y), ((16 + wob) * fat) / 2);
+      const sx = m.x + Math.cos(ang) * lead;
+      const sy = m.y + Math.sin(ang) * lead;
       c.fillStyle = col;
+      if (i !== 0) {
+        // the faint glow is wider than the beam, so it's cut off at the barrel tip
+        c.save();
+        c.translate(m.x, m.y);
+        c.rotate(ang);
+        c.beginPath();
+        c.rect(0, -2000, 4000, 4000);
+        c.restore();
+        c.clip();
+      }
       for (const [w, a] of [[(40 + wob) * fat, 0.12], [(26 + wob) * fat, 0.22]]) {
         c.globalAlpha = a;
-        beamShape(c, m.x, m.y, tx, ty, w, i === 0);
+        beamShape(c, sx, sy, tx, ty, w);
       }
       c.globalAlpha = 1;
       for (const [w, fill] of [[(16 + wob) * fat, INK], [(11 + wob) * fat, col], [4 * fat, '#ffffff']] as [number, string][]) {
         c.fillStyle = fill;
-        beamShape(c, m.x, m.y, tx, ty, w, i === 0);
+        beamShape(c, sx, sy, tx, ty, w);
       }
       c.restore();
       // a soft glow where the beam meets the rock (once it has reached it)
@@ -1998,10 +2015,8 @@ function hexA(hex: string, a: number) {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
-// A beam w wide from the muzzle (mx, my) to the tip (tx, ty), rounded where it meets the rock.
-// Drones' beams start flat so nothing spills back over their guns, which are drawn under the
-// beams; the ship's starts rounded, tucked under the emitter that's drawn over it.
-function beamShape(c: CanvasRenderingContext2D, mx: number, my: number, tx: number, ty: number, w: number, roundStart: boolean) {
+// A beam w wide from (mx, my) to the tip (tx, ty), rounded at both ends.
+function beamShape(c: CanvasRenderingContext2D, mx: number, my: number, tx: number, ty: number, w: number) {
   const h = w / 2;
   const a = Math.atan2(ty - my, tx - mx);
   const nx = -Math.sin(a) * h;
@@ -2011,7 +2026,7 @@ function beamShape(c: CanvasRenderingContext2D, mx: number, my: number, tx: numb
   c.lineTo(tx + nx, ty + ny);
   c.arc(tx, ty, h, a + Math.PI / 2, a - Math.PI / 2, true);
   c.lineTo(mx - nx, my - ny);
-  if (roundStart) c.arc(mx, my, h, a - Math.PI / 2, a + Math.PI / 2, true);
+  c.arc(mx, my, h, a - Math.PI / 2, a + Math.PI / 2, true);
   c.closePath();
   c.fill();
 }
