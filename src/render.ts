@@ -901,8 +901,10 @@ export class Renderer {
     let sy = 0;
     this.offX = this.offY = 0;
     if (this.shake > 0) {
-      sx = (Math.random() - 0.5) * this.shake;
-      sy = (Math.random() - 0.5) * this.shake;
+      // reduced motion keeps only a tenth of the shake
+      const k = this.reduceMotion ? 0.1 : 1;
+      sx = (Math.random() - 0.5) * this.shake * k;
+      sy = (Math.random() - 0.5) * this.shake * k;
       c.translate(sx, sy);
       this.offX = sx;
       this.offY = sy;
@@ -1031,7 +1033,7 @@ export class Renderer {
       this.spriteKey = key;
     }
     const sp = this.sprite!;
-    const squash = 1 + this.wobble * 0.06;
+    const squash = 1 + this.wobble * (this.reduceMotion ? 0.006 : 0.06);
     this.wobble = Math.max(0, this.wobble - dt * 8);
 
     const c = this.c;

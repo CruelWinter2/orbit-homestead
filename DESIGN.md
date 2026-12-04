@@ -425,7 +425,7 @@ A leaf "Eco" switch sits under the settings gear (and in Settings, Visuals). It 
 
 The Settings sheet has four sections, plus a fifth in the browser version only.
 - **Sound:** a master switch and volume slider, plus separate switches for ship sounds (shots, taps, Eon Laser), drone sounds, asteroid sounds (explosions, weak-spot pings, rare and giant asteroid alerts), menu sounds (buttons, crates, building and upgrades, collecting), music and colony sounds.
-- **Visuals:** Eco mode; exact coin and crystal amounts (1,240,512 instead of 1.24M; damage numbers stay compact); screen shake; damage numbers (all, my ship only, off); effects (full, or reduced with fewer chips and dust; Eco mode always reduces them); reduce motion (also on when the phone asks for it; among other things the background drifts at 60% speed instead of full).
+- **Visuals:** Eco mode; exact coin and crystal amounts (1,240,512 instead of 1.24M; damage numbers stay compact); screen shake; damage numbers (all, my ship only, off); effects (full, or reduced with fewer chips and dust; Eco mode always reduces them); reduce motion (also on when the phone asks for it; among other things the background drifts at 60% speed instead of full, and screen shake and the asteroid's squash on hits keep only a tenth of their strength).
 - **Gameplay:** swipe sensitivity (50% to 250%, default 130%: the ship moves 30% further than the finger), retry giants automatically, auto-equip, confirm before spending Eon Crystals (a crystal purchase then takes a second tap within 4 seconds), and reminders (phone apps only).
 - **Accessibility:** vibration and spoken updates.
 - **Get the app** (browser only): a Download for Android button that opens the download page.
