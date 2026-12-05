@@ -48,6 +48,7 @@ export class Jukebox {
   private cardTimer = 0;
   private root = document.getElementById('np')!;
   private info = this.root.querySelector<HTMLElement>('.np-info')!;
+  private foldTimer = 0;
   private disc = this.root.querySelector<HTMLElement>('.np-disc')!;
   private toggleBtn = document.getElementById('np-toggle') as HTMLButtonElement;
   private nextBtn = document.getElementById('np-next') as HTMLButtonElement;
@@ -275,12 +276,16 @@ export class Jukebox {
     const to = open ? text.getBoundingClientRect().width : 0;
     const from = this.info.getBoundingClientRect().width;
     this.root.classList.toggle('open', open);
+    // a title on two lines makes the open card taller; it folds back down once rolled up
+    window.clearTimeout(this.foldTimer);
+    this.root.classList.toggle('closing', !open && !this.reduceMotion);
     if (this.reduceMotion) {
       this.info.style.width = `${to}px`;
       return;
     }
     const ease = open ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.55, 0, 0.75, 0.3)';
     const ms = open ? 650 : 500;
+    if (!open) this.foldTimer = window.setTimeout(() => this.root.classList.remove('closing'), ms);
     this.info.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: ms, easing: ease });
     this.info.style.width = `${to}px`;
     // the disc rolls along as the card unrolls, and back the other way as it rolls up

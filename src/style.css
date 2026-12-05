@@ -220,6 +220,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .card[aria-disabled="true"] { background: linear-gradient(#cfe3dd, var(--mint-dim)); box-shadow: 0 5px 0 var(--ink); }
 .card[aria-disabled="true"] .c-cost { color: #ff9b9b; }
 .card.maxed .c-cost { background: var(--mint-deep); color: #fff; padding: 3px 10px; }
+/* a maxed card has no "next" line: its value sits centred between the name and the Maxed pill */
+.card.maxed { grid-template-rows: auto 1fr auto; }
+.card.maxed .c-next { display: none; }
+.card.maxed .c-val { align-self: center; }
 .card:active:not([aria-disabled="true"]) { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 .card.bought { animation: pop 0.25s ease-out; }
 @keyframes pop { 40% { transform: scale(1.06); } }
@@ -298,10 +302,12 @@ dialog.sheet {
 }
 dialog.sheet[open] { display: flex; }
 .sheet-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  container-type: inline-size; display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 14px 16px; background: linear-gradient(#ffd08a, #f5a94a); border-bottom: 4px solid var(--ink);
 }
-.sheet-head h2 { margin: 0; color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; font-size: 2rem; }
+/* the title wraps, and shrinks when one long word wouldn't fit beside the Close button */
+.sheet-head h2 { margin: 0; min-width: 0; color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; font-size: min(2rem, 9cqi); text-wrap: balance; }
+.sheet-head .sheet-close { flex: none; }
 .sheet-close, .mini {
   font-family: var(--display); font-size: 1rem; color: var(--ink); background: #fff;
   border: 3px solid var(--ink); border-radius: 12px; padding: 6px 12px; min-height: 40px; box-shadow: 0 3px 0 var(--ink);
@@ -313,7 +319,7 @@ dialog.sheet[open] { display: flex; }
 .mini.buy { background: #7ee8c9; }
 .mini.danger { background: #ff9a9a; }
 .mini[aria-disabled="true"] { opacity: 0.6; filter: grayscale(0.9); box-shadow: 0 1px 0 var(--ink); transform: translateY(2px); }
-.sheet-body { overflow-y: auto; padding: 14px 14px 28px; display: grid; gap: 12px; align-content: start; color: var(--ink); }
+.sheet-body { container-type: inline-size; overflow-y: auto; padding: 14px 14px 28px; display: grid; gap: 12px; align-content: start; color: var(--ink); }
 .sheet-body h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.3rem; }
 .hint { margin: 0; color: #5b4f7a; font-size: 0.95rem; text-align: left; }
 .empty { margin: 0; color: #5b4f7a; text-align: center; padding: 12px; }
@@ -381,19 +387,21 @@ dialog.sheet[open] { display: flex; }
 .skin-grid .skin {
   grid-row: span 7; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); row-gap: 6px; align-items: center;
   padding: 12px 6px 10px; margin-bottom: 10px; min-width: 0;
+  /* pills and buttons size to the card (cqi), so big text or a narrow phone shrinks or wraps them */
+  container-type: inline-size;
 }
 .skin-grid.pilots .skin { grid-row: span 6; }
 .skin-grid .skin canvas { width: min(84px, 100%); height: auto; aspect-ratio: 1; }
 .skin-grid .skin b { font-size: 0.95rem; overflow-wrap: anywhere; line-height: 1.15; }
 .skin-grid .skin .buff { font-size: 0.75rem; align-self: start; }
-.skin-grid .skin .method { font-size: clamp(0.55rem, 2.9vw, 0.7rem); padding: 2px clamp(4px, 1.6vw, 8px); max-width: 100%; box-sizing: border-box; }
-.skin-grid .skin .rarity { font-size: clamp(0.62rem, 3vw, 0.75rem); padding: 2px clamp(5px, 2vw, 10px); max-width: 100%; box-sizing: border-box; }
+.skin-grid .skin .method { font-size: min(0.7rem, 12cqi); padding: 2px min(8px, 4cqi); max-width: 100%; box-sizing: border-box; white-space: normal; text-wrap: balance; }
+.skin-grid .skin .rarity { font-size: min(0.75rem, 13cqi); padding: 2px min(10px, 5cqi); max-width: 100%; box-sizing: border-box; }
 @media (max-width: 380px) { .skin-grid { column-gap: 6px; } .skin-grid .skin { padding-left: 4px; padding-right: 4px; } .skin-grid .skin b { font-size: 0.85rem; } }
 .skin-grid .mini {
-  width: 100%; max-width: 108px; height: 40px; min-height: 40px; padding: 0 6px; font-size: 0.9rem;
-  white-space: nowrap; box-sizing: border-box;
+  width: 100%; max-width: 108px; height: auto; min-height: 40px; padding: 2px 6px; font-size: min(0.9rem, 17cqi);
+  line-height: 1.05; white-space: normal; text-align: center; box-sizing: border-box;
 }
-.skin-grid .mini.confirming { font-size: 0.7rem; }
+.skin-grid .mini.confirming { font-size: min(0.7rem, 13cqi); }
 .skin-grid .mini svg { flex: none; }
 .blank { visibility: hidden; }
 .skin-grid .mini.blank { box-shadow: none; }
@@ -711,6 +719,14 @@ dialog.sheet[open] { display: flex; }
 .boosts-on { color: #1f8a4a; font-weight: 700; }
 .boosts { margin: 0; font-family: var(--display); font-size: 0.8rem; color: #ffd166; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-align: right; }
 .seed.meal { grid-template-columns: minmax(0, 1fr) auto; }
+/* on a narrow sheet (small phone or big text) a row's button drops under its text, full width,
+   so the words get the whole row instead of a thin column */
+@container (max-width: 20em) {
+  .seed, .offer, .resident, .reward:not(.daily-card) { grid-template-columns: auto minmax(0, 1fr); }
+  .seed.meal, .seed.up-row { grid-template-columns: minmax(0, 1fr); }
+  .seed > button, .seed > .btn-pair, .offer > button, .resident > button, .reward:not(.daily-card) > button { grid-column: 1 / -1; justify-self: stretch; }
+  .seed > .btn-pair > * { flex: 1; }
+}
 
 /* weapons by rarity: built ones to equip and upgrade, the rest to build */
 .wgroup {
@@ -840,9 +856,9 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
    out between the disc and the buttons when a song starts */
 .np-slot { justify-self: start; position: relative; width: 100%; height: 36px; }
 .np {
-  position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 36px;
-  padding: 0 3px 0 2px; border-radius: 999px; border: 2px solid rgba(127,227,255,0.55);
-  background: rgba(20,16,58,0.88); color: #e8e2ff; white-space: nowrap;
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; min-height: 36px; box-sizing: border-box;
+  padding: 0 3px 0 2px; border-radius: 18px; border: 2px solid rgba(127,227,255,0.55);
+  background: rgba(20,16,58,0.88); color: #e8e2ff;
 }
 .np[hidden] { display: none; }
 .np-disc { display: grid; place-items: center; width: 30px; height: 30px; flex: none; padding: 0; border: 0; background: none; border-radius: 50%; position: relative; }
@@ -855,9 +871,10 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .np.calm .np-disc svg { animation-duration: 16s; }
 @keyframes np-spin { to { transform: rotate(360deg); } }
 .np-info { display: block; width: 0; overflow: hidden; flex: none; }
-.np-text { display: grid; grid-template-areas: 'label title' 'artist artist'; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 0 8px 0 5px; line-height: 1.05; width: max-content; max-width: 206px; }
-.np-title { grid-area: title; font-family: var(--display); font-weight: 400; font-size: 0.9rem; color: #fff; overflow: hidden; text-overflow: ellipsis; }
-.np-artist { grid-area: artist; font-size: 0.72rem; font-weight: 700; color: #b6abe0; overflow: hidden; text-overflow: ellipsis; }
+.np:not(.open):not(.closing) .np-info { height: 0; }
+.np-text { display: grid; grid-template-areas: 'label title' 'artist artist'; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 2px 8px 2px 5px; line-height: 1.05; width: max-content; max-width: min(15rem, calc(100vw - 130px)); }
+.np-title { grid-area: title; font-family: var(--display); font-weight: 400; font-size: 0.9rem; color: #fff; overflow-wrap: anywhere; text-wrap: balance; }
+.np-artist { grid-area: artist; font-size: 0.72rem; font-weight: 700; color: #b6abe0; overflow-wrap: anywhere; }
 .np-label { display: none; }
 .np.fresh .np-label {
   display: block; grid-area: label; margin-right: 5px; padding: 1px 5px; border-radius: 6px;
@@ -910,12 +927,12 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .scout-hint { color: #5b4f7a; font-size: 0.82rem; line-height: 1.25; margin-top: -4px; }
 .scout-odds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .scout-odds .odd {
-  display: grid; justify-items: center; gap: 1px; padding: 5px 2px 4px;
+  container-type: inline-size; display: grid; justify-items: center; gap: 1px; padding: 5px 2px 4px;
   border: 2px solid var(--ink); border-radius: 10px;
   background: color-mix(in srgb, var(--rar) 18%, #fff);
 }
 .scout-odds canvas { width: 22px; height: 22px; border-radius: 0; }
-.scout-odds .odd-name { font-size: 0.72rem; font-weight: 700; color: #5b4f7a; line-height: 1.1; }
+.scout-odds .odd-name { font-size: min(0.72rem, 17cqi); font-weight: 700; color: #5b4f7a; line-height: 1.1; }
 .scout-odds b { font-family: var(--display); font-weight: 400; font-size: 1rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .reward.daily-card .cal { grid-column: 1 / -1; grid-row: 2; }
 /* four days on top, then days 5 and 6 and a wide day 7 */
@@ -923,14 +940,14 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .cal { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: auto; gap: 6px; }
 .cal .day:last-child { grid-column: span 2; }
 .cal .day {
-  display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 3px; align-items: start; justify-items: center; padding: 6px 4px 5px;
+  container-type: inline-size; display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 3px; align-items: start; justify-items: center; padding: 6px 4px 5px;
   background: #fff; border: 2px solid var(--ink); border-radius: 12px; text-align: center;
 }
-.cal .day b { font-family: var(--display); font-weight: 400; font-size: 0.8rem; }
+.cal .day b { font-family: var(--display); font-weight: 400; font-size: min(0.8rem, 21cqi); }
 .day-icon { display: grid; place-items: center; height: 26px; align-self: center; }
 .day-icon svg { width: 24px; height: 24px; }
 .day-icon canvas { width: 26px; height: 26px; }
-.day-what { font-family: var(--display); font-size: 0.85rem; line-height: 1.1; color: var(--ink); align-self: center; }
+.day-what { font-family: var(--display); font-size: min(0.85rem, 18cqi); line-height: 1.1; color: var(--ink); align-self: center; }
 .cal .day.k-crystals { background: linear-gradient(#f3e8ff, #dcc8ff); }
 .cal .day.today { background: linear-gradient(#fffbe0, #ffe98a); box-shadow: 0 0 0 3px #ff9f2e; }
 .cal .day.done { opacity: 0.45; }
@@ -940,7 +957,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 #daily-text { display: grid; justify-items: center; gap: 2px; text-align: center; margin: 4px 0 10px; }
 #daily-text b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; color: #5b4f7a; }
 #daily-text span { font-family: var(--display); font-size: 1.3rem; color: var(--ink); }
-@media (max-width: 380px) { .cal { gap: 5px; } .cal .day { padding: 6px 2px; } .day-what { font-size: 0.74rem; } }
+@media (max-width: 380px) { .cal { gap: 5px; } .cal .day { padding: 6px 2px; } .day-what { font-size: min(0.74rem, 18cqi); } }
 .row-actions.center { justify-content: center; align-items: center; margin-top: 6px; }
 .daily-dlg .primary { width: auto; flex: 1 1 60%; margin-top: 0; }
 .daily-dlg .row-actions { margin-top: 14px; }
@@ -1008,7 +1025,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .lb-list .lb-row:nth-child(2) .lb-rank { color: #7d8597; }
 .lb-list .lb-row:nth-child(3) .lb-rank { color: #b0673a; }
 .lb-rank { font-family: var(--display); font-size: 1.05rem; text-align: center; font-variant-numeric: tabular-nums; }
-.lb-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-name { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 .lb-val { font-family: var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lb-error { margin: 0; font-weight: 700; color: #8a2f3a; }
 
@@ -1061,4 +1078,4 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .journey-line { margin: 0; font-weight: 700; text-align: left; }
 .journey-line.big { font-size: 1.05rem; }
 .journey .primary { margin-top: 4px; }
-.skin-grid .mini.reward-lock { font-size: 0.72rem; gap: 3px; padding-left: 6px; padding-right: 6px; }
+.skin-grid .mini.reward-lock { font-size: min(0.72rem, 14cqi); gap: 3px; padding-left: 6px; padding-right: 6px; }
