@@ -830,6 +830,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .craft-text b { font-family: var(--display); font-weight: 400; }
 .craft-text small { color: #5b4f7a; font-size: 0.8rem; line-height: 1.2; }
 .part-icon { display: block; flex: none; }
+.reward .part-mark { display: block; width: 22px; height: 22px; border-radius: 0; flex: none; }
 
 
 /* the premium shop */

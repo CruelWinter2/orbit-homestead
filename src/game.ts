@@ -106,7 +106,8 @@ export interface SaveData {
   // Crafting parts on hand, by rarity: 'common', 'rare', 'epic', 'legendary'.
   parts: Record<string, number>;
   // The Supply Depot scout: last claim time, the day (local) it was on, and the run of days in a row.
-  scout: { claimedAt: number; day: number; streak: number };
+  // `found` is the part Kip brought back, picked when he returns so the Claim button can show it.
+  scout: { claimedAt: number; day: number; streak: number; found?: Rarity };
   // Offline storage bought in the shop, in hours (0 = only the free allowance).
   offlineHours: number;
   // Shop purchases made, by product id, with how many times each was bought.
@@ -1092,8 +1093,11 @@ export class Game {
     return out;
   }
 
-  claimScout(now = Date.now()): string | null {
+  // The part Kip is holding once he's back, rolled on the streak's odds the first time it's asked
+  // for and kept until claimed. Null while he's still out.
+  scoutFind(now = Date.now()): Rarity | null {
     if (!this.colonyOpen() || this.scoutReadyIn(now) > 0) return null;
+    if (this.s.scout.found) return this.s.scout.found;
     const odds = this.scoutOdds(now);
     let roll = Math.random() * 100;
     let pick: Rarity = 'common';
@@ -1101,8 +1105,14 @@ export class Game {
       roll -= odds[r];
       if (roll < 0) { pick = r; break; }
     }
+    this.s.scout.found = this.findable(pick);
+    return this.s.scout.found;
+  }
+
+  claimScout(now = Date.now()): string | null {
+    const id = this.scoutFind(now);
+    if (!id) return null;
     this.s.scout = { claimedAt: now, day: this.dayOf(now), streak: this.nextStreak(now) };
-    const id = this.findable(pick);
     this.addPart(id, 1, 'scout');
     return id;
   }

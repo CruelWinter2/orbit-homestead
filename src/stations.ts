@@ -495,15 +495,29 @@ export function initStations(d: StationDeps) {
     const rarities = ['common', 'rare', 'epic', 'legendary'] as Rarity[];
     const oddsText = rarities.map((r) => `${RARITY[r].name} ${Math.round(odds[r])}%`).join(', ');
     const sStatus = el('small', {});
-    const sText = () => (game.scoutReadyIn() > 0 ? `Back with a part in ${wait(game.scoutReadyIn()).short}` : 'Kip found a part for you!');
+    const sText = () => (game.scoutReadyIn() > 0 ? `Back with a part in ${wait(game.scoutReadyIn()).short}` : `Kip found ${/^[AEIOU]/.test(partName(game.scoutFind() ?? 'common')) ? 'an' : 'a'} ${partName(game.scoutFind() ?? 'common')}!`);
     sStatus.textContent = sText();
     timers.push({ node: sStatus, text: sText });
     const best = streak >= PARTS.streakMaxDays;
     const streakLine = `Streak ${Math.min(streak, PARTS.streakMaxDays)} of ${PARTS.streakMaxDays} days${best ? ', best odds' : ''}`;
     scout.append(cog, el('span', { cls: 'seed-text' }, el('b', {}, 'Kip, the parts scout'), sStatus));
-    scout.append(button('scout', [gear(), 'Claim'], sLeft > 0
+    // the button carries the part Kip found, in its rarity's colours; a plain gear while he's out
+    const found = sLeft > 0 ? null : game.scoutFind(now);
+    if (found) d.save();
+    let mark: Node = gear();
+    if (found) {
+      const c = document.createElement('canvas');
+      c.className = 'part-mark';
+      c.width = c.height = 22 * dpr;
+      c.setAttribute('aria-hidden', 'true');
+      const g = c.getContext('2d')!;
+      g.scale(dpr, dpr);
+      drawPart(g, found, 11, 11, 9);
+      mark = c;
+    }
+    scout.append(button('scout', [mark, 'Claim'], sLeft > 0
       ? `Kip is out scouting. Back with a part in ${wait(sLeft).spoken}. ${streakLine}. Next part odds: ${oddsText}.`
-      : `Claim a crafting part from Kip. ${streakLine}. Claiming on days in a row makes rarer parts likelier. Odds: ${oddsText}.`,
+      : `Claim the ${partName(found ?? 'common')} Kip found. ${streakLine}. Claiming on days in a row makes rarer parts likelier. Odds: ${oddsText}.`,
       sLeft === 0, () => {
         const id = game.claimScout();
         if (!id) return;
