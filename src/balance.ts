@@ -55,7 +55,8 @@ export const BALANCE = {
 
 export const UPGRADES: UpgradeDef[] = [
   { id: 'power', name: 'Laser Power', baseCost: 10, costGrowth: 1.3, effect: 1.15, maxLevel: 2500 },
-  { id: 'rate', name: 'Fire Rate', baseCost: 25, costGrowth: 1.3, effect: 1.1 },
+  // Fire Rate stops at level 25, so each level costs far more and it keeps pace with the others
+  { id: 'rate', name: 'Fire Rate', baseCost: 100, costGrowth: 2.2, effect: 1.1 },
   { id: 'cargo', name: 'Cargo Value', baseCost: 12, costGrowth: 1.3, effect: 1.15 },
 ];
 

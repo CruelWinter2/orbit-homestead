@@ -445,6 +445,7 @@ game.on((e: GameEvent) => {
       if (colony.isActive()) colony.leave();
       renderer.setRegion(game.s.region);
       applySettings();
+      jukebox.resync();
       refreshHud();
       refreshUpgrades(true);
       menus.refresh();

@@ -33,7 +33,7 @@ Status: design for the owner to approve. Nothing built yet.
 | Fire Rate | +10% shots per second | Starts at 1/s, caps at 10/s (level 25) |
 | Cargo Value | +15% credits per asteroid | |
 
-Each level costs 30% more than the last. The x1, x10 and Max buttons pick how many levels a tap buys; the choice is saved and comes back next time the game opens.
+Laser Power and Cargo Value start at 10 and 12 credits, each level costing 30% more than the last. Fire Rate stops at level 25, so it costs more: 100 credits, each level 2.2x the last (about 30 billion for all 25), which keeps it level with the other two instead of maxing out in the first few minutes. The x1, x10 and Max buttons pick how many levels a tap buys; the choice is saved and comes back next time the game opens.
 
 ### Sectors
 - 10 asteroids per sector, then a giant asteroid (5x normal health) to break within 30 seconds. The countdown rides just under the giant's health bar and moves with it; the pair sits 15% closer to the giant's centre than a full clearance would put it, but never close enough for the countdown to touch the rock's outline. A crystal giant's crystals pass behind the bar and countdown.

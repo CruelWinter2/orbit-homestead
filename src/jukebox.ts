@@ -179,6 +179,23 @@ export class Jukebox {
     return { i: (st.song + 1) % n, fresh: false };
   }
 
+  // The save changed under the player (a new game or a loaded save). A song that save hasn't
+  // unlocked gives way at once, with a quick fade, to one it has.
+  resync() {
+    const c = this.ch[this.cur];
+    if (!c || c.track < 0) return;
+    const n = Math.max(1, Math.min(TRACKS.length, this.host.unlocked()));
+    if (c.track < n) return;
+    if (this.advancing || !c.el.paused) {
+      this.advance(SKIP_FADE, SKIP_GAP);
+      return;
+    }
+    // stopped (paused, away or in the colony): forget it, and the next song is an unlocked one
+    c.track = -1;
+    this.playing = false;
+    this.refresh();
+  }
+
   // Fades the current song out over `fadeOut` seconds, waits `gap` seconds, then starts the next.
   private advance(fadeOut: number, gap: number) {
     if (!this.wire()) return;
