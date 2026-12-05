@@ -104,6 +104,8 @@ export function initMenus(d: MenuDeps) {
   let armed: string | null = null;
   // The weapons (crate, crafting and storage) open under the equipped weapon when it's tapped.
   let weaponsOpen = false;
+  let shipsOpen = false;
+  let droneSkinsOpen = false;
   let armTimer = 0;
   const confirmSpend = (key: string, crystals: number, what: string) => {
     if (!crystals || !game.s.settings.confirmCrystals || armed === key) {
@@ -171,7 +173,7 @@ export function initMenus(d: MenuDeps) {
     btn.onclick = () => {
       weaponsOpen = !weaponsOpen;
       render();
-      (body.querySelector('.wslot-btn') as HTMLElement)?.focus();
+      (body.querySelector('.wslot-btn:not(.ship-btn)') as HTMLElement)?.focus();
     };
     return weaponsOpen ? [btn, armory(slot, targetName)] : [btn];
   }
@@ -527,13 +529,22 @@ export function initMenus(d: MenuDeps) {
       el('dt', {}, 'Fire rate'), el('dd', {}, `${game.shipRate().toFixed(2).replace(/\.?0+$/, '')}/s`),
       el('dt', {}, 'Fires'), el('dd', {}, fm.name));
     hero.append(shipArt(skin.id, 0.9), el('div', { cls: 'h-hero-text' }, rarityTag(skin.rarity), el('h3', {}, skin.name), stats));
-    hero.setAttribute('role', 'group');
-    hero.setAttribute('aria-label', `Your ship: ${skin.name}. ${say(game.shipVolley())} damage a shot, ${game.shipRate().toFixed(2)} shots a second, ${fm.name}.`);
+    hero.setAttribute('aria-hidden', 'true');
+    // the ship card is a button that drops the other ships down beneath it, like the weapon below
+    const more = el('span', { cls: 'w-open' }, shipsOpen ? 'Hide ships ▴' : 'Ships ▾');
+    more.setAttribute('aria-hidden', 'true');
+    const btn = el('button', { type: 'button', cls: 'wslot-btn ship-btn' }, hero, more);
+    btn.setAttribute('aria-expanded', String(shipsOpen));
+    btn.setAttribute('aria-label', `Your ship: ${skin.name}. ${say(game.shipVolley())} damage a shot, ${game.shipRate().toFixed(2)} shots a second, ${fm.name}. Ships.`);
+    btn.onclick = () => {
+      shipsOpen = !shipsOpen;
+      render();
+      (body.querySelector('.ship-btn') as HTMLElement)?.focus();
+    };
+    const ships = shipsOpen ? [el('p', { cls: 'hint' }, 'Ships boost damage and fire rate. The best ones change how you fire.'), skinGrid('ship')] : [];
     return [
-      hero,
-      fleetPanel(),
-      section('Ship weapon', ...weaponPanel(0, 'ship')),
-      section('Ships', el('p', { cls: 'hint' }, 'Ships boost damage and fire rate. The best ones change how you fire.'), skinGrid('ship')),
+      section('Ship', btn, ...ships),
+      section('Weapon', ...weaponPanel(0, 'ship')),
     ];
   }
 
@@ -626,15 +637,47 @@ export function initMenus(d: MenuDeps) {
       }
       slots.append(card);
     }
-    out.push(fleetPanel());
+    // the fleet total only means something once a drone is firing beside the ship
+    if (game.fleetDamage().parts.length > 1) out.push(fleetPanel());
     out.push(section('Drones', el('p', { cls: 'hint' }, 'Each drone fires beside your ship with its own weapon: about 1x more damage with a weapon as strong as the ship\'s.'), slots));
     if (s.drones > 0) {
       if (droneSlot > s.drones) droneSlot = 1;
-      out.push(renameRow(droneSlot));
-      out.push(section(`${game.droneName(droneSlot)}'s weapon`, ...weaponPanel(droneSlot, game.droneName(droneSlot))));
+      const skins = droneSkinsOpen ? [el('p', { cls: 'hint' }, 'One skin for all your drones, including any you unlock later.'), skinGrid('drone')] : [];
+      out.push(section(game.droneName(droneSlot), droneHero(droneSlot), ...skins, renameRow(droneSlot)));
+      out.push(section('Weapon', ...weaponPanel(droneSlot, game.droneName(droneSlot))));
     }
-    out.push(section('Drone skins', el('p', { cls: 'hint' }, 'One skin for all your drones, including any you unlock later.'), skinGrid('drone')));
     return out;
+  }
+
+  // The selected drone as a big card, laid out like the ship's: its skin, damage, fire rate and
+  // fire method. Tapping it drops the drone skins down beneath it.
+  function droneHero(i: number) {
+    const s = game.s;
+    const skin = DRONE_SKINS.find((k) => k.id === s.droneSkin) ?? DRONE_SKINS[0];
+    const sh = game.shooters().find((x) => x.index === i);
+    const fm = FIRE_METHODS[skin.method];
+    const hero = el('div', { cls: 'h-hero' });
+    tint(hero, skin.rarity);
+    const rate = sh ? `${sh.rate.toFixed(2).replace(/\.?0+$/, '')}/s` : '';
+    const stats = sh
+      ? el('dl', { cls: 'h-stats' },
+          el('dt', {}, 'Damage'), el('dd', {}, fmt(sh.boltDamage * Math.max(1, sh.bolts))),
+          el('dt', {}, 'Fire rate'), el('dd', {}, rate),
+          el('dt', {}, 'Fires'), el('dd', {}, fm.name))
+      : el('dl', { cls: 'h-stats' }, el('dt', {}, 'Damage'), el('dd', {}, 'No weapon yet'), el('dt', {}, 'Fires'), el('dd', {}, fm.name));
+    hero.append(droneArt(skin.id, 0.9), el('div', { cls: 'h-hero-text' }, rarityTag(skin.rarity), el('h3', {}, skin.name), stats));
+    hero.setAttribute('aria-hidden', 'true');
+    const more = el('span', { cls: 'w-open' }, droneSkinsOpen ? 'Hide skins ▴' : 'Skins ▾');
+    more.setAttribute('aria-hidden', 'true');
+    const btn = el('button', { type: 'button', cls: 'wslot-btn ship-btn' }, hero, more);
+    btn.setAttribute('aria-expanded', String(droneSkinsOpen));
+    btn.setAttribute('aria-label', `${game.droneName(i)}: ${skin.name}. ${sh ? `${say(sh.boltDamage * Math.max(1, sh.bolts))} damage a shot, ${sh.rate.toFixed(2)} shots a second` : 'no weapon yet'}, ${fm.name}. Drone skins.`);
+    btn.onclick = () => {
+      droneSkinsOpen = !droneSkinsOpen;
+      render();
+      (body.querySelector('.ship-btn') as HTMLElement)?.focus();
+    };
+    return btn;
   }
 
   function pilotTab() {

@@ -14,7 +14,8 @@ import { journeyBox } from './journey';
 import { initLeaderboard } from './leaderboard';
 import { initColony } from './colony';
 import { Homestead } from './homestead';
-import { dailyText, dayCell, initStations } from './stations';
+import { dailyText, dayCell, initStations, withCoin } from './stations';
+import type { ToastPart } from './toastPart';
 import { warp } from './warp';
 import { watchForUpdates } from './update';
 import { initNotify } from './notify';
@@ -111,6 +112,8 @@ function inOrbit() {
 
 // ---------- setup
 const game = new Game(load());
+// time away is read before anything at start-up can save (a save stamps lastSeen as now)
+const awayAtStart = (Date.now() - game.s.lastSeen) / 1000;
 // The scene leaves room for the HUD at the top and the upgrade cards at the bottom.
 const renderer = new Renderer($('space'), game, () => {
   const app = $('app').getBoundingClientRect();
@@ -704,7 +707,7 @@ document.querySelectorAll<HTMLButtonElement>('.side-btn[data-soon]').forEach((b)
 
 // A short message over the scene. Parts given as { text, color } are drawn in that colour
 // (for example a weapon's name in its rarity colour).
-export type ToastPart = string | { text: string; color: string };
+export type { ToastPart } from './toastPart';
 // the plain words of a toast that names something in its rarity colour
 const TOAST_GREY = '#a7a1b8';
 
@@ -714,6 +717,7 @@ function toast(text: ToastPart | ToastPart[]) {
   t.setAttribute('aria-hidden', 'true');
   for (const part of Array.isArray(text) ? text : [text]) {
     if (typeof part === 'string') t.append(part);
+    else if ('coin' in part) t.append(...withCoin(part.coin));
     else {
       const span = document.createElement('span');
       span.textContent = part.text;
@@ -984,7 +988,6 @@ function fillSettings() {
   motion.checked = s.motion === 'reduce' || (s.motion === 'device' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   // the sound groups only matter while sound is on
   $('set-groups').classList.toggle('off', !s.sound);
-  $('set-music-group').classList.toggle('off', !s.sound);
   volume.disabled = !s.sound;
 }
 
@@ -1033,6 +1036,8 @@ $('set-notify').closest('label')!.hidden = !notify.native;
 
 $('open-settings').addEventListener('click', () => {
   fillSettings();
+  // Accessibility starts folded every time Settings opens
+  ($('set-a11y') as HTMLDetailsElement).open = false;
   settingsDlg.showModal();
 });
 
@@ -1090,7 +1095,7 @@ function applyAway(seconds: number) {
   pendingSeconds += r.seconds;
   const hrs = game.offlineHours();
   const capped = seconds > r.seconds ? ` Storage fills after ${hrs % 24 === 0 ? `${hrs / 24} day${hrs === 24 ? '' : 's'}` : `${hrs} hours`}.` : '';
-  $('welcome-text').textContent = `Your fleet earned ${money(pendingOffline)} credits in ${sayDuration(pendingSeconds)}.${capped}`;
+  $('welcome-text').replaceChildren('Your fleet earned ', ...withCoin(money(pendingOffline)), ` in ${sayDuration(pendingSeconds)}.${capped}`);
   $('welcome-text').setAttribute('aria-label', `Your fleet earned ${say(pendingOffline)} credits in ${sayDuration(pendingSeconds)}.${capped}`);
   if (!welcome.open) welcome.showModal();
 }
@@ -1123,7 +1128,7 @@ $('welcome-double').addEventListener('click', async () => {
   }
   collectOffline(2);
   announcer.say(`Doubled! Collected ${say(doubled)} credits.`);
-  toast(`+${money(doubled)} credits`);
+  toast({ coin: `+${money(doubled)}` });
 });
 
 // ---------- daily supplies
@@ -1143,7 +1148,8 @@ function offerDaily() {
   const head = document.createElement('b');
   head.textContent = `Day ${idx + 1} of ${DAILY.length}`;
   const gift = document.createElement('span');
-  gift.textContent = t.short;
+  if (t.coin) gift.replaceChildren(...withCoin(t.short));
+  else gift.textContent = t.short;
   $('daily-text').replaceChildren(head, gift);
   $('daily-claim').setAttribute('aria-label', `Claim day ${idx + 1}: ${t.spoken}`);
   dailyDlg.showModal();
@@ -1157,7 +1163,7 @@ $('daily-claim').addEventListener('click', () => {
   if (game.claimDaily()) {
     sfx.sfxCollect();
     buzz([15, 30, 15]);
-    toast(`+${t.short}`);
+    toast(t.coin ? { coin: `+${t.short}` } : `+${t.short}`);
     announcer.say(`Day ${day} supplies: ${t.spoken}! Come back tomorrow for day ${(day % DAILY.length) + 1}.`);
     log.event('daily', { day, kind: r.kind, from: 'popup' });
     if (r.kind === 'crystals' && !colony.isActive()) renderer.crystalDrop(Math.min(10, r.n));
@@ -1326,7 +1332,7 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', save);
 
-applyAway((Date.now() - game.s.lastSeen) / 1000);
+applyAway(awayAtStart);
 setTimeout(offerDaily, 800);
 refreshHud();
 refreshUpgrades(true);

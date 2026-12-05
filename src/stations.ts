@@ -2,6 +2,7 @@
 // Cantina (residents and kitchen) and the Docks (regions of space). Each is a sheet like the Hangar. Screens
 // rebuild only when something changes state; countdowns tick in place so a screen reader's
 // focus is never thrown around.
+import type { ToastPart } from './toastPart';
 import { BOOSTS, COLONY, CROPS, DAILY, GREENHOUSE, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, REGIONS, regionCredits, regionHasComets, regionLuck, regionUnlockSector, type BoostKind, type DailyReward, type Rarity } from './balance';
 import { drawPart, partName } from './partArt';
 import { drawCropIcon, drawPlot } from './cropArt';
@@ -18,7 +19,7 @@ export interface StationDeps {
   game: Game;
   home: Homestead;
   speak: (text: string) => void;
-  toast: (text: string) => void;
+  toast: (text: ToastPart | ToastPart[]) => void;
   sound: { ok: () => void; no: () => void; claim: () => void; crate: () => void };
   save: () => void;
   log: (k: string, data?: Record<string, unknown>) => void;
@@ -59,16 +60,18 @@ export function dayCell(game: Game, r: DailyReward, k: number, cls: string): HTM
   } else ic.innerHTML = '<svg><use href="#i-bolt"/></svg>';
   const what = document.createElement('span');
   what.className = 'day-what';
-  what.textContent = v.credits || v.crystals ? t.short : v.part ? `${v.n} ${partName(v.part, v.n)}` : v.crop ? `${v.n} ${plural(v.crop, v.n!)}` : t.short;
+  if (t.coin) what.append(...withCoin(t.short));
+  else what.textContent = v.credits || v.crystals ? t.short : v.part ? `${v.n} ${partName(v.part, v.n)}` : v.crop ? `${v.n} ${plural(v.crop, v.n!)}` : t.short;
   li.append(b, ic, what);
   li.setAttribute('aria-label', `Day ${k + 1}, ${t.spoken}${cls === 'done' ? ', claimed' : cls === 'today' ? ', today' : ''}`);
   return li;
 }
 
-// What a daily supplies reward gives, for the screen and for screen readers.
-export function dailyText(game: Game, r: DailyReward): { short: string; spoken: string } {
+// What a daily supplies reward gives, for the screen and for screen readers. A credit amount
+// is shown as the number with a coin after it (`coin` is set and `short` is just the number).
+export function dailyText(game: Game, r: DailyReward): { short: string; spoken: string; coin?: boolean } {
   const v = game.dailyValue(r);
-  if (v.credits) return { short: `${money(v.credits)} Credits`, spoken: `${sayMoney(v.credits)} credits` };
+  if (v.credits) return { short: money(v.credits), spoken: `${sayMoney(v.credits)} credits`, coin: true };
   if (v.crystals) return { short: `${v.crystals} Eon Crystals`, spoken: `${v.crystals} Eon Crystals` };
   if (v.part) return { short: `${v.n} ${partName(v.part, v.n)}`, spoken: `${v.n} ${partName(v.part, v.n)}` };
   if (v.crop) return { short: `${v.n} ${plural(v.crop, v.n!)}`, spoken: `${v.n} ${plural(v.crop, v.n!)}` };
@@ -97,6 +100,22 @@ function wait(ms: number) {
 
 const plural = (id: string, n: number) => (n === 1 ? crop(id).name : crop(id).plural);
 const coin = () => el('span', { cls: 'icon-coin', innerHTML: '<svg aria-hidden="true"><use href="#i-coin"/></svg>' });
+
+// A small coin sized to the text around it.
+export function coinMark(): HTMLSpanElement {
+  const c = document.createElement('span');
+  c.className = 'coin-mark';
+  c.innerHTML = '<svg aria-hidden="true"><use href="#i-coin"/></svg>';
+  return c;
+}
+
+// An amount of credits: the number followed by a coin, kept together on one line.
+export function withCoin(amount: string): Node[] {
+  const w = document.createElement('span');
+  w.className = 'with-coin';
+  w.append(amount, coinMark());
+  return [w];
+}
 const gem = () => el('span', { cls: 'icon-coin', innerHTML: '<svg aria-hidden="true"><use href="#i-crystal"/></svg>' });
 const gear = () => el('span', { cls: 'icon-coin', innerHTML: '<svg aria-hidden="true"><use href="#i-gear"/></svg>' });
 
@@ -176,7 +195,7 @@ export function initStations(d: StationDeps) {
     return b;
   }
 
-  function after(msg: string, toast?: string) {
+  function after(msg: string, toast?: ToastPart | ToastPart[]) {
     d.sound.ok();
     d.speak(msg);
     if (toast) d.toast(toast);
@@ -535,9 +554,12 @@ export function initStations(d: StationDeps) {
     cal.setAttribute('aria-hidden', 'true');
     const today = dailyText(game, DAILY[idx]);
     const status = el('small', {});
+    const statusLine = el('span', {});
     const statusText = () => (game.dailyReady() ? `Day ${idx + 1}: ${today.short}` : 'Claimed today. More tomorrow!');
-    status.textContent = statusText();
-    timers.push({ node: status, text: statusText });
+    statusLine.textContent = statusText();
+    timers.push({ node: statusLine, text: statusText });
+    status.append(statusLine);
+    if (ready && today.coin) status.append(coinMark());
     card.append(el('span', { cls: 'seed-text' }, el('b', {}, 'Daily supplies'), status), cal);
     card.append(button('daily', ready ? 'Claim' : 'Claimed', ready
       ? `Claim daily supplies, day ${idx + 1} of ${DAILY.length}: ${today.spoken}.`
@@ -552,7 +574,7 @@ export function initStations(d: StationDeps) {
     if (!game.claimDaily()) return;
     d.log('daily', { day, kind: r.kind });
     d.sound.claim();
-    after(`Day ${day} supplies: ${t.spoken}! Come back tomorrow for day ${(day % DAILY.length) + 1}.`, `+${t.short}`);
+    after(`Day ${day} supplies: ${t.spoken}! Come back tomorrow for day ${(day % DAILY.length) + 1}.`, t.coin ? { coin: `+${t.short}` } : `+${t.short}`);
   }
 
   // ---------------------------------------------------------------- docks: regions
@@ -646,7 +668,7 @@ export function initStations(d: StationDeps) {
             if (r.gift) d.sound.claim();
             const story = r.story ? ` ${pd.name} has a new story for you: ${r.story.title}. Open Stories to read it.` : '';
             after(`${pd.name} is happy! Plus ${sayMoney(r.credits)} credits. Friendship ${r.level} of ${HOMESTEAD.friendshipMax}.${r.gift ? ` A gift of ${r.gift} Eon Crystals!` : ''}${story}`,
-              r.gift ? `${pd.name}: +${r.gift} Eon Crystals!` : r.story ? `${pd.name} has a new story!` : `+${money(r.credits)} credits`);
+              r.gift ? `${pd.name}: +${r.gift} Eon Crystals!` : r.story ? `${pd.name} has a new story!` : { coin: `+${money(r.credits)}` });
           }));
       }
       list.append(card);

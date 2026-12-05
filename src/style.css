@@ -394,11 +394,11 @@ dialog.sheet[open] { display: flex; }
 .skin-grid .skin canvas { width: min(84px, 100%); height: auto; aspect-ratio: 1; }
 .skin-grid .skin b { font-size: 0.95rem; overflow-wrap: anywhere; line-height: 1.15; }
 .skin-grid .skin .buff { font-size: 0.75rem; align-self: start; }
-.skin-grid .skin .method { font-size: min(0.7rem, 12cqi); padding: 2px min(8px, 4cqi); max-width: 100%; box-sizing: border-box; white-space: normal; text-wrap: balance; }
-.skin-grid .skin .rarity { font-size: min(0.75rem, 13cqi); padding: 2px min(10px, 5cqi); max-width: 100%; box-sizing: border-box; }
+.skin-grid .skin .method { font-size: min(0.7rem, 11cqi); padding: 2px 6px; max-width: 100%; box-sizing: border-box; white-space: normal; text-wrap: balance; }
+.skin-grid .skin .rarity { font-size: min(0.75rem, 12cqi); padding: 2px 7px; max-width: 100%; box-sizing: border-box; }
 @media (max-width: 380px) { .skin-grid { column-gap: 6px; } .skin-grid .skin { padding-left: 4px; padding-right: 4px; } .skin-grid .skin b { font-size: 0.85rem; } }
 .skin-grid .mini {
-  width: 100%; max-width: 108px; height: auto; min-height: 40px; padding: 2px 6px; font-size: min(0.9rem, 17cqi);
+  width: 100%; max-width: 108px; height: auto; min-height: 40px; padding: 2px 8px; font-size: min(0.9rem, 16cqi);
   line-height: 1.05; white-space: normal; text-align: center; box-sizing: border-box;
 }
 .skin-grid .mini.confirming { font-size: min(0.7rem, 13cqi); }
@@ -543,15 +543,16 @@ dialog.sheet[open] { display: flex; }
   background: linear-gradient(135deg, color-mix(in srgb, var(--rar, #fff) 38%, #fff), #fff 70%);
   box-shadow: 0 4px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent);
 }
-.h-hero canvas { width: 120px; height: 120px; flex: none; }
+/* the picture gives way on a narrow card so the words keep their room */
+.h-hero canvas { width: clamp(64px, 30%, 120px); height: auto; aspect-ratio: 1; flex: none; }
 .h-hero-text { display: grid; gap: 4px; justify-items: start; min-width: 0; }
 .h-hero-text h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.5rem; }
 .h-hero-text p { margin: 0; font-weight: 700; color: #1f5f50; text-align: left; }
 .h-hero-text p.luck { color: #5a3fa0; }
 .h-hero-text small { color: #5b4f7a; }
-.h-stats { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; }
+.h-stats { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 0; }
 .h-stats dt { color: #5b4f7a; font-weight: 600; }
-.h-stats dd { margin: 0; font-family: var(--display); }
+.h-stats dd { margin: 0; font-family: var(--display); overflow-wrap: anywhere; }
 
 /* weapon in a slot: big, rarity-tinted */
 .wslot {
@@ -564,7 +565,8 @@ dialog.sheet[open] { display: flex; }
   display: grid; justify-items: center; gap: 14px; width: 100%; padding: 0 0 4px; border: 0; background: none;
   font: inherit; color: inherit; text-align: inherit; cursor: pointer;
 }
-.wslot-btn .wslot { width: 100%; box-sizing: border-box; }
+.wslot-btn .wslot, .wslot-btn .h-hero { width: 100%; box-sizing: border-box; text-align: left; }
+.wslot-btn:active .h-hero { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent); }
 .wslot-btn:active .wslot { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent); }
 .wslot-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; border-radius: 16px; }
 .w-open {
@@ -588,9 +590,15 @@ dialog.sheet[open] { display: flex; }
 .w-dmg.small b { font-size: 1.2rem; -webkit-text-stroke-width: 4px; }
 
 /* storage grid */
-.armory { display: grid; gap: 10px; }
+.armory { display: grid; gap: 10px; container-type: inline-size; }
+/* a narrow weapons list puts each row's buttons on their own line under the weapon */
+@container (max-width: 21em) {
+  .wrow { grid-template-columns: auto minmax(0, 1fr); }
+  .wrow > .w-btns { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: stretch; }
+  .wrow > .w-btns > * { flex: 1 1 0; }
+}
 .w-btns { display: flex; gap: 6px; justify-content: flex-end; }
-.w-btns .mini { padding: 4px 6px; min-height: 40px; width: 84px; font-size: 0.9rem; }
+.w-btns .mini { padding: 4px 8px; min-height: 40px; font-size: 0.9rem; }
 .crate { background: linear-gradient(90deg, color-mix(in srgb, var(--rar, #7ee8c9) 45%, #a6f5dc), #7ee8c9); }
 
 /* drone slots */
@@ -607,12 +615,12 @@ dialog.sheet[open] { display: flex; }
 .dslot.locked .dslot-dmg { color: #4a3f6b; }
 /* Hangar: the fleet's total damage a second, with each ship's share */
 .fleet-dmg {
-  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 10px; padding: 8px 12px;
-  background: #fff; border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 12px 18px 14px;
+  background: #fff; border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink);
 }
 .fleet-label { font-family: var(--display); font-size: 0.95rem; }
 .fleet-total { font-family: var(--display); font-weight: 400; font-size: 1.35rem; text-align: right; font-variant-numeric: tabular-nums; }
-.fleet-rows { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 0.85rem; color: #5b4f7a; }
+.fleet-rows { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85rem; color: #5b4f7a; }
 .fleet-rows b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .dslot-w {
   font-family: var(--display); font-size: 0.8rem; color: #fff; background: #7d8a99; border: 2px solid var(--ink);
@@ -659,6 +667,14 @@ dialog.sheet[open] { display: flex; }
 .settings-body { gap: 14px; }
 .set-sec { background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 10px 14px 12px; box-shadow: 0 4px 0 var(--ink); }
 .set-sec h3 { margin-bottom: 4px; }
+/* a section folded behind its heading; tapping the heading opens it */
+.set-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; list-style: none; min-height: 40px; }
+.set-fold > summary::-webkit-details-marker { display: none; }
+.set-fold > summary h3 { margin: 0; }
+.set-fold > summary::after { content: ''; flex: none; width: 10px; height: 10px; margin-right: 6px; border-right: 3px solid var(--ink); border-bottom: 3px solid var(--ink); transform: translateY(-3px) rotate(45deg); transition: transform 0.2s; }
+.set-fold[open] > summary::after { transform: translateY(3px) rotate(-135deg); }
+.set-fold[open] > summary { margin-bottom: 4px; }
+@media (prefers-reduced-motion: reduce) { .set-fold > summary::after { transition: none; } }
 /* title and description share one left edge beside the checkbox */
 .set-sec .t-text { display: grid; gap: 1px; padding: 4px 0; }
 .set-sec .toggle small { font-size: 0.85rem; color: #5b4f7a; line-height: 1.25; }
@@ -670,7 +686,6 @@ dialog.sheet[open] { display: flex; }
 .set-hint { display: block; font-size: 0.85rem; color: #5b4f7a; margin: -2px 0 6px; }
 .set-group { border-left: 4px solid #ffd9a8; padding-left: 10px; margin-top: 4px; }
 .set-group.off { opacity: 0.45; }
-#set-music-group { border-left: 0; padding-left: 0; margin-top: 0; }
 .confirming { background: #ffc93c !important; color: var(--ink) !important; font-family: var(--display); }
 
 /* ---------- colony stations */
@@ -747,14 +762,15 @@ dialog.sheet[open] { display: flex; }
 .wrow-text b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; }
 .wrow-text small { color: #5b4f7a; font-size: 0.8rem; line-height: 1.2; }
 .wrow-dmg { font-variant-numeric: tabular-nums; font-weight: 700; }
-.wrow .craft-btn { width: 96px; height: 40px; padding: 0 6px; white-space: nowrap; }
+.wrow .craft-btn { min-width: 96px; height: 40px; padding: 0 10px; white-space: nowrap; }
 .w-btns { display: grid; gap: 6px; justify-items: stretch; }
-.w-btns .mini { width: 96px; }
-.mini.wup { display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 6px; }
+/* buttons are at least this wide and grow for a long price; the weapon's text gives way */
+.w-btns .mini { min-width: 96px; }
+.mini.wup { display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 8px; }
 .mini.wup svg { width: 18px; height: 18px; flex: none; }
 .w-btns .maxed-tag { text-align: center; }
 @media (max-width: 380px) {
-  .w-btns .mini, .wrow .craft-btn { width: 80px; }
+  .w-btns .mini, .wrow .craft-btn { min-width: 80px; }
 }
 
 /* Pop-ups zoom and fade in, and back out when closed. Small boxes pop with a little bounce. */
@@ -810,7 +826,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
   border: 2px solid var(--ink); border-radius: 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--rar, #fff) 30%, #fff), #fff 70%);
 }
 .craft-text { display: grid; gap: 1px; min-width: 0; }
-.craft-row .craft-btn { width: 96px; height: 40px; padding: 0 6px; white-space: nowrap; }
+.craft-row .craft-btn { min-width: 96px; height: 40px; padding: 0 10px; white-space: nowrap; }
 .craft-text b { font-family: var(--display); font-weight: 400; }
 .craft-text small { color: #5b4f7a; font-size: 0.8rem; line-height: 1.2; }
 .part-icon { display: block; flex: none; }
@@ -957,7 +973,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 #daily-text { display: grid; justify-items: center; gap: 2px; text-align: center; margin: 4px 0 10px; }
 #daily-text b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; color: #5b4f7a; }
 #daily-text span { font-family: var(--display); font-size: 1.3rem; color: var(--ink); }
-@media (max-width: 380px) { .cal { gap: 5px; } .cal .day { padding: 6px 2px; } .day-what { font-size: min(0.74rem, 18cqi); } }
+@media (max-width: 380px) { .cal { gap: 5px; } .cal .day { padding: 6px 5px; } .day-what { font-size: min(0.74rem, 17cqi); } }
 .row-actions.center { justify-content: center; align-items: center; margin-top: 6px; }
 .daily-dlg .primary { width: auto; flex: 1 1 60%; margin-top: 0; }
 .daily-dlg .row-actions { margin-top: 14px; }
@@ -1037,7 +1053,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .w-traits .drawback::before { content: "▼ " / ""; font-size: 0.8em; }
 
 .get-app .hint { margin: 0 0 2px; }
-.get-btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.get-btn { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; padding-inline: 14px; }
 
 /* High contrast setting: muted text goes full ink on light panels and white on dark ones,
    see-through panels go solid, outlines get thicker and greyed-out items stay readable. */
@@ -1079,3 +1095,8 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .journey-line.big { font-size: 1.05rem; }
 .journey .primary { margin-top: 4px; }
 .skin-grid .mini.reward-lock { font-size: min(0.72rem, 14cqi); gap: 3px; padding-left: 6px; padding-right: 6px; }
+
+/* a coin after a credit amount, sized to the text around it; the two never split across lines */
+.with-coin { white-space: nowrap; }
+.coin-mark { display: inline-block; width: 1em; height: 1em; margin-left: 0.15em; vertical-align: -0.14em; }
+.coin-mark svg { display: block; width: 100%; height: 100%; }

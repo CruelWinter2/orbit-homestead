@@ -271,20 +271,15 @@
         <small class="set-hint">Everything: sounds and music.</small>
         <label class="slider" for="set-sound-volume">Sounds volume <span id="set-sound-volume-value" aria-hidden="true"></span></label>
         <input type="range" id="set-sound-volume" min="0" max="100" step="5">
+        <label class="slider" for="set-music-volume">Music volume <span id="set-music-volume-value" aria-hidden="true"></span></label>
+        <input type="range" id="set-music-volume" min="0" max="100" step="5">
         <div class="set-group" id="set-groups">
+          <label class="toggle"><input type="checkbox" id="set-music"> <span class="t-text">Music<small>the soundtrack's songs in orbit and soft music in the colony</small></span></label>
           <label class="toggle"><input type="checkbox" id="set-snd-ship"> <span class="t-text">Ship sounds<small>your shots, taps and Eon Laser</small></span></label>
           <label class="toggle"><input type="checkbox" id="set-snd-drone"> <span class="t-text">Drone sounds<small>your drones' shots and lasers</small></span></label>
           <label class="toggle"><input type="checkbox" id="set-snd-asteroid"> <span class="t-text">Asteroid sounds<small>explosions, weak spots, rare and giant asteroids</small></span></label>
           <label class="toggle"><input type="checkbox" id="set-snd-ui"> <span class="t-text">Menu sounds<small>buttons, crates, upgrades and collecting</small></span></label>
           <label class="toggle"><input type="checkbox" id="set-ambience"> <span class="t-text">Colony sounds<small>the fountain, birds, chatter and the docks</small></span></label>
-        </div>
-      </section>
-      <section class="set-sec">
-        <h3>Music</h3>
-        <div class="set-group" id="set-music-group">
-          <label class="toggle"><input type="checkbox" id="set-music"> <span class="t-text">Music<small>the soundtrack's songs in orbit and soft music in the colony</small></span></label>
-          <label class="slider" for="set-music-volume">Music volume <span id="set-music-volume-value" aria-hidden="true"></span></label>
-          <input type="range" id="set-music-volume" min="0" max="100" step="5">
         </div>
       </section>
       <section class="set-sec">
@@ -319,8 +314,8 @@
         <label class="toggle"><input type="checkbox" id="set-confirm"> Confirm before spending Eon Crystals</label>
         <label class="toggle"><input type="checkbox" id="set-notify"> <span class="t-text">Reminders<small>crops ripe, shipments, Kip's parts, full storage and daily supplies (never between 10pm and 8am)</small></span></label>
       </section>
-      <section class="set-sec">
-        <h3>Accessibility</h3>
+      <details class="set-sec set-fold" id="set-a11y">
+        <summary><h3>Accessibility</h3></summary>
         <fieldset>
           <legend>Text size</legend>
           <label><input type="radio" name="textsize" value="normal"> Normal</label>
@@ -346,7 +341,7 @@
         <label class="toggle"><input type="checkbox" id="set-motion"> <span class="t-text">Reduce motion<small>a slower background and steadier effects. Follows your phone until you switch it yourself</small></span></label>
         <label class="toggle"><input type="checkbox" id="set-shake"> Screen shake</label>
         <label class="toggle"><input type="checkbox" id="set-haptics"> Vibration</label>
-      </section>
+      </details>
       <section class="set-sec get-app" id="get-app" hidden>
         <h3>Get the app</h3>
         <p class="hint">Install the newest version of the game on your phone.</p>
