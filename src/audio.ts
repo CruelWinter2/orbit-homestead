@@ -324,7 +324,7 @@ function blastBus(a: BaseAudioContext, dest: AudioNode) {
 }
 
 // Low-end cut for common and rare breaks: a low shelf at `freq` Hz, `db` decibels down.
-const BREAK_LOW_CUT = { freq: 180, db: -10 };
+const BREAK_LOW_CUT = { freq: 180, db: -15 };
 
 export function sfxBreak(type: number, boss: boolean, tier = 0) {
   if (!groups.asteroid) return;
