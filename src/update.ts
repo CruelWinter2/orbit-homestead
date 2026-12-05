@@ -40,7 +40,7 @@ export function watchForUpdates(o: { save: () => void; warn: (text: string) => v
     };
     if (performance.now() - started < FRESH_MS) reload();
     else {
-      o.warn('A new version of the game is out. Updating in 3 seconds.');
+      o.warn('A new version of the game is out.\nUpdating in 3 seconds.');
       setTimeout(reload, WARN_MS);
     }
   }

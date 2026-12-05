@@ -1338,6 +1338,6 @@ watchForUpdates({
   save,
   warn: (text) => {
     toast(text);
-    announcer.say(text);
+    announcer.say(text.replace('\n', ' '));
   },
 });

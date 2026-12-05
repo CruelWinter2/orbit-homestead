@@ -182,8 +182,8 @@ export function sfxMerge() {
 
 // Breaking an asteroid: a deep thump, a low rumble of rock, a sharp crack and a rattle of
 // falling debris, with each asteroid type's own flavour on top. Giants are bigger and longer.
-// Common and rare asteroids, which break constantly, have their deepest lows turned down;
-// epic, legendary and giant breaks (landmarks included) keep the full boom.
+// Common and rare asteroids, which break constantly, have their deepest lows turned well down;
+// epic, legendary and giant breaks (landmarks included) only a little.
 export function buildBreak(a: BaseAudioContext, dest: AudioNode, t: number, type: number, boss: boolean, noiseBuf: AudioBuffer, tier = 0) {
   const big = boss ? 1.5 : 1;
   // A compressor keeps the blast loud and punchy without distorting, and a reverb send gives
@@ -199,16 +199,12 @@ export function buildBreak(a: BaseAudioContext, dest: AudioNode, t: number, type
   comp.connect(level).connect(dest);
   const out = a.createGain();
   out.gain.value = 0.9;
-  // everyday breaks run through a low shelf that takes the weight out of the boom
-  let mix: AudioNode = out;
-  if (!boss && tier < 2) {
-    const shelf = a.createBiquadFilter();
-    shelf.type = 'lowshelf';
-    shelf.frequency.value = BREAK_LOW_CUT.freq;
-    shelf.gain.value = BREAK_LOW_CUT.db;
-    out.connect(shelf);
-    mix = shelf;
-  }
+  // every break runs through a low shelf: deep for everyday breaks, light for the big ones
+  const mix = a.createBiquadFilter();
+  mix.type = 'lowshelf';
+  mix.frequency.value = BREAK_LOW_CUT.freq;
+  mix.gain.value = !boss && tier < 2 ? BREAK_LOW_CUT.db : BREAK_LOW_CUT.bigDb;
+  out.connect(mix);
   mix.connect(comp);
   // the tail goes to one shared reverb, scaled to this blast's level
   const send = a.createGain();
@@ -323,8 +319,9 @@ function blastBus(a: BaseAudioContext, dest: AudioNode) {
   return verb;
 }
 
-// Low-end cut for common and rare breaks: a low shelf at `freq` Hz, `db` decibels down.
-const BREAK_LOW_CUT = { freq: 180, db: -15 };
+// Low-end cut on asteroid breaks: a low shelf at `freq` Hz, `db` decibels down for common and
+// rare asteroids and `bigDb` for epic, legendary and giant ones (-3 dB is about 30% quieter).
+const BREAK_LOW_CUT = { freq: 180, db: -15, bigDb: -3 };
 
 export function sfxBreak(type: number, boss: boolean, tier = 0) {
   if (!groups.asteroid) return;

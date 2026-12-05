@@ -282,7 +282,9 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; accent-
 
 .toast {
   position: absolute; left: 50%; top: 42%; transform: translateX(-50%);
-  font-family: var(--display); font-size: 1.4rem; color: #fff; white-space: nowrap;
+  font-family: var(--display); font-size: 1.4rem; color: #fff;
+  /* long toasts wrap onto a second line rather than run off the sides; \n starts a new line */
+  width: max-content; max-width: calc(100% - 28px); white-space: pre-line; text-align: center; text-wrap: balance;
   -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill;
   animation: toast 1.8s ease-out forwards; pointer-events: none;
 }
