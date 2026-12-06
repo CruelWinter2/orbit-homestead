@@ -13,6 +13,21 @@ export function rng(seed: number) {
 type Ctx = CanvasRenderingContext2D;
 type Pt = [number, number];
 
+// Gives a canvas's memory back at once. Phones cap the memory all canvases may use together and
+// reclaim dropped ones slowly, so every asteroid image is freed as soon as nothing draws it.
+export function freeCanvas(c: HTMLCanvasElement | null | undefined) {
+  if (!c) return;
+  c.width = 0;
+  c.height = 0;
+}
+
+export function freeSprite(sp: AsteroidSprite | null | undefined) {
+  if (!sp) return;
+  freeCanvas(sp.canvas);
+  freeCanvas(sp.body);
+  freeCanvas(sp.front);
+}
+
 export function offscreen(w: number, h: number, scale: number) {
   const c = document.createElement('canvas');
   c.width = Math.ceil(w * scale);

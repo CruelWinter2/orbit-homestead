@@ -1396,11 +1396,6 @@ export function makeDrone(skinId: string, scale: number, dpr: number, mirror = f
   return { canvas: c, w, h, noseY: (dm === 'laser' ? -38 : -30) * scale, barrels: gunXs.map((x) => x * scale), exhausts };
 }
 
-// A preview of a ship skin, for the Skins menu.
-export function makeShipPreview(skinId: string, pilotId: string, size: number, dpr: number): HTMLCanvasElement {
-  const s = makeShip(skinId, pilotId, size / 160, dpr);
-  return s.canvas;
-}
 
 // ---------------------------------------------------------------- weapon rarity stars
 // Weapons show their rarity as a star badge: 1 grey star for Common, 2 blue for Rare,

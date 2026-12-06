@@ -231,7 +231,7 @@ A seven-day calendar of rewards, one claim a day (days start at local midnight).
 - Earns at the current rate for up to 12 hours while the app is closed (free). Longer storage is sold in the store (see Purchases).
 - The rate is what the fleet makes by itself on the current sector, with no taps, steering or meal boosts: ten asteroids, then the giant. If the fleet can't break the giant in time and giants are retried automatically, the lost timer counts against the rate, the same as in live play. The income shown on screen uses the same sum. Time away never moves the sector forward.
 - Under a minute away is paid quietly with no box. The welcome-back box adds up every time away since the last Collect and shows the total time it covers.
-- On return: "Welcome back. Your fleet earned 1.2M (coin) in 6 hours." Every amount of credits on screen (this box, daily supplies, toasts like "+15K") is the number followed by a small coin, never the word "credits"; screen readers still hear "credits".
+- On return: "Welcome back. Your fleet earned 1.2M (coin) in 6 hours." Every amount of credits on screen (this box, daily supplies, crop prices, what a resident pays, toasts like "+15K") is the number followed by a small coin, never the word "credits"; screen readers still hear "credits".
 
 ## The Colony
 
@@ -426,6 +426,7 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 ## Technology
 
 - Game code in TypeScript. The playfield is drawn on a canvas; every menu, button and number is real interface markup so screen readers work natively.
+- Phones limit how much memory all canvases may use together, so each asteroid's images are freed the moment nothing draws them (the live asteroid, its flying shards, a giant pulling away), and the cached damage numbers and rock chips are freed when they're cleared. A frame that fails is logged and skipped rather than stopping the game.
 - Packaged for both stores with Capacitor.
 - iPhone builds on GitHub's Mac runners (same setup as the owner's other iOS apps), uploaded to TestFlight. Android builds here or on GitHub.
 - Saves on the device, with cloud saves through Game Center and Google Play Games.
@@ -494,5 +495,5 @@ The Settings sheet has four sections, plus a fifth in the browser version only. 
 The game is wrapped with Capacitor (`capacitor.config.ts`, app id `com.pavelcastro.orbithomestead`). Fonts are bundled, so the app works offline.
 - **Android:** `npx vite build && npx cap sync android`, then in `android/` run `./gradlew assembleDebug` with `JAVA_HOME` set to a Java 21 JDK and `ANDROID_HOME` to the Android SDK. The APK lands in `android/app/build/outputs/apk/debug/`. Updates must be signed with the same key (`~/.android/debug.keystore`) or Android refuses to install them over the old copy.
 - **Web version updates itself:** every build writes `version.json` next to the game with its build id (`vite.config.ts`). The web page checks it when it opens, every 5 minutes, and whenever the tab comes back into view or is restored. If a newer build is up, a page opened in the last few seconds reloads straight away; one that's been running says "A new version of the game is out. Updating in 3 seconds." (on screen and to screen readers), saves, and reloads at an address with `?v=<build id>`, so the browser can't hand back an old copy. It reloads once per build, never in a loop. The phone apps skip this and update through their installs. The code is `src/update.ts`.
-- **Download page:** https://cruelwinter.org/orbit-app/ offers the newest APK with its version and size, and steps for installing or updating. `scripts/deploy-app.sh` publishes `release/orbit-homestead.apk` there, and `scripts/deploy-web.sh` runs it after the web game. The page source is `server/orbit-app/index.html`.
+- **Download page:** https://cruelwinter.org/orbit-app/ is styled like the game (its own display font and Fredoka, starry sky, cream panels with ink outlines): the app icon and a one-line pitch, a Download for Android button with the version and size, a Play in your browser button, two screenshots (orbit and the colony) with a short feature list, and numbered steps for installing or updating. The screenshots are `server/orbit-app/*.webp`; the fonts are copied in at publish. `scripts/deploy-app.sh` publishes `release/orbit-homestead.apk` there, and `scripts/deploy-web.sh` runs it after the web game. The page source is `server/orbit-app/index.html`.
 - **iOS:** needs a Mac with Xcode (a macOS GitHub Actions runner works), via `npx cap add ios`.

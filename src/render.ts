@@ -3,7 +3,7 @@ import { DroneSprite, ShipSprite, HALO_FRONT_ALPHA, HALO_TILT, drawHalo, makeDro
 import { fmt, money } from './format';
 import type { Game } from './game';
 import {
-  ASTEROID_PALETTES, AsteroidSprite, INK, blob, drawEonCrystal, makeAsteroid, makeCloud, makePlanet, offscreen, sparkle,
+  ASTEROID_PALETTES, AsteroidSprite, INK, blob, drawEonCrystal, makeAsteroid, makeCloud, makePlanet, offscreen, sparkle, freeSprite, freeCanvas,
 } from './sprites';
 import { paintRegionSky, regionArt } from './regionArt';
 import { Motes } from './motes';
@@ -120,6 +120,11 @@ export class Renderer {
   private floaters: Floater[] = [];
   private shards: Shard[] = [];
   private shardSprite: AsteroidSprite | null = null;
+
+  // Frees an asteroid image once nothing (the live asteroid, its shards, a fleeing giant) uses it.
+  private drop(sp: AsteroidSprite | null) {
+    if (sp && sp !== this.sprite && sp !== this.shardSprite && sp !== this.fleeing?.sprite) freeSprite(sp);
+  }
   private sprite: AsteroidSprite | null = null;
   private spriteKey = '';
   // debris colours for a special asteroid's sprite, or null for the ordinary type palette
@@ -181,8 +186,9 @@ export class Renderer {
     const dpr = Math.min(window.devicePixelRatio || 1, this.eco ? ECO.maxDpr : 2);
     if (dpr !== this.dpr) {
       // pre-drawn images are made for one pixel density
+      for (const c of this.chipSheets.values()) freeCanvas(c);
       this.chipSheets.clear();
-      this.numbers.clear();
+      this.clearNumbers();
       this.bolts3 = {};
     }
     this.dpr = dpr;
@@ -220,8 +226,10 @@ export class Renderer {
     this.clampShip();
     this.shipKey = '';
     this.droneKeys = ['', ''];
+    const old = this.sprite;
     this.sprite = null;
     this.spriteKey = '';
+    this.drop(old);
     this.twinkles = Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random() * 0.8, s: 1.5 + Math.random() * 2.5, p: Math.random() * 6 }));
   }
 
@@ -871,6 +879,7 @@ export class Renderer {
     const k = f.t / BALANCE.bossEscapeSeconds;
     if (k >= 1) {
       this.fleeing = null;
+      this.drop(f.sprite);
       return;
     }
     const c = this.c;
@@ -888,14 +897,18 @@ export class Renderer {
 
   broke(reward: number, boss: boolean, type: number) {
     if (!this.shown) {
+      const old = this.sprite;
       this.sprite = null;
       this.spriteKey = '';
+      this.drop(old);
       return;
     }
     const t = { x: this.ax, y: this.ay, r: this.ar / (boss ? BOSS_SCALE : 1) };
     const pal = this.chipPal ?? ASTEROID_PALETTES[type % ASTEROID_PALETTES.length];
     if (this.sprite) {
+      const oldShards = this.shardSprite;
       this.shardSprite = this.sprite;
+      this.drop(oldShards);
       const n = boss ? 9 : 6;
       const off = Math.random();
       for (let i = 0; i < n; i++) {
@@ -1074,11 +1087,13 @@ export class Renderer {
     const special = specialKind(a);
     const key = `${a.seed}:${a.tier}:${Math.round(R)}:${special ?? ''}`;
     if (key !== this.spriteKey) {
+      const old = this.sprite;
       this.sprite = special
         ? makeSpecial(special, a.seed, R, a.boss, this.dpr, a.landmark ?? 0)
         : makeAsteroid(a.type, a.seed, R, a.boss, this.dpr, a.tier);
       this.spriteKey = key;
       this.chipPal = special ? specialChips(special, a.landmark ?? 0) : null;
+      this.drop(old);
     }
     const sp = this.sprite!;
     const squash = 1 + this.wobble * (this.reduceMotion ? 0.006 : 0.06);
@@ -1285,7 +1300,13 @@ export class Renderer {
   }
 
   private drawShards(dt: number) {
-    if (!this.shardSprite || !this.shards.length) return;
+    if (!this.shardSprite) return;
+    if (!this.shards.length) {
+      const old = this.shardSprite;
+      this.shardSprite = null;
+      this.drop(old);
+      return;
+    }
     const sp = this.shardSprite;
     const c = this.c;
     for (const s of this.shards) {
@@ -1940,6 +1961,10 @@ export class Renderer {
   setTextScale(k: number) {
     if (k === this.textScale) return;
     this.textScale = k;
+    this.clearNumbers();
+  }
+  private clearNumbers() {
+    for (const n of this.numbers.values()) freeCanvas(n.img);
     this.numbers.clear();
   }
   private numberSprite(text: string, kind: Floater['kind'], weak: boolean) {
@@ -1972,7 +1997,7 @@ export class Renderer {
     const out = { img, w, h, tw };
     // only keep it once the game font has loaded, so a fallback font is never cached
     if (document.fonts?.status === 'loaded') {
-      if (this.numbers.size > 400) this.numbers.clear();
+      if (this.numbers.size > 400) this.clearNumbers();
       this.numbers.set(key, out);
     }
     return out;

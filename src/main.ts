@@ -1250,12 +1250,8 @@ let fpsCount = 0;
 // one moves everything on by the full time since the last, so motion keeps its speed.
 const ECO_FRAME_MS = 1000 / 30;
 
-function frame(now: number) {
-  if (!running) return;
-  if (game.s.settings.eco && now - last < ECO_FRAME_MS - 4) {
-    requestAnimationFrame(frame);
-    return;
-  }
+function step(now: number) {
+  if (game.s.settings.eco && now - last < ECO_FRAME_MS - 4) return;
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   // Developer speed-up runs the game in small steps so nothing is skipped.
@@ -1300,6 +1296,23 @@ function frame(now: number) {
     saveTimer = 0;
     save();
   }
+}
+
+// One frame of the game. A frame that fails is logged and skipped; the next one still runs,
+// so a single bad draw can never freeze the game.
+const frameErrors = new Set<string>();
+function frame(now: number) {
+  if (!running) return;
+  try {
+    step(now);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (!frameErrors.has(msg) && frameErrors.size < 10) {
+      frameErrors.add(msg);
+      console.error('Frame failed:', e);
+      log.event('frame-error', { msg: msg.slice(0, 200) });
+    }
+  }
   requestAnimationFrame(frame);
 }
 
@@ -1314,20 +1327,24 @@ document.addEventListener('visibilitychange', () => {
     log.flush();
     running = false;
   } else if (!running) {
-    notify.clear();
-    sfx.resumeAudio();
-    log.event('visible', { awaySeconds: Math.round((Date.now() - game.s.lastSeen) / 1000) });
-    const away = (Date.now() - game.s.lastSeen) / 1000;
-    applyAway(away);
-    // back after a proper break: a tidy screen with the menu tucked away and the fleet centred
-    if (away >= BALANCE.offlineMinSeconds) {
-      setSide(false);
-      renderer.recentre();
+    // the game always starts moving again, even if something here fails
+    try {
+      notify.clear();
+      sfx.resumeAudio();
+      log.event('visible', { awaySeconds: Math.round((Date.now() - game.s.lastSeen) / 1000) });
+      const away = (Date.now() - game.s.lastSeen) / 1000;
+      applyAway(away);
+      // back after a proper break: a tidy screen with the menu tucked away and the fleet centred
+      if (away >= BALANCE.offlineMinSeconds) {
+        setSide(false);
+        renderer.recentre();
+      }
+      setTimeout(offerDaily, 600);
+    } finally {
+      running = true;
+      last = performance.now();
+      requestAnimationFrame(frame);
     }
-    setTimeout(offerDaily, 600);
-    running = true;
-    last = performance.now();
-    requestAnimationFrame(frame);
   }
 });
 window.addEventListener('pagehide', save);

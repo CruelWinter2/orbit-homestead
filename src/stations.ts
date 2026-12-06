@@ -411,7 +411,7 @@ export function initStations(d: StationDeps) {
       const sw = home.swing(c.id, now);
       const mood = sw >= 1.15 ? 'Good price' : sw <= 0.85 ? 'Low price' : 'Usual price';
       const row = el('div', { cls: 'seed' });
-      row.append(icon(c.id), el('span', { cls: 'seed-text' }, el('b', {}, `${c.name} · ${n}`), el('small', { cls: sw >= 1.15 ? 'up' : sw <= 0.85 ? 'down' : '' }, `${mood}: ${money(price)} each`)));
+      row.append(icon(c.id), el('span', { cls: 'seed-text' }, el('b', {}, `${c.name} · ${n}`), el('small', { cls: sw >= 1.15 ? 'up' : sw <= 0.85 ? 'down' : '' }, `${mood}: `, ...withCoin(money(price)), ' each')));
       const sell = (count: number) => {
         const got = home.sell(c.id, count);
         d.log('sell', { crop: c.id, count });
@@ -653,8 +653,10 @@ export function initStations(d: StationDeps) {
       hearts.setAttribute('role', 'img');
       const ask = el('small', { cls: 'ask' });
       const askText = () => (home.request(id).waitMs > 0 ? `Back with a new request in ${wait(home.request(id).waitMs).short}` : `Wants ${q.n} ${plural(q.crop, q.n)}\nPays ${money(q.reward)}`);
-      ask.textContent = askText();
-      if (q.waitMs > 0) timers.push({ node: ask, text: askText });
+      if (q.waitMs > 0) {
+        ask.textContent = askText();
+        timers.push({ node: ask, text: askText });
+      } else ask.append(`Wants ${q.n} ${plural(q.crop, q.n)}\nPays `, ...withCoin(money(q.reward)));
       card.append(portrait, el('span', { cls: 'seed-text' }, el('b', {}, pd.name), hearts, ask));
       const told = home.storiesTold(id);
       if (told.length) {
@@ -748,10 +750,10 @@ export function initStations(d: StationDeps) {
     const body = dlg.querySelector('.sheet-body') as HTMLElement;
     const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.key;
     const scroll = body.scrollTop;
-    timers = [];
-    body.replaceChildren();
     // keep open story drawers open across rebuilds
     const openStories = [...body.querySelectorAll('details.story[open] summary')].map((n) => (n as HTMLElement).dataset.key);
+    timers = [];
+    body.replaceChildren();
     if (open === 'greenhouse') greenhouse(body);
     else if (open === 'depot') depot(body);
     else if (open === 'docks') docks(body);
