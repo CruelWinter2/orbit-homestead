@@ -37,6 +37,11 @@ export const SHIP_ART: Record<string, ShipArt> = {
 // `setback` is how far (px) each muzzle sits behind `noseY`, for guns of uneven length.
 export interface ShipSprite { canvas: HTMLCanvasElement; w: number; h: number; noseY: number; barrels: number[]; setback: number[]; engines: Pt[] }
 
+// The cockpit window: centre height and radii. Its rim stops as far above the hull seam (y -8)
+// as the seam sits above the patch below it. Pilots are drawn for the window at (0, -24) with
+// radii 12 by 15 and scaled into this one by COCKPIT.k.
+const COCKPIT = { y: -27, rx: 10.5, ry: 12.75, k: 0.86 };
+
 const HULL = (g: Ctx) => {
   g.beginPath();
   g.moveTo(0, -58);
@@ -346,7 +351,8 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
   g.ellipse(-13, -4, 2.6, 30, 0.05, 0, Math.PI * 2);
   g.fill();
   g.fillStyle = 'rgba(29,20,51,0.45)';
-  for (let x = -12; x <= 12; x += 6) {
+  // rivets across the nose, either side of the cockpit's rim
+  for (const x of [-12, -6, 6, 12]) {
     g.beginPath();
     g.arc(x, -42.6, 0.9, 0, Math.PI * 2);
     g.fill();
@@ -361,21 +367,25 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
   // cockpit with the pilot
   g.save();
   g.beginPath();
-  g.ellipse(0, -24, 12, 15, 0, 0, Math.PI * 2);
+  g.ellipse(0, COCKPIT.y, COCKPIT.rx, COCKPIT.ry, 0, 0, Math.PI * 2);
   g.clip();
-  const gl = g.createLinearGradient(0, -40, 0, -8);
+  const gl = g.createLinearGradient(0, COCKPIT.y - COCKPIT.ry, 0, COCKPIT.y + COCKPIT.ry);
   gl.addColorStop(0, '#e8fbff');
   gl.addColorStop(1, a.glass);
   g.fillStyle = gl;
-  g.fillRect(-14, -40, 28, 32);
-  drawCockpitPilot(g, pilotId);
+  g.fillRect(-COCKPIT.rx - 2, COCKPIT.y - COCKPIT.ry - 1, COCKPIT.rx * 2 + 4, COCKPIT.ry * 2 + 2);
+  // the pilot and the glass shine are drawn for the window's original place and size
+  g.translate(0, COCKPIT.y);
+  g.scale(COCKPIT.k, COCKPIT.k);
+  g.translate(0, 24);
+  if (pilotId) drawCockpitPilot(g, pilotId);
   g.fillStyle = 'rgba(255,255,255,0.55)';
   g.beginPath();
   g.ellipse(-5, -30, 3, 6, -0.4, 0, Math.PI * 2);
   g.fill();
   g.restore();
   g.beginPath();
-  g.ellipse(0, -24, 12, 15, 0, 0, Math.PI * 2);
+  g.ellipse(0, COCKPIT.y, COCKPIT.rx, COCKPIT.ry, 0, 0, Math.PI * 2);
   g.strokeStyle = a.trim;
   g.lineWidth = 5;
   g.stroke();

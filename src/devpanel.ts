@@ -84,7 +84,7 @@ export function initDevPanel(d: DevDeps) {
     body.append(el('p', { cls: 'hint' }, 'Just for testing. Every change here is marked in the play log so it never counts as real progress.'));
 
     // live readout
-    body.append(section('Right now',
+    body.append(section('Right Now',
       el('p', { cls: 'dev-stats' },
         `Sector ${s.sector} (best ${s.bestSector}), asteroid ${s.kills} of 10. Damage ${fmt(g().dps())}/s, income ${fmt(g().incomePerSecond())}/s. `
         + `Credits ${fmt(s.credits)}, Eon Crystals ${fmt(s.crystals)}. Drones ${s.drones}. Speed x${d.speed.get()}.`),
@@ -135,7 +135,7 @@ export function initDevPanel(d: DevDeps) {
     ));
 
     // weak spot
-    body.append(section('Weak spot',
+    body.append(section('Weak Spot',
       row(
         toggle('Every hit counts as a weak-spot hit', () => g().dev.alwaysWeak, (on) => (g().dev.alwaysWeak = on)),
         toggle('Show the hit area', () => d.renderer.debug.hitArea, (on) => (d.renderer.debug.hitArea = on)),
@@ -148,7 +148,7 @@ export function initDevPanel(d: DevDeps) {
     for (let t = 0; t <= MAX_WEAPON_TIER; t++) {
       for (const type of typesOf(tierRarity(t))) pick.append(el('option', { value: String(wCode(type, t)) }, `${t + 1}. ${weaponName(wCode(type, t))}`));
     }
-    body.append(section('Weapons and drones',
+    body.append(section('Weapons and Drones',
       el('div', { cls: 'dev-field' }, el('label', { htmlFor: pickId }, 'Weapon'), pick,
         btn('Give 1', () => { g().addWeapon(Number(pick.value), 'crate'); done('weapon', `Gave ${weaponName(Number(pick.value))}.`); }),
         btn('Give 2', () => { const t = Number(pick.value); g().s.weapons[t] = (g().s.weapons[t] ?? 0) + 2; g().tidy(); done('weapon', `Gave two ${weaponName(t)}.`); })),
@@ -175,7 +175,7 @@ export function initDevPanel(d: DevDeps) {
     ));
 
     // skins
-    body.append(section('Skins and pilots',
+    body.append(section('Skins and Pilots',
       row(
         btn('Unlock everything', () => {
           s.owned.ship = SHIP_SKINS.map((k) => k.id);
@@ -239,7 +239,7 @@ export function initDevPanel(d: DevDeps) {
     ));
 
     // play log
-    body.append(section('Play log',
+    body.append(section('Play Log',
       el('p', { cls: 'dev-stats' }, d.logStatus()),
       row(btn('Send the log now', () => { d.flushLog(); d.speak('Log sent.'); render(); })),
     ));

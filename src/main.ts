@@ -860,7 +860,7 @@ $('open-colony').addEventListener('click', () => {
     toast(`Reach sector ${COLONY.unlockSector} to open the colony`);
     return;
   }
-  warp($('open-colony'), 'Heading home', 'i-colony', renderer.reduceMotion, () => colony.enter());
+  warp($('open-colony'), 'Heading Home', 'i-colony', renderer.reduceMotion, () => colony.enter());
 });
 
 
@@ -909,7 +909,7 @@ function applySettings() {
   document.documentElement.classList.toggle('eco', s.eco);
   document.querySelectorAll('.eon-glow, .eon-spark, .eon-spin, .eon-flare').forEach((el) => el.classList.toggle('still', s.eco));
   setAttr(ecoBtn, 'aria-pressed', String(s.eco));
-  setAttr(ecoBtn, 'aria-label', s.eco ? 'Eco mode, on' : 'Eco mode, off');
+  setAttr(ecoBtn, 'aria-label', s.eco ? 'Eco Mode, on' : 'Eco Mode, off');
 }
 
 // The Eco switch under the settings gear (also in Settings).
@@ -921,9 +921,9 @@ ecoBtn.addEventListener('click', () => {
   applySettings();
   sfx.sfxUpgrade();
   announcer.say(s.eco
-    ? 'Eco mode on. Saves battery: 30 frames a second, calmer effects, and your fleet fires half as often for double damage.'
-    : 'Eco mode off. Full speed and full effects.');
-  toast(s.eco ? 'Eco mode on' : 'Eco mode off');
+    ? 'Eco Mode on. Saves battery: 30 frames a second, calmer effects, and your fleet fires half as often for double damage.'
+    : 'Eco Mode off. Full speed and full effects.');
+  toast(s.eco ? 'Eco Mode on' : 'Eco Mode off');
   log.event('setting', { key: 'eco', on: s.eco });
   save();
 });

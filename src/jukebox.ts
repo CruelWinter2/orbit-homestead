@@ -60,14 +60,22 @@ export class Jukebox {
       this.ch.push({ el, gain: null, track: -1 });
     }
     this.toggleBtn.addEventListener('click', () => this.setPaused(!this.host.state().songPaused));
-    this.nextBtn.addEventListener('click', () => {
-      const st = this.host.state();
-      if (st.songPaused) {
-        st.songPaused = false;
-        this.host.save();
-      }
-      this.advance(SKIP_FADE, SKIP_GAP);
-    });
+    this.nextBtn.addEventListener('click', () => this.next());
+    // the phone's own media controls (lock screen, notification shade) work the same buttons
+    const ms = 'mediaSession' in navigator ? navigator.mediaSession : null;
+    if (ms) {
+      const on = (a: MediaSessionAction, fn: MediaSessionActionHandler | null) => {
+        try {
+          ms.setActionHandler(a, fn);
+        } catch {
+          // a browser that doesn't know this action simply doesn't show it
+        }
+      };
+      on('play', () => this.setPaused(false));
+      on('pause', () => this.setPaused(true));
+      on('stop', () => this.setPaused(true));
+      on('nexttrack', () => this.next());
+    }
     // tapping the disc shows what's playing
     this.disc.addEventListener('click', () => {
       const c = this.ch[this.cur];
@@ -75,6 +83,15 @@ export class Jukebox {
     });
     window.setInterval(() => this.tick(), 250);
     this.refresh();
+  }
+
+  private next() {
+    const st = this.host.state();
+    if (st.songPaused) {
+      st.songPaused = false;
+      this.host.save();
+    }
+    this.advance(SKIP_FADE, SKIP_GAP);
   }
 
   setOrbit(on: boolean) {
@@ -332,5 +349,26 @@ export class Jukebox {
     this.toggleBtn.querySelector('use')!.setAttribute('href', paused ? '#i-play' : '#i-pause');
     this.root.classList.toggle('spinning', this.playing);
     this.root.classList.toggle('calm', this.reduceMotion || this.eco);
+    this.mediaInfo();
+  }
+
+  // What the phone's media player shows: the song, its artist and the game's cover (a wide
+  // picture, since Android stretches it across the whole player card).
+  private shownTrack = -2;
+  private mediaInfo() {
+    if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
+    const ms = navigator.mediaSession;
+    ms.playbackState = this.playing ? 'playing' : 'paused';
+    const k = this.ch[this.cur]?.track ?? -1;
+    if (k === this.shownTrack) return;
+    this.shownTrack = k;
+    const t = k >= 0 ? TRACKS[k] : null;
+    const cover = new URL('media-cover.jpg', document.baseURI).href;
+    ms.metadata = new MediaMetadata({
+      title: t ? t.title : 'Orbit Homestead',
+      artist: t ? t.artist : '',
+      album: 'Orbit Homestead',
+      artwork: [{ src: cover, sizes: '2048x1024', type: 'image/jpeg' }],
+    });
   }
 }

@@ -107,7 +107,7 @@ export function initColony(d: ColonyDeps) {
   document.getElementById('colony-cantina')!.addEventListener('click', () => d.openStation('cantina'));
   document.getElementById('colony-docks')!.addEventListener('click', () => d.openStation('docks'));
   const backBtn = document.getElementById('colony-back') as HTMLButtonElement;
-  backBtn.addEventListener('click', () => warp(backBtn, 'Back to orbit', 'i-hangar', scene.reduceMotion, leave));
+  backBtn.addEventListener('click', () => warp(backBtn, 'Back to Orbit', 'i-hangar', scene.reduceMotion, leave));
 
   function refresh() {
     const g = d.game;

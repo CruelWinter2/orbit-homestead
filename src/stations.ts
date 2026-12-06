@@ -352,7 +352,7 @@ export function initStations(d: StationDeps) {
   // The collection book: every crop grown, with stamps for growing lots of each.
   function book() {
     const wrap = el('section', { cls: 'book' });
-    wrap.append(el('h3', {}, 'Collection book'));
+    wrap.append(el('h3', {}, 'Collection Book'));
     const marks = GREENHOUSE.stamps.map((st) => `${st.name} at ${st.grown} grown (+${st.crystals} crystals)`).join(', ');
     wrap.append(el('p', { cls: 'hint' }, `Stamps: ${marks}.`));
     const list = el('div', { cls: 'book-list' });
@@ -381,7 +381,7 @@ export function initStations(d: StationDeps) {
 
   function basket() {
     const wrap = el('section', { cls: 'basket' });
-    wrap.append(el('h3', {}, 'Your crops'));
+    wrap.append(el('h3', {}, 'Your Crops'));
     const have = CROPS.filter((c) => home.have(c.id) > 0);
     if (!have.length) wrap.append(el('p', { cls: 'empty' }, 'No crops yet. Grow some in the greenhouse.'));
     const row = el('div', { cls: 'chips' });
@@ -398,7 +398,7 @@ export function initStations(d: StationDeps) {
   // ---------------------------------------------------------------- depot
   function depot(body: HTMLElement) {
     const now = Date.now();
-    body.append(el('h3', {}, 'Trading post'));
+    body.append(el('h3', {}, 'Trading Post'));
     const next = el('p', { cls: 'hint' });
     const nextText = () => `Traders change their prices and offers in ${wait(home.nextWindowIn()).short}.`;
     next.textContent = nextText();
@@ -425,7 +425,7 @@ export function initStations(d: StationDeps) {
     }
     body.append(list);
 
-    body.append(el('h3', {}, 'Special offers'));
+    body.append(el('h3', {}, 'Special Offers'));
     const sp = home.specials(now);
     const offers = el('div', { cls: 'offers' });
     const cr = sp.crystal;

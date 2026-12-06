@@ -34,12 +34,12 @@ export const TIPS: Record<TipId, Tip> = {
     lines: ['Eon Crystals, parts and longer offline storage. All optional.'],
   },
   'colony-open': {
-    title: 'The colony is open!',
+    title: 'The Colony Is Open!',
     icon: 'i-colony',
     lines: ['Open the menu tab on the left and tap Colony to visit your new home.'],
   },
   colony: {
-    title: 'Welcome home',
+    title: 'Welcome Home',
     icon: 'i-colony',
     lines: [
       'Swipe to explore. Tap a building to go inside.',
@@ -67,7 +67,7 @@ export const TIPS: Record<TipId, Tip> = {
     lines: ['Reaching certain sectors opens new regions of space. Travel to them here for more credits and parts luck.'],
   },
   'region-open': {
-    title: 'New region open',
+    title: 'New Region Open',
     icon: 'i-crystal',
     lines: ['Travel to it from the Docks in the colony.', 'Each region further out gives more credits and parts luck.'],
   },

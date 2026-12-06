@@ -44,19 +44,19 @@ export function initNotify(game: Game, home: Homestead) {
     if (growing.length) {
       const names = [...new Set(growing.map((p) => crop(p.crop!).plural))];
       const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
-      add(IDS.crops, now + Math.max(...growing.map((p) => home.msLeft(p, now))), 'Harvest time', `Your ${list} are ripe in the greenhouse.`);
+      add(IDS.crops, now + Math.max(...growing.map((p) => home.msLeft(p, now))), 'Harvest Time', `Your ${list} are ripe in the greenhouse.`);
     }
     if (game.colonyOpen()) {
       const r = game.rationReadyIn(now);
-      if (r > 0) add(IDS.shuttle, now + r, 'Shipment landed', `Ondra's supply shuttle is at the docks with ${COLONY.rationCrystals} Eon Crystals.`);
+      if (r > 0) add(IDS.shuttle, now + r, 'Shipment Landed', `Ondra's supply shuttle is at the docks with ${COLONY.rationCrystals} Eon Crystals.`);
       const k = game.scoutReadyIn(now);
-      if (k > 0) add(IDS.scout, now + k, 'Kip is back', 'Kip found a crafting part for you at the Supply Depot.');
+      if (k > 0) add(IDS.scout, now + k, 'Kip Is Back', 'Kip found a crafting part for you at the Supply Depot.');
     }
-    add(IDS.storage, now + game.offlineHours() * 3600e3, 'Storage full', 'Your fleet has filled its offline storage. Come collect your credits!');
+    add(IDS.storage, now + game.offlineHours() * 3600e3, 'Storage Full', 'Your fleet has filled its offline storage. Come collect your credits!');
     // daily supplies: tomorrow morning if today's are claimed, otherwise this evening
     const evening = hourToday(now, 18);
     const daily = game.dailyReady(now) && evening > now ? evening : hourToday(now, 10, 1);
-    add(IDS.daily, daily, 'Daily supplies', 'A new day of supplies is waiting for you.');
+    add(IDS.daily, daily, 'Daily Supplies', 'A new day of supplies is waiting for you.');
     return out;
   }
 

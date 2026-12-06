@@ -429,7 +429,7 @@ export const WEAPON_TRADES: Record<string, number> = { emberfern: 15, moonmelon:
 
 export type BoostKind = 'rate' | 'damage' | 'credits';
 export const BOOSTS: Record<BoostKind, { name: string; bonus: number; label: string }> = {
-  rate: { name: 'Fire rate', bonus: 0.25, label: '+25% fire rate' },
+  rate: { name: 'Fire Rate', bonus: 0.25, label: '+25% fire rate' },
   damage: { name: 'Damage', bonus: 0.5, label: '+50% damage' },
   credits: { name: 'Credits', bonus: 1, label: '+100% credits' },
 };

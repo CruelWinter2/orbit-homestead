@@ -511,7 +511,7 @@ export function initMenus(d: MenuDeps) {
     const box = el('div', { cls: 'fleet-dmg' });
     const rows = el('div', { cls: 'fleet-rows' });
     for (const p of f.parts) rows.append(el('span', {}, `${name(p.index)} `, el('b', {}, `${fmt(p.dps)}/s`)));
-    box.append(el('span', { cls: 'fleet-label' }, 'Total damage'), el('b', { cls: 'fleet-total' }, `${fmt(f.total)}/s`), rows);
+    box.append(el('span', { cls: 'fleet-label' }, 'Total Damage'), el('b', { cls: 'fleet-total' }, `${fmt(f.total)}/s`), rows);
     box.setAttribute('role', 'group');
     box.setAttribute('aria-label', `Total fleet damage: ${say(f.total)} a second. ${f.parts.map((p) => `${name(p.index)} ${say(p.dps)}`).join(', ')}.`);
     return box;
@@ -526,7 +526,7 @@ export function initMenus(d: MenuDeps) {
     const fm = FIRE_METHODS[skin.method];
     const stats = el('dl', { cls: 'h-stats' },
       el('dt', {}, 'Damage'), el('dd', {}, fmt(game.shipVolley())),
-      el('dt', {}, 'Fire rate'), el('dd', {}, `${game.shipRate().toFixed(2).replace(/\.?0+$/, '')}/s`),
+      el('dt', {}, 'Fire Rate'), el('dd', {}, `${game.shipRate().toFixed(2).replace(/\.?0+$/, '')}/s`),
       el('dt', {}, 'Fires'), el('dd', {}, fm.name));
     hero.append(shipArt(skin.id, 0.9), el('div', { cls: 'h-hero-text' }, rarityTag(skin.rarity), el('h3', {}, skin.name), stats));
     hero.setAttribute('aria-hidden', 'true');
@@ -662,7 +662,7 @@ export function initMenus(d: MenuDeps) {
     const stats = sh
       ? el('dl', { cls: 'h-stats' },
           el('dt', {}, 'Damage'), el('dd', {}, fmt(sh.boltDamage * Math.max(1, sh.bolts))),
-          el('dt', {}, 'Fire rate'), el('dd', {}, rate),
+          el('dt', {}, 'Fire Rate'), el('dd', {}, rate),
           el('dt', {}, 'Fires'), el('dd', {}, fm.name))
       : el('dl', { cls: 'h-stats' }, el('dt', {}, 'Damage'), el('dd', {}, 'No weapon yet'), el('dt', {}, 'Fires'), el('dd', {}, fm.name));
     hero.append(droneArt(skin.id, 0.9), el('div', { cls: 'h-hero-text' }, rarityTag(skin.rarity), el('h3', {}, skin.name), stats));

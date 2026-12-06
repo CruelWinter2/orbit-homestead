@@ -124,7 +124,7 @@ export function initShop(d: ShopDeps) {
     }
     body.append(cr);
 
-    body.append(el('h3', {}, 'Crafting parts'));
+    body.append(el('h3', {}, 'Crafting Parts'));
     const pt = el('div', { cls: 'shop-list' });
     for (const it of SHOP_PARTS) {
       pt.append(card(it, partIcon(it.part, 36), () => {
@@ -136,7 +136,7 @@ export function initShop(d: ShopDeps) {
 
     // the permanent perks: offline storage, then No Ads, under one padded header
     body.append(el('div', { cls: 'shop-perks-head' },
-      el('h3', {}, 'Offline storage and No Ads'),
+      el('h3', {}, 'Offline Storage and No Ads'),
       el('p', {}, `Your fleet keeps earning while the app is closed: ${days(game.offlineHours())} right now (12 hours free). No Ads removes the game's ads. Both are yours for good.`)));
     const st = el('div', { cls: 'shop-list' });
     for (const it of SHOP_STORAGE) {
