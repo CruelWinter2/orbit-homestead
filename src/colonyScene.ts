@@ -2,7 +2,7 @@
 // districts wide (leisure, greenhouse, trade). The world is painted once; the sky
 // scrolls slower than the ground for depth; residents, lights, steam and water animate on top.
 import { drawPilot } from './art';
-import { drawResident, hasOutfit } from './residents';
+import { drawResident, hasOutfit, strideOf } from './residents';
 import { INK, offscreen, rng, sparkle } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
@@ -21,6 +21,8 @@ export type Hit = 'ondra' | 'greenhouse' | 'depot' | 'cantina' | 'docks' | 'shut
 interface Resident {
   id: string; name: string; suit: string; x: number; dir: number; speed: number;
   pause: number; wave: number; minX: number; maxX: number; lane: number; say: string; sayFor: number;
+  // walk cycle (radians, advanced by distance walked) and how far turned towards the way they walk
+  walk: number; turn: number;
 }
 interface Lantern { x: number; y: number; phase: number; speed: number; hue: string }
 interface Puff { x: number; y: number; r: number; life: number; max: number; vy: number; vx: number; color: string }
@@ -308,7 +310,7 @@ export class ColonyScene {
       const r: Resident = {
         id, name: NAMES[id] ?? id, suit: SUITS[i % SUITS.length], x: 0, dir: Math.random() < 0.5 ? -1 : 1,
         speed: 18 + Math.random() * 14, pause: Math.random() * 3, wave: 0, minX: 0, maxX: 0,
-        lane: (i % 3) * 10, say: '', sayFor: 0,
+        lane: (i % 3) * 10, say: '', sayFor: 0, walk: 0, turn: 0,
       };
       this.spread(r, i);
       this.residents.push(r);
@@ -1751,16 +1753,18 @@ export class ColonyScene {
   // standing on the same spot. The marker, speech bubbles and Ondra's tap area above them shrink with it.
   private static readonly PERSON_SIZE = 0.9;
 
-  private person(x: number, y: number, suit: string, step: number, wave: number, faceId: string, size: number, flip = false) {
+  // How big an outfitted resident is drawn relative to `size`: the fuller body stands a little taller.
+  private static readonly OUTFIT_SIZE = 0.9;
+
+  private person(x: number, y: number, suit: string, step: number, wave: number, faceId: string, size: number, flip = false, turn = 0) {
     const c = this.c;
     const scale = size * ColonyScene.PERSON_SIZE;
     c.save();
     c.translate(x, y);
     if (hasOutfit(faceId)) {
-      // the fuller body stands a little taller, so it's drawn a touch smaller
-      const k = scale * 0.9;
+      const k = scale * ColonyScene.OUTFIT_SIZE;
       c.scale(flip ? -k : k, k);
-      drawResident(c, faceId, this.head(faceId), step * 0.5, step !== 0, wave);
+      drawResident(c, faceId, this.head(faceId), step, turn, wave);
     } else {
       c.scale(flip ? -scale : scale, scale);
       this.body(0, 0, suit, step, wave, faceId, step !== 0);
@@ -1804,6 +1808,9 @@ export class ColonyScene {
         r.sayFor = Math.max(0, r.sayFor - dt);
       } else {
         r.x += r.dir * r.speed * dt;
+        // one step (half a cycle) per stride walked, so planted feet stay put on the ground
+        const k = 1.35 * ColonyScene.PERSON_SIZE * ColonyScene.OUTFIT_SIZE;
+        r.walk += (Math.PI * r.speed * dt) / (strideOf(r.id) * k);
         if (r.x < r.minX || r.x > r.maxX) {
           r.dir *= -1;
           r.x = Math.max(r.minX, Math.min(r.maxX, r.x));
@@ -1821,9 +1828,14 @@ export class ColonyScene {
         }
       }
       if (!this.visible(r.x)) continue;
+      // turn to walk, and back to face you when stopping
+      r.turn += ((r.pause > 0 ? 0 : 1) - r.turn) * Math.min(1, dt * 7);
       const yy = py + 8 + r.lane;
-      const step = r.pause > 0 ? 0 : this.time * 9;
-      this.person(r.x, yy - (r.pause > 0 || hasOutfit(r.id) ? 0 : Math.abs(Math.sin(step)) * 2), r.suit, step, r.wave, r.id, 1.35, r.dir < 0);
+      if (hasOutfit(r.id)) this.person(r.x, yy, r.suit, r.walk, r.wave, r.id, 1.35, r.dir < 0, r.turn);
+      else {
+        const step = r.pause > 0 ? 0 : this.time * 9;
+        this.person(r.x, yy - (r.pause > 0 ? 0 : Math.abs(Math.sin(step)) * 2), r.suit, step, r.wave, r.id, 1.35, r.dir < 0);
+      }
       if (r.sayFor > 0) this.bubble(r.x, yy - 100 * ColonyScene.PERSON_SIZE, r.say);
     }
   }

@@ -673,10 +673,16 @@ function hand(c: C, p: P, dir: number, r: number, kind: HandKind, col: string) {
 }
 
 type FootKind = 'boot' | 'robot' | 'paw';
-function foot(c: C, p: P, side: number, size: number, kind: FootKind, col: string, sole: string) {
+function foot(c: C, p: P, side: number, size: number, kind: FootKind, col: string, sole: string, pitch = 0) {
   c.save();
   c.translate(p.x, p.y);
   c.scale(side, 1);
+  if (pitch) {
+    // tip about the ankle, which sits above the heel
+    c.translate(0, -size * 0.6);
+    c.rotate(pitch);
+    c.translate(0, size * 0.6);
+  }
   c.strokeStyle = INK;
   c.lineWidth = 1.5;
   const base = hexOf(col);
@@ -777,8 +783,6 @@ const SPECIES: Record<string, { hand: HandKind; skin: string | null; feet: FootK
 };
 
 interface Build {
-  name: string;
-  about: string;
   ink: number;
   top: number; // torso top (y)
   bottom: number; // torso bottom
@@ -789,31 +793,60 @@ interface Build {
   legs: { hip: P; knee: P; ankle: P; ws: number[] }[];
   arms: { sh: P; el: P; wr: P; ws: number[]; dir: number }[];
   head: number; // head centre y
-  lift?: number[]; // how high each foot is raised mid-step
-  phase?: number;
   footSize: number;
   handR: number;
+  legLen: number;
 }
 
-const BUILDS: Build[] = [
-  {
-    name: 'Build 3: Heroic',
-    about: 'Taller and athletic, broad shoulders to a narrow waist',
-    ink: 2.2, top: -47, bottom: -20.5, half: 12.5, waist: 0.62, hip: 0.7, chest: 1.06,
-    legs: [
-      { hip: { x: -4.6, y: -21 }, knee: { x: -5.2, y: -11.2 }, ankle: { x: -5.8, y: -2.6 }, ws: [6.6, 5.2, 4.2] },
-      { hip: { x: 4.6, y: -21 }, knee: { x: 5.2, y: -11.2 }, ankle: { x: 5.8, y: -2.6 }, ws: [6.6, 5.2, 4.2] },
-    ],
-    arms: [
-      { sh: { x: -11.6, y: -42.5 }, el: { x: -14.6, y: -33.5 }, wr: { x: -15, y: -25 }, ws: [6, 5, 4.2], dir: 0.05 },
-      { sh: { x: 11.6, y: -42.5 }, el: { x: 14.6, y: -33.5 }, wr: { x: 15, y: -25 }, ws: [6, 5, 4.2], dir: -0.05 },
-    ],
-    head: -58, footSize: 5, handR: 2.7,
-  },
-];
+// Each resident's build, in body units (feet on y = 0). leg: hip to ankle; torso: hips to
+// shoulders; half: shoulder half-width; waist, hip and chest are shares of the shoulders
+// (a waist over 1 is a belly); limb scales arm and leg thickness; foot and hand scale those.
+interface Shape { leg: number; torso: number; half: number; waist: number; hip: number; chest: number; limb: number; foot?: number; hand?: number; neck?: number }
+const SHAPES: Record<string, Shape> = {
+  zib: { leg: 12, torso: 21, half: 10.5, waist: 1.02, hip: 0.95, chest: 1, limb: 0.95, neck: 10 },
+  pip: { leg: 13.5, torso: 23, half: 12.5, waist: 0.95, hip: 0.88, chest: 1, limb: 1 },
+  mason: { leg: 15, torso: 27, half: 13.8, waist: 1, hip: 0.9, chest: 1.08, limb: 1.15, foot: 1.1, hand: 1.1 },
+  quill: { leg: 13, torso: 23, half: 11, waist: 0.78, hip: 0.85, chest: 1, limb: 0.9 },
+  grizz: { leg: 15, torso: 28, half: 15, waist: 1.02, hip: 0.92, chest: 1.1, limb: 1.3, foot: 1.2, hand: 1.15 },
+  fenn: { leg: 19, torso: 24, half: 11, waist: 0.66, hip: 0.74, chest: 1.02, limb: 0.85, foot: 0.95 },
+  lumi: { leg: 16, torso: 21, half: 9.6, waist: 0.7, hip: 0.84, chest: 1, limb: 0.8, foot: 0.85, hand: 0.9 },
+  vex: { leg: 19, torso: 26, half: 12.3, waist: 0.62, hip: 0.72, chest: 1.07, limb: 1 },
+  navigator: { leg: 19, torso: 27, half: 11.5, waist: 0.75, hip: 0.8, chest: 1, limb: 1 },
+};
 
-// The build's torso in the outfits' own space (shoulders ±10.5 at y -39.5, hips at y -15):
-// sloped shoulders, a fuller chest, a waist and hips, all curves.
+function buildOf(id: string): Build {
+  const s = SHAPES[id] ?? SHAPES.vex;
+  const ankleY = -2.6;
+  const hipY = ankleY - s.leg;
+  const bottom = hipY + 0.5;
+  const top = bottom - s.torso;
+  const hx = s.half * s.hip * 0.42;
+  const arm = s.torso * 0.66;
+  const lw = [6.6, 5.2, 4.2].map((w) => w * s.limb);
+  const aw = [6, 5, 4.2].map((w) => w * s.limb);
+  return {
+    ink: 2.2, top, bottom, half: s.half, waist: s.waist, hip: s.hip, chest: s.chest,
+    legs: [-1, 1].map((d) => ({ hip: { x: d * hx, y: hipY }, knee: { x: d * (hx + 0.5), y: hipY + s.leg * 0.53 }, ankle: { x: d * (hx + 1.1), y: ankleY }, ws: lw })),
+    arms: [-1, 1].map((d) => ({ sh: { x: d * (s.half - 0.9), y: top + 4.5 }, el: { x: d * (s.half + 2.1), y: top + 4.5 + arm * 0.51 }, wr: { x: d * (s.half + 2.5), y: top + 4.5 + arm }, ws: aw, dir: -d * 0.05 })),
+    head: top - (s.neck ?? 11), footSize: 5 * (s.foot ?? 1), handR: 2.7 * (s.hand ?? 1), legLen: s.leg,
+  };
+}
+const builds = new Map<string, Build>();
+const build = (id: string) => builds.get(id) ?? builds.set(id, buildOf(id)).get(id)!;
+
+// The walk. stride: a step's length as a share of the leg; lift: how high a foot swings as a
+// share of the leg; bob: how far the body rises over each planted foot; armSwing: radians each
+// arm swings either way; turn: how much narrower the body gets when turned to walk.
+const WALK = { stride: 0.8, lift: 0.22, bob: 1.4, armSwing: 0.55, turn: 0.2, lead: 0.8 };
+
+// How far one step carries a resident, in body units, so the colony can advance the walk by
+// distance walked and planted feet never slide.
+export function strideOf(id: string) {
+  return build(id).legLen * WALK.stride;
+}
+
+// The torso in the outfits' own space (shoulders ±10.5 at y -39.5, hips at y -15):
+// sloped shoulders, a fuller chest, a waist (or belly) and hips, all curves.
 function organicTorso(b: Build) {
   return (c: C, wide: number, low: number) => {
     const sh = 10.5 + wide;
@@ -836,15 +869,79 @@ function organicTorso(b: Build) {
   };
 }
 
-function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement) {
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const lerpP = (a: P, b: P, t: number): P => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) });
+const TAU = Math.PI * 2;
+
+// Two-bone reach: the knee (or elbow) for a hip at h and an ankle at a, with bone lengths l1
+// and l2, bending towards +x when `bend` is positive. The ankle is pulled in if out of reach.
+function reach(h: P, a: P, l1: number, l2: number, bend: number) {
+  let dx = a.x - h.x;
+  let dy = a.y - h.y;
+  let d = Math.hypot(dx, dy) || 0.001;
+  const max = (l1 + l2) * 0.999;
+  if (d > max) {
+    a = { x: h.x + (dx / d) * max, y: h.y + (dy / d) * max };
+    dx = a.x - h.x;
+    dy = a.y - h.y;
+    d = max;
+  }
+  const k = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+  const off = Math.sqrt(Math.max(0, l1 * l1 - k * k));
+  const bx = h.x + (dx / d) * k;
+  const by = h.y + (dy / d) * k;
+  const k1 = { x: bx - (dy / d) * off, y: by + (dx / d) * off };
+  const k2 = { x: bx + (dy / d) * off, y: by - (dx / d) * off };
+  return { joint: (k1.x - k2.x) * bend >= 0 ? k1 : k2, end: a };
+}
+
+interface Leg { hip: P; knee: P; ankle: P; ground: number; pitch: number; toe: number }
+
+// One leg at walk phase u (0 to 2π): planted from 0 to π, sliding back under the body at the
+// walking speed; then lifted and swung forward, heel first off the ground, toe up to land.
+function legPose(b: Build, i: number, u: number, turn: number, bob: number, shift: number): Leg {
+  const L = b.legs[i];
+  const side = i ? 1 : -1;
+  const S = b.legLen * WALK.stride;
+  let fx: number;
+  let lift = 0;
+  let pitch: number;
+  if (u < Math.PI) {
+    fx = S / 2 - (S * u) / Math.PI;
+    // heel strike flattens out, then the heel rises before push-off
+    pitch = -0.25 * Math.max(0, 1 - u / (Math.PI * 0.15)) + 0.4 * Math.max(0, (u - Math.PI * 0.7) / (Math.PI * 0.3));
+  } else {
+    const s = (u - Math.PI) / Math.PI;
+    fx = -S / 2 + S * s * s * (3 - 2 * s);
+    lift = Math.sin(s * Math.PI) * b.legLen * WALK.lift;
+    pitch = 0.4 * (1 - s) * (1 - s) - 0.25 * s * s;
+  }
+  const hipW = { x: L.hip.x * (1 - 0.65 * turn) + shift, y: L.hip.y + bob };
+  const hip = lerpP(L.hip, hipW, turn);
+  const ankleW = { x: hipW.x + fx, y: L.ankle.y - lift };
+  const ankle0 = lerpP(L.ankle, ankleW, turn);
+  const l1 = Math.hypot(L.knee.x - L.hip.x, L.knee.y - L.hip.y);
+  const l2 = Math.hypot(L.ankle.x - L.knee.x, L.ankle.y - L.knee.y);
+  const r = reach(hip, ankle0, l1, l2, turn > 0.35 ? 1 : side);
+  return { hip, knee: r.joint, ankle: r.end, ground: r.end.y - L.ankle.y, pitch: pitch * turn, toe: turn > 0.5 ? 1 : side };
+}
+
+function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement, phase: number, turn: number, wave: number) {
   const sp = SPECIES[id];
-  // outfit space (shoulders ±10.5, y -39.5 to -15) mapped onto this build's torso
-  const sx = b.half / 10.5;
   const gown = !!look.noLegs;
-  const sy = gown ? (-2 - b.top) / 37.5 : (b.bottom - b.top) / 24.5;
+  const t = Math.max(0, Math.min(1, turn));
+  // the body rises over each planted foot and leans its weight a little forward
+  const bob = -Math.abs(Math.sin(phase)) * WALK.bob * t;
+  const shift = WALK.lead * t;
+  const squash = 1 - WALK.turn * t;
+  const top = b.top + bob;
+  const bottom = b.bottom + bob;
+  // outfit space (shoulders ±10.5, y -39.5 to -15) mapped onto this build's torso
+  const sx = (b.half / 10.5) * squash;
+  const sy = gown ? (-2 - top) / 37.5 : (bottom - top) / 24.5;
   const inOutfit = (f: () => void) => {
     c.save();
-    c.translate(0, b.top);
+    c.translate(shift, top);
     c.scale(sx, sy);
     c.translate(0, 39.5);
     f();
@@ -858,19 +955,57 @@ function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement)
   c.fill();
   if (look.under) inOutfit(() => look.under!(c));
 
-  // legs and feet
+  // legs and feet; turned, the far leg (drawn first) is in shadow
+  const legs = [0, 1].map((i) => legPose(b, i, (((phase + (i ? 0 : Math.PI)) % TAU) + TAU) % TAU, t, bob, shift));
+  const footKind = sp.feet === 'robot' ? 'robot' : sp.feet === 'paw' ? 'paw' : 'boot';
+  const far = (col: string, i: number) => (i === 0 && t > 0.3 ? mix(hexOf(col), -30 * t) : col);
   if (!gown) {
-    if (sp.feet === 'tentacles') tentacles(c, b.legs[0].hip.y + 2, sp.skin!, b.half * 0.62, b.phase ?? 0);
+    if (sp.feet === 'tentacles') tentacles(c, b.legs[0].hip.y + 2 + bob, sp.skin!, b.half * 0.62 * squash, phase * 2);
     else {
-      for (const [i, L] of b.legs.entries()) {
-        const side = i ? 1 : -1;
-        limb(c, [L.hip, L.knee, L.ankle], L.ws, look.legs ?? '#3a3f5c', b.ink);
-        foot(c, { x: L.ankle.x, y: -(b.lift?.[i] ?? 0) }, side, b.footSize, sp.feet === 'robot' ? 'robot' : sp.feet === 'paw' ? 'paw' : 'boot', look.boots ?? '#4a3328', look.sole ?? '');
+      for (const [i, Lg] of legs.entries()) {
+        limb(c, [Lg.hip, Lg.knee, Lg.ankle], b.legs[i].ws, far(look.legs ?? '#3a3f5c', i), b.ink);
+        foot(c, { x: Lg.ankle.x, y: Lg.ground }, Lg.toe, b.footSize, footKind, far(look.boots ?? '#4a3328', i), look.sole ?? '', Lg.pitch);
       }
     }
   } else {
-    for (const [i, s] of [-1, 1].entries()) foot(c, { x: s * 4.5, y: -(b.lift?.[i] ?? 0) * 0.6 }, s, b.footSize * 0.85, 'boot', look.boots ?? '#2a2148', '');
+    // only the toes peek out under a gown, taking half-length steps
+    for (const [i, Lg] of legs.entries()) {
+      const x = lerp(b.legs[i].ankle.x * 0.8, shift + (Lg.ankle.x - shift) * 0.5, t);
+      foot(c, { x, y: Lg.ground * 0.5 }, Lg.toe, b.footSize * 0.85, 'boot', far(look.boots ?? '#2a2148', i), '', Lg.pitch * 0.5);
+    }
   }
+
+  // arms: each swings opposite its own leg; turned, the far arm goes behind the body
+  const hr = b.handR * (sp.handR ?? 1);
+  const arms = b.arms.map((A, i) => {
+    const u = phase + (i ? 0 : Math.PI);
+    const swing = -Math.cos(u) * WALK.armSwing * t;
+    // shoulders stay at the turned torso's edges, the far one tucked a little further in
+    const sh = { x: lerp(A.sh.x, A.sh.x * squash * (i ? 0.92 : 0.7) + shift, t), y: A.sh.y + bob };
+    const lu = Math.hypot(A.el.x - A.sh.x, A.el.y - A.sh.y);
+    const ll = Math.hypot(A.wr.x - A.el.x, A.wr.y - A.el.y);
+    const elW = { x: sh.x + Math.sin(swing) * lu, y: sh.y + Math.cos(swing) * lu };
+    const fore = swing * 1.25 + 0.3 * t;
+    const wrW = { x: elW.x + Math.sin(fore) * ll, y: elW.y + Math.cos(fore) * ll };
+    const el0 = { x: A.el.x, y: A.el.y + bob };
+    const wr0 = { x: A.wr.x, y: A.wr.y + bob };
+    return { ...A, sh, el: lerpP(el0, elW, t), wr: lerpP(wr0, wrW, t), dir: lerp(A.dir, -fore, t) };
+  });
+  if (wave > 0) {
+    const w = Math.sin(wave * 9) * 2.5;
+    // the hand turns to point up, fingers to the sky, and rocks with the wave
+    arms[0] = { ...arms[0], el: { x: -b.half - 4.5, y: b.arms[0].sh.y - 2.5 }, wr: { x: -b.half - 5.5 + w, y: b.arms[0].sh.y - 15.5 }, dir: Math.PI - 0.25 + w * 0.06 };
+  }
+  const handCol = sp.hand === 'mitten' && !sp.skin ? look.hands ?? '#f4f1ea' : sp.skin ?? look.hands ?? '#f4f1ea';
+  const sleeve = look.sleeve ?? '#888888';
+  const drawArm = (i: number) => {
+    const A = arms[i];
+    const col = far(sleeve, i);
+    limb(c, [A.sh, A.el, A.wr], A.ws, col, b.ink, hexOf(sleeve) === '#888888' ? undefined : mix(hexOf(col), -35));
+    hand(c, A.wr, A.dir, hr, sp.hand, far(handCol, i));
+  };
+  const behind = t > 0.5 && wave <= 0;
+  if (behind) drawArm(0);
 
   // torso in the outfit, then shading over it: a shadow down the right side, light on the left
   inOutfit(() => {
@@ -883,7 +1018,7 @@ function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement)
     sh.addColorStop(0, 'rgba(255,255,255,0.16)');
     sh.addColorStop(0.35, 'rgba(255,255,255,0)');
     sh.addColorStop(0.62, 'rgba(29,20,51,0)');
-    sh.addColorStop(1, 'rgba(29,20,51,0.3)');
+    sh.addColorStop(1, `rgba(29,20,51,${(0.3 + 0.12 * t).toFixed(3)})`);
     c.fillStyle = sh;
     c.fillRect(-20, -45, 40, 50);
     // shade under the chest and a fold at each side of the waist
@@ -898,17 +1033,11 @@ function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement)
     c.restore();
   });
 
-  // arms, cuffs and hands
-  const hr = b.handR * (sp.handR ?? 1);
-  for (const A of b.arms) {
-    const sleeve = look.sleeve ?? '#888888';
-    limb(c, [A.sh, A.el, A.wr], A.ws, sleeve, b.ink, hexOf(sleeve) === '#888888' ? undefined : mix(hexOf(sleeve), -35));
-    const col = sp.hand === 'mitten' && !sp.skin ? look.hands ?? '#f4f1ea' : sp.skin ?? look.hands ?? '#f4f1ea';
-    hand(c, A.wr, A.dir, hr, sp.hand, col);
-  }
+  for (const i of behind ? [1] : [0, 1]) drawArm(i);
   // shoulder caps so the arm joins the torso cleanly
-  for (const A of b.arms) {
-    c.fillStyle = look.sleeve ?? '#888888';
+  for (const i of behind ? [1] : [0, 1]) {
+    const A = arms[i];
+    c.fillStyle = sleeve;
     c.strokeStyle = INK;
     c.lineWidth = 1.4;
     c.beginPath();
@@ -917,13 +1046,15 @@ function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement)
     c.stroke();
   }
   if (look.collar) inOutfit(() => look.collar!(c));
-  c.drawImage(head, -36, b.head - 36, 72, 72);
+  // the head turns with the body a little ahead of it, and lags the bob slightly
+  const hb = -Math.abs(Math.sin(phase - 0.35)) * WALK.bob * t;
+  c.drawImage(head, -36 + shift * 1.6, b.head + hb - 36, 72, 72);
   if (look.over) inOutfit(() => look.over!(c));
   // the staff and the hand gripping it go over the mantle
   if (look.staff) {
-    const A = b.arms[1];
+    const A = arms[1];
     staff(c, A.wr);
-    hand(c, A.wr, A.dir, hr, sp.hand, sp.skin ?? look.hands ?? '#f4f1ea');
+    hand(c, A.wr, A.dir, hr, sp.hand, handCol);
   }
   setTorso(null);
 }
@@ -960,50 +1091,13 @@ function gownShape(c: C) {
   c.closePath();
 }
 
-// The build mid-walk at phase (radians, one full step per 2π): each foot lifts in turn with the
-// knee bending and turning out a little, the arms swing opposite the legs, and the body bobs.
-function walkPose(b: Build, phase: number): Build {
-  const bob = -Math.abs(Math.sin(phase)) * 1.3;
-  const legLen = -b.legs[0].hip.y;
-  const lift: number[] = [];
-  const legs = b.legs.map((L, i) => {
-    const s = i ? 1 : -1;
-    const up = Math.max(0, Math.sin(phase + (i ? Math.PI : 0))) * legLen * 0.26;
-    lift.push(up);
-    return {
-      ...L,
-      hip: { x: L.hip.x, y: L.hip.y + bob },
-      knee: { x: L.knee.x + s * up * 0.25, y: L.knee.y + bob * 0.5 - up * 0.55 },
-      ankle: { x: L.ankle.x + s * up * 0.08, y: L.ankle.y - up },
-    };
-  });
-  const arms = b.arms.map((A, i) => {
-    const s = i ? 1 : -1;
-    const sw = Math.sin(phase + (i ? 0 : Math.PI));
-    return {
-      ...A,
-      sh: { x: A.sh.x, y: A.sh.y + bob },
-      el: { x: A.el.x - s * sw * 0.4, y: A.el.y + bob - sw * 0.9 },
-      wr: { x: A.wr.x - s * sw * 1.6, y: A.wr.y + bob - sw * 2.4 },
-    };
-  });
-  return { ...b, legs, arms, top: b.top + bob, bottom: b.bottom + bob, head: b.head + bob, lift, phase };
-}
-
-
-// A resident at the origin, feet on y = 0. `phase` drives the walk; `wave` (0 to 1.2) raises
-// the left hand. Returns false for anyone without an outfit here.
+// A resident at the origin, feet on y = 0, facing +x when turned. `phase` is the walk (one
+// full cycle, a step with each foot, per 2π); `turn` (0 to 1) goes from facing you, standing,
+// to turned three-quarters and walking; `wave` (0 to 1.2) raises the left hand.
+// hasOutfit is false for anyone without an outfit here.
 export function hasOutfit(id: string) {
   return id in LOOKS && id in SPECIES;
 }
-export function drawResident(c: C, id: string, head: HTMLCanvasElement, phase: number, moving: boolean, wave: number) {
-  let b = moving ? walkPose(BUILDS[0], phase) : BUILDS[0];
-  if (wave > 0) {
-    const w = Math.sin(wave * 9) * 2.5;
-    const arms = b.arms.slice();
-    // the hand turns to point up, fingers to the sky, and rocks with the wave
-    arms[0] = { ...arms[0], el: { x: -17, y: -45 }, wr: { x: -18 + w, y: -58 }, dir: Math.PI - 0.25 + w * 0.06 };
-    b = { ...b, arms };
-  }
-  figure(c, id, LOOKS[id], b, head);
+export function drawResident(c: C, id: string, head: HTMLCanvasElement, phase: number, turn: number, wave: number) {
+  figure(c, id, LOOKS[id], build(id), head, phase, turn, wave);
 }
