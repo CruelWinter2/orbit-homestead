@@ -2705,10 +2705,11 @@ function gardenTools(g: Ctx, x: number, top: number, base: number, ground: (x: n
     g.fill();
   };
   // rake, behind: toothed head up against the corner
-  const rfx = x + 7.5;
+  const rfx = x + 5;
   const rfy = ground(rfx) + 4;
   const rtx = x + 2;
-  const rty = top + 20;
+  // tools stand about half as tall as the wall
+  const rty = base - (base - top) * 0.5;
   rest(rty);
   handle(rfx, rfy, rtx, rty);
   g.save();
@@ -2718,21 +2719,21 @@ function gardenTools(g: Ctx, x: number, top: number, base: number, ground: (x: n
   g.strokeStyle = INK;
   g.lineWidth = 1.3;
   g.beginPath();
-  g.roundRect(-6, -2, 12, 3, 1);
+  g.roundRect(-4.5, -2, 9, 2.6, 1);
   g.fill();
   g.stroke();
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 4; i++) {
     g.beginPath();
-    g.moveTo(-5 + i * 2.5, -2);
-    g.lineTo(-5 + i * 2.5, -5.5);
+    g.moveTo(-3.6 + i * 2.4, -2);
+    g.lineTo(-3.6 + i * 2.4, -4.8);
     g.stroke();
   }
   g.restore();
   // spade, in front: D grip at the top, blade resting in the grass
-  const sfx = x + 11;
+  const sfx = x + 7;
   const sfy = ground(sfx) + 5;
   const stx = x + 2.5;
-  const sty = top + 10;
+  const sty = base - (base - top) * 0.62;
   rest(sty + 3);
   const ang = Math.atan2(stx - sfx, sfy - sty);
   const len = Math.hypot(stx - sfx, sfy - sty);

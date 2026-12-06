@@ -28,6 +28,9 @@ html, body {
   user-select: none;
 }
 
+/* quick taps anywhere never zoom the page (Safari ignores user-scalable=no); scrolling still works.
+   The playfield and colony set their own, stricter rules below. */
+* { touch-action: manipulation; }
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 

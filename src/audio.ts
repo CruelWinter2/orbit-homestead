@@ -77,7 +77,7 @@ export function unlockAudio() {
     setTimeout(loadHurry, 0);
     // the phone can pause audio on its own (a call, another app); pick it back up while visible
     c.addEventListener('statechange', () => {
-      if (c.state !== 'running' && !document.hidden) resumeAudio();
+      if (c.state !== 'running' && !document.hidden && !away) resumeAudio();
     });
   }
   resumeAudio();
@@ -97,11 +97,16 @@ export function audioRunning(): boolean {
 // Coming back to the app: the system pauses audio in the background ("suspended", or
 // "interrupted" on iPhone). Resuming can be refused until the next tap, which calls this again.
 // Leaving the app (or the screen turning off): stop all sound processing until it comes back.
+// while the player is away the sound stays asleep, even if the phone wakes it
+let away = false;
+
 export function suspendAudio() {
+  away = true;
   if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
 }
 
 export function resumeAudio() {
+  away = false;
   if (ctx && ctx.state !== 'running' && (ctx.state as string) !== 'closed') ctx.resume().catch(() => {});
 }
 

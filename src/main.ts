@@ -1,3 +1,5 @@
+// stand-ins for drawing calls older phones lack; loaded before anything draws
+import './polyfills';
 // fonts ship with the game so it works offline
 import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
@@ -1316,37 +1318,69 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 
-document.addEventListener('visibilitychange', () => {
-  jukebox.setVisible(!document.hidden);
-  if (document.hidden) {
-    setHold(false);
-    sfx.suspendAudio();
-    save();
-    notify.schedule();
-    log.event('hidden');
-    log.flush();
-    running = false;
-  } else if (!running) {
-    // the game always starts moving again, even if something here fails
-    try {
-      notify.clear();
-      sfx.resumeAudio();
-      log.event('visible', { awaySeconds: Math.round((Date.now() - game.s.lastSeen) / 1000) });
-      const away = (Date.now() - game.s.lastSeen) / 1000;
-      applyAway(away);
-      // back after a proper break: a tidy screen with the menu tucked away and the fleet centred
-      if (away >= BALANCE.offlineMinSeconds) {
-        setSide(false);
-        renderer.recentre();
-      }
-      setTimeout(offerDaily, 600);
-    } finally {
-      running = true;
-      last = performance.now();
-      requestAnimationFrame(frame);
+// The game stops whenever the player isn't looking at it: the page hidden or put away (home
+// screen, another tab or app) or the window losing focus (Control Center, another window).
+// Music, sounds and the game loop all stop; coming back counts the time away like a closed game.
+let pageGone = false;
+let unfocused = false;
+function leave() {
+  jukebox.setVisible(false);
+  if (!running) return;
+  setHold(false);
+  sfx.suspendAudio();
+  save();
+  notify.schedule();
+  log.event('hidden');
+  log.flush();
+  running = false;
+}
+function comeBack() {
+  if (running) return;
+  // the game always starts moving again, even if something here fails
+  try {
+    jukebox.setVisible(true);
+    notify.clear();
+    sfx.resumeAudio();
+    log.event('visible', { awaySeconds: Math.round((Date.now() - game.s.lastSeen) / 1000) });
+    const away = (Date.now() - game.s.lastSeen) / 1000;
+    applyAway(away);
+    // back after a proper break: a tidy screen with the menu tucked away and the fleet centred
+    if (away >= BALANCE.offlineMinSeconds) {
+      setSide(false);
+      renderer.recentre();
     }
+    setTimeout(offerDaily, 600);
+  } finally {
+    running = true;
+    last = performance.now();
+    requestAnimationFrame(frame);
   }
+}
+function checkPresence() {
+  if (document.hidden || pageGone || unfocused) leave();
+  else comeBack();
+}
+document.addEventListener('visibilitychange', checkPresence);
+window.addEventListener('pagehide', () => {
+  pageGone = true;
+  checkPresence();
 });
+window.addEventListener('pageshow', () => {
+  pageGone = false;
+  checkPresence();
+});
+window.addEventListener('blur', () => {
+  unfocused = true;
+  checkPresence();
+});
+// focus back, or any touch or key (some browsers never send focus to a page in a frame)
+for (const ev of ['focus', 'pointerdown', 'keydown']) {
+  window.addEventListener(ev, () => {
+    if (!unfocused) return;
+    unfocused = false;
+    checkPresence();
+  }, true);
+}
 window.addEventListener('pagehide', save);
 
 applyAway(awayAtStart);
