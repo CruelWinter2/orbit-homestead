@@ -173,7 +173,7 @@ Most asteroids are ordinary, but now and then a richer one drifts in, so mining 
 | Common | 88.5% (the rest, before rarer tiers unlock) | 1 | normal | normal | plain |
 | Rare | 8% | 3 | x1.5 | x3 | blue veins and gems, blue glow, and a little white glint on its upper-left edge that slowly brightens and dims |
 | Epic | 2.5% | 10 | x2 | x10, plus 5 Eon Crystals that fly into the counter | purple veins and gems, purple glow, and a soft band of light that sweeps across the rock every few seconds (not with reduced motion) |
-| Legendary | 1% (1 in 100) | 25 | x3 | x50, plus 20 Eon Crystals that burst out and fly into the counter | gold veins, nuggets and sheen, embedded glowing Eon Crystals, pulsing gold aura, and sparks drifting off it (a burst on about 3 frames in 10, so 70% of the original amount on any screen; 1 in 20 fly in front of the rock, the rest come out from behind its edge, starting at the rim so they're seen; none in Eco Mode, with reduced effects or reduced motion; `SPARKS` in render.ts) |
+| Legendary | 1% (1 in 100) | 25 | x3 | x50, plus 20 Eon Crystals that burst out and fly into the counter | gold veins, nuggets and sheen, embedded glowing Eon Crystals, pulsing gold aura, and sparks drifting off it (a burst of one to four sparks on about 3 frames in 10, `SPARKS.chance` 0.315; 1 in 20 fly in front of the rock, the rest come out from behind its edge, starting at the rim so they're seen; none in Eco Mode, with reduced effects or reduced motion; `SPARKS` in render.ts) |
 
 Tiers only replace ordinary asteroids, never the giant one, and they count toward the sector's 10 like any other.
 
