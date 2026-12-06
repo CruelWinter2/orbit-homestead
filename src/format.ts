@@ -45,7 +45,7 @@ export function sayDuration(seconds: number): string {
 }
 
 // Coin and crystal amounts: compact (1.24M) or, with the "Exact amounts" setting, the full
-// number with commas (1,240,512). Past EXACT_DIGITS_BELOW, where every digit no longer fits,
+// number with commas (1,240,512). From EXACT_DIGITS_BELOW up, too long to fit in full,
 // the setting shows the exponent form with EXACT_PRECISION significant digits (1.2345678e45).
 const EXACT_DIGITS_BELOW = 1e21;
 const EXACT_PRECISION = 8;
