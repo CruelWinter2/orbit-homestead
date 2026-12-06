@@ -240,7 +240,7 @@ A seven-day calendar of rewards, one claim a day (days start at local midnight).
 
 **Its own screen.** The Colony button switches the whole view from the asteroid field to the colony scene (the belt is hidden, not covered) with a warp: a starfield opens out of the button, rushes past with "Heading Home" (or "Back to Orbit"), and closes onto the other screen. "Back to Orbit" returns. Opening a colony building zooms and fades its screen in, and closing it plays that backwards. The fleet keeps mining in the background and the colony's top bar shows credits, Eon Crystals and the fleet's income. Mining sounds are muted while you're home.
 
-**A swipeable panorama.** The colony is three screens wide; swipe left and right (or use the arrows either side of the district name, and the dots above "Back to Orbit") to move between districts. You arrive in the Greenhouse District. Each district's name appears as you reach it. The sky scrolls slower than the ground for depth.
+**A swipeable panorama.** The colony is three screens wide; swipe left and right (or use the arrows either side of the district name, and the dots above "Back to Orbit") to move between districts. You arrive in the Greenhouse District. Each district's name appears as you reach it. The sky scrolls slower than the ground for depth. The Cantina, Greenhouse, Supply Depot and Docks carry glowing name signs (the Docks sign reads ARRIVED! while a ration shuttle is in), sized by `SIGN_SCALE` in colonyScene.ts.
 - **Leisure District** (left): the Cantina with steam from its chimney and outdoor tables, residents' homes, and the plaza with its fountain and a bench. The string lights here are party colours (gold, coral, ice blue).
 - **Greenhouse District** (middle, where you arrive): the big greenhouse dome, a gardening shed with a rake and spade leaning on its corner and a watering can, a lily pond and flower beds, under string lights in flower colours (leaf green, pink, pale yellow).
 - **Trade District** (right): Ondra's Supply Depot with her stall and crates, a notice board, a porter droid carrying a parts crate that rolls around its patch of grass (it pauses, glances about and blinks its antenna light), a porter's handcart loaded with crates, warm work-light colours on the string lights (gold, warm white, amber; `LANTERN_HUES` in colonyScene.ts), and at the far edge the docks, where the fleet sets off for other regions of space.
@@ -315,7 +315,7 @@ Greenhouse upgrades (kept forever), shown in this order. Credit prices are count
 | Rich Soil | 3 | 100, 250, 500 Eon Crystals | one more crop from every harvest per level |
 | More Pots | 4 | pots 4 to 6: 400 pays; 7 to 9: 2,000 pays; 10 to 12: 150 Eon Crystals; 13 to 15: 400 Eon Crystals | three more pots each, up to 15. Saves that bought pots one at a time round up to the next set of three, keeping every plant |
 
-Collection Book: every crop with how many you have ever grown, and three stamps each: Bronze at 10 grown (+2 Eon Crystals), Silver at 100 (+5) and Gold at 500 (+10), awarded at harvest. Crops you haven't grown show as "Not Grown Yet · Plant One Above" (or "Unknown Crop" and "Unlocks at Sector N" before their sector).
+Collection Book: every crop with how many you have ever grown, and three stamps each: Bronze at 10 grown (+2 Eon Crystals), Silver at 100 (+5) and Gold at 500 (+10), awarded at harvest. Each stamp shows its letter in a circle of its medal colour: faded until earned, then full colour, tilted and stamped on. Crops you haven't grown show as "Not Grown Yet · Plant One Above" (or "Unknown Crop" and "Unlocks at Sector N" before their sector).
 
 Planned:
 - Alien seeds grow in real time, 10 minutes to 12 hours.
@@ -360,7 +360,7 @@ The colony's forcefield has three upgrade tracks, each bought with credits and l
 
 - Greenhouse and Civilization buff the colony only, never the ships or drones.
 - Fortitude does nothing outside raids. It only decides how hard your forcefield is to break.
-- The forcefield is visible over the colony: a tinted blue honeycomb canopy (its lines kept soft so the stars and planet show through) with a glowing rim at the horizon and a slow shimmer. It looks strong normally and only turns faint and washed-out while it is broken after a raid.
+- The forcefield is visible over the colony: a tinted blue honeycomb canopy (its lines kept soft so the stars and planet show through), soft beams of light rising from its base, and a glowing rim at the horizon and a slow shimmer. It looks strong normally and only turns faint and washed-out while it is broken after a raid.
 
 ### Raiding
 - An "Outposts" screen lists five other colonies at a similar point in the game (by furthest sector), refreshed a few times a day. Each entry reads: colony name, Fortitude level, and what a win pays.

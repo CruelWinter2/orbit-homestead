@@ -996,10 +996,9 @@ export class ColonyScene {
         g.stroke();
       }
     }
-    // structural ribs where the field is projected from
-    const RIBS = 'lines' as 'lines' | 'beams' | 'none';
-    const passes: [number, string][] = RIBS === 'lines' ? [[3, 'rgba(200,250,255,0.55)']]
-      : RIBS === 'beams' ? [[46, 'rgba(200,250,255,0.035)'], [26, 'rgba(200,250,255,0.05)'], [10, 'rgba(220,252,255,0.07)']] : [];
+    // soft beams of light rising from where the field is projected: each is a wide faint band
+    // with brighter, narrower ones inside it (width, colour)
+    const passes: [number, string][] = [[46, 'rgba(200,250,255,0.035)'], [26, 'rgba(200,250,255,0.05)'], [10, 'rgba(220,252,255,0.07)']];
     for (const [lw, col] of passes) {
       g.strokeStyle = col;
       g.lineWidth = lw;
@@ -2159,7 +2158,7 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
 }
 
 // How big the glowing name signs are (1 = 12 pixel lettering).
-const SIGN_SCALE = 1;
+const SIGN_SCALE = 1.1;
 
 function sign(g: Ctx, x: number, y: number, text: string, color: string) {
   g.save();

@@ -931,11 +931,15 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .book-row.unseen { opacity: 0.6; }
 .book-q { width: 34px; height: 34px; display: grid; place-items: center; font-family: var(--display); font-size: 1.2rem; background: #eee6ff; border: 2px solid var(--ink); border-radius: 50%; }
 .stamps { display: flex; gap: 4px; }
+/* stamps not earned yet: a faded tint of their medal colour; earned: full colour, tilted and stamped on */
 .stamp {
-  width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 2px dashed #b9b0d4;
-  font-family: var(--display); font-size: 0.8rem; color: #b9b0d4;
+  width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 2px solid;
+  font-family: var(--display); font-size: 0.85rem; opacity: 0.55; filter: saturate(0.6);
 }
-.stamp.got { border-style: solid; border-color: var(--ink); color: var(--ink); transform: rotate(-12deg); }
+.stamp.s0 { background: #f6e1cc; border-color: #d9a978; color: #a86a35; }
+.stamp.s1 { background: #eef1f5; border-color: #b8c2ce; color: #6f7c8c; }
+.stamp.s2 { background: #fff1c2; border-color: #e8c45a; color: #a88412; }
+.stamp.got { border-color: var(--ink); color: var(--ink); transform: rotate(-12deg); box-shadow: 0 2px 0 var(--ink); opacity: 1; filter: none; }
 .stamp.s0.got { background: #e8a76a; }
 .stamp.s1.got { background: #dfe6ee; }
 .stamp.s2.got { background: #ffd34d; }
@@ -1085,7 +1089,8 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .hc .card .c-next, .hc .crate-text small, .hc .skin .buff, .hc .h-hero-text p, .hc .region-perks { color: #063d2c; }
 .hc .buy-amount button, .hc .eco-btn, .hc .np-artist, .hc .np { color: #fff; }
 .hc .eco-btn, .hc .np { background: #0d0920; border-color: #fff; }
-.hc .stamp { color: var(--ink); border-color: var(--ink); }
+.hc .stamp { color: var(--ink); border-color: var(--ink); opacity: 0.85; filter: none; }
+.hc .stamp.got { opacity: 1; }
 .hc dialog::backdrop { background: rgba(8,4,20,0.9); }
 .hc .card, .hc .region, .hc .shop-card, .hc .shop-perks-head, .hc .seed, .hc .mini, .hc .reward, .hc .offer { border-width: var(--hc-line); }
 .hc .mini[aria-disabled="true"], .hc .seed.locked, .hc .offer.done, .hc .reward.soon, .hc .shop-card.owned,
