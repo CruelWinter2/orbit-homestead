@@ -18,3 +18,8 @@ Title and artist for each file in this folder.
 | deja-vu.mp3 | Deja Vu | Auxjack |
 | letting-go-of-the-day.mp3 | Letting Go of the Day | Hanna Lindgren |
 | nostalgia.mp3 | Nostalgia | Aiyo |
+| moonlit-reverie.mp3 | Moonlit Reverie | Nick Petrov |
+| yesterday.mp3 | Yesterday | Aventure |
+| unbreakable-resolve.mp3 | Unbreakable Resolve | Lunar Years |
+| against-all-odds.mp3 | Against All Odds | Nick Petrov |
+| embracing-the-sky.mp3 | Embracing The Sky | Nick Petrov |
