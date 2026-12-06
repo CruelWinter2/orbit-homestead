@@ -1091,6 +1091,8 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .hc .eco-btn, .hc .np { background: #0d0920; border-color: #fff; }
 .hc .stamp { color: var(--ink); border-color: var(--ink); opacity: 0.85; filter: none; }
 .hc .stamp.got { opacity: 1; }
+/* big text on narrow phones: smaller stamps so the crop's line keeps its room */
+@media (max-width: 380px) { .ts-big .stamp { width: 24px; height: 24px; font-size: 0.75rem; } .ts-big .stamps { gap: 3px; } }
 .hc dialog::backdrop { background: rgba(8,4,20,0.9); }
 .hc .card, .hc .region, .hc .shop-card, .hc .shop-perks-head, .hc .seed, .hc .mini, .hc .reward, .hc .offer { border-width: var(--hc-line); }
 .hc .mini[aria-disabled="true"], .hc .seed.locked, .hc .offer.done, .hc .reward.soon, .hc .shop-card.owned,
