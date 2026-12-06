@@ -1206,7 +1206,8 @@ export class ColonyScene {
     const sh = this.shuttle;
     const c = this.c;
     const gy = this.groundY();
-    const padY = gy + 14;
+    // the middle of the landing pad (painted with the world at gy + 20)
+    const padY = gy + 20;
     // first frame after opening the colony: a waiting shipment is already on the pad
     if (!sh.seen) {
       sh.seen = true;
@@ -1230,9 +1231,9 @@ export class ColonyScene {
     }
     if (sh.state === 'away' || !this.visible(dk.x, 120)) return;
     const flying = sh.state !== 'parked';
-    const bob = sh.state === 'parked' && !this.reduceMotion ? Math.sin(this.time * 2) * 1.5 : 0;
     const x = dk.x;
-    const y = padY - 22 + sh.y + bob;
+    // parked, its feet (20 below the hull's centre) stand on the middle of the pad
+    const y = padY - 20 + sh.y;
     // engine flame while landing or lifting off
     if (flying) {
       const fl = 14 + Math.sin(this.time * 30) * 3;
@@ -1777,6 +1778,11 @@ export class ColonyScene {
     if (!this.visible(x)) return;
     const c = this.c;
     this.person(x, y, '#2a9d8f', 0, 0, 'ondra', 1.3);
+    // the counter's shadow on the grass, so it stands on the ground
+    c.fillStyle = 'rgba(20,40,30,0.28)';
+    c.beginPath();
+    c.ellipse(x + 2, y + 4, 40, 5, 0, 0, Math.PI * 2);
+    c.fill();
     c.drawImage(this.stall(), x - 40, y - 40, 80, 44);
     if (this.rationReady) {
       const bob = this.reduceMotion ? 0 : Math.sin(this.time * 4) * 3;
@@ -1801,7 +1807,9 @@ export class ColonyScene {
 
   private drawResidents(dt: number) {
     const py = this.pathY();
-    for (const r of this.residents) {
+    // drawn far lane first, so whoever walks nearer the viewer passes in front
+    const byDepth = this.residents.slice().sort((a, b) => a.lane - b.lane);
+    for (const r of byDepth) {
       if (r.pause > 0) {
         r.pause -= dt;
         r.wave = Math.max(0, r.wave - dt);
@@ -2675,7 +2683,8 @@ function meadowY(x: number, w: number, gy: number) {
 }
 
 // Garden tools by a shed whose right wall is at x (wall top `top`, floor `base`): a rake and a
-// spade leaning on the wall with their feet in the grass, and a watering can in front.
+// spade leaning on the wall's corner (their tops touch it, their feet are out in the grass, a
+// small shadow where each rests), and a watering can in front.
 function gardenTools(g: Ctx, x: number, top: number, base: number, ground: (x: number) => number) {
   const handle = (x0: number, y0: number, x1: number, y1: number) => {
     for (const [lw, col] of [[4, INK], [2.2, '#b07a4a']] as [number, string][]) {
@@ -2688,11 +2697,19 @@ function gardenTools(g: Ctx, x: number, top: number, base: number, ground: (x: n
       g.stroke();
     }
   };
-  // rake, behind: toothed head up against the wall
-  const rfx = x + 11;
+  // where a tool's top rests on the corner: a soft shadow on the wall just beside it
+  const rest = (ty: number) => {
+    g.fillStyle = 'rgba(29,20,51,0.22)';
+    g.beginPath();
+    g.ellipse(x - 2.5, ty + 3, 2.5, 4.5, 0, 0, Math.PI * 2);
+    g.fill();
+  };
+  // rake, behind: toothed head up against the corner
+  const rfx = x + 15;
   const rfy = ground(rfx) + 4;
-  const rtx = x + 5;
-  const rty = top + 15;
+  const rtx = x + 2;
+  const rty = top + 24;
+  rest(rty);
   handle(rfx, rfy, rtx, rty);
   g.save();
   g.translate(rtx, rty);
@@ -2712,10 +2729,11 @@ function gardenTools(g: Ctx, x: number, top: number, base: number, ground: (x: n
   }
   g.restore();
   // spade, in front: D grip at the top, blade resting in the grass
-  const sfx = x + 18;
+  const sfx = x + 22;
   const sfy = ground(sfx) + 5;
-  const stx = x + 9;
-  const sty = top + 12;
+  const stx = x + 2.5;
+  const sty = top + 13;
+  rest(sty + 3);
   const ang = Math.atan2(stx - sfx, sfy - sty);
   const len = Math.hypot(stx - sfx, sfy - sty);
   g.save();

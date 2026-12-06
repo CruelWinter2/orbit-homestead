@@ -501,7 +501,7 @@ export function initStations(d: StationDeps) {
     const best = streak >= PARTS.streakMaxDays;
     const streakLine = `Streak ${Math.min(streak, PARTS.streakMaxDays)} of ${PARTS.streakMaxDays} days${best ? ', best odds' : ''}`;
     scout.append(cog, el('span', { cls: 'seed-text' }, el('b', {}, 'Kip, The Parts Scout'), sStatus));
-    // the button carries the part Kip found on a token of its rarity's colour; a clock while he's out
+    // the button carries the part Kip found, in its rarity's colours; a clock while he's out
     const found = sLeft > 0 ? null : game.scoutFind(now);
     if (found) d.save();
     let mark: Node = clock();
@@ -512,18 +512,7 @@ export function initStations(d: StationDeps) {
       c.setAttribute('aria-hidden', 'true');
       const g = c.getContext('2d')!;
       g.scale(dpr, dpr);
-      // a round token in the rarity's deeper colour, lit from the top, with the part on it
-      const disc = g.createRadialGradient(10, 9, 1, 13, 13, 12);
-      disc.addColorStop(0, RARITY[found].color);
-      disc.addColorStop(1, RARITY[found].deep);
-      g.fillStyle = disc;
-      g.strokeStyle = '#1d1433';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(13, 13, 11.5, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
-      drawPart(g, found, 13, 13, 7.5);
+      drawPart(g, found, 13, 13, 10.5);
       mark = c;
     }
     scout.append(button('scout', [mark, 'Claim'], sLeft > 0

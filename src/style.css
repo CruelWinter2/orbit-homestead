@@ -215,7 +215,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   font-family: var(--display); font-size: 1rem; white-space: nowrap; max-width: 100%; box-sizing: border-box;
 }
 .card .c-cost svg { width: 22px; height: 22px; }
-.card .c-cost .c-qty { font-size: 0.78em; opacity: 0.8; }
 .card .c-cost svg { flex: none; }
 .card[aria-disabled="true"] { background: linear-gradient(#cfe3dd, var(--mint-dim)); box-shadow: 0 5px 0 var(--ink); }
 .card[aria-disabled="true"] .c-cost { color: #ff9b9b; }

@@ -267,7 +267,7 @@ function refreshUpgrades(force = false) {
     b.querySelector('.c-lvl')!.textContent = `Lv.${lvl}`;
     b.querySelector('.c-val')!.textContent = cardValue[def.id](lvl);
     b.querySelector('.c-next')!.textContent = maxed ? '' : `next ${cardValue[def.id](lvl + q.count)}`;
-    b.querySelector('.c-cost')!.innerHTML = maxed ? costLine : `<svg><use href="#i-coin"/></svg>${costLine}${q.count > 1 ? `<span class="c-qty">x${q.count}</span>` : ''}`;
+    b.querySelector('.c-cost')!.innerHTML = maxed ? costLine : `<svg><use href="#i-coin"/></svg>${costLine}`;
     fitCard(b);
     b.setAttribute('aria-label', label);
     b.setAttribute('aria-disabled', String(!afford));
