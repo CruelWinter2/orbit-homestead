@@ -25,7 +25,10 @@ const BEAM_LINGER = 0.2;
 const SPARKS = { chance: 0.315, front: 0.05, behindFrom: 0.92, behindSpread: 0.68 };
 // Epic asteroids: a band of light sweeps across the rock every `every` seconds, taking `sweep`: a purple glow
 // `width` of the rock across at `glow` strength, with a white streak at `core` strength down its middle.
-const EPIC_SHEEN = { every: 3.2, sweep: 0.75, glow: 0.55, core: 0.85, width: 0.32 };
+const EPIC_SHEEN = { every: 3.2, sweep: 0.75, glow: 0.55, core: 0.85, width: 0.32, tint: '214,170,255' };
+// Legendary asteroids get a gentler gold one alongside their sparks.
+const LEGEND_SHEEN = { every: 4.2, sweep: 0.9, glow: 0.33, core: 0.5, width: 0.28, tint: '255,214,130' };
+type Sheen = typeof EPIC_SHEEN;
 // Rare asteroids: a four-pointed glint that slowly breathes on the rock's upper edge.
 const RARE_GLINT = { period: 2.6, size: 0.12 };
 // On the weak spot, drone beams land this far (radians around the rock) either side of the
@@ -1180,7 +1183,8 @@ export class Renderer {
       c.lineWidth = 1.5;
       c.stroke();
     }
-    if (a.tier === 2 && !mark && !a.golden && !this.reduceMotion) this.drawSheen(sp.size, a.seed);
+    if (a.tier === 2 && !mark && !a.golden && !this.reduceMotion) this.drawSheen(sp.size, a.seed, EPIC_SHEEN);
+    if (a.tier === 3 && !mark && !this.reduceMotion) this.drawSheen(sp.size, a.seed, LEGEND_SHEEN);
     if (this.hitFlash > 0) {
       c.globalAlpha = this.hitFlash * 0.45;
       c.fillStyle = '#ffffff';
@@ -1283,30 +1287,30 @@ export class Renderer {
     }
   }
 
-  // Epic: every few seconds a soft diagonal band of light sweeps across the rock (already
+  // Epic and Legendary: every few seconds a soft diagonal band of light sweeps across the rock (already
   // clipped to its outline). Each asteroid starts at its own point in the cycle.
-  private drawSheen(size: number, seed: number) {
-    const t = (this.time + (seed % 1000) / 1000 * EPIC_SHEEN.every) % EPIC_SHEEN.every;
-    if (t > EPIC_SHEEN.sweep) return;
-    const k = t / EPIC_SHEEN.sweep;
+  private drawSheen(size: number, seed: number, sh: Sheen) {
+    const t = (this.time + (seed % 1000) / 1000 * sh.every) % sh.every;
+    if (t > sh.sweep) return;
+    const k = t / sh.sweep;
     const c = this.c;
     const span = size * 0.9;
     const x = -span + k * span * 2;
     c.save();
     c.rotate(-0.6);
     const fade = Math.sin(k * Math.PI);
-    // a wide soft band in the epic purple, then a narrow bright white streak down its middle
-    const band = size * EPIC_SHEEN.width;
+    // a wide soft band in the rarity's tint, then a narrow bright white streak down its middle
+    const band = size * sh.width;
     const glow = c.createLinearGradient(x - band, 0, x + band, 0);
-    glow.addColorStop(0, 'rgba(200,150,255,0)');
-    glow.addColorStop(0.5, `rgba(214,170,255,${(EPIC_SHEEN.glow * fade).toFixed(3)})`);
-    glow.addColorStop(1, 'rgba(200,150,255,0)');
+    glow.addColorStop(0, `rgba(${sh.tint},0)`);
+    glow.addColorStop(0.5, `rgba(${sh.tint},${(sh.glow * fade).toFixed(3)})`);
+    glow.addColorStop(1, `rgba(${sh.tint},0)`);
     c.fillStyle = glow;
     c.fillRect(x - band, -size, band * 2, size * 2);
     const core = band * 0.28;
     const streak = c.createLinearGradient(x - core, 0, x + core, 0);
     streak.addColorStop(0, 'rgba(255,255,255,0)');
-    streak.addColorStop(0.5, `rgba(255,255,255,${(EPIC_SHEEN.core * fade).toFixed(3)})`);
+    streak.addColorStop(0.5, `rgba(255,255,255,${(sh.core * fade).toFixed(3)})`);
     streak.addColorStop(1, 'rgba(255,255,255,0)');
     c.fillStyle = streak;
     c.fillRect(x - core, -size, core * 2, size * 2);
