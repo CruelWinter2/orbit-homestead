@@ -19,6 +19,13 @@ interface Beam { until: number; acc: number; accT: number; weak: boolean; burstU
 const BEAM_REACH = 0.07;
 // A beam stays on this long after the rock it was cutting breaks, so even an instant kill shows the shot.
 const BEAM_LINGER = 0.2;
+// A legendary asteroid's sparks: bursts a second (one to four sparks each) and the share that
+// flies in front of the rock rather than behind it.
+const SPARKS = { bursts: 19, front: 0.05 };
+// Epic asteroids: a band of light sweeps across the rock every `every` seconds, taking `sweep`.
+const EPIC_SHEEN = { every: 3.2, sweep: 0.75, alpha: 0.38 };
+// Rare asteroids: a four-pointed glint that slowly breathes on the rock's upper edge.
+const RARE_GLINT = { period: 2.6, size: 0.12 };
 // On the weak spot, drone beams land this far (radians around the rock) either side of the
 // ship's, still inside the glowing spot.
 const BEAM_SPREAD = 0.12;
@@ -116,6 +123,10 @@ export class Renderer {
   private bolts: Bolt[] = [];
   private chips: Chip[] = [];
   private puffs: Puff[] = [];
+  // a legendary asteroid's sparks; most fly behind the rock, a few in front of it
+  private sparks: (Puff & { front: boolean })[] = [];
+  private sparkIn = 0;
+  private sparkDots: Record<string, HTMLCanvasElement> = {};
   private bursts: Burst[] = [];
   private floaters: Floater[] = [];
   private shards: Shard[] = [];
@@ -188,6 +199,8 @@ export class Renderer {
       // pre-drawn images are made for one pixel density
       for (const c of this.chipSheets.values()) freeCanvas(c);
       this.chipSheets.clear();
+      for (const c of Object.values(this.sparkDots)) freeCanvas(c);
+      this.sparkDots = {};
       this.clearNumbers();
       this.bolts3 = {};
     }
@@ -403,8 +416,8 @@ export class Renderer {
     // inner edge where the aura starts, relative to its outer edge at the middle of the pulse
     const inner = 0.8 / (1.3 * (1.2 + 0.5 * (tier >= 3 ? 0.18 : 0.1)));
     const gr = g.createRadialGradient(S / 2, S / 2, (S / 2) * inner, S / 2, S / 2, S / 2);
-    gr.addColorStop(0, hexA(col, tier >= 3 ? 0.65 : 0.5));
-    gr.addColorStop(0.5, hexA(col, tier >= 3 ? 0.3 : 0.2));
+    gr.addColorStop(0, hexA(col, tier >= 3 ? 0.65 : 0.6));
+    gr.addColorStop(0.5, hexA(col, tier >= 3 ? 0.3 : 0.27));
     gr.addColorStop(1, hexA(col, 0));
     g.fillStyle = gr;
     g.fillRect(0, 0, S, S);
@@ -435,6 +448,7 @@ export class Renderer {
     this.bolts = [];
     this.chips = [];
     this.puffs = [];
+    this.sparks = [];
     this.bursts = [];
     this.floaters = [];
     this.shards = [];
@@ -993,7 +1007,9 @@ export class Renderer {
     this.drawTwinkles();
     this.placeAsteroid();
     this.drawFleeing(dt);
+    this.drawSparks(dt, false);
     this.drawAsteroid(dt);
+    this.drawSparks(0, true);
     this.drawShards(dt);
     this.drawBolts(dt);
     this.drawShip(dt);
@@ -1101,9 +1117,9 @@ export class Renderer {
 
     const c = this.c;
     const mark = a.landmark !== undefined ? LANDMARKS.list[a.landmark] : null;
-    if (mark) this.drawAura(R, 3, mark.color);
-    else if (a.golden) this.drawAura(R, 3);
-    else if (a.tier >= 1) this.drawAura(R, a.tier);
+    if (mark) this.drawAura(dt, R, 3, mark.color);
+    else if (a.golden) this.drawAura(dt, R, 3);
+    else if (a.tier >= 1) this.drawAura(dt, R, a.tier);
     c.save();
     c.translate(this.ax, this.ay);
     // a gentle rock from side to side, half as far and slower with reduced motion
@@ -1130,6 +1146,7 @@ export class Renderer {
       c.lineWidth = 1.5;
       c.stroke();
     }
+    if (a.tier === 2 && !mark && !a.golden && !this.reduceMotion) this.drawSheen(sp.size, a.seed);
     if (this.hitFlash > 0) {
       c.globalAlpha = this.hitFlash * 0.45;
       c.fillStyle = '#ffffff';
@@ -1139,6 +1156,7 @@ export class Renderer {
     c.restore();
     // crystals in front of the rock stay clear of the flash and cracks
     if (sp.front) c.drawImage(sp.front, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
+    if (a.tier === 1 && !mark && !a.golden) this.drawGlint(R);
     c.restore();
     this.hitFlash = Math.max(0, this.hitFlash - dt * 8);
     if (this.game.arriveLeft <= 0) this.drawWeakSpot(dt, R, this.weakAngle(a.weakAngle));
@@ -1182,9 +1200,8 @@ export class Renderer {
     }
   }
 
-  // Rare asteroids glow; legendary ones pulse with a shifting rainbow halo and shed sparkles.
-  // Rare, epic and legendary asteroids glow in their rarity colour; legendary ones pulse harder and shed sparkles.
-  private drawAura(R: number, tier: number, colour?: string) {
+  // Rare, epic and legendary asteroids glow in their rarity colour; legendary ones pulse harder and shed sparks.
+  private drawAura(dt: number, R: number, tier: number, colour?: string) {
     const c = this.c;
     const col = colour ?? RARITY[TIERS[tier].id].color;
     const pulse = this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.time * (tier >= 3 ? 4 : 3));
@@ -1208,24 +1225,115 @@ export class Renderer {
       c.drawImage(this.auraSprite(tier, col), this.ax + Math.cos(a) * R * 0.22 - k2, this.ay + Math.sin(a * 1.3) * R * 0.18 - k2, k2 * 2, k2 * 2);
       c.restore();
     } else c.drawImage(this.auraSprite(tier, col), this.ax - out, this.ay - out, out * 2, out * 2);
-    // legendary sparks: uneven bursts at scattered distances, each drifting off its own way
-    if (tier >= 3 && !this.reduceMotion && Math.random() < 0.45) {
-      const n = Math.random() < 0.2 ? 2 + Math.floor(Math.random() * 3) : 1;
-      for (let i = 0; i < n; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const d = R * (0.7 + Math.random() * Math.random() * 0.9);
-        const out = 8 + Math.random() * 30;
-        const side = (Math.random() - 0.5) * 36;
-        const life = 0.35 + Math.random() * 0.9;
-        this.puff({
-          x: this.ax + Math.cos(ang) * d + (Math.random() - 0.5) * 10,
-          y: this.ay + Math.sin(ang) * d + (Math.random() - 0.5) * 10,
-          r: 0.8 + Math.random() * 2.4, vr: 2 + Math.random() * 7, life, max: life,
-          vx: Math.cos(ang) * out - Math.sin(ang) * side, vy: Math.sin(ang) * out + Math.cos(ang) * side,
-          color: Math.random() < 0.5 ? col : '#fff3b0',
-        });
+    // legendary sparks: uneven bursts at scattered distances, each drifting off its own way.
+    // SPARKS.bursts a second whatever the screen's refresh rate; SPARKS.front of them in front.
+    if (tier >= 3 && !this.reduceMotion && !this.lessFx()) {
+      this.sparkIn -= dt;
+      while (this.sparkIn <= 0) {
+        this.sparkIn += 1 / SPARKS.bursts;
+        const n = Math.random() < 0.2 ? 2 + Math.floor(Math.random() * 3) : 1;
+        for (let i = 0; i < n; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const d = R * (0.7 + Math.random() * Math.random() * 0.9);
+          const speed = 8 + Math.random() * 30;
+          const side = (Math.random() - 0.5) * 36;
+          const life = 0.35 + Math.random() * 0.9;
+          this.sparks.push({
+            x: this.ax + Math.cos(ang) * d + (Math.random() - 0.5) * 10,
+            y: this.ay + Math.sin(ang) * d + (Math.random() - 0.5) * 10,
+            r: 0.8 + Math.random() * 2.4, vr: 2 + Math.random() * 7, life, max: life,
+            vx: Math.cos(ang) * speed - Math.sin(ang) * side, vy: Math.sin(ang) * speed + Math.cos(ang) * side,
+            color: Math.random() < 0.5 ? col : '#fff3b0',
+            front: Math.random() < SPARKS.front,
+          });
+        }
       }
+    } else this.sparkIn = 0;
+  }
+
+  // Epic: every few seconds a soft diagonal band of light sweeps across the rock (already
+  // clipped to its outline). Each asteroid starts at its own point in the cycle.
+  private drawSheen(size: number, seed: number) {
+    const t = (this.time + (seed % 1000) / 1000 * EPIC_SHEEN.every) % EPIC_SHEEN.every;
+    if (t > EPIC_SHEEN.sweep) return;
+    const k = t / EPIC_SHEEN.sweep;
+    const c = this.c;
+    const span = size * 0.9;
+    const x = -span + k * span * 2;
+    c.save();
+    c.rotate(-0.6);
+    const band = size * 0.22;
+    const g = c.createLinearGradient(x - band, 0, x + band, 0);
+    const a = EPIC_SHEEN.alpha * Math.sin(k * Math.PI);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.5, `rgba(255,255,255,${a.toFixed(3)})`);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g;
+    c.fillRect(x - band, -size, band * 2, size * 2);
+    c.restore();
+  }
+
+  // Rare: a little four-pointed glint on the rock's upper-left edge that slowly breathes.
+  private drawGlint(R: number) {
+    const c = this.c;
+    const p = this.reduceMotion ? 0.75 : 0.5 + 0.5 * Math.sin((this.time / RARE_GLINT.period) * Math.PI * 2);
+    const s = R * RARE_GLINT.size * (0.7 + p * 0.5);
+    const x = -R * 0.42, y = -R * 0.5;
+    c.save();
+    const glow = c.createRadialGradient(x, y, 0, x, y, s * 3.2);
+    glow.addColorStop(0, `rgba(190,240,255,${(0.35 + p * 0.4).toFixed(3)})`);
+    glow.addColorStop(1, 'rgba(190,240,255,0)');
+    c.fillStyle = glow;
+    c.beginPath();
+    c.arc(x, y, s * 3.2, 0, Math.PI * 2);
+    c.fill();
+    c.globalAlpha = 0.6 + p * 0.4;
+    sparkle(c, x, y, s * 1.4, 'rgba(127,227,255,0.7)');
+    sparkle(c, x, y, s, '#ffffff');
+    c.globalAlpha = 1;
+    c.restore();
+  }
+
+  // Sparks are stamped from small pre-drawn dots (an outlined circle per colour and size step)
+  // rather than drawing and outlining a circle for each one, every frame.
+  private sparkDot(color: string, r: number) {
+    const step = Math.max(1, Math.min(10, Math.round(r * 2)));
+    const key = `${color}|${step}`;
+    const hit = this.sparkDots[key];
+    if (hit) return { img: hit, step };
+    const rr = step / 2;
+    const half = rr + 2;
+    const { c: img, g } = offscreen(half * 2, half * 2, this.dpr);
+    g.fillStyle = color;
+    g.strokeStyle = INK;
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(half, half, rr, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    return { img: (this.sparkDots[key] = img), step };
+  }
+
+  // Moves the sparks once a frame (on the pass behind the asteroid) and draws one layer.
+  private drawSparks(dt: number, front: boolean) {
+    if (!this.sparks.length) return;
+    const c = this.c;
+    for (const p of this.sparks) {
+      if (dt) {
+        p.r += p.vr * dt;
+        p.vr *= Math.pow(0.92, dt * 60);
+        p.x += p.vx! * dt;
+        p.y += p.vy! * dt;
+        p.life -= dt;
+      }
+      if (p.front !== front || p.life <= 0) continue;
+      const { img, step } = this.sparkDot(p.color, p.r);
+      const half = step / 2 + 2;
+      c.globalAlpha = Math.max(0, p.life / p.max) * 0.9;
+      c.drawImage(img, p.x - half, p.y - half, half * 2, half * 2);
     }
+    c.globalAlpha = 1;
+    if (dt) prune(this.sparks, lives);
   }
 
   // A glowing cracked spot on the asteroid's lower edge. It lights up and gets a lock ring
