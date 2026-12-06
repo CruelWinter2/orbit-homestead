@@ -6,7 +6,7 @@ import type { ToastPart } from './toastPart';
 import { BOOSTS, COLONY, CROPS, DAILY, GREENHOUSE, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, REGIONS, regionCredits, regionHasComets, regionLuck, regionUnlockSector, type BoostKind, type DailyReward, type Rarity } from './balance';
 import { drawPart, partName } from './partArt';
 import { drawCropIcon, drawPlot } from './cropArt';
-import { money, say, sayMoney } from './format';
+import { money, sayMoney } from './format';
 import type { Game } from './game';
 import { Homestead, crop } from './homestead';
 import { makePilotPortrait } from './art';
@@ -144,7 +144,7 @@ export function initStations(d: StationDeps) {
       armed = null;
       render(true);
     }, 4000);
-    d.speak(`Tap again to spend ${say(crystals)} Eon Crystals on ${what}.`);
+    d.speak(`Tap again to spend ${sayMoney(crystals)} Eon Crystals on ${what}.`);
     render(true);
     return false;
   }

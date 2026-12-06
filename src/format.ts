@@ -45,15 +45,23 @@ export function sayDuration(seconds: number): string {
 }
 
 // Coin and crystal amounts: compact (1.24M) or, with the "Exact amounts" setting, the full
-// number with commas (1,240,512). Amounts past 999 quadrillion always use the compact form.
+// number with commas (1,240,512). Past EXACT_DIGITS_BELOW, where every digit no longer fits,
+// the setting shows the exponent form with EXACT_PRECISION significant digits (1.2345678e45).
+const EXACT_DIGITS_BELOW = 1e21;
+const EXACT_PRECISION = 8;
 let exactMoney = false;
 export function setExactMoney(on: boolean) {
   exactMoney = on;
 }
-const exact = (n: number) => (exactMoney && isFinite(n) && n < 1e18 ? Math.floor(n).toLocaleString('en-US') : null);
+const precise = (n: number) => n.toExponential(EXACT_PRECISION - 1).replace(/\.?0+e/, 'e').replace('+', '');
+const exact = (n: number) => {
+  if (!exactMoney || !isFinite(n)) return null;
+  return n < EXACT_DIGITS_BELOW ? Math.floor(n).toLocaleString('en-US') : precise(n);
+};
 export function money(n: number): string {
   return exact(n) ?? fmt(n);
 }
 export function sayMoney(n: number): string {
+  if (exactMoney && isFinite(n) && n >= EXACT_DIGITS_BELOW) return precise(n).replace('e', ' times ten to the ');
   return exact(n) ?? say(n);
 }

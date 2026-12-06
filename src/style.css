@@ -219,6 +219,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .card .c-cost svg { width: 22px; height: 22px; }
 .card .c-cost svg { flex: none; }
+.card .c-cost.wrap { white-space: normal; border-radius: 12px; line-height: 1.05; padding: 3px 6px; }
+.card .c-cost.wrap svg { display: none; }
+.card .c-cost.wrap span { text-align: center; }
 .card[aria-disabled="true"] { background: linear-gradient(#cfe3dd, var(--mint-dim)); box-shadow: 0 5px 0 var(--ink); }
 .card[aria-disabled="true"] .c-cost { color: #ff9b9b; }
 .card.maxed .c-cost { background: var(--mint-deep); color: #fff; padding: 3px 10px; }

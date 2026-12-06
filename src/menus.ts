@@ -119,7 +119,7 @@ export function initMenus(d: MenuDeps) {
       armed = null;
       render();
     }, 4000);
-    d.speak(`Tap again to spend ${say(crystals)} Eon Crystals on ${what}.`);
+    d.speak(`Tap again to spend ${sayMoney(crystals)} Eon Crystals on ${what}.`);
     render();
     return false;
   };
@@ -237,13 +237,13 @@ export function initMenus(d: MenuDeps) {
     const pr = el('span', { cls: 'price' });
     pr.innerHTML = `<svg aria-hidden="true"><use href="#i-coin"/></svg>${money(price)}`;
     crate.append(pr);
-    crate.setAttribute('aria-label', `Buy a supply crate for ${say(price)} credits. Holds ${plo} to ${phi} crafting parts, mostly ${RARITY[pr0].name}, sometimes rarer.${s.credits < price ? ' Not enough credits.' : ''}`);
+    crate.setAttribute('aria-label', `Buy a supply crate for ${sayMoney(price)} credits. Holds ${plo} to ${phi} crafting parts, mostly ${RARITY[pr0].name}, sometimes rarer.${s.credits < price ? ' Not enough credits.' : ''}`);
     if (s.credits < price) crate.setAttribute('aria-disabled', 'true');
     crate.onclick = () => {
       const t = game.buyCrate();
       if (t === null) {
         d.sound.no();
-        d.speak(`You need ${say(price - s.credits)} more credits.`);
+        d.speak(`You need ${sayMoney(price - s.credits)} more credits.`);
         return;
       }
       d.sound.crate();
@@ -340,13 +340,13 @@ export function initMenus(d: MenuDeps) {
     } else {
       const up = el('button', { type: 'button', cls: 'mini wup' + (s.credits >= price ? ' hot' : '') });
       up.innerHTML = `<svg aria-hidden="true"><use href="#i-coin"/></svg>${money(price)}`;
-      up.setAttribute('aria-label', `Upgrade ${wt.name} to ${markName(code + 1)}, ${say(shotDamage(code + 1))} damage, for ${say(price)} credits.${s.credits < price ? ' Not enough credits.' : ''}`);
+      up.setAttribute('aria-label', `Upgrade ${wt.name} to ${markName(code + 1)}, ${say(shotDamage(code + 1))} damage, for ${sayMoney(price)} credits.${s.credits < price ? ' Not enough credits.' : ''}`);
       if (s.credits < price) up.setAttribute('aria-disabled', 'true');
       up.onclick = () => {
         const t = game.upgradeWeapon(code);
         if (t === null) {
           d.sound.no();
-          d.speak(`You need ${say(price - s.credits)} more credits.`);
+          d.speak(`You need ${sayMoney(price - s.credits)} more credits.`);
           return;
         }
         d.sound.merge();
@@ -608,11 +608,11 @@ export function initMenus(d: MenuDeps) {
           pr.innerHTML = `<svg aria-hidden="true"><use href="#i-coin"/></svg>${money(cost)}`;
           if (s.credits < cost) pr.classList.add('short');
           card.append(pr);
-          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Adds 1x more damage: it fires beside your ship with its own weapon. Unlock for ${say(cost)} credits.${s.credits < cost ? ' Not enough credits.' : ''}`);
+          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Adds 1x more damage: it fires beside your ship with its own weapon. Unlock for ${sayMoney(cost)} credits.${s.credits < cost ? ' Not enough credits.' : ''}`);
           card.onclick = () => {
             if (s.credits < cost) {
               d.sound.no();
-              d.speak(`You need ${say(cost - s.credits)} more credits to unlock ${game.droneName(i)}.`);
+              d.speak(`You need ${sayMoney(cost - s.credits)} more credits to unlock ${game.droneName(i)}.`);
               return;
             }
             if (game.unlockDrone()) {
@@ -624,7 +624,7 @@ export function initMenus(d: MenuDeps) {
               d.save();
             } else {
               d.sound.no();
-              d.speak(`You need ${say(cost - s.credits)} more credits.`);
+              d.speak(`You need ${sayMoney(cost - s.credits)} more credits.`);
             }
             render();
           };

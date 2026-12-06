@@ -6,7 +6,7 @@ import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
 import './fonts.css';
 import { ASTEROID_TYPES, BALANCE, JOURNEY, GOLDEN, LANDMARKS, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
-import { fmt, say, sayDuration, money, setExactMoney } from './format';
+import { fmt, say, sayDuration, money, sayMoney, setExactMoney } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
 import { PlayLog } from './playlog';
@@ -216,7 +216,7 @@ for (const def of UPGRADES) {
       sfx.sfxDenied();
       const q = game.quote(def.id, buyAmount === 0 ? Infinity : buyAmount);
       if (q.count === 0) announcer.say(`${def.name} is maxed.`);
-      else announcer.say(`Not enough credits. You need ${say(q.total - game.s.credits)} more.`);
+      else announcer.say(`Not enough credits. You need ${sayMoney(q.total - game.s.credits)} more.`);
     }
     refreshUpgrades(true);
   });
@@ -245,7 +245,19 @@ function fitCard(b: HTMLElement) {
   fitText(b.querySelector<HTMLElement>('.c-name')!, inner, 0.95, 0.6);
   fitText(b.querySelector<HTMLElement>('.c-val')!, inner, 1.7, 0.8);
   fitText(b.querySelector<HTMLElement>('.c-next')!, inner, 0.72, 0.5);
-  fitText(b.querySelector<HTMLElement>('.c-cost')!, w - 10, 1, 0.6);
+  // a price still too wide at the smallest size breaks onto two lines at a comma
+  const cost = b.querySelector<HTMLElement>('.c-cost')!;
+  cost.classList.remove('wrap');
+  fitText(cost, w - 10, 1, 0.6);
+  const num = cost.querySelector('span');
+  if (num && (cost.scrollWidth > cost.clientWidth + 1 || cost.getBoundingClientRect().width > w - 10 + 1)) {
+    // two lines at most, without the coin, as small as it takes
+    cost.classList.add('wrap');
+    for (let size = 0.8; size >= 0.5; size -= 0.05) {
+      cost.style.fontSize = `${size}rem`;
+      if (num.getClientRects().length <= 2) break;
+    }
+  }
 }
 new ResizeObserver(() => upgradeButtons.forEach(fitCard)).observe($('upgrade-list'));
 
@@ -262,14 +274,14 @@ function refreshUpgrades(force = false) {
     const costLine = maxed ? 'Maxed' : money(q.total);
     const label = maxed
       ? `${def.name}, level ${lvl}, ${now.spoken}. Maxed.`
-      : `${def.name}, level ${lvl}, ${now.spoken}. Buy ${q.count} level${q.count === 1 ? '' : 's'} for ${say(q.total)} credits, goes to ${next!.spoken}.${afford ? '' : ' Not enough credits.'}`;
+      : `${def.name}, level ${lvl}, ${now.spoken}. Buy ${q.count} level${q.count === 1 ? '' : 's'} for ${sayMoney(q.total)} credits, goes to ${next!.spoken}.${afford ? '' : ' Not enough credits.'}`;
     if (!force && lastLabel.get(def.id) === label + afford) continue;
     lastLabel.set(def.id, label + afford);
     b.querySelector('.c-name')!.textContent = CARD_NAME[def.id];
     b.querySelector('.c-lvl')!.textContent = `Lv.${lvl}`;
     b.querySelector('.c-val')!.textContent = cardValue[def.id](lvl);
     b.querySelector('.c-next')!.textContent = maxed ? '' : `next ${cardValue[def.id](lvl + q.count)}`;
-    b.querySelector('.c-cost')!.innerHTML = maxed ? costLine : `<svg><use href="#i-coin"/></svg>${costLine}`;
+    b.querySelector('.c-cost')!.innerHTML = maxed ? costLine : `<svg><use href="#i-coin"/></svg><span>${costLine.replace(/,/g, ',<wbr>')}</span>`;
     fitCard(b);
     b.setAttribute('aria-label', label);
     b.setAttribute('aria-disabled', String(!afford));
@@ -335,13 +347,31 @@ function statusText() {
     ? `Sector ${game.s.sector}, ${giantName()}, ${Math.max(0, Math.ceil(game.bossLeft))} seconds left`
     : `Sector ${game.s.sector}, asteroid ${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)} of ${BALANCE.asteroidsPerSector}`;
   const hp = a ? `, ${Math.max(0, Math.round((a.hp / a.maxHp) * 100))}% health left` : '';
-  return `${where}${hp}. ${say(game.s.credits)} credits, ${say(game.s.crystals)} Eon Crystals, earning ${say(game.incomePerSecond())} credits a second.`;
+  return `${where}${hp}. ${sayMoney(game.s.credits)} credits, ${sayMoney(game.s.crystals)} Eon Crystals, earning ${sayMoney(game.incomePerSecond())} credits a second.`;
 }
 $('status-btn').addEventListener('click', () => announcer.now(statusText()));
 
+// A long income line shrinks until the coin and crystal column fits beside the sector title.
+let incomeFitFor = -1;
+function fitIncome() {
+  const line = incomeEl.parentElement!;
+  const hud = line.closest<HTMLElement>('.hud')!;
+  const len = incomeEl.textContent?.length ?? 0;
+  let size = len > 20 ? 0.68 : len > 14 ? 0.8 : 0.95;
+  line.style.fontSize = size === 0.95 ? '' : `${size}rem`;
+  const room = () => hud.getBoundingClientRect().right - parseFloat(getComputedStyle(hud).paddingRight);
+  while (line.parentElement!.getBoundingClientRect().right > room() + 0.5 && size > 0.5) {
+    size -= 0.04;
+    line.style.fontSize = `${size}rem`;
+  }
+}
+window.addEventListener('resize', () => {
+  incomeFitFor = -1;
+});
+
 function refreshHud() {
   setText(credEl, money(game.s.credits));
-  setText(creditsSr, ` ${say(game.s.credits)} credits`);
+  setText(creditsSr, ` ${sayMoney(game.s.credits)} credits`);
   setText(crystalsEl, money(game.s.crystals));
   // long exact amounts shrink so they stay clear of the coin and crystal icons
   for (const el of [credEl, crystalsEl]) {
@@ -350,6 +380,11 @@ function refreshHud() {
     if (el.style.fontSize !== size) el.style.fontSize = size;
   }
   setText(incomeEl, `+${money(game.incomePerSecond())}`);
+  const incomeLen = (incomeEl.textContent ?? '').length;
+  if (incomeLen !== incomeFitFor) {
+    incomeFitFor = incomeLen;
+    fitIncome();
+  }
   const type = ASTEROID_TYPES[game.asteroid?.type ?? 0].name;
   const sectorText = game.inBoss()
     ? `Sector ${game.s.sector}, ${game.asteroid?.landmark !== undefined || game.asteroid?.golden ? giantName() : `giant ${type.toLowerCase()} asteroid`}`
@@ -472,9 +507,9 @@ game.on((e: GameEvent) => {
       }
       if (inOrbit()) buzz(e.boss ? [40, 40, 80] : e.tier ? [20, 30, 20] : 12);
       if (e.crystals) {
-        announcer.say(`${TIERS[e.tier].name} asteroid broken! Plus ${say(e.reward)} credits and ${e.crystals} Eon Crystals.`);
+        announcer.say(`${TIERS[e.tier].name} asteroid broken! Plus ${sayMoney(e.reward)} credits and ${e.crystals} Eon Crystals.`);
         renderer.crystalDrop(e.crystals);
-      } else if (e.tier) announcer.say(`${TIERS[e.tier].name} asteroid broken, plus ${say(e.reward)} credits.`);
+      } else if (e.tier) announcer.say(`${TIERS[e.tier].name} asteroid broken, plus ${sayMoney(e.reward)} credits.`);
       else if (!e.boss) announcer.say(`Broken, plus ${say(e.reward)}.`, true);
       break;
     case 'spawn':
@@ -1098,7 +1133,7 @@ function applyAway(seconds: number) {
   const hrs = game.offlineHours();
   const capped = seconds > r.seconds ? ` Storage fills after ${hrs % 24 === 0 ? `${hrs / 24} day${hrs === 24 ? '' : 's'}` : `${hrs} hours`}.` : '';
   $('welcome-text').replaceChildren('Your fleet earned ', ...withCoin(money(pendingOffline)), ` in ${sayDuration(pendingSeconds)}.${capped}`);
-  $('welcome-text').setAttribute('aria-label', `Your fleet earned ${say(pendingOffline)} credits in ${sayDuration(pendingSeconds)}.${capped}`);
+  $('welcome-text').setAttribute('aria-label', `Your fleet earned ${sayMoney(pendingOffline)} credits in ${sayDuration(pendingSeconds)}.${capped}`);
   if (!welcome.open) welcome.showModal();
 }
 
@@ -1129,7 +1164,7 @@ $('welcome-double').addEventListener('click', async () => {
     return;
   }
   collectOffline(2);
-  announcer.say(`Doubled! Collected ${say(doubled)} credits.`);
+  announcer.say(`Doubled! Collected ${sayMoney(doubled)} credits.`);
   toast({ coin: `+${money(doubled)}` });
 });
 
