@@ -109,9 +109,16 @@ export class Renderer {
   private topCache = 0;
   // Where the space just under the asteroid's health bar is, for the giant timer.
   barBelow = { x: 0, y: 0 };
+  // The asteroid sways around swayC. When the side menu pushes it aside, or gives it room back
+  // after holding it still, the sway starts over from where it is (swayT0), heading left or
+  // right at random (swayDir), and swayShift eases out the difference so it never jumps.
   private pushedFor: unknown = null;
-  private pushedTo = 0;
-  private pushedToR = Infinity;
+  private swayC = 0;
+  private swayT0 = 0;
+  private swayDir = 1;
+  private swayLo = 0;
+  private swayHi = 0;
+  private swayShift = 0;
   private sideOpen = false;
   private aimY = -1;
   private aim = 0;
@@ -592,28 +599,52 @@ export class Renderer {
     const maxX = this.w - 12 - R;
     const minX = 12 + R;
     const home = Math.max(minX, Math.min(maxX, t.x));
-    const range = Math.max(0, Math.min(home - minX, maxX - home, this.w * 0.2));
     // the open menu only pushes the asteroid when it would sit under the menu; a giant wider
     // than the room beside the menu stays against the other edge
     const clear = this.sideRight ? minX : Math.min(minX + this.inset + 10, Math.max(minX, maxX));
     const clearR = this.sideRight ? Math.max(maxX - this.inset - 10, Math.min(minX, maxX)) : Infinity;
     // reduced motion keeps the drift, at half the distance and a slower pace
     const [calm, at] = this.reduceMotion ? [0.5, this.time * 0.6] : [1, this.time];
-    const sway = (calm * (Math.sin(at * 0.45 + this.swayPhase) + 0.4 * Math.sin(at * 0.21 + this.swayPhase * 2))) / 1.4;
     const bob = calm * Math.sin(at * 0.9 + this.swayPhase) * 8;
     const startY = -R * 1.6;
     // a giant sits low enough that its bar and countdown stay below the top of the play area
     const lowest = this.area().top + this.barOffset(a, R) + 8 + 8;
     const restY = a.boss ? Math.max(t.y, lowest) : t.y;
-    // once the menu has pushed an asteroid aside it stays there, even after the menu closes
+    // the room the asteroid may use right now: the screen, less the menu if it's out
+    const lo = Math.min(clear, maxX);
+    const hi = Math.max(lo, Math.min(maxX, clearR));
+    const room = (c: number) => Math.max(0, Math.min(c - lo, hi - c, this.w * 0.2));
+    const restart = (c: number) => {
+      this.swayShift = this.ax - c;
+      this.swayC = c;
+      this.swayT0 = at;
+      this.swayDir = Math.random() < 0.5 ? -1 : 1;
+    };
     if (this.pushedFor !== a) {
       this.pushedFor = a;
-      this.pushedTo = 0;
-      this.pushedToR = Infinity;
+      this.swayC = home;
+      this.swayT0 = at - this.swayPhase * 5;
+      this.swayDir = Math.random() < 0.5 ? -1 : 1;
+      this.swayShift = 0;
+      this.swayLo = lo;
+      this.swayHi = hi;
+    } else if (lo !== this.swayLo || hi !== this.swayHi) {
+      const before = Math.max(0, Math.min(this.swayC - this.swayLo, this.swayHi - this.swayC, this.w * 0.2));
+      if (this.ax < lo || this.ax > hi) {
+        // pushed aside: it settles a little clear of the menu, with room to keep swaying
+        const r = Math.min(this.w * 0.08, (hi - lo) / 2);
+        restart(Math.max(lo + r, Math.min(hi - r, this.ax)));
+      } else if ((lo < this.swayLo || hi > this.swayHi) && before < room(this.ax) - 0.5) {
+        // given room back after being held: it sets off again from where it stands
+        restart(this.ax);
+      }
+      this.swayLo = lo;
+      this.swayHi = hi;
     }
-    this.pushedTo = Math.max(this.pushedTo, clear);
-    this.pushedToR = Math.min(this.pushedToR, clearR);
-    this.ax = Math.min(this.pushedToR, Math.max(this.pushedTo, home + sway * range * e));
+    // once pushed, an asteroid stays where it went (swaying around that spot) until it breaks
+    const tau = at - this.swayT0;
+    const sway = (calm * this.swayDir * (Math.sin(tau * 0.45) + 0.4 * Math.sin(tau * 0.21))) / 1.4;
+    this.ax = this.swayC + sway * room(this.swayC) * e + this.swayShift * Math.exp(-tau * 5);
     this.ay = startY + (restY + bob - startY) * e;
     this.ar = R;
   }
