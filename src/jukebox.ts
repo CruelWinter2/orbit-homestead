@@ -23,9 +23,9 @@ const CARD_MS = 5000;
 export interface JukeboxHost {
   // how many songs are unlocked now
   unlocked: () => number;
-  // what's kept in the save: the last song started, how many unlocked songs have been played
-  // at least once, and whether the player paused the music
-  state: () => { song: number; songsHeard: number; songPaused: boolean };
+  // what's kept in the save: the id of the last song started, the ids of songs played at least
+  // once, and whether the player paused the music
+  state: () => { song: string; songsHeard: string[]; songPaused: boolean };
   save: () => void;
   say: (text: string) => void;
 }
@@ -175,8 +175,9 @@ export class Jukebox {
   private nextTrack(): { i: number; fresh: boolean } {
     const st = this.host.state();
     const n = Math.max(1, Math.min(TRACKS.length, this.host.unlocked()));
-    if (st.songsHeard < n) return { i: Math.max(st.songsHeard, 0), fresh: st.songsHeard >= SONGS_AT_START };
-    return { i: (st.song + 1) % n, fresh: false };
+    const unheard = TRACKS.slice(0, n).findIndex((t) => !st.songsHeard.includes(t.id));
+    if (unheard >= 0) return { i: unheard, fresh: unheard >= SONGS_AT_START };
+    return { i: (TRACKS.findIndex((t) => t.id === st.song) + 1) % n, fresh: false };
   }
 
   // The save changed under the player (a new game or a loaded save). A song that save hasn't
@@ -229,8 +230,8 @@ export class Jukebox {
       this.fade(nc, this.level(), START_FADE);
       this.playing = true;
     }
-    st.song = i;
-    st.songsHeard = Math.max(st.songsHeard, i + 1);
+    st.song = TRACKS[i].id;
+    if (!st.songsHeard.includes(st.song)) st.songsHeard.push(st.song);
     this.host.save();
     this.showCard(TRACKS[i], fresh);
     this.refresh();

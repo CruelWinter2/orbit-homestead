@@ -5,7 +5,7 @@ import type { Game } from './game';
 import {
   ASTEROID_PALETTES, AsteroidSprite, INK, blob, drawEonCrystal, makeAsteroid, makeCloud, makePlanet, offscreen, sparkle, freeSprite, freeCanvas,
 } from './sprites';
-import { paintRegionSky, regionArt } from './regionArt';
+import { drawLive, paintRegionSky, regionArt } from './regionArt';
 import { Motes } from './motes';
 import { SpecialKind, makeSpecial, specialChips } from './specials';
 
@@ -214,7 +214,7 @@ export class Renderer {
     // the region's sky, landmark, clouds, planets, drifting details and star colour
     const art = regionArt(this.region);
     const sky = offscreen(this.w, this.h, this.dpr);
-    paintRegionSky(sky.g, this.w, this.h, this.region);
+    paintRegionSky(sky.g, this.w, this.h, this.region, false);
     this.sky = sky.c;
     this.motes.reset(art.motes, this.w, this.h, art.hole, this.eco);
     this.stars = [];
@@ -1034,6 +1034,8 @@ export class Renderer {
     } else if (this.sky) {
       c.drawImage(this.sky, 0, 0, this.w, this.h);
     }
+    // the landmark's moving part (the sun's rays): held still in Eco mode and with reduced motion
+    drawLive(c, this.w, this.h, this.region, this.eco || this.reduceMotion ? 0 : this.time);
     this.planetIn -= m;
     if (this.planetIn <= 0 && this.planets.length < 2) {
       this.addPlanet();

@@ -20,7 +20,25 @@ export interface RegionArt {
   // small moving details drifting over the sky (see motes.ts)
   motes?: MoteKind;
   landmark?: (g: Ctx, w: number, h: number, r: () => number) => void;
+  // the moving part of the landmark, drawn over the sky every frame at `t` seconds (or once,
+  // at t = 0, into still pictures of the sky)
+  live?: (g: Ctx, w: number, h: number, t: number) => void;
 }
+
+// The sun's rays in the Solaris Supercluster: each one slowly brightens and dims on its own
+// rhythm and breathes a little in length, and the whole crown swells gently every `pulse` seconds.
+// glimmer: how far each ray's brightness swings (share of its brightness); stretch: how far its
+// length swings; pulse: the crown's slow swell, in seconds.
+const SUN_RAYS = { count: 14, alpha: 0.12, glimmer: 0.45, stretch: 0.08, pulse: 5 };
+const sunRays = (() => {
+  const r = rng(4242);
+  return Array.from({ length: SUN_RAYS.count }, (_, i) => ({
+    a: (i / SUN_RAYS.count) * Math.PI * 2 + r() * 0.1,
+    len: 4 + r() * 3,
+    speed: 0.5 + r() * 0.9,
+    phase: r() * Math.PI * 2,
+  }));
+})();
 
 function glow(g: Ctx, x: number, y: number, r: number, stops: [number, string][]) {
   const gr = g.createRadialGradient(x, y, 0, x, y, r);
@@ -164,21 +182,26 @@ export const REGION_ART: RegionArt[] = [
     landmark: (g, w, h, r) => {
       const x = w * 0.15, y = h * 0.08, R = w * 0.16;
       glow(g, x, y, R * 6, [[0, 'rgba(255,240,180,0.55)'], [0.25, 'rgba(255,200,90,0.25)'], [1, 'rgba(255,150,40,0)']]);
+      glow(g, x, y, R, [[0, 'rgba(255,255,240,1)'], [0.7, 'rgba(255,230,150,0.95)'], [1, 'rgba(255,200,90,0)']]);
+      specks(g, w, h, r, 70, 'rgba(255,215,120,0.6)', 1.1);
+    },
+    live: (g, w, h, t) => {
+      const x = w * 0.15, y = h * 0.08, R = w * 0.16;
+      const swell = 1 + 0.04 * Math.sin((t / SUN_RAYS.pulse) * Math.PI * 2);
       g.save();
       g.globalCompositeOperation = 'lighter';
-      g.fillStyle = 'rgba(255,220,130,0.12)';
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * Math.PI * 2 + r() * 0.1;
-        const len = R * (4 + r() * 3);
+      for (const ray of sunRays) {
+        const k = Math.sin(t * ray.speed + ray.phase);
+        g.globalAlpha = Math.max(0, 1 + SUN_RAYS.glimmer * k);
+        const len = R * ray.len * swell * (1 + SUN_RAYS.stretch * k);
+        g.fillStyle = `rgba(255,220,130,${SUN_RAYS.alpha})`;
         g.beginPath();
-        g.moveTo(x + Math.cos(a - 0.05) * R, y + Math.sin(a - 0.05) * R);
-        g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
-        g.lineTo(x + Math.cos(a + 0.05) * R, y + Math.sin(a + 0.05) * R);
+        g.moveTo(x + Math.cos(ray.a - 0.05) * R, y + Math.sin(ray.a - 0.05) * R);
+        g.lineTo(x + Math.cos(ray.a) * len, y + Math.sin(ray.a) * len);
+        g.lineTo(x + Math.cos(ray.a + 0.05) * R, y + Math.sin(ray.a + 0.05) * R);
         g.fill();
       }
       g.restore();
-      glow(g, x, y, R, [[0, 'rgba(255,255,240,1)'], [0.7, 'rgba(255,230,150,0.95)'], [1, 'rgba(255,200,90,0)']]);
-      specks(g, w, h, r, 70, 'rgba(255,215,120,0.6)', 1.1);
     },
   },
   // Void Rift: a black hole with a glowing accretion disc
@@ -297,7 +320,9 @@ export function regionArt(i: number): RegionArt {
 }
 
 // The sky for a region: its gradient and landmark, painted once.
-export function paintRegionSky(g: Ctx, w: number, h: number, i: number) {
+// The region's sky and landmark. `still` adds the landmark's moving part as it is at rest, for
+// pictures that never move; the game's sky leaves it out and draws it live (drawLive).
+export function paintRegionSky(g: Ctx, w: number, h: number, i: number, still = true) {
   const art = regionArt(i);
   const sky = g.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, art.sky[0]);
@@ -310,6 +335,16 @@ export function paintRegionSky(g: Ctx, w: number, h: number, i: number) {
     art.landmark(g, w, h, rng(1000 + i * 77));
     g.restore();
   }
+  if (still) drawLive(g, w, h, i, 0);
+}
+
+// The landmark's moving part at `t` seconds, for regions that have one.
+export function drawLive(g: Ctx, w: number, h: number, i: number, t: number) {
+  const live = regionArt(i).live;
+  if (!live) return;
+  g.save();
+  live(g, w, h, t);
+  g.restore();
 }
 
 // A small picture of a region for the Docks: its sky and landmark, a couple of its nebula

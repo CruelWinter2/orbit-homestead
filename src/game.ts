@@ -1,3 +1,4 @@
+import { NUMBERED_SONGS } from './tracks';
 import {
   BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_HOLD, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, priceLevelCap, rateLevelCap, rollTier, tierChance,
@@ -50,10 +51,10 @@ export interface Settings {
   notifications: boolean;
   // how many levels the upgrade cards buy per tap: 1, 10, or 0 for as many as you can afford
   buyAmount: number;
-  // the orbit soundtrack: the last song started (index in TRACKS, -1 none yet), how many unlocked
-  // songs have been played at least once, and whether the player paused it
-  song: number;
-  songsHeard: number;
+  // the orbit soundtrack: the id of the last song started ('' none yet), the ids of every song
+  // played at least once, and (songPaused) whether the player paused it
+  song: string;
+  songsHeard: string[];
   songPaused: boolean;
   // Music volume and Sounds volume, 0 to 100, each under the Master volume
   musicVolume: number;
@@ -236,7 +237,7 @@ export function freshSave(): SaveData {
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
-      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1, song: -1, songsHeard: 0, songPaused: false, musicVolume: 100, soundsVolume: 100, menuSide: 'left', textSize: 'normal', highContrast: false, colourBlind: false, monoAudio: false, captions: false, speechPace: 'normal',
+      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1, song: '', songsHeard: [], songPaused: false, musicVolume: 100, soundsVolume: 100, menuSide: 'left', textSize: 'normal', highContrast: false, colourBlind: false, monoAudio: false, captions: false, speechPace: 'normal',
       music: true, ambience: true, notifications: true,
     },
   };
@@ -307,6 +308,17 @@ function renameIds(v: unknown): unknown {
   return v;
 }
 
+// The soundtrack as song ids: a save that counted along NUMBERED_SONGS has its last song and
+// the songs it heard turned into ids.
+function songsById(st?: Partial<Settings> | { song?: unknown; songsHeard?: unknown }) {
+  const song = st?.song;
+  const heard = st?.songsHeard;
+  return {
+    song: typeof song === 'number' ? NUMBERED_SONGS[song] ?? '' : typeof song === 'string' ? song : '',
+    songsHeard: typeof heard === 'number' ? NUMBERED_SONGS.slice(0, Math.max(0, heard)) : Array.isArray(heard) ? heard.filter((x) => typeof x === 'string') : [],
+  };
+}
+
 function normalizeSaveData(raw: Partial<SaveData>): SaveData {
   // names the player typed are left as they are
   const data = { ...(renameIds(raw) as Partial<SaveData>), droneNames: raw.droneNames };
@@ -316,7 +328,7 @@ function normalizeSaveData(raw: Partial<SaveData>): SaveData {
     ...base,
     ...rest,
     levels: { ...base.levels, ...data.levels },
-    settings: { ...base.settings, ...data.settings },
+    settings: { ...base.settings, ...data.settings, ...songsById(data.settings) },
     owned: {
       ship: (data.owned?.ship ?? base.owned.ship).filter((id) => SHIP_SKINS.some((k) => k.id === id)),
       drone: data.owned?.drone ?? base.owned.drone,

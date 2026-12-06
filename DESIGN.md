@@ -344,7 +344,7 @@ Pop-ups wait for the welcome-back box and daily supplies, and daily supplies wai
 - Reaching a region's sector (the furthest ever counts) opens it, seven in all: The Belt (from the start), Ember Reach (sector 50), Frostveil Expanse (100), Verdant Drift (200), Solaris Supercluster (300), Void Rift (400) and Eon Core (500). The sectors live in `REGION_UNLOCK` in balance.ts. Reaching each one pops a toast and says it out loud; the first also shows a tip pointing to the Docks.
 - The Docks in the colony list every region with a small picture, what it's like and its bonus. Open ones have a Travel button, the current one has a framed You Are Here badge, and locked ones say Unlocked at Sector N. Each picture shows the region's sky, landmark, a couple of its nebula clouds, stars and one of its planets. Travelling closes the colony with the warp transition ("Warping to Verdant Drift") and drops the fleet into the new region's sky.
 - Regions are scenery plus a bonus: sectors, asteroids and giants carry on exactly the same whichever region you fly in. Each region further out adds +25% to all credits and +2% parts luck (so +75% at Verdant Drift, +100% at Solaris Supercluster and +125% at Void Rift; Eon Core is the exception at +250% credits, with +12% parts luck). From Verdant Drift outwards, gem comets also fly past (see Gem comets); the Docks cards list them with the bonus. The bonus is the region you're flying in, not the furthest one opened. The steps live in `REGION_STEP` in balance.ts, and `REGION_CREDITS` sets a region's credit bonus by hand.
-- Each region has its own sky colours, nebula clouds, planets (with their own ring colours), twinkle colour, and one landmark painted into the sky: Ember Reach's dim red giant and floating embers, Frostveil's huge pale moon and snow glints, Verdant Drift's auroras, Solaris Supercluster's blazing star with rays and gold dust, Void Rift's event horizon (a black shadow inside a thin, blazing photon ring, the far side of its hot disc bent into a glowing collar around it and the near side crossing in front as a thin band, brighter on the left; no stars shine through it), and Eon Core's spiral galaxy. Each region past the Belt also has its own small details drifting over the sky: snowflakes and ice motes falling through Frostveil, embers rising in Ember Reach, glowing spores floating in Verdant Drift, sparkling gold dust in Solaris Supercluster, sparks spiralling into Void Rift's black hole and twinkling cyan and gold crystal glints in Eon Core. They slow with the background in reduced motion (no flicker or sway) and Eco mode keeps half of them. The art lives in `src/regionArt.ts` and the drifting details in `src/motes.ts`.
+- Each region has its own sky colours, nebula clouds, planets (with their own ring colours), twinkle colour, and one landmark painted into the sky: Ember Reach's dim red giant and floating embers, Frostveil's huge pale moon and snow glints, Verdant Drift's auroras, Solaris Supercluster's blazing star with rays and gold dust (each ray slowly brightens and dims on its own rhythm and breathes a little in length, and the whole crown swells gently every 5 seconds; held still in Eco mode and with reduced motion, `SUN_RAYS` in regionArt.ts), Void Rift's event horizon (a black shadow inside a thin, blazing photon ring, the far side of its hot disc bent into a glowing collar around it and the near side crossing in front as a thin band, brighter on the left; no stars shine through it), and Eon Core's spiral galaxy. Each region past the Belt also has its own small details drifting over the sky: snowflakes and ice motes falling through Frostveil, embers rising in Ember Reach, glowing spores floating in Verdant Drift, sparkling gold dust in Solaris Supercluster, sparks spiralling into Void Rift's black hole and twinkling cyan and gold crystal glints in Eon Core. They slow with the background in reduced motion (no flicker or sway) and Eco mode keeps half of them. The art lives in `src/regionArt.ts` and the drifting details in `src/motes.ts`.
 
 ## Colony Shield and raids (online, no live connection)
 
@@ -453,27 +453,35 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 
 ## Orbit soundtrack
 
-Fourteen recorded songs play in orbit, one after another, never overlapping: a song fades out over its last 3 seconds, 1.5 seconds of quiet follow, then the next fades in over 1.5 seconds (skipping fades out over 0.8 seconds with a short pause). The colony keeps its own soft music; the song pauses there and carries on where it stopped. When the app is left or the phone's screen turns off, all sound stops at once and the sound engine sleeps until the game is back on screen. Songs are listed in `src/tracks.ts` in unlock order with their titles and artists; the source files are in `music/orbit` and `scripts/encode-music.sh` turns them into the game's copies in `public/music` (AAC 96 kbps, each measured and set to the same loudness, -16 LUFS, with one steady change in volume).
+Twenty-two recorded songs play in orbit, one after another, never overlapping: a song fades out over its last 3 seconds, 1.5 seconds of quiet follow, then the next fades in over 1.5 seconds (skipping fades out over 0.8 seconds with a short pause). The colony keeps its own soft music; the song pauses there and carries on where it stopped. When the app is left or the phone's screen turns off, all sound stops at once and the sound engine sleeps until the game is back on screen. Songs are listed in `src/tracks.ts` in unlock order with their titles and artists; the source files are in `music/orbit` and `scripts/encode-music.sh` turns them into the game's copies in `public/music` (AAC 96 kbps, each measured and set to the same loudness, -16 LUFS, with one steady change in volume).
 
-- **Unlocking:** 2 songs from the start, then each region brings two more (2 + 12 = all 14 by the last region). A newly unlocked song plays next, and its card says NEW.
+- **Unlocking:** 4 songs from the start, then each region brings three more (4 + 18 = all 22 by the last region). A newly unlocked song plays next, and its card says NEW.
 
 | Unlocks | Song | Artist |
 |---|---|---|
 | From the start | Adrift | Hanna Lindgren |
 | From the start | Deja Vu | Auxjack |
+| From the start | Yesterday | Aventure |
+| From the start | Moonlit Reverie | Nick Petrov |
 | Ember Reach | Letting Go of the Day | Hanna Lindgren |
 | Ember Reach | Orbit | Van Sandano |
+| Ember Reach | Unbreakable Resolve | Lunar Years |
 | Frostveil Expanse | Inner Calm | Resonant Circuits |
 | Frostveil Expanse | Pink Lotus | Resonant Circuits |
+| Frostveil Expanse | Echoes From The Mountain | Sound EGO |
 | Verdant Drift | Soft Pine | Jobii |
 | Verdant Drift | Low Orbit | Jobii |
+| Verdant Drift | Silent Waves | Nick Petrov |
 | Solaris Supercluster | Sloth | Auxjack |
 | Solaris Supercluster | Nostalgia | Aiyo |
+| Solaris Supercluster | Sunlit Depths | Sound EGO |
 | Void Rift | Sensai Masopi Sky | DEX 1200 |
 | Void Rift | Empyrean | Boone River |
+| Void Rift | Embracing The Sky | Nick Petrov |
 | Eon Core | Breathing Room | Dylan Sitts |
 | Eon Core | Cyberline | Ben Elson |
-- **Order:** songs nobody has heard yet play first, in unlock order; after that the unlocked songs cycle in order, carrying on from the last one after a restart.
+| Eon Core | Against All Odds | Nick Petrov |
+- **Order:** songs nobody has heard yet play first, in unlock order (the save remembers each song heard by name, so songs added later still come up as new); after that the unlocked songs cycle in order, carrying on from the last one after a restart.
 - **Player:** a small pill under the Eco button with a disc, a Pause/Play button and a Next song button. When a song starts, or the disc is tapped, a card with its title and artist rolls out of the pill (the disc rolls with it) and rolls back in after 5 seconds, its words fading out as it shrinks (tapping the disc while the card is out leaves it in place, turns the disc once more and restarts the 5 seconds); screen readers hear "Now playing: title by artist". Pausing is remembered across restarts. The disc turns slowly and calmly while a song plays (once every 9 seconds, every 16 with reduced motion or in Eco mode) and holds its place while paused. Settings, Sound has a Music volume slider (under Sounds volume) and a Music switch (first of the sound switches); the slider sets the songs and the colony's music on their own, on top of the main Volume. The player hides in the colony and when the Music switch is off.
 
 ## Eco mode
