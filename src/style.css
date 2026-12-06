@@ -982,7 +982,8 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 #daily-text { display: grid; justify-items: center; gap: 2px; text-align: center; margin: 4px 0 10px; }
 #daily-text b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; color: #5b4f7a; }
 #daily-text span { font-family: var(--display); font-size: 1.3rem; color: var(--ink); }
-@media (max-width: 380px) { .cal { gap: 5px; } .cal .day { padding: 6px 5px; } .day-what { font-size: min(0.74rem, 17cqi); } }
+/* narrow phones: three days a row and day 7 across the bottom, so the reward text stays readable */
+@media (max-width: 380px) { .cal { gap: 5px; grid-template-columns: repeat(3, minmax(0, 1fr)); } .cal .day:last-child { grid-column: span 3; } .cal .day { padding: 6px 5px; } .day-what { font-size: min(0.74rem, 17cqi); } }
 .row-actions.center { justify-content: center; align-items: center; margin-top: 6px; }
 .daily-dlg .primary { width: auto; flex: 1 1 60%; margin-top: 0; }
 .daily-dlg .row-actions { margin-top: 14px; }
@@ -1004,14 +1005,22 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .region-perks { color: #1d6b4a; font-weight: 700; font-size: 0.85rem; }
 .region.locked .region-perks { color: #6b6488; }
 .region-state { font-family: var(--display); color: #3b3160; text-align: center; justify-self: center; line-height: 1.15; }
+/* a flat tag, so it never looks like a button */
 .here-badge {
-  padding: 6px 6px; background: #ffd166; color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink);
+  padding: 4px 10px; background: #ffd166; color: var(--ink); border-radius: 999px; font-size: 0.85rem;
 }
 .region .mini { white-space: nowrap; justify-self: center; }
 /* with Large or Extra large text the Travel button or status moves under the picture and text */
 .ts-big .region { grid-template-columns: auto minmax(0, 1fr); }
 .ts-big .region > :last-child { grid-column: 1 / -1; justify-self: stretch; text-align: center; }
-@media (max-width: 380px) { .region { grid-template-columns: auto minmax(0, 1fr) 5rem; gap: 8px; padding: 8px; } .region-pic { width: 72px; height: 45px; } .here-badge { padding: 5px 6px; } }
+.ts-big .region > .here-badge { justify-self: center; }
+/* on narrow phones the button or status goes under the picture and text, so the text keeps its width */
+@media (max-width: 380px) {
+  .region { grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding: 8px; }
+  .region > :last-child { grid-column: 1 / -1; justify-self: stretch; text-align: center; }
+  .region > .here-badge { justify-self: center; }
+  .region-pic { width: 72px; height: 45px; }
+}
 .station .row-actions .primary { margin-top: 4px; }
 
 /* ---------- resident stories */

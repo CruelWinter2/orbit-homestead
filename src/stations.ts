@@ -242,7 +242,7 @@ export function initStations(d: StationDeps) {
       const g = cv.getContext('2d')!;
       g.scale(dpr, dpr);
       drawPlot(g, p.crop, home.progress(p, now), ph === 'thirsty', 44, 78, 64);
-      const name = p.crop ? crop(p.crop).name : 'Empty pot';
+      const name = p.crop ? crop(p.crop).name : 'Empty Pot';
       const status = el('span', { cls: 'plot-status' });
       const title = el('b', {}, name);
       card.append(cv, title, status);
@@ -256,7 +256,7 @@ export function initStations(d: StationDeps) {
       };
       card.setAttribute('aria-label', spoken());
       const text = () => {
-        if (ph === 'empty') return 'Pick a seed below';
+        if (ph === 'empty') return 'Pick a Seed Below';
         if (ph === 'ready') return `Ripe! ${home.yieldOf(p)} to pick`;
         return `${ph === 'thirsty' ? 'Thirsty · ' : ''}${wait(home.msLeft(p)).short} left`;
       };
@@ -313,14 +313,14 @@ export function initStations(d: StationDeps) {
     const list = el('div', { cls: 'seed-list' });
     const maxPlots = HOMESTEAD.plots + GREENHOUSE.plotSets.length * GREENHOUSE.plotStep;
     const rows: { kind: 'plot' | 'soil' | 'sprinkler'; name: string; now: string; next: string }[] = [
-      { kind: 'sprinkler', name: 'Sprinklers', now: u.sprinkler ? 'Installed: every plant is watered for you' : 'Waters every plant for you, both times', next: 'Plants are watered as soon as they are planted.' },
-      { kind: 'soil', name: 'Rich soil', now: `Level ${u.soil} of ${GREENHOUSE.soilCrystals.length}: +${u.soil} crop${u.soil === 1 ? '' : 's'} a harvest`, next: 'Each level: one more crop from every harvest.' },
-      { kind: 'plot', name: 'More pots', now: `${game.s.home.plots.length} of ${maxPlots} pots`, next: `${GREENHOUSE.plotStep} more pots to grow in.` },
+      { kind: 'sprinkler', name: 'Sprinklers', now: u.sprinkler ? 'Installed: your plants water themselves' : 'Automatically waters your plants for you', next: '' },
+      { kind: 'soil', name: 'Rich Soil', now: `Level ${u.soil} of ${GREENHOUSE.soilCrystals.length}: +${u.soil} crop${u.soil === 1 ? '' : 's'} a harvest`, next: 'Each level: one more crop from every harvest.' },
+      { kind: 'plot', name: 'More Pots', now: `${game.s.home.plots.length} of ${maxPlots} pots`, next: `${GREENHOUSE.plotStep} more pots to grow in.` },
     ];
     for (const r of rows) {
       const price = home.upgradePrice(r.kind);
       const row = el('div', { cls: 'seed up-row' });
-      row.append(el('span', { cls: 'seed-text' }, el('b', {}, r.name), el('small', {}, r.now), el('small', {}, price ? r.next : 'Maxed.')));
+      row.append(el('span', { cls: 'seed-text' }, el('b', {}, r.name), el('small', {}, r.now), ...(price && !r.next ? [] : [el('small', {}, price ? r.next : 'Maxed.')])));
       if (!price) {
         row.append(el('span', { cls: 'maxed-tag' }, 'Maxed'));
       } else {
@@ -328,7 +328,7 @@ export function initStations(d: StationDeps) {
         const can = game.canAfford(price);
         const cost = price.crystals ? `${price.crystals} Eon Crystals` : `${sayMoney(price.credits!)} credits`;
         const short = armed === key ? ['Tap to confirm'] : [price.crystals ? gem() : coin(), price.crystals ? String(price.crystals) : money(price.credits!)];
-        const b = button(key, short, `Buy ${r.name} for ${cost}. ${r.now}. ${r.next}${can ? '' : ' Not enough.'}`, can, () => {
+        const b = button(key, short, `Buy ${r.name} for ${cost}. ${r.now}.${r.next ? ` ${r.next}` : ''}${can ? '' : ' Not enough.'}`, can, () => {
           if (!confirmSpend(key, price.crystals ?? 0, r.name)) return;
           home.buyUpgrade(r.kind);
           d.log('greenhouse-upgrade', { kind: r.kind });
@@ -367,12 +367,12 @@ export function initStations(d: StationDeps) {
       const next = GREENHOUSE.stamps[n];
       const status = next ? `${grown} grown · next stamp at ${next.grown}` : `${grown} grown · every stamp earned`;
       const unlocked = game.s.maxSector >= c.fromSector;
-      const hint = unlocked ? 'Not grown yet: plant one above' : `Opens at sector ${c.fromSector}`;
-      row.append(seen ? icon(c.id, 34) : el('span', { cls: 'book-q' }, '?'), el('span', { cls: 'seed-text' }, el('b', {}, seen || unlocked ? c.name : 'Unknown crop'), el('small', {}, seen ? status : hint)), stamps);
+      const hint = unlocked ? 'Not Grown Yet · Plant One Above' : `Unlocks at Sector ${c.fromSector}`;
+      row.append(seen ? icon(c.id, 34) : el('span', { cls: 'book-q' }, '?'), el('span', { cls: 'seed-text' }, el('b', {}, seen || unlocked ? c.name : 'Unknown Crop'), el('small', {}, seen ? status : hint)), stamps);
       row.setAttribute('role', 'group');
       row.setAttribute('aria-label', seen
         ? `${c.name}: ${grown} grown. ${n ? `Stamps: ${GREENHOUSE.stamps.slice(0, n).map((st) => st.name).join(', ')}.` : 'No stamps yet.'} ${next ? `Next stamp at ${next.grown}.` : 'Every stamp earned.'}`
-        : unlocked ? `${c.name}: not grown yet.` : `Unknown crop, opens at sector ${c.fromSector}.`);
+        : unlocked ? `${c.name}: not grown yet.` : `Unknown crop, unlocks at sector ${c.fromSector}.`);
       list.append(row);
     }
     wrap.append(list);
@@ -411,7 +411,7 @@ export function initStations(d: StationDeps) {
       const sw = home.swing(c.id, now);
       const mood = sw >= 1.15 ? 'Good price' : sw <= 0.85 ? 'Low price' : 'Usual price';
       const row = el('div', { cls: 'seed' });
-      row.append(icon(c.id), el('span', { cls: 'seed-text' }, el('b', {}, `${c.name} · ${n}`), el('small', { cls: sw >= 1.15 ? 'up' : sw <= 0.85 ? 'down' : '' }, `${mood}: `, ...withCoin(money(price)), ' each')));
+      row.append(icon(c.id), el('span', { cls: 'seed-text' }, el('b', {}, `${c.name} · ${n}`), el('small', { cls: sw >= 1.15 ? 'up' : sw <= 0.85 ? 'down' : '' }, `${mood}: `, el('span', { cls: 'with-coin' }, money(price), coinMark(), ' each'))));
       const sell = (count: number) => {
         const got = home.sell(c.id, count);
         d.log('sell', { crop: c.id, count });
@@ -574,7 +574,7 @@ export function initStations(d: StationDeps) {
     timers.push({ node: statusLine, text: statusText });
     status.append(statusLine);
     if (ready && today.coin) status.append(coinMark());
-    card.append(el('span', { cls: 'seed-text' }, el('b', {}, 'Daily supplies'), status), cal);
+    card.append(el('span', { cls: 'seed-text' }, el('b', {}, 'Daily Supplies'), status), cal);
     card.append(button('daily', ready ? 'Claim' : 'Claimed', ready
       ? `Claim daily supplies, day ${idx + 1} of ${DAILY.length}: ${today.spoken}.`
       : `Today's supplies are claimed. Tomorrow is day ${idx + 1}: ${today.spoken}.`, ready, () => claimDaily()));
@@ -617,9 +617,9 @@ export function initStations(d: StationDeps) {
       }
       if (!open) {
         const need = regionUnlockSector(i);
-        card.append(el('span', { cls: 'region-state' }, `Unlocked at Sector ${need}`));
+        card.append(el('span', { cls: 'region-state' }, `Unlocks at Sector ${need}`));
         card.setAttribute('role', 'group');
-        card.setAttribute('aria-label', `${r.name}, locked. Unlocked at sector ${need}; your furthest is sector ${game.s.maxSector}. ${perksSpoken}`);
+        card.setAttribute('aria-label', `${r.name}, locked. Unlocks at sector ${need}; your furthest is sector ${game.s.maxSector}. ${perksSpoken}`);
         list.append(card);
         return;
       }

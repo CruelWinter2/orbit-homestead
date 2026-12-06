@@ -233,7 +233,7 @@ export class ColonyScene {
         const n = this.lanterns.length;
         this.lanterns.push({
           x: ropeX(this.posts[i], this.posts[i + 1], t), y: ropeY(py, t),
-          phase: n * 1.3, speed: 0.6 + (n % 3) * 0.2, hue: ['#ffd166', '#ff9f6b', '#9ff0ff'][n % 3],
+          phase: n * 1.3, speed: 0.6 + (n % 3) * 0.2, hue: LANTERN_HUES[Math.min(2, Math.max(0, Math.floor(ropeX(this.posts[i], this.posts[i + 1], t) / w)))][n % 3],
         });
       }
     }
@@ -854,7 +854,7 @@ export class ColonyScene {
     g.fillStyle = '#5f6878';
     g.fill();
     g.stroke();
-    bench(g, sw * 2.62, py + 62);
+    handcart(g, sw * 2.62, py + 64);
   }
 
   // ------------------------------------------------------------ frame
@@ -918,7 +918,7 @@ export class ColonyScene {
       d.lean += (0 - d.lean) * Math.min(1, dt * 6);
       d.wait -= dt;
       if (d.wait <= 0) {
-        // somewhere new in the patch: left of the bench, below the path
+        // somewhere new in the patch, below the path
         d.tx = -55 + Math.random() * 95;
         d.ty = -4 + Math.random() * 14;
         d.wait = 1.8 + Math.random() * 3;
@@ -975,13 +975,14 @@ export class ColonyScene {
     tint.addColorStop(1, 'rgba(140,240,255,0.42)');
     g.fillStyle = tint;
     g.fillRect(0, 0, w, gy + 12);
-    // honeycomb
+    // honeycomb, its lines at `HONEYCOMB_ALPHA` of full strength
+    const HONEYCOMB_ALPHA = 0.7;
     const r = 18;
     const hx = r * Math.sqrt(3);
     g.lineWidth = 1.4;
     for (let row = 0, y = 0; y < gy + r; row++, y += r * 1.5) {
       for (let x = (row % 2) * (hx / 2); x < w + hx; x += hx) {
-        const fade = 0.18 + 0.32 * (y / gy);
+        const fade = (0.18 + 0.32 * (y / gy)) * HONEYCOMB_ALPHA;
         g.strokeStyle = `rgba(170,240,255,${fade})`;
         g.beginPath();
         for (let k = 0; k < 6; k++) {
@@ -996,14 +997,19 @@ export class ColonyScene {
       }
     }
     // structural ribs where the field is projected from
-    g.strokeStyle = 'rgba(200,250,255,0.55)';
-    g.lineWidth = 3;
-    for (let k = 0; k <= 6; k++) {
-      const x = (k / 6) * w;
-      g.beginPath();
-      g.moveTo(x, gy);
-      g.quadraticCurveTo(x + this.w * 0.12, gy * 0.4, x + this.w * 0.3, 0);
-      g.stroke();
+    const RIBS = 'lines' as 'lines' | 'beams' | 'none';
+    const passes: [number, string][] = RIBS === 'lines' ? [[3, 'rgba(200,250,255,0.55)']]
+      : RIBS === 'beams' ? [[46, 'rgba(200,250,255,0.035)'], [26, 'rgba(200,250,255,0.05)'], [10, 'rgba(220,252,255,0.07)']] : [];
+    for (const [lw, col] of passes) {
+      g.strokeStyle = col;
+      g.lineWidth = lw;
+      for (let k = 0; k <= 6; k++) {
+        const x = (k / 6) * w;
+        g.beginPath();
+        g.moveTo(x, gy);
+        g.quadraticCurveTo(x + this.w * 0.12, gy * 0.4, x + this.w * 0.3, 0);
+        g.stroke();
+      }
     }
     // bright rim along the horizon
     const rim = g.createLinearGradient(0, gy - 26, 0, gy + 6);
@@ -1227,7 +1233,7 @@ export class ColonyScene {
       const label = arrived ? this.signImg('ARRIVED!', '#8dff8a') : this.signImg('DOCKS', '#ffd166');
       const mastX = dk.x - this.w * MAST_IN;
       // the sign hangs centred on the mast
-      c.drawImage(label, mastX - 66, gy - 70 + MAST_DROP, 132, 26);
+      c.drawImage(label, mastX - 66 * SIGN_SCALE, gy - 57 + MAST_DROP - 13 * SIGN_SCALE, 132 * SIGN_SCALE, 26 * SIGN_SCALE);
     }
     if (sh.state === 'away' || !this.visible(dk.x, 120)) return;
     const flying = sh.state !== 'parked';
@@ -1255,7 +1261,7 @@ export class ColonyScene {
   }
 
   private signImg(text: string, color: string) {
-    return this.part('sign:' + text, 160, 32, (g) => sign(g, 0, 0, text, color));
+    return this.part('sign:' + text, 160 * SIGN_SCALE, 32 * SIGN_SCALE, (g) => sign(g, 0, 0, text, color));
   }
 
   // A small cargo shuttle: rounded hull, cockpit glass, a crystal crate in its hold and legs.
@@ -2152,7 +2158,18 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
   return water;
 }
 
+// How big the glowing name signs are (1 = 12 pixel lettering).
+const SIGN_SCALE = 1;
+
 function sign(g: Ctx, x: number, y: number, text: string, color: string) {
+  g.save();
+  g.translate(x, y);
+  g.scale(SIGN_SCALE, SIGN_SCALE);
+  signBoard(g, 0, 0, text, color);
+  g.restore();
+}
+
+function signBoard(g: Ctx, x: number, y: number, text: string, color: string) {
   g.font = "12px 'Orbit Display', sans-serif";
   const tw = g.measureText(text).width + 18;
   // backing board with bolts and a soft glow from the lettering
@@ -2940,6 +2957,58 @@ function inkLine(g: Ctx, width: number, core: string, path: () => void) {
     g.beginPath();
     path();
     g.stroke();
+  }
+}
+
+// The string lights' colours in each district (Leisure, Greenhouse, Trade): party colours,
+// flower colours, and warm work lights.
+const LANTERN_HUES = [
+  ['#ffd166', '#ff9f6b', '#9ff0ff'],
+  ['#b8ff8a', '#ff9fd0', '#fff2a8'],
+  ['#ffd166', '#fff4d6', '#ffb347'],
+];
+
+// A porter's handcart, bottom centre at (x, y): a plank bed on two spoked wheels, a pull
+// handle on the left and a load of crates.
+function handcart(g: Ctx, x: number, y: number) {
+  shadow(g, x, y + 2, 40, 5);
+  // handle and its crossbar
+  inkLine(g, 2.2, '#7e4a24', () => {
+    g.moveTo(x - 30, y - 12);
+    g.lineTo(x - 46, y - 30);
+  });
+  inkLine(g, 2.2, '#7e4a24', () => {
+    g.moveTo(x - 50, y - 33);
+    g.lineTo(x - 42, y - 27);
+  });
+  // load: two crates side by side and one on top
+  crate(g, x - 13, y - 16, 22, true);
+  crate(g, x + 12, y - 16, 20, false);
+  crate(g, x - 2, y - 37, 17, false);
+  // bed
+  woodPlank(g, x - 32, y - 17, 64, 6);
+  // wheels
+  for (const wx of [x - 20, x + 20]) {
+    g.fillStyle = '#5f6878';
+    g.beginPath();
+    g.arc(wx, y - 6, 8, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 2;
+    g.stroke();
+    g.strokeStyle = '#c8ced8';
+    g.lineWidth = 1.2;
+    g.beginPath();
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 4;
+      g.moveTo(wx - Math.cos(a) * 6, y - 6 - Math.sin(a) * 6);
+      g.lineTo(wx + Math.cos(a) * 6, y - 6 + Math.sin(a) * 6);
+    }
+    g.stroke();
+    g.fillStyle = INK;
+    g.beginPath();
+    g.arc(wx, y - 6, 2, 0, Math.PI * 2);
+    g.fill();
   }
 }
 
