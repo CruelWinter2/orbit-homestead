@@ -437,6 +437,10 @@ export class Game {
   private weakMoveIn = 0;
   private fireIn = [0, 0, 0];
   private beamIn = [0, 0, 0];
+  // Eco mode: damage each gun has earned since its last slow shot, frame by frame, with the
+  // weak spot and bonuses as they were at that moment. The shot delivers exactly this.
+  private ecoBank = [0, 0, 0];
+  private wasEco = false;
   private bossWarned = false;
   private tapTimes: number[] = [];
   private listeners: ((e: GameEvent) => void)[] = [];
@@ -563,14 +567,15 @@ export class Game {
   }
 
   // One hit's multiplier from the shooter's weapon: the weak spot, the target, and crits.
-  private hitMult(fx: WeaponEffects, weak: boolean): number {
+  // `mean` counts a critical hit's average worth instead of rolling for it (Eco mode's bank).
+  private hitMult(fx: WeaponEffects, weak: boolean, mean = false): number {
     const a = this.asteroid;
     let m = weak ? 1 + (WEAK_SPOT.damageMult - 1) * (fx.weak ?? 1) : 1;
     if (a) {
       m *= a.boss ? fx.boss ?? 1 : fx.normal ?? 1;
       m *= a.tier > 0 ? fx.rare ?? 1 : fx.common ?? 1;
     }
-    if (fx.crit && Math.random() < fx.crit[0]) m *= fx.crit[1];
+    if (fx.crit) m *= mean ? 1 + fx.crit[0] * (fx.crit[1] - 1) : Math.random() < fx.crit[0] ? fx.crit[1] : 1;
     return m;
   }
 
@@ -621,6 +626,9 @@ export class Game {
         this.emit({ kind: 'bossWarn', seconds: 10 });
       }
       if (this.bossLeft <= 0) {
+        // damage banked in eco mode lands before time runs out, so it never costs a fight
+        for (const sh of this.shooters()) if (this.ecoBank[sh.index] > 0) this.ecoShot(sh.index, sh.bolts, this.weakAligned || this.dev.alwaysWeak);
+        if (!this.asteroid || !this.inBoss()) return;
         this.s.bossFailed = true;
         this.s.kills = 0;
         // close when the fleet's pace through this fight would have finished it in a moment more
@@ -677,20 +685,52 @@ export class Game {
         }
         continue;
       }
-      // eco mode: a slow, steady pace, each shot worth the ones it skips
-      const every = this.s.settings.eco ? Math.max(1, sh.rate / ECO.shotsPerSecond) : 1;
-      this.fireIn[sh.index] -= dt;
-      while (this.fireIn[sh.index] <= 0 && this.asteroid) {
-        this.fireIn[sh.index] += every / sh.rate;
+      const i = sh.index;
+      // A normal shot pays for the gap after it; an eco shot pays for the time before it. When
+      // eco mode turns on, the gap the last normal shot already paid for is taken off the bank,
+      // and when it turns off the next normal shot goes at once, so switching never gains or loses.
+      if (this.s.settings.eco !== this.wasEco) {
+        if (this.s.settings.eco) this.ecoBank[i] -= Math.max(0, this.fireIn[i]) * sh.boltDamage * sh.bolts * sh.rate * this.hitMult(sh.fx, weak, true);
+        else this.fireIn[i] = 0;
+      }
+      if (this.s.settings.eco) {
+        // eco mode: the gun earns its damage every frame at its real rate and a slow, steady shot
+        // delivers what it has earned, so the slow pace never hits harder or sooner
+        this.ecoBank[i] += sh.boltDamage * sh.bolts * sh.rate * dt * this.hitMult(sh.fx, weak, true);
+        this.fireIn[i] -= dt;
+        if (this.fireIn[i] <= 0) {
+          this.fireIn[i] = Math.max(0, this.fireIn[i]) + 1 / Math.min(sh.rate, ECO.shotsPerSecond);
+          this.ecoShot(i, sh.bolts, weak);
+        }
+        continue;
+      }
+      // anything earned in eco mode rides on the next normal shot
+      this.fireIn[i] -= dt;
+      while (this.fireIn[i] <= 0 && this.asteroid) {
+        this.fireIn[i] += 1 / sh.rate;
         const mult = this.hitMult(sh.fx, weak);
-        this.emit({ kind: 'shot', shooter: sh.index, tap: false, damage: sh.boltDamage * mult * every, bolts: sh.bolts, weak });
-        this.damageAsteroid(sh.boltDamage * sh.bolts * mult * every);
+        const total = sh.boltDamage * sh.bolts * mult + this.ecoBank[i];
+        this.ecoBank[i] = 0;
+        this.emit({ kind: 'shot', shooter: i, tap: false, damage: total / sh.bolts, bolts: sh.bolts, weak });
+        this.damageAsteroid(total);
       }
     }
+    this.wasEco = this.s.settings.eco;
     if (!this.asteroid) {
       this.fireIn = this.fireIn.map((f) => Math.max(f, 0));
       this.beamIn = this.beamIn.map((f) => Math.max(f, 0));
+      this.ecoBank = [0, 0, 0];
     }
+  }
+
+  // An eco mode shot: delivers what the gun has banked.
+  private ecoShot(i: number, bolts: number, weak: boolean) {
+    const d = this.ecoBank[i];
+    // a bank still paying back an earlier normal shot waits until it's earned something
+    if (d <= 0 || !this.asteroid) return;
+    this.ecoBank[i] = 0;
+    this.emit({ kind: 'shot', shooter: i, tap: false, damage: d / bolts, bolts, weak });
+    this.damageAsteroid(d);
   }
 
   tap(now: number): boolean {
@@ -830,6 +870,7 @@ export class Game {
     this.arriveLeft = BALANCE.arriveSeconds;
     this.fireIn = [0, 0.15, 0.3];
     this.beamIn = [0, 0, 0];
+    this.ecoBank = [0, 0, 0];
     if (boss) {
       const secs = BALANCE.bossSeconds + this.perks().bossTime;
       this.bossLeft = secs;
@@ -1398,6 +1439,7 @@ export class Game {
     this.respawnIn = 0;
     this.bossLeft = 0;
     this.fireIn = [0, 0, 0];
+    this.ecoBank = [0, 0, 0];
     this.beamIn = [0, 0, 0];
     this.emit({ kind: 'loadout' });
     this.emit({ kind: 'newSave' });

@@ -25,18 +25,15 @@ export interface RegionArt {
   live?: (g: Ctx, w: number, h: number, t: number) => void;
 }
 
-// The sun's rays in the Solaris Supercluster: each one slowly brightens and dims on its own
-// rhythm and breathes a little in length, and the whole crown swells gently every `pulse` seconds.
-// glimmer: how far each ray's brightness swings (share of its brightness); stretch: how far its
-// length swings; pulse: the crown's slow swell, in seconds.
-const SUN_RAYS = { count: 14, alpha: 0.12, glimmer: 0.45, stretch: 0.08, pulse: 5 };
+// The sun's rays in the Solaris Supercluster pulse softly and slowly, all together: one breath
+// every `pulse` seconds. glow: how far their brightness swings (share of it); swell: how far
+// their length swings.
+const SUN_RAYS = { count: 14, alpha: 0.15, pulse: 6, glow: 0.25, swell: 0.025 };
 const sunRays = (() => {
   const r = rng(4242);
   return Array.from({ length: SUN_RAYS.count }, (_, i) => ({
     a: (i / SUN_RAYS.count) * Math.PI * 2 + r() * 0.1,
     len: 4 + r() * 3,
-    speed: 0.5 + r() * 0.9,
-    phase: r() * Math.PI * 2,
   }));
 })();
 
@@ -187,13 +184,13 @@ export const REGION_ART: RegionArt[] = [
     },
     live: (g, w, h, t) => {
       const x = w * 0.15, y = h * 0.08, R = w * 0.16;
-      const swell = 1 + 0.04 * Math.sin((t / SUN_RAYS.pulse) * Math.PI * 2);
+      const k = Math.sin((t / SUN_RAYS.pulse) * Math.PI * 2);
       g.save();
       g.globalCompositeOperation = 'lighter';
+      // kept at or under 1: the canvas ignores a brighter setting
+      g.globalAlpha = (1 + SUN_RAYS.glow * k) / (1 + SUN_RAYS.glow);
       for (const ray of sunRays) {
-        const k = Math.sin(t * ray.speed + ray.phase);
-        g.globalAlpha = Math.max(0, 1 + SUN_RAYS.glimmer * k);
-        const len = R * ray.len * swell * (1 + SUN_RAYS.stretch * k);
+        const len = R * ray.len * (1 + SUN_RAYS.swell * k);
         g.fillStyle = `rgba(255,220,130,${SUN_RAYS.alpha})`;
         g.beginPath();
         g.moveTo(x + Math.cos(ray.a - 0.05) * R, y + Math.sin(ray.a - 0.05) * R);
