@@ -23,3 +23,5 @@ Title and artist for each file in this folder.
 | unbreakable-resolve.mp3 | Unbreakable Resolve | Lunar Years |
 | against-all-odds.mp3 | Against All Odds | Nick Petrov |
 | embracing-the-sky.mp3 | Embracing The Sky | Nick Petrov |
+| sunlit-depths.mp3 | Sunlit Depths | Sound EGO |
+| echoes-from-the-mountain.mp3 | Echoes From The Mountain | Sound EGO |
