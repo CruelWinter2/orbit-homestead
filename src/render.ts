@@ -1521,10 +1521,13 @@ export class Renderer {
     }
   }
 
+  // The angle that points a ship's nose straight at the asteroid (or up the field when there is
+  // none), so bolts leave the barrel in the direction it faces. Kept short of pointing backwards
+  // so the turn never flips the long way round.
   private aimAt(fromX: number, fromY: number) {
     const tx = this.game.asteroid ? this.ax : this.w / 2;
     const ty = this.game.asteroid ? this.ay : this.area().top;
-    return Math.max(-0.6, Math.min(0.6, Math.atan2(tx - fromX, fromY - ty)));
+    return Math.max(-2.6, Math.min(2.6, Math.atan2(tx - fromX, fromY - ty)));
   }
 
   private drawShip(dt: number) {

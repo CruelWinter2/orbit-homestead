@@ -474,7 +474,7 @@ export function initStations(d: StationDeps) {
     const statusText = () => (game.rationReadyIn() > 0 ? `Next ration in ${wait(game.rationReadyIn()).short}` : 'A ration is ready for you!');
     status.textContent = statusText();
     timers.push({ node: status, text: statusText });
-    ondra.append(portrait, el('span', { cls: 'seed-text' }, el('b', {}, 'Ondra’s crystal ration'), status));
+    ondra.append(portrait, el('span', { cls: 'seed-text' }, el('b', {}, 'Ondra, The Quartermaster'), status));
     ondra.append(button('ration', [gem(), 'Claim'],
       left > 0 ? `Ondra's next crystal ration is ready in ${wait(left).spoken}.` : `Claim ${COLONY.rationCrystals} Eon Crystals from Ondra. She has more every ${COLONY.rationHours} hours.`,
       left === 0, () => {
@@ -500,7 +500,7 @@ export function initStations(d: StationDeps) {
     timers.push({ node: sStatus, text: sText });
     const best = streak >= PARTS.streakMaxDays;
     const streakLine = `Streak ${Math.min(streak, PARTS.streakMaxDays)} of ${PARTS.streakMaxDays} days${best ? ', best odds' : ''}`;
-    scout.append(cog, el('span', { cls: 'seed-text' }, el('b', {}, 'Kip, the parts scout'), sStatus));
+    scout.append(cog, el('span', { cls: 'seed-text' }, el('b', {}, 'Kip, The Parts Scout'), sStatus));
     // the button carries the part Kip found, in its rarity's colours; a plain gear while he's out
     const found = sLeft > 0 ? null : game.scoutFind(now);
     if (found) d.save();
