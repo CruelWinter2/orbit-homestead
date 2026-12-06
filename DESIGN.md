@@ -150,7 +150,7 @@ The pilot sits in the cockpit, visible on screen, and reacts to the game (cheers
 
 | Pilot | Price | Credits bonus | Parts luck |
 |---|---|---|---|
-| Zib, the green alien | free | none | +3% |
+| Zib, the green alien (round lime head, big tilted almond eyes, freckles, curled antennae with glowing bulbs) | free | none | +3% |
 | Pip-9, a small repair robot | 1,000,000 credits | +5% | +3% |
 | Barry, a space bear in goggles | 5,000,000 credits | +10% | +3% |
 | Quill, a squid-like navigator | 75 | +15% | +8% |

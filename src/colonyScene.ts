@@ -28,7 +28,7 @@ interface Puff { x: number; y: number; r: number; life: number; max: number; vy:
 const LINES: Record<string, string[]> = {
   zib: ['What a view!', 'Hi pilot!', 'Have you seen my space slippers?'],
   pip: ['Beep. Systems nominal.', 'That dock needs oiling.', 'Calibrating... done!'],
-  mora: ['Back in my day...', 'Fly safe out there.', 'Good haul today.'],
+  mason: ['Back in my day...', 'Fly safe out there.', 'Good haul today.'],
   quill: ['Stars are aligned.', 'I charted a new route!', 'Mm, ink tea.'],
   grizz: ['Honey rations?', 'Grr... in a friendly way.', 'Nice goggles, right?'],
   fenn: ['One ship\'s scrap...', 'I can fix that. Probably.', 'Mind the sparks!'],
@@ -37,7 +37,7 @@ const LINES: Record<string, string[]> = {
   navigator: ['The void remembers.', 'Patience, pilot.', 'All paths return home.'],
 };
 const NAMES: Record<string, string> = {
-  zib: 'Zib', pip: 'Pip-9', mora: 'Mason', quill: 'Quill', grizz: 'Barry', fenn: 'Fenn', lumi: 'Lumi', vex: 'Vex', navigator: 'The Navigator',
+  zib: 'Zib', pip: 'Pip-9', mason: 'Mason', quill: 'Quill', grizz: 'Barry', fenn: 'Fenn', lumi: 'Lumi', vex: 'Vex', navigator: 'The Navigator',
 };
 // Where the Cantina stands (in screen widths from the colony's left edge) and how wide it is.
 // drop: how far below the ground line the building's footing sits, so it settles into a dip.

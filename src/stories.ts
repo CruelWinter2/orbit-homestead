@@ -17,7 +17,7 @@ export const STORIES: Record<string, Chapter[]> = {
     { title: 'Fixing hearts', text: '"Organics say a heart can break. I have studied this. There is no part number. I find this unacceptable." Pip has started a toolkit for it anyway. So far it holds tea and a blanket.' },
     { title: 'Upgrade complete', text: 'Pip beeps three times, which you have learned means happy. "I ran a diagnostic. Friendship module: installed. Warranty: lifetime. No returns." Pip hands you the spare bolt.' },
   ],
-  mora: [
+  mason: [
     { title: 'Old captain', text: 'Mason captained a hauler for thirty years and never lost cargo. "Lost a lot of sleep. Lost a mustache once, to an engine fire. Grew it back. Never lost cargo."' },
     { title: 'The Belt, back then', text: '"When I started, there was no colony here. Just rocks and quiet. Back then we\'d say the Belt would eat a ship and spit out the screws." He laughs. "Now there\'s a cantina. Times change."' },
     { title: 'The one that got away', text: 'There was a giant asteroid Mason chased for a whole season and never broke. "Big as a moon and twice as stubborn. I named it Gerald. Gerald, if you\'re out there, I\'m retired, you win."' },

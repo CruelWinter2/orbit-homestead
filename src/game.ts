@@ -293,7 +293,23 @@ function oneOfEach(s: SaveData) {
   }
 }
 
-function normalizeSaveData(data: Partial<SaveData>): SaveData {
+// Pilot ids that were renamed: every key or value in the save equal to an old id is switched
+// to the new one (owned pilots, the chosen pilot, story progress, colony homes and so on).
+const RENAMED_PILOTS: Record<string, string> = { mora: 'mason' };
+function renameIds(v: unknown): unknown {
+  if (typeof v === 'string') return RENAMED_PILOTS[v] ?? v;
+  if (Array.isArray(v)) return v.map(renameIds);
+  if (v && typeof v === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v)) out[RENAMED_PILOTS[k] ?? k] = renameIds(x);
+    return out;
+  }
+  return v;
+}
+
+function normalizeSaveData(raw: Partial<SaveData>): SaveData {
+  // names the player typed are left as they are
+  const data = { ...(renameIds(raw) as Partial<SaveData>), droneNames: raw.droneNames };
   const base = freshSave();
   const { droneSkins: _old, charts: _c, relocations: _r, ...rest } = data as Partial<SaveData> & { droneSkins?: string[]; charts?: number; relocations?: number };
   return {

@@ -8,7 +8,7 @@ type Ctx = CanvasRenderingContext2D;
 interface Fit { x: number; y: number; size: number }
 const DEFAULT_FIT: Fit = { x: 0, y: -22, size: 7 };
 export const COCKPIT_FIT: Record<string, Partial<Fit>> = {
-  zib: { y: -21, size: 6.6 },
+  zib: { y: -21.5, size: 7 },
   quill: { y: -23 },
   navigator: { y: -23 },
 };

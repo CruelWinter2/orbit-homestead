@@ -226,91 +226,9 @@ export function drawPilot(g: Ctx, id: string, x: number, y: number, r: number) {
 }
 
 const FACES: Record<string, (g: Ctx) => void> = {
-  // Zib: a green alien with a wide brow and a narrow chin, mottled skin, little ear fins,
-  // segmented antennae with glowing bulbs, big eyes and a toothy grin.
+  // Zib: a cheerful green alien (drawn by zibFace below).
   zib(g) {
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      g.moveTo(s * 2.6, -6.4);
-      g.bezierCurveTo(s * 3, -10, s * 6.6, -9.6, s * 6.6, -13.4);
-      cord(g, 1.1, '#6fc060');
-      g.strokeStyle = 'rgba(29,20,51,0.5)';
-      g.lineWidth = 0.4;
-      for (const [tx, ty] of [[3.3, -8.6], [4.6, -10.2], [6.1, -11.4]]) {
-        g.beginPath();
-        g.moveTo(s * (tx - 0.6), ty - 0.3);
-        g.lineTo(s * (tx + 0.6), ty + 0.3);
-        g.stroke();
-      }
-      g.save();
-      g.shadowColor = '#ffd23c';
-      g.shadowBlur = 3.5;
-      g.beginPath();
-      g.arc(s * 6.6, -14.2, 2.1, 0, Math.PI * 2);
-      g.fillStyle = ball(g, '#fff6c4', '#ffc93c', '#c9861a', 2.1, s * 6.6, -14.2);
-      g.fill();
-      g.restore();
-      stroke(g, 0.9);
-      shine(g, s * 6.6 - 0.7, -14.9, 0.7, 0.4, -0.5, 0.9);
-      // ear fin
-      shape(g, [[s * 7.4, -2.8], [s * 10.8, -3.6], [s * 10.2, 0.4], [s * 7.8, 1.6]]);
-      g.fillStyle = '#74c868';
-      g.fill();
-      stroke(g, 1.2);
-      g.beginPath();
-      g.moveTo(s * 8.2, -1.8);
-      g.lineTo(s * 9.8, -2.4);
-      stroke(g, 0.5, 'rgba(29,20,51,0.5)');
-    }
-    const head = () => shape(g, sym([[0, -8.2], [4.8, -7.5], [8.2, -4], [8.7, 0.4], [7.1, 4.4], [3.8, 7.2], [0, 7.9]]));
-    head();
-    g.fillStyle = radial(g, '#e2ffc9', '#93e07e', '#4a9c46', 9);
-    g.fill();
-    g.save();
-    g.clip();
-    soft(g, 0, -8.5, 8, 3.4, '50,140,70', 0.4);
-    soft(g, 0, 9, 7, 3.2, '30,90,50', 0.45);
-    soft(g, 8.5, 1, 3.4, 7, '30,100,60', 0.35);
-    // mottled spots: a darker ring with a pale middle
-    for (const [sx, sy, sr] of [[-5.6, -3.6, 1.1], [-6.6, 0.4, 0.7], [5.9, -3.2, 1], [6.5, 0.8, 0.6], [0.2, -6.4, 0.9], [-2.6, -6.2, 0.5], [3, -6.6, 0.45]]) {
-      g.beginPath();
-      g.arc(sx, sy, sr, 0, Math.PI * 2);
-      g.fillStyle = 'rgba(50,130,60,0.5)';
-      g.fill();
-      g.beginPath();
-      g.arc(sx - sr * 0.2, sy - sr * 0.2, sr * 0.45, 0, Math.PI * 2);
-      g.fillStyle = 'rgba(220,255,200,0.5)';
-      g.fill();
-    }
-    g.restore();
-    head();
-    stroke(g, 1.7);
-    // heavier, flatter brow ridges
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      g.moveTo(s * 1.3, -4.5);
-      g.quadraticCurveTo(s * 3.2, -5.2, s * 5.3, -4.4);
-      stroke(g, 1.1, 'rgba(35,100,45,0.9)');
-    }
-    // rounder, smaller eyes, set a little lower
-    orb(g, -3.1, -0.5, 2.3, 2.45, '#7fe3ff', false, 0.2);
-    orb(g, 3.1, -0.5, 2.3, 2.45, '#7fe3ff', false, 0.2);
-    g.fillStyle = 'rgba(30,90,50,0.8)';
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      g.ellipse(s * 0.6, 2.3, 0.28, 0.4, s * 0.3, 0, Math.PI * 2);
-      g.fill();
-    }
-    // a little cheek shading instead of a blush
-    soft(g, -5.2, 2.8, 1.8, 1.1, '40,120,55', 0.35);
-    soft(g, 5.2, 2.8, 1.8, 1.1, '40,120,55', 0.35);
-    smile(g, 3.5, 2.5, true);
-    g.fillStyle = '#ffffff';
-    g.beginPath();
-    g.roundRect(-0.9, 3.55, 1.8, 1.25, 0.4);
-    g.fill();
-    stroke(g, 0.5);
-    shine(g, -3.9, -5.4, 2.1, 0.9, -0.5, 0.5);
+    zibFace(g);
   },
 
   // Pip-9: a repair robot. A chamfered head casing with panel seams, ear dials, a bezelled
@@ -478,7 +396,7 @@ const FACES: Record<string, (g: Ctx) => void> = {
   // Mason: a grizzled captain. Square jaw, a trimmed grey beard drawn in strands, a full
   // mustache, heavy brows, crow's feet, a stitched cheek scar and a peaked cap with gold
   // braid and a star badge.
-  mora(g) {
+  mason(g) {
     for (const s of [-1, 1]) {
       g.beginPath();
       g.ellipse(s * 8.5, 0.9, 1.6, 2.4, s * 0.1, 0, Math.PI * 2);
@@ -1484,3 +1402,98 @@ const FACES: Record<string, (g: Ctx) => void> = {
     stroke(g, 0.6);
   },
 };
+
+// A big glossy almond eye, its outer corner tilted up by `tilt`, with a coloured glow low in it.
+// `side` is 1 for the left eye and -1 for the right, which mirrors it.
+function almond(g: Ctx, x: number, y: number, w: number, h: number, tilt: number, tint: string, side: number) {
+  const outline = () => {
+    g.beginPath();
+    g.moveTo(-w, h * 0.15);
+    g.bezierCurveTo(-w * 0.85, -h * 1.2, w * 0.7, -h * 1.25, w, -h * 0.2);
+    g.bezierCurveTo(w * 0.85, h * 1.15, -w * 0.7, h * 1.2, -w, h * 0.15);
+    g.closePath();
+  };
+  g.save();
+  g.translate(x, y);
+  g.scale(side, 1);
+  g.rotate(tilt);
+  outline();
+  const gr = g.createRadialGradient(0, -h * 0.3, 0.2, 0, 0, w * 1.1);
+  gr.addColorStop(0, '#4a3f6b');
+  gr.addColorStop(1, INK);
+  g.fillStyle = gr;
+  g.fill();
+  g.save();
+  g.clip();
+  g.globalAlpha = 0.55;
+  g.fillStyle = tint;
+  g.beginPath();
+  g.ellipse(0, h * 1.0, w * 0.85, h * 0.55, 0, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  outline();
+  stroke(g, 0.6);
+  g.restore();
+  // highlights stay upper left on both eyes, as if lit from the same side
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.ellipse(x - w * 0.3, y - h * 0.38, w * 0.34, h * 0.3, -0.4, 0, Math.PI * 2);
+  g.fill();
+  g.beginPath();
+  g.arc(x + w * 0.35, y + h * 0.35, w * 0.13, 0, Math.PI * 2);
+  g.fill();
+}
+
+// Lime skin with a pale light top left, shaded at the chin and right side, and an ink outline.
+function zibSkin(g: Ctx, path: () => void, r: number) {
+  path();
+  g.fillStyle = radial(g, '#e6ffd2', '#97e27f', '#4f9f48', r);
+  g.fill();
+  g.save();
+  g.clip();
+  soft(g, 0, r * 1.05, r * 0.9, r * 0.4, '30,90,50', 0.4);
+  soft(g, r * 1.05, 0, r * 0.4, r * 0.9, '30,100,60', 0.3);
+  g.restore();
+  path();
+  stroke(g, 1.7);
+}
+
+// Zib: a soft round head, big tilted almond eyes, freckles under them, rosy cheeks, a happy
+// smile, and two short antennae that curl over at the tips into glowing bulbs.
+function zibFace(g: Ctx) {
+  for (const sd of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(sd * 2.6, -7.2);
+    g.bezierCurveTo(sd * 3, -11, sd * 7.4, -11.4, sd * 6.6, -9);
+    g.quadraticCurveTo(sd * 6, -7.6, sd * 5, -9.2);
+    cord(g, 0.95, '#6fc060');
+    g.save();
+    g.shadowColor = '#ffd23c';
+    g.shadowBlur = 3;
+    g.beginPath();
+    g.arc(sd * 5.2, -10.6, 1.55, 0, Math.PI * 2);
+    g.fillStyle = ball(g, '#fff6c4', '#ffc93c', '#c9861a', 1.55, sd * 5.2, -10.6);
+    g.fill();
+    g.restore();
+    stroke(g, 0.8);
+    shine(g, sd * 5.2 - 0.5, -11.1, 0.5, 0.3, -0.5, 0.9);
+  }
+  const head = () => shape(g, sym([[0, -8], [5.6, -7], [8.6, -2.6], [8.4, 2.6], [5.6, 6.6], [0, 7.8]]));
+  zibSkin(g, head, 9);
+  g.save();
+  head();
+  g.clip();
+  soft(g, 0, 4.4, 4.4, 2.6, '230,255,210', 0.45);
+  for (const [x, y, r] of [[-6.2, 1.6, 0.4], [-5.3, 2.4, 0.35], [-6.6, 2.8, 0.3], [6.2, 1.6, 0.4], [5.3, 2.4, 0.35], [6.6, 2.8, 0.3]]) {
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(50,130,60,0.6)';
+    g.fill();
+  }
+  g.restore();
+  almond(g, -3.5, -0.5, 2.6, 2.3, 0.38, '#7fe3ff', 1);
+  almond(g, 3.5, -0.5, 2.6, 2.3, 0.38, '#7fe3ff', -1);
+  blush(g, 5.4, 3.3, 'rgba(255,140,120,0.35)');
+  smile(g, 4.6, 2.3);
+  shine(g, -4, -5.4, 2.2, 0.9, -0.45, 0.45);
+}

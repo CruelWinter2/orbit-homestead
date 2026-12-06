@@ -207,7 +207,7 @@ const LOOKS: Record<string, Look> = {
       tube(c, 7.5, -19, 7.5, -24, 1.2, '#ff6b6b');
     },
   },
-  mora: {
+  mason: {
     legs: '#2a2f45', boots: '#1e1a24', sole: '#000', sleeve: '#2f3f6e', hands: '#f4f1ea',
     body: (c) => {
       const coat = () => {
@@ -767,7 +767,7 @@ function tentacles(c: C, hipY: number, col: string, spread: number, phase = 0) {
 const SPECIES: Record<string, { hand: HandKind; skin: string | null; feet: FootKind | 'tentacles'; handR?: number }> = {
   zib: { hand: 'claw3', skin: '#8ee07a', feet: 'boot' },
   pip: { hand: 'clamp', skin: '#c7ced8', feet: 'robot' },
-  mora: { hand: 'mitten', skin: '#e8b48a', feet: 'boot' },
+  mason: { hand: 'mitten', skin: '#e8b48a', feet: 'boot' },
   quill: { hand: 'tentacle', skin: '#b48be8', feet: 'tentacles' },
   grizz: { hand: 'paw', skin: '#8a5a3a', feet: 'paw', handR: 1.15 },
   fenn: { hand: 'paw', skin: '#e8742c', feet: 'boot' },

@@ -334,7 +334,7 @@ export const PILOTS: PilotDef[] = [
   { id: 'pip', name: 'Pip-9', rarity: 'common', about: 'a small repair robot', price: { credits: 1000000 }, credits: 5 },
   { id: 'grizz', name: 'Barry', rarity: 'common', about: 'a space bear in goggles', price: { credits: 5000000 }, credits: 10 },
   { id: 'quill', name: 'Quill', rarity: 'rare', about: 'a squid-like navigator', price: { crystals: 75 }, credits: 15 },
-  { id: 'mora', name: 'Mason', rarity: 'rare', about: 'a grizzled human captain', price: { crystals: 250 }, credits: 25 },
+  { id: 'mason', name: 'Mason', rarity: 'rare', about: 'a grizzled human captain', price: { crystals: 250 }, credits: 25 },
   { id: 'fenn', name: 'Fenn', rarity: 'rare', about: 'a fox salvager with a welding visor', price: { crystals: 450 }, credits: 30 },
   { id: 'lumi', name: 'Lumi', rarity: 'epic', about: 'a glowing star spirit', price: { crystals: 700 }, credits: 40 },
   { id: 'vex', name: 'Vex', rarity: 'epic', about: 'a hotshot ace pilot', price: { crystals: 2000 }, credits: 60 },

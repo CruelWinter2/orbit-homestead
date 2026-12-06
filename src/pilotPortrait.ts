@@ -11,8 +11,8 @@ interface Fit { dx: number; dy: number; fill: number }
 export const PORTRAIT_FIT: Record<string, Partial<Fit>> = {
   // the wide hood needs more room from the rim
   navigator: { fill: 0.66, dy: -0.04 },
-  // antennae make Zib and Pip-9 tall, so centring by the outline sits the head low
-  zib: { fill: 0.6, dy: 0.01 },
+  // Zib's curled antennae and Pip-9's aerial make them tall, so centring by the outline sits the head low
+  zib: { fill: 0.7, dy: 0.02 },
   pip: { dy: -0.035 },
   grizz: { dy: 0.02 },
 };
