@@ -19,9 +19,10 @@ interface Beam { until: number; acc: number; accT: number; weak: boolean; burstU
 const BEAM_REACH = 0.07;
 // A beam stays on this long after the rock it was cutting breaks, so even an instant kill shows the shot.
 const BEAM_LINGER = 0.2;
-// A legendary asteroid's sparks: bursts a second (one to four sparks each) and the share that
-// flies in front of the rock rather than behind it.
-const SPARKS = { bursts: 19, front: 0.05 };
+// A legendary asteroid's sparks: the chance each frame of a burst (one to four sparks), the
+// share that flies in front of the rock, and where the rest start, as a share of the rock's
+// radius, so they come out from behind its edge instead of hiding under it.
+const SPARKS = { chance: 0.315, front: 0.05, behindFrom: 0.92, behindSpread: 0.68 };
 // Epic asteroids: a band of light sweeps across the rock every `every` seconds, taking `sweep`.
 const EPIC_SHEEN = { every: 3.2, sweep: 0.75, alpha: 0.38 };
 // Rare asteroids: a four-pointed glint that slowly breathes on the rock's upper edge.
@@ -132,7 +133,6 @@ export class Renderer {
   private puffs: Puff[] = [];
   // a legendary asteroid's sparks; most fly behind the rock, a few in front of it
   private sparks: (Puff & { front: boolean })[] = [];
-  private sparkIn = 0;
   private sparkDots: Record<string, HTMLCanvasElement> = {};
   private bursts: Burst[] = [];
   private floaters: Floater[] = [];
@@ -1259,29 +1259,27 @@ export class Renderer {
       c.restore();
     } else c.drawImage(this.auraSprite(tier, col), this.ax - out, this.ay - out, out * 2, out * 2);
     // legendary sparks: uneven bursts at scattered distances, each drifting off its own way.
-    // SPARKS.bursts a second whatever the screen's refresh rate; SPARKS.front of them in front.
-    if (tier >= 3 && !this.reduceMotion && !this.lessFx()) {
-      this.sparkIn -= dt;
-      while (this.sparkIn <= 0) {
-        this.sparkIn += 1 / SPARKS.bursts;
-        const n = Math.random() < 0.2 ? 2 + Math.floor(Math.random() * 3) : 1;
-        for (let i = 0; i < n; i++) {
-          const ang = Math.random() * Math.PI * 2;
-          const d = R * (0.7 + Math.random() * Math.random() * 0.9);
-          const speed = 8 + Math.random() * 30;
-          const side = (Math.random() - 0.5) * 36;
-          const life = 0.35 + Math.random() * 0.9;
-          this.sparks.push({
-            x: this.ax + Math.cos(ang) * d + (Math.random() - 0.5) * 10,
-            y: this.ay + Math.sin(ang) * d + (Math.random() - 0.5) * 10,
-            r: 0.8 + Math.random() * 2.4, vr: 2 + Math.random() * 7, life, max: life,
-            vx: Math.cos(ang) * speed - Math.sin(ang) * side, vy: Math.sin(ang) * speed + Math.cos(ang) * side,
-            color: Math.random() < 0.5 ? col : '#fff3b0',
-            front: Math.random() < SPARKS.front,
-          });
-        }
+    // SPARKS.front of them fly in front of the rock; the rest start at its edge, behind it.
+    if (tier >= 3 && dt > 0 && !this.reduceMotion && !this.lessFx() && Math.random() < SPARKS.chance) {
+      const n = Math.random() < 0.2 ? 2 + Math.floor(Math.random() * 3) : 1;
+      for (let i = 0; i < n; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const front = Math.random() < SPARKS.front;
+        const spread = Math.random() * Math.random();
+        const d = R * (front ? 0.7 + spread * 0.9 : SPARKS.behindFrom + spread * SPARKS.behindSpread);
+        const speed = 8 + Math.random() * 30;
+        const side = (Math.random() - 0.5) * 36;
+        const life = 0.35 + Math.random() * 0.9;
+        this.sparks.push({
+          x: this.ax + Math.cos(ang) * d + (Math.random() - 0.5) * 10,
+          y: this.ay + Math.sin(ang) * d + (Math.random() - 0.5) * 10,
+          r: 0.8 + Math.random() * 2.4, vr: 2 + Math.random() * 7, life, max: life,
+          vx: Math.cos(ang) * speed - Math.sin(ang) * side, vy: Math.sin(ang) * speed + Math.cos(ang) * side,
+          color: Math.random() < 0.5 ? col : '#fff3b0',
+          front,
+        });
       }
-    } else this.sparkIn = 0;
+    }
   }
 
   // Epic: every few seconds a soft diagonal band of light sweeps across the rock (already
