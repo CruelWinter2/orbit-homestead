@@ -117,7 +117,7 @@ export function withCoin(amount: string): Node[] {
   return [w];
 }
 const gem = () => el('span', { cls: 'icon-coin', innerHTML: '<svg aria-hidden="true"><use href="#i-crystal"/></svg>' });
-const gear = () => el('span', { cls: 'icon-coin', innerHTML: '<svg aria-hidden="true"><use href="#i-gear"/></svg>' });
+const clock = () => el('span', { cls: 'icon-coin', innerHTML: '<svg aria-hidden="true"><use href="#i-clock"/></svg>' });
 
 export function initStations(d: StationDeps) {
   const { game, home } = d;
@@ -501,18 +501,29 @@ export function initStations(d: StationDeps) {
     const best = streak >= PARTS.streakMaxDays;
     const streakLine = `Streak ${Math.min(streak, PARTS.streakMaxDays)} of ${PARTS.streakMaxDays} days${best ? ', best odds' : ''}`;
     scout.append(cog, el('span', { cls: 'seed-text' }, el('b', {}, 'Kip, The Parts Scout'), sStatus));
-    // the button carries the part Kip found, in its rarity's colours; a plain gear while he's out
+    // the button carries the part Kip found on a token of its rarity's colour; a clock while he's out
     const found = sLeft > 0 ? null : game.scoutFind(now);
     if (found) d.save();
-    let mark: Node = gear();
+    let mark: Node = clock();
     if (found) {
       const c = document.createElement('canvas');
       c.className = 'part-mark';
-      c.width = c.height = 22 * dpr;
+      c.width = c.height = 26 * dpr;
       c.setAttribute('aria-hidden', 'true');
       const g = c.getContext('2d')!;
       g.scale(dpr, dpr);
-      drawPart(g, found, 11, 11, 9);
+      // a round token in the rarity's deeper colour, lit from the top, with the part on it
+      const disc = g.createRadialGradient(10, 9, 1, 13, 13, 12);
+      disc.addColorStop(0, RARITY[found].color);
+      disc.addColorStop(1, RARITY[found].deep);
+      g.fillStyle = disc;
+      g.strokeStyle = '#1d1433';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(13, 13, 11.5, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      drawPart(g, found, 13, 13, 7.5);
       mark = c;
     }
     scout.append(button('scout', [mark, 'Claim'], sLeft > 0

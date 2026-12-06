@@ -10,10 +10,9 @@ import { SONGS_AT_START, TRACKS, Track, trackUrl } from './tracks';
 // loudness of the songs against the game's sounds at full Music volume
 const LEVEL = 0.3;
 // between songs, in seconds: the end of a song fades over its last END_FADE, then GAP of quiet,
-// then the next fades in over START_FADE. Skipping fades out over SKIP_FADE with a SKIP_GAP.
+// then the next fades in over its own fadeIn (tracks.ts). Skipping fades out over SKIP_FADE with a SKIP_GAP.
 const END_FADE = 3;
 const GAP = 1.5;
-const START_FADE = 1.5;
 const SKIP_FADE = 0.8;
 const SKIP_GAP = 0.4;
 const PAUSE_FADE = 0.4;
@@ -161,6 +160,18 @@ export class Jukebox {
     return true;
   }
 
+  // A song starting from silence rises on an eased curve (gain follows the square of time), which
+  // sounds like an even swell rather than a jump up followed by a crawl.
+  private fadeIn(c: Channel, to: number, secs: number) {
+    const a = graph();
+    if (!a || !c.gain) return;
+    const t = a.ctx.currentTime;
+    c.gain.gain.cancelScheduledValues(t);
+    c.gain.gain.setValueAtTime(0, t);
+    // short straight steps (rather than one curve) so a pause or skip mid-rise can cancel them
+    for (let k = 1; k <= 16; k++) c.gain.gain.linearRampToValueAtTime(to * (k / 16) ** 2, t + (secs * k) / 16);
+  }
+
   private fade(c: Channel, to: number, secs: number) {
     const a = graph();
     if (!a || !c.gain) return;
@@ -227,7 +238,7 @@ export class Jukebox {
     this.playing = false;
     if (this.wanted()) {
       nc.el.play().catch(() => (this.playing = false));
-      this.fade(nc, this.level(), START_FADE);
+      this.fadeIn(nc, this.level(), TRACKS[i].fadeIn);
       this.playing = true;
     }
     st.song = TRACKS[i].id;

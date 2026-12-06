@@ -4,7 +4,7 @@
 import {
   BALANCE, DRONE_SKINS, FIRE_METHODS, MARKS, MAX_WEAPON_TIER, PILOTS, Price, RARITY, type Rarity,
   SHIP_SKINS, WEAPON_TYPES, weaponDamage, weaponName, weaponRarity, PARTS, wDef, wTier, wType, markOf, markName, typesOf,
-  PILOT_PART_LUCK,
+  pilotLuck,
 } from './balance';
 
 // A weapon's damage for each shot, with its own damage trait applied (Pulse Laser's -10% and so on).
@@ -390,13 +390,13 @@ export function initMenus(d: MenuDeps) {
       const card = el('div', { cls: 'skin' + (on ? ' on' : '') });
       tint(card, r.rarity);
       // each bonus on its own line
-      const luck = PILOT_PART_LUCK[r.rarity];
+      const luck = kind === 'pilot' ? pilotLuck(r as { rarity: Rarity; luck?: number }) : 0;
       const perks = kind === 'pilot'
-        ? [r.credits ? `+${r.credits}% credits` : 'No credit bonus', `+${luck}% parts luck`]
+        ? (r.credits || luck ? [r.credits ? `+${r.credits}% credits` : 'No credit bonus', luck ? `+${luck}% parts luck` : 'No parts luck'] : [])
         : [r.damage && `+${r.damage}% dmg`, r.rate && `+${r.rate}% fire rate`].filter((x): x is string => !!x);
       if (!perks.length) perks.push('No bonus');
       const spoken = kind === 'pilot'
-        ? `${r.credits ? `plus ${r.credits} percent credits` : 'no credit bonus'}, plus ${luck} percent parts luck. ${r.about}`
+        ? `${r.credits || luck ? `${r.credits ? `plus ${r.credits} percent credits` : 'no credit bonus'}, ${luck ? `plus ${luck} percent parts luck` : 'no parts luck'}` : 'no bonus'}. ${r.about}`
         : [r.damage && `plus ${r.damage} percent damage`, r.rate && `plus ${r.rate} percent fire rate`].filter(Boolean).join(', ') || 'no bonus';
       const preview = kind === 'ship' ? shipArt(r.id) : kind === 'drone' ? droneArt(r.id) : pilotArt(r.id);
       card.append(rarityTag(r.rarity), preview, el('b', {}, r.name), el('span', { cls: 'buff' }, ...perks.map((t) => el('span', {}, t))));
@@ -686,9 +686,9 @@ export function initMenus(d: MenuDeps) {
     const hero = el('div', { cls: 'h-hero' });
     tint(hero, p.rarity);
     hero.append(pilotArt(p.id, 110), el('div', { cls: 'h-hero-text' }, rarityTag(p.rarity), el('h3', {}, p.name),
-      el('p', {}, p.credits ? `+${p.credits}% credits` : 'No credit bonus yet'), el('p', { cls: 'luck' }, `+${PILOT_PART_LUCK[p.rarity]}% parts luck`), el('small', {}, p.about)));
+      ...(p.credits || pilotLuck(p) ? [el('p', {}, p.credits ? `+${p.credits}% credits` : 'No credit bonus'), el('p', { cls: 'luck' }, pilotLuck(p) ? `+${pilotLuck(p)}% parts luck` : 'No parts luck')] : [el('p', {}, 'No bonus')]), el('small', {}, p.about)));
     hero.setAttribute('role', 'group');
-    hero.setAttribute('aria-label', `Your pilot: ${p.name}, ${p.about}. ${p.credits ? `Plus ${p.credits} percent credits.` : 'No credit bonus.'} Plus ${PILOT_PART_LUCK[p.rarity]} percent parts luck.`);
+    hero.setAttribute('aria-label', `Your pilot: ${p.name}, ${p.about}. ${p.credits ? `Plus ${p.credits} percent credits.` : 'No credit bonus.'} ${pilotLuck(p) ? `Plus ${pilotLuck(p)} percent parts luck.` : 'No parts luck.'}`);
     return [hero, section('Pilots', el('p', { cls: 'hint' }, 'Your pilot sits in the cockpit and boosts the credits you earn. Parts luck, higher on rarer pilots, makes asteroids drop parts more often and gives each part from drops and crates a chance to come one rarity better. Every pilot you own lives in the colony.'), skinGrid('pilot'))];
   }
 

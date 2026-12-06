@@ -796,12 +796,14 @@ interface Build {
   footSize: number;
   handR: number;
   legLen: number;
+  headSize: number;
 }
 
 // Each resident's build, in body units (feet on y = 0). leg: hip to ankle; torso: hips to
 // shoulders; half: shoulder half-width; waist, hip and chest are shares of the shoulders
 // (a waist over 1 is a belly); limb scales arm and leg thickness; foot and hand scale those.
-interface Shape { leg: number; torso: number; half: number; waist: number; hip: number; chest: number; limb: number; foot?: number; hand?: number; neck?: number }
+// head scales the head picture (1 = full size).
+interface Shape { leg: number; torso: number; half: number; waist: number; hip: number; chest: number; limb: number; foot?: number; hand?: number; neck?: number; head?: number }
 const SHAPES: Record<string, Shape> = {
   zib: { leg: 12, torso: 21, half: 10.5, waist: 1.02, hip: 0.95, chest: 1, limb: 0.95, neck: 10 },
   pip: { leg: 13.5, torso: 23, half: 12.5, waist: 0.95, hip: 0.88, chest: 1, limb: 1 },
@@ -810,7 +812,7 @@ const SHAPES: Record<string, Shape> = {
   grizz: { leg: 15, torso: 28, half: 15, waist: 1.02, hip: 0.92, chest: 1.1, limb: 1.3, foot: 1.2, hand: 1.15 },
   fenn: { leg: 19, torso: 24, half: 11, waist: 0.66, hip: 0.74, chest: 1.02, limb: 0.85, foot: 0.95 },
   lumi: { leg: 16, torso: 21, half: 9.6, waist: 0.7, hip: 0.84, chest: 1, limb: 0.8, foot: 0.85, hand: 0.9 },
-  vex: { leg: 19, torso: 26, half: 12.3, waist: 0.62, hip: 0.72, chest: 1.07, limb: 1 },
+  vex: { leg: 19, torso: 26, half: 12.3, waist: 0.62, hip: 0.72, chest: 1.07, limb: 1, head: 0.9 },
   navigator: { leg: 19, torso: 27, half: 11.5, waist: 0.75, hip: 0.8, chest: 1, limb: 1 },
 };
 
@@ -828,7 +830,7 @@ function buildOf(id: string): Build {
     ink: 2.2, top, bottom, half: s.half, waist: s.waist, hip: s.hip, chest: s.chest,
     legs: [-1, 1].map((d) => ({ hip: { x: d * hx, y: hipY }, knee: { x: d * (hx + 0.5), y: hipY + s.leg * 0.53 }, ankle: { x: d * (hx + 1.1), y: ankleY }, ws: lw })),
     arms: [-1, 1].map((d) => ({ sh: { x: d * (s.half - 0.9), y: top + 4.5 }, el: { x: d * (s.half + 2.1), y: top + 4.5 + arm * 0.51 }, wr: { x: d * (s.half + 2.5), y: top + 4.5 + arm }, ws: aw, dir: -d * 0.05 })),
-    head: top - (s.neck ?? 11), footSize: 5 * (s.foot ?? 1), handR: 2.7 * (s.hand ?? 1), legLen: s.leg,
+    head: top - (s.neck ?? 11), footSize: 5 * (s.foot ?? 1), handR: 2.7 * (s.hand ?? 1), legLen: s.leg, headSize: 72 * (s.head ?? 1),
   };
 }
 const builds = new Map<string, Build>();
@@ -1048,7 +1050,9 @@ function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement,
   if (look.collar) inOutfit(() => look.collar!(c));
   // the head turns with the body a little ahead of it, and lags the bob slightly
   const hb = -Math.abs(Math.sin(phase - 0.35)) * WALK.bob * t;
-  c.drawImage(head, -36 + shift * 1.6, b.head + hb - 36, 72, 72);
+  // a smaller head drops a little so its chin still meets the collar
+  const hs = b.headSize;
+  c.drawImage(head, shift * 1.6 - hs / 2, b.head + hb + (72 - hs) * 0.3 - hs / 2, hs, hs);
   if (look.over) inOutfit(() => look.over!(c));
   // the staff and the hand gripping it go over the mantle
   if (look.staff) {

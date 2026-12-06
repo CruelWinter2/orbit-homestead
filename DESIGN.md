@@ -150,7 +150,7 @@ The pilot sits in the cockpit, visible on screen, and reacts to the game (cheers
 
 | Pilot | Price | Credits bonus | Parts luck |
 |---|---|---|---|
-| Zib, the green alien (round lime head, big tilted almond eyes, freckles, curled antennae with glowing bulbs) | free | none | +3% |
+| Zib, the green alien (round lime head, big tilted almond eyes, freckles, curled antennae with glowing bulbs) | free | none | none (his cards say "No bonus") |
 | Pip-9, a small repair robot | 1,000,000 credits | +5% | +3% |
 | Barry, a space bear in goggles | 5,000,000 credits | +10% | +3% |
 | Quill, a squid-like navigator | 75 | +15% | +8% |
@@ -453,34 +453,34 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 
 ## Orbit soundtrack
 
-Twenty-two recorded songs play in orbit, one after another, never overlapping: a song fades out over its last 3 seconds, 1.5 seconds of quiet follow, then the next fades in over 1.5 seconds (skipping fades out over 0.8 seconds with a short pause). The colony keeps its own soft music; the song pauses there and carries on where it stopped. When the app is left or the phone's screen turns off, all sound stops at once and the sound engine sleeps until the game is back on screen. Songs are listed in `src/tracks.ts` in unlock order with their titles and artists; the source files are in `music/orbit` and `scripts/encode-music.py` turns them into the game's copies in `public/music` (AAC 96 kbps), evened out so one song flows into the next without a jump in feel: a slow leveler lifts long quiet stretches halfway towards the song's loud parts (at most 8 dB, following the song over about 12 seconds so it never pumps, and never turning anything down), light compression softens drum hits (firmer for punchy songs), a gentle bass trim tames the bassiest songs, then every song is set to -16 LUFS with drum-heavy ones up to 1.2 dB under it. A song's own fade-in is kept. The settings are constants at the top of the script.
+Twenty-two recorded songs play in orbit, one after another, never overlapping: a song fades out over its last 3 seconds, 1.5 seconds of quiet follow, then the next rises in over its own fade-in, 1 to 4 seconds (the Fade-in column below: calm songs ease in, beat-driven ones come in quickly; the rise is eased, gain following the square of time; `fadeIn` in tracks.ts is the game's part, which is short for songs whose recording already rises in) (skipping fades out over 0.8 seconds with a short pause). The colony keeps its own soft music; the song pauses there and carries on where it stopped. When the app is left or the phone's screen turns off, all sound stops at once and the sound engine sleeps until the game is back on screen. Songs are listed in `src/tracks.ts` in unlock order with their titles and artists; the source files are in `music/orbit` and `scripts/encode-music.py` turns them into the game's copies in `public/music` (AAC 96 kbps), evened out so one song flows into the next without a jump in feel: a slow leveler lifts long quiet stretches halfway towards the song's loud parts (at most 8 dB, following the song over about 12 seconds so it never pumps, and never turning anything down), light compression softens drum hits (firmer for punchy songs), a gentle bass trim tames the bassiest songs, then every song is set to -16 LUFS with drum-heavy ones up to 1.2 dB under it. A song's own fade-in is kept unless it is too slow: Nostalgia's is shortened from about 7.5 seconds to 4 (`INTRO` in the script). The settings are constants at the top of the script.
 
 - **Unlocking:** 4 songs from the start, then each region brings three more (4 + 18 = all 22 by the last region). A newly unlocked song plays next, and its card says NEW.
 
-| Unlocks | Song | Artist |
-|---|---|---|
-| From the start | Adrift | Hanna Lindgren |
-| From the start | Deja Vu | Auxjack |
-| From the start | Yesterday | Aventure |
-| From the start | Moonlit Reverie | Nick Petrov |
-| Ember Reach | Letting Go of the Day | Hanna Lindgren |
-| Ember Reach | Orbit | Van Sandano |
-| Ember Reach | Unbreakable Resolve | Lunar Years |
-| Frostveil Expanse | Inner Calm | Resonant Circuits |
-| Frostveil Expanse | Pink Lotus | Resonant Circuits |
-| Frostveil Expanse | Echoes From The Mountain | Sound EGO |
-| Verdant Drift | Soft Pine | Jobii |
-| Verdant Drift | Low Orbit | Jobii |
-| Verdant Drift | Silent Waves | Nick Petrov |
-| Solaris Supercluster | Sloth | Auxjack |
-| Solaris Supercluster | Nostalgia | Aiyo |
-| Solaris Supercluster | Sunlit Depths | Sound EGO |
-| Void Rift | Sensai Masopi Sky | DEX 1200 |
-| Void Rift | Empyrean | Boone River |
-| Void Rift | Embracing The Sky | Nick Petrov |
-| Eon Core | Breathing Room | Dylan Sitts |
-| Eon Core | Cyberline | Ben Elson |
-| Eon Core | Against All Odds | Nick Petrov |
+| Unlocks | Song | Artist | Fade-in |
+|---|---|---|---|
+| From the start | Adrift | Hanna Lindgren | 2 s |
+| From the start | Deja Vu | Auxjack | 1.5 s |
+| From the start | Yesterday | Aventure | 2 s |
+| From the start | Moonlit Reverie | Nick Petrov | 2.5 s |
+| Ember Reach | Letting Go of the Day | Hanna Lindgren | 3 s |
+| Ember Reach | Orbit | Van Sandano | 1.5 s |
+| Ember Reach | Unbreakable Resolve | Lunar Years | 1 s |
+| Frostveil Expanse | Inner Calm | Resonant Circuits | 2.5 s |
+| Frostveil Expanse | Pink Lotus | Resonant Circuits | 2 s |
+| Frostveil Expanse | Echoes From The Mountain | Sound EGO | 2.5 s |
+| Verdant Drift | Soft Pine | Jobii | 2 s |
+| Verdant Drift | Low Orbit | Jobii | 1.5 s |
+| Verdant Drift | Silent Waves | Nick Petrov | 2 s |
+| Solaris Supercluster | Sloth | Auxjack | 1.5 s |
+| Solaris Supercluster | Nostalgia | Aiyo | 4 s |
+| Solaris Supercluster | Sunlit Depths | Sound EGO | 2 s |
+| Void Rift | Sensai Masopi Sky | DEX 1200 | 3 s |
+| Void Rift | Empyrean | Boone River | 4 s |
+| Void Rift | Embracing The Sky | Nick Petrov | 1.5 s |
+| Eon Core | Breathing Room | Dylan Sitts | 1.5 s |
+| Eon Core | Cyberline | Ben Elson | 1 s |
+| Eon Core | Against All Odds | Nick Petrov | 1 s |
 - **Order:** songs nobody has heard yet play first, in unlock order (the save remembers each song heard by name, so songs added later still come up as new); after that the unlocked songs cycle in order, carrying on from the last one after a restart.
 - **Player:** a small pill under the Eco button with a disc, a Pause/Play button and a Next song button. When a song starts, or the disc is tapped, a card with its title and artist rolls out of the pill (the disc rolls with it) and rolls back in after 5 seconds, its words fading out as it shrinks (tapping the disc while the card is out leaves it in place, turns the disc once more and restarts the 5 seconds); screen readers hear "Now playing: title by artist". Pausing is remembered across restarts. The disc turns slowly and calmly while a song plays (once every 9 seconds, every 16 with reduced motion or in Eco mode) and holds its place while paused. Settings, Sound has a Music volume slider (under Sounds volume) and a Music switch (first of the sound switches); the slider sets the songs and the colony's music on their own, on top of the main Volume. The player hides in the colony and when the Music switch is off.
 
@@ -491,7 +491,7 @@ A leaf "Eco" switch sits under the settings gear (and in Settings, Visuals). It 
 ## Settings
 
 The Settings sheet has four sections, plus a fifth in the browser version only. While the master Sound switch is off, the sound and music switches under it dim. Accessibility is folded shut each time Settings opens; tapping its heading opens it.
-- **Sound:** a master switch, a Master volume slider (everything, music included) and a Sounds volume slider (game and colony sounds only, under the Master volume), a Music volume slider (the songs and the colony's music on their own, under the Master volume), then separate switches for music, ship sounds (shots, taps, Eon Laser), drone sounds, asteroid sounds (explosions, weak-spot pings, rare and giant asteroid alerts), menu sounds (buttons, crates, building and upgrades, collecting) and colony sounds (the fountain, birds, chatter and the docks).
+- **Sound:** a master switch, a Master volume slider (everything, music included; no description under it) and a Sounds volume slider (game and colony sounds only, under the Master volume), a Music volume slider (the songs and the colony's music on their own, under the Master volume), then separate switches for music, ship sounds (shots, taps, Eon Laser), drone sounds, asteroid sounds (explosions, weak-spot pings, rare and giant asteroid alerts), menu sounds (buttons, crates, building and upgrades, collecting) and colony sounds (the fountain, birds, chatter and the docks).
 - **Display:** Eco mode; effects (full, or reduced with fewer chips and dust; Eco mode always reduces them); damage numbers (all, ship only, drones only, off); exact coin and crystal amounts (1,240,512 instead of 1.24M; damage numbers stay compact).
 - **Gameplay:** swipe sensitivity (50% to 250%, default 130%: the ship moves 30% further than the finger), menu side (Left, the default, or Right: the side menu and its pop-out tab move to that edge, the Challenge Giant tab moves to the other one, and the ship, drones and asteroid make room on the menu's side), retry giants automatically, auto-equip, confirm before spending Eon Crystals (a crystal purchase then takes a second tap within 4 seconds), and reminders (phone apps only).
 - **Fitting text:** nothing is cut off or runs past an edge at any phone size or text size. Text wraps; a word too long for its tile (day cards, Kip's odds, Hangar buttons and pills, sheet titles) shrinks to fit instead. On a narrow sheet (a small phone or big text) a colony row's button drops under its text, full width. Toasts wrap onto a second line, and the now-playing card grows a line for a long title, folding back to a pill when it rolls up. A maxed upgrade card centres its value between the name and the Maxed pill. Checked on every screen at 320, 360, 402 and 1280 px wide with normal and extra-large text.

@@ -289,7 +289,8 @@ export interface Price { credits?: number; crystals?: number; finish?: boolean }
 
 export interface ShipSkinDef { id: string; name: string; rarity: Rarity; price: Price; damage: number; rate: number; method: FireMethod }
 export interface DroneSkinDef { id: string; name: string; rarity: Rarity; price: Price; damage: number; rate: number; method: FireMethod }
-export interface PilotDef { id: string; name: string; rarity: Rarity; about: string; price: Price; credits: number }
+// `luck` sets a pilot's parts luck by hand; otherwise it comes from the rarity (PILOT_PART_LUCK).
+export interface PilotDef { id: string; name: string; rarity: Rarity; about: string; price: Price; credits: number; luck?: number }
 
 export const SHIP_SKINS: ShipSkinDef[] = [
   // The free starter ship. Its id stays 'rustbucket' so older saves keep it.
@@ -328,9 +329,10 @@ export const DRONE_SKINS: DroneSkinDef[] = [
 // Parts luck by pilot rarity, in percent: asteroids drop parts that much more often, and each
 // part from a drop or a supply crate has that chance to come one rarity better.
 export const PILOT_PART_LUCK: Record<Rarity, number> = { common: 3, rare: 8, epic: 15, legendary: 25 };
+export const pilotLuck = (p: { rarity: Rarity; luck?: number }) => p.luck ?? PILOT_PART_LUCK[p.rarity];
 
 export const PILOTS: PilotDef[] = [
-  { id: 'zib', name: 'Zib', rarity: 'common', about: 'a cheerful green alien', price: {}, credits: 0 },
+  { id: 'zib', name: 'Zib', rarity: 'common', about: 'a cheerful green alien', price: {}, credits: 0, luck: 0 },
   { id: 'pip', name: 'Pip-9', rarity: 'common', about: 'a small repair robot', price: { credits: 1000000 }, credits: 5 },
   { id: 'grizz', name: 'Barry', rarity: 'common', about: 'a space bear in goggles', price: { credits: 5000000 }, credits: 10 },
   { id: 'quill', name: 'Quill', rarity: 'rare', about: 'a squid-like navigator', price: { crystals: 75 }, credits: 15 },

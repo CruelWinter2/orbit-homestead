@@ -5,7 +5,7 @@ import {
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, GREENHOUSE, HOMESTEAD, BOOSTS, BoostKind,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
   LANDMARKS, GOLDEN, BLITZ, JOURNEY, journeyStars, landmarkAt,
-  REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, PILOT_PART_LUCK, WEAPON_UPGRADE, UNLOCK_SHARE, ECO,
+  REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, UNLOCK_SHARE, ECO,
 } from './balance';
 
 export interface Settings {
@@ -1031,10 +1031,9 @@ export class Game {
     return this.luckyUp(this.findable(r));
   }
 
-  // The pilot's parts luck, in percent (see PILOT_PART_LUCK).
   // The pilot's parts luck plus the region's.
   partLuck(): number {
-    return (PILOT_PART_LUCK[this.pilotDef().rarity] ?? 0) + regionLuck(this.s.region);
+    return pilotLuck(this.pilotDef()) + regionLuck(this.s.region);
   }
 
   // A part has the pilot's parts luck as its chance to come one rarity better.

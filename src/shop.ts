@@ -1,4 +1,4 @@
-// The Shop: No Ads, Eon Crystal packs, crafting parts and longer offline storage, bought with
+// The Shop: Eon Crystal packs, crafting parts, then the permanent perks (longer offline storage and No Ads), bought with
 // real money through billing.ts. A purchase takes a second tap to confirm. Restore Purchases at
 // the bottom brings back one-time purchases after a reinstall or on a new phone.
 import { RARITY, SHOP_CRYSTALS, SHOP_NO_ADS, SHOP_PARTS, SHOP_STORAGE, type ShopItem } from './balance';
@@ -114,11 +114,6 @@ export function initShop(d: ShopDeps) {
     body.replaceChildren();
     if (!LIVE) body.append(el('p', { cls: 'shop-note' }, 'Test build: purchases here are free and nothing is charged. Real payments come with the store release.'));
 
-    body.append(el('h3', {}, 'No Ads'));
-    const na = el('div', { cls: 'shop-list' });
-    na.append(card(SHOP_NO_ADS, el('span', { cls: 'shop-clock no-ads', textContent: 'AD' }), () => 'Ads are gone for good.', game.noAds(), RARITY.epic.color));
-    body.append(na);
-
     body.append(el('h3', {}, 'Eon Crystals'));
     const cr = el('div', { cls: 'shop-list' });
     for (const it of SHOP_CRYSTALS) {
@@ -139,8 +134,10 @@ export function initShop(d: ShopDeps) {
     }
     body.append(pt);
 
-    body.append(el('h3', {}, 'Offline storage'));
-    body.append(el('p', { cls: 'hint' }, `Your fleet keeps earning while the app is closed: ${days(game.offlineHours())} right now (12 hours free). Upgrades are permanent.`));
+    // the permanent perks: offline storage, then No Ads, under one padded header
+    body.append(el('div', { cls: 'shop-perks-head' },
+      el('h3', {}, 'Offline storage and No Ads'),
+      el('p', {}, `Your fleet keeps earning while the app is closed: ${days(game.offlineHours())} right now (12 hours free). No Ads removes the game's ads. Both are yours for good.`)));
     const st = el('div', { cls: 'shop-list' });
     for (const it of SHOP_STORAGE) {
       const owned = game.s.offlineHours >= it.hours;
@@ -149,6 +146,7 @@ export function initShop(d: ShopDeps) {
         return `Offline storage is now ${days(game.offlineHours())}.`;
       }, owned, RARITY.legendary.color));
     }
+    st.append(card(SHOP_NO_ADS, el('span', { cls: 'shop-clock no-ads', textContent: 'AD' }), () => 'Ads are gone for good.', game.noAds(), RARITY.epic.color));
     body.append(st);
 
     const rb = el('button', { type: 'button', cls: 'mini restore-btn' }, 'Restore Purchases');

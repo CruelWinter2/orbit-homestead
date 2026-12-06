@@ -6,6 +6,7 @@
   12 seconds, so it never pumps, and never turns anything down);
 - light compression on drum hits, firmer for songs with punchy drums;
 - a gentle bass trim for songs much bassier than the rest;
+- a slow built-in fade-in (INTRO) is shortened;
 - then each song is set to the same loudness, with drum-heavy songs a touch under it.
 
 Run it again after adding or replacing a song. Needs ffmpeg and numpy.
@@ -27,6 +28,10 @@ BASS_LIMIT, BASS_MAX = -3.5, 2.5
 # over LEVEL_SECONDS either side; anything more than LEVEL_FLOOR dB under the loud parts
 # (silence, a fade) is left alone.
 LEVEL_SHARE, LEVEL_MAX, LEVEL_SECONDS, LEVEL_FLOOR = 0.5, 8.0, 6.0, 30.0
+# Songs whose recording fades in too slowly: the fade is shortened so the song reaches its normal
+# level (3 dB under its median) by this many seconds, still starting INTRO_DEPTH dB under it.
+INTRO = {'nostalgia': 4.0}
+INTRO_DEPTH = 24.0
 RATE = 44100
 
 
@@ -71,6 +76,21 @@ def level(x):
     return (x * gain[:, None]).astype(np.float32)
 
 
+def shorten_intro(x, secs):
+    """Lifts a slow built-in fade-in so it rises over `secs` seconds instead."""
+    step = RATE // 4
+    n = len(x) // step
+    loud = db(np.sqrt((x[: n * step] ** 2).mean(1).reshape(n, step).mean(1)))
+    goal = np.median(loud) - 3
+    reached = next((k for k in range(n) if loud[k] >= goal), 0)
+    t = (np.arange(n) + 0.5) / 4
+    want = goal - INTRO_DEPTH * np.clip(1 - t / secs, 0, 1)
+    lift = np.where(np.arange(n) < reached, np.clip(want - loud, 0, 30), 0.0)
+    lift = np.convolve(lift, np.ones(3) / 3, 'same')
+    gain = 10 ** (np.interp(np.arange(len(x)), np.arange(n) * step + step / 2, lift) / 20)
+    return (x * gain[:, None]).astype(np.float32)
+
+
 def run(args, data=None, text=False):
     return subprocess.run(['ffmpeg', '-hide_banner', '-nostats', *args], input=data, capture_output=True, check=True, text=text)
 
@@ -81,7 +101,10 @@ def encode(song, out_dir):
     shelf = f'lowshelf=f=120:g={-min(BASS_MAX, bass - BASS_LIMIT):.2f}' if bass > BASS_LIMIT else 'anull'
     raw = ['-f', 'f32le', '-ar', str(RATE), '-ac', '2']
     x = np.frombuffer(run(['-v', 'error', '-i', str(src), '-af', shelf, *raw, '-']).stdout, np.float32).reshape(-1, 2)
-    data = level(x).tobytes()
+    x = level(x)
+    if song in INTRO:
+        x = shorten_intro(x, INTRO[song])
+    data = x.tobytes()
     ratio = 1.5 + min(1.2, max(0.0, punch - 3.0) * 0.45)
     comp = f'acompressor=threshold=0.125:ratio={ratio:.2f}:attack=8:release=150:knee=4'
     target = LOUDNESS - min(PUNCH_TRIM, max(0.0, punch - 3.5) * 0.6)

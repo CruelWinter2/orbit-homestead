@@ -830,7 +830,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .craft-text b { font-family: var(--display); font-weight: 400; }
 .craft-text small { color: #5b4f7a; font-size: 0.8rem; line-height: 1.2; }
 .part-icon { display: block; flex: none; }
-.reward .part-mark { display: block; width: 22px; height: 22px; border-radius: 0; flex: none; }
+.reward .part-mark { display: block; width: 26px; height: 26px; margin: -2px 0; border-radius: 0; flex: none; }
 
 
 /* the premium shop */
@@ -854,6 +854,9 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 }
 .shop-clock.no-ads { position: relative; font-size: 0.85rem; overflow: hidden; }
 .shop-clock.no-ads::after { content: ''; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 3px; background: #d6304a; transform: rotate(45deg); }
+.shop-perks-head { display: grid; text-align: left; gap: 6px; margin-top: 18px; padding: 14px 16px; border: 3px solid var(--ink); border-radius: 16px; background: #fff3d1; }
+.shop-perks-head h3 { margin: 0; }
+.shop-perks-head p { margin: 0; text-align: left; color: #5b4f7a; font-size: 0.95rem; line-height: 1.35; }
 .shop-restore { display: grid; justify-items: center; gap: 6px; margin-top: 6px; text-align: center; }
 .shop-restore small { color: #5b4f7a; font-size: 0.85rem; }
 .shop-card .mini { min-width: 84px; }
@@ -1062,7 +1065,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .hc .hint, .hc .empty, .hc .s-dmg, .hc .s-lock, .hc .w-info small, .hc .dev-stats, .hc .h-hero-text small,
 .hc .h-stats dt, .hc .w-rank, .hc .w-dmg small, .hc .fleet-rows, .hc .dslot.locked .price.req,
 .hc .set-sec .toggle small, .hc .set-hint, .hc .plot-status, .hc .seed-text small, .hc .wgroup-head small,
-.hc .wrow-text small, .hc .craft .chip small, .hc .craft-text small, .hc .shop-text small, .hc .shop-restore small,
+.hc .wrow-text small, .hc .craft .chip small, .hc .craft-text small, .hc .shop-text small, .hc .shop-restore small, .hc .shop-perks-head p,
 .hc .scout-hint, .hc .scout-odds .odd-name, .hc #daily-text b, .hc .region-text small, .hc .region-state,
 .hc .lb-rules, .hc .mk, .hc .region.locked .region-perks, .hc .card .c-lvl { color: var(--ink); opacity: 1; }
 .hc .card .c-next, .hc .crate-text small, .hc .skin .buff, .hc .h-hero-text p, .hc .region-perks { color: #063d2c; }
@@ -1070,7 +1073,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .hc .eco-btn, .hc .np { background: #0d0920; border-color: #fff; }
 .hc .stamp { color: var(--ink); border-color: var(--ink); }
 .hc dialog::backdrop { background: rgba(8,4,20,0.9); }
-.hc .card, .hc .region, .hc .shop-card, .hc .seed, .hc .mini, .hc .reward, .hc .offer { border-width: var(--hc-line); }
+.hc .card, .hc .region, .hc .shop-card, .hc .shop-perks-head, .hc .seed, .hc .mini, .hc .reward, .hc .offer { border-width: var(--hc-line); }
 .hc .mini[aria-disabled="true"], .hc .seed.locked, .hc .offer.done, .hc .reward.soon, .hc .shop-card.owned,
 .hc .book-row.unseen, .hc .cal .day.done, .hc .set-group.off, .hc .price.short { opacity: 0.85; filter: none; }
 .hc .card[aria-disabled="true"] .c-cost { color: #ffb3b3; }
