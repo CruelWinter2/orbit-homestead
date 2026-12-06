@@ -25,3 +25,4 @@ Title and artist for each file in this folder.
 | embracing-the-sky.mp3 | Embracing The Sky | Nick Petrov |
 | sunlit-depths.mp3 | Sunlit Depths | Sound EGO |
 | echoes-from-the-mountain.mp3 | Echoes From The Mountain | Sound EGO |
+| silent-waves.mp3 | Silent Waves | Nick Petrov |
