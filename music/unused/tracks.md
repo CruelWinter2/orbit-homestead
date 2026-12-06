@@ -1,6 +1,6 @@
 # Songs not in the game
 
-Uploaded earlier and later replaced. scripts/encode-music.sh skips this folder.
+Uploaded earlier and later replaced. scripts/encode-music.py skips this folder.
 
 | File | Title | Artist |
 |---|---|---|

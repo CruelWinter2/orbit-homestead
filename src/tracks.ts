@@ -1,7 +1,7 @@
 // The songs of the orbit soundtrack. The first SONGS_AT_START play from the start; every other
 // region unlocks its own songs when it opens (`region` is the region's id in REGIONS). Kept in
 // unlock order, grouped by region. Saves remember songs by id, so songs can be added anywhere.
-// Files live in public/music (made from music/orbit by scripts/encode-music.sh).
+// Files live in public/music (made from music/orbit by scripts/encode-music.py).
 import { REGIONS } from './balance';
 
 export interface Track { id: string; title: string; artist: string; region: string }
