@@ -23,8 +23,9 @@ const BEAM_LINGER = 0.2;
 // share that flies in front of the rock, and where the rest start, as a share of the rock's
 // radius, so they come out from behind its edge instead of hiding under it.
 const SPARKS = { chance: 0.315, front: 0.05, behindFrom: 0.92, behindSpread: 0.68 };
-// Epic asteroids: a band of light sweeps across the rock every `every` seconds, taking `sweep`.
-const EPIC_SHEEN = { every: 3.2, sweep: 0.75, alpha: 0.38 };
+// Epic asteroids: a band of light sweeps across the rock every `every` seconds, taking `sweep`: a purple glow
+// `width` of the rock across at `glow` strength, with a white streak at `core` strength down its middle.
+const EPIC_SHEEN = { every: 3.2, sweep: 0.75, glow: 0.55, core: 0.85, width: 0.32 };
 // Rare asteroids: a four-pointed glint that slowly breathes on the rock's upper edge.
 const RARE_GLINT = { period: 2.6, size: 0.12 };
 // On the weak spot, drone beams land this far (radians around the rock) either side of the
@@ -1293,14 +1294,22 @@ export class Renderer {
     const x = -span + k * span * 2;
     c.save();
     c.rotate(-0.6);
-    const band = size * 0.22;
-    const g = c.createLinearGradient(x - band, 0, x + band, 0);
-    const a = EPIC_SHEEN.alpha * Math.sin(k * Math.PI);
-    g.addColorStop(0, 'rgba(255,255,255,0)');
-    g.addColorStop(0.5, `rgba(255,255,255,${a.toFixed(3)})`);
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    c.fillStyle = g;
+    const fade = Math.sin(k * Math.PI);
+    // a wide soft band in the epic purple, then a narrow bright white streak down its middle
+    const band = size * EPIC_SHEEN.width;
+    const glow = c.createLinearGradient(x - band, 0, x + band, 0);
+    glow.addColorStop(0, 'rgba(200,150,255,0)');
+    glow.addColorStop(0.5, `rgba(214,170,255,${(EPIC_SHEEN.glow * fade).toFixed(3)})`);
+    glow.addColorStop(1, 'rgba(200,150,255,0)');
+    c.fillStyle = glow;
     c.fillRect(x - band, -size, band * 2, size * 2);
+    const core = band * 0.28;
+    const streak = c.createLinearGradient(x - core, 0, x + core, 0);
+    streak.addColorStop(0, 'rgba(255,255,255,0)');
+    streak.addColorStop(0.5, `rgba(255,255,255,${(EPIC_SHEEN.core * fade).toFixed(3)})`);
+    streak.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = streak;
+    c.fillRect(x - core, -size, core * 2, size * 2);
     c.restore();
   }
 
