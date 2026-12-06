@@ -2705,10 +2705,10 @@ function gardenTools(g: Ctx, x: number, top: number, base: number, ground: (x: n
     g.fill();
   };
   // rake, behind: toothed head up against the corner
-  const rfx = x + 15;
+  const rfx = x + 7.5;
   const rfy = ground(rfx) + 4;
   const rtx = x + 2;
-  const rty = top + 24;
+  const rty = top + 20;
   rest(rty);
   handle(rfx, rfy, rtx, rty);
   g.save();
@@ -2729,10 +2729,10 @@ function gardenTools(g: Ctx, x: number, top: number, base: number, ground: (x: n
   }
   g.restore();
   // spade, in front: D grip at the top, blade resting in the grass
-  const sfx = x + 22;
+  const sfx = x + 11;
   const sfy = ground(sfx) + 5;
   const stx = x + 2.5;
-  const sty = top + 13;
+  const sty = top + 10;
   rest(sty + 3);
   const ang = Math.atan2(stx - sfx, sfy - sty);
   const len = Math.hypot(stx - sfx, sfy - sty);
