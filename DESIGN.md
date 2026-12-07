@@ -294,7 +294,7 @@ Every prompt can be accepted, declined or saved for later. Ignoring one costs no
 ### Friendship
 Helping a resident raises their friendship level, unlocking more of their story and a small permanent bonus at the top level (for example, Pip at max gives +5% fire rate).
 
-Built now: every resident has a five-chapter story, one chapter per friendship heart. Each heart says "has a new story for you", and the resident's card in the Cantina gets a Stories drawer (marked New! until opened) with every chapter told so far.
+Built now: every resident has a five-chapter story, one chapter per friendship heart. Each heart says "has a new story for you", and the resident's card in the Cantina gets a Stories drawer (marked New! until opened) with every chapter told so far. Friendship shows as a row of five plump drawn hearts, pink when earned and pale when not; the Stories drawer sits under the row, below the Give button.
 
 ### Greenhouse
 Built now:
@@ -506,7 +506,7 @@ A leaf "Eco" switch sits under the settings gear (and in Settings, Visuals). It 
 
 ## Settings
 
-Titles, headings, section names, setting names, tabs and banners are written in title case (Daily Supplies, Trading Post, Heading Home), with short joining words lower case mid-title (and, of, the, to, for, in). Buttons that do something (Got it, Claim) and sentences stay in sentence case.
+In menus, a heading that starts a new group sits about twice as far from the group above it as from its own items, so it reads with what follows. Titles, headings, section names, setting names, tabs and banners are written in title case (Daily Supplies, Trading Post, Heading Home), with short joining words lower case mid-title (and, of, the, to, for, in). Buttons that do something (Got it, Claim) and sentences stay in sentence case.
 
 
 The Settings sheet has four sections, plus a fifth in the browser version only. While the master Sound switch is off, the sound and music switches under it dim. Accessibility is folded shut each time Settings opens; tapping its heading opens it.

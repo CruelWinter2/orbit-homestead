@@ -13,6 +13,9 @@ import { makePilotPortrait } from './art';
 import { closePopup } from './popups';
 import { regionPreview } from './regionArt';
 
+// A round, plump heart for the friendship rows, drawn wider than it is tall.
+const HEART_PATH = 'M13 21.5C6 17 1.5 13.3 1.5 8.4 1.5 4.6 4.3 1.8 7.7 1.8c2.3 0 4.2 1.2 5.3 3.1 1.1-1.9 3-3.1 5.3-3.1 3.4 0 6.2 2.8 6.2 6.6 0 4.9-4.5 8.6-11.5 13.1z';
+
 export type Station = 'greenhouse' | 'depot' | 'cantina' | 'docks';
 
 export interface StationDeps {
@@ -648,7 +651,9 @@ export function initStations(d: StationDeps) {
       const card = el('div', { cls: 'resident' });
       const portrait = makePilotPortrait(id, 56, dpr);
       portrait.setAttribute('aria-hidden', 'true');
-      const hearts = el('span', { cls: 'hearts', textContent: '♥'.repeat(f) + '♡'.repeat(HOMESTEAD.friendshipMax - f) });
+      const hearts = el('span', { cls: 'hearts' });
+      // plump drawn hearts: filled pink for each heart earned, pale for the rest
+      hearts.innerHTML = Array.from({ length: HOMESTEAD.friendshipMax }, (_, k) => `<svg viewBox="0 0 26 23" class="${k < f ? 'on' : ''}"><path d="${HEART_PATH}"/><path class="shine" d="M6.2 6.4c1-1.6 2.9-2.1 4.3-1.2"/></svg>`).join('');
       hearts.setAttribute('aria-label', `Friendship ${f} of ${HOMESTEAD.friendshipMax}`);
       hearts.setAttribute('role', 'img');
       const ask = el('small', { cls: 'ask' });

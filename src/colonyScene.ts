@@ -2112,8 +2112,10 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
   }
   // a smaller clump at the back left, each blade rooted on the shore curve and fanning out;
   // each is inked and filled in turn, back to front, so overlapping blades keep their outlines
+  // TUFT_SPACING bunches the blades along the shore (1 = their listed offsets)
+  const TUFT_SPACING = 0.75;
   const tuft = [[-9, 10, -0.45], [-5, 15, -0.26], [-1, 18, -0.08], [3, 14, 0.16], [6, 10, 0.34]]
-    .map(([ox, len, lean]) => ({ p: edge(Math.PI + 0.5 + ox / (0.48 * rx), 1.2), ox, len, lean }))
+    .map(([ox, len, lean]) => ({ p: edge(Math.PI + 0.5 + (ox * TUFT_SPACING) / (0.48 * rx), 1.2), ox, len, lean }))
     .sort((a, b) => a.p.y - b.p.y);
   for (const { p, ox, len, lean } of tuft) {
     for (const pass of [0, 1]) {
