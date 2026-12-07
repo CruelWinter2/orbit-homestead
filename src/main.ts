@@ -1,5 +1,6 @@
 // stand-ins for drawing calls older phones lack; loaded before anything draws
 import './polyfills';
+import './deskzoom';
 // fonts ship with the game so it works offline
 import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';

@@ -54,6 +54,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   margin: 0 auto;
   overflow: hidden;
 }
+/* on a computer (deskzoom.ts) the game keeps a phone's width, scaled up or not */
+.desk #app { max-width: 440px; }
 
 /* The sky and nebula clouds sit on their own layers behind the game canvas; the clouds
    drift by a compositor animation so the game never repaints them. */
@@ -249,7 +251,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---------- tutorial bubble and its pointer ring (tutorial.ts) */
 .coach {
-  position: fixed; left: 0; top: 0; z-index: 8; width: min(290px, calc(100vw - 20px)); box-sizing: border-box;
+  position: fixed; left: 0; top: 0; z-index: 8; width: min(290px, calc(var(--view-w, 100vw) - 20px)); box-sizing: border-box;
   background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 18px;
   padding: 10px 12px; box-shadow: 0 5px 0 var(--ink); pointer-events: none;
   font-family: var(--body); font-size: 1.02rem; line-height: 1.3; overflow-wrap: anywhere;
@@ -287,7 +289,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---------- dialogs */
 dialog {
   background: var(--cream); color: var(--ink); border: 4px solid var(--ink); border-radius: 22px;
-  padding: 22px; width: min(400px, calc(100vw - 32px)); box-shadow: 0 8px 0 var(--ink);
+  padding: 22px; width: min(400px, calc(var(--view-w, 100vw) - 32px)); box-shadow: 0 8px 0 var(--ink);
   font-family: var(--body);
 }
 dialog::backdrop { background: rgba(20,12,40,0.65); }
@@ -352,7 +354,7 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; accent-
 
 /* ---------- menus (Hangar, Skins) */
 dialog.sheet {
-  width: min(500px, 100vw); max-width: 100vw; height: min(92vh, 900px); max-height: 100vh;
+  width: min(500px, var(--view-w, 100vw)); max-width: var(--view-w, 100vw); height: min(calc(var(--view-h, 100vh) * 0.92), 900px); max-height: var(--view-h, 100vh);
   margin: auto auto 0; padding: 0; border-radius: 24px 24px 0 0; border-bottom: 0;
   display: none; flex-direction: column; background: #fff6e0;
 }
@@ -949,7 +951,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 @keyframes np-spin { to { transform: rotate(360deg); } }
 .np-info { display: block; width: 0; overflow: hidden; flex: none; }
 .np:not(.open):not(.closing) .np-info { height: 0; }
-.np-text { display: grid; grid-template-areas: 'label title' 'artist artist'; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 2px 8px 2px 5px; line-height: 1.05; width: max-content; max-width: min(15rem, calc(100vw - 130px)); }
+.np-text { display: grid; grid-template-areas: 'label title' 'artist artist'; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 2px 8px 2px 5px; line-height: 1.05; width: max-content; max-width: min(15rem, calc(var(--view-w, 100vw) - 130px)); }
 .np-title { grid-area: title; font-family: var(--display); font-weight: 400; font-size: 0.9rem; color: #fff; overflow-wrap: anywhere; text-wrap: balance; }
 .np-artist { grid-area: artist; font-size: 0.72rem; font-weight: 700; color: #b6abe0; overflow-wrap: anywhere; }
 .np-label { display: none; }
@@ -1034,7 +1036,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .cal .day.done { opacity: 0.45; }
 .cal .day.done b::after { content: ' ✓'; }
 .cal .day.k-crystals:last-child { background: linear-gradient(#efe0ff, #c9a8ff); }
-.daily-dlg { width: min(420px, calc(100vw - 24px)); padding: 18px 14px; }
+.daily-dlg { width: min(420px, calc(var(--view-w, 100vw) - 24px)); padding: 18px 14px; }
 #daily-text { display: grid; justify-items: center; gap: 2px; text-align: center; margin: 4px 0 10px; }
 #daily-text b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; color: #5b4f7a; }
 #daily-text span { font-family: var(--display); font-size: 1.3rem; color: var(--ink); }
