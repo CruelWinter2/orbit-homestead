@@ -214,7 +214,7 @@ export function freshSave(): SaveData {
     maxSector: 1,
     region: 0,
     daily: { day: 0, claimed: 0 },
-    firstOpenAt: 0,
+    firstOpenAt: Date.now(),
     kills: 0,
     bossFailed: false,
     finished: false,
