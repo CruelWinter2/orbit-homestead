@@ -154,7 +154,7 @@ export function initShop(d: ShopDeps) {
         svgTile('i-crystal', money(SHOP_STARTER.crystals), 'Eon Crystals', 'gem'),
         svgTile('i-coin', money(credits), 'Credits', 'coin'));
       const parts = el('li', { cls: 'loot parts' });
-      parts.append(partIcon(SHOP_STARTER.parts.part, 46), el('b', {}, String(SHOP_STARTER.parts.n)), el('small', {}, partName(SHOP_STARTER.parts.part, SHOP_STARTER.parts.n)));
+      parts.append(partIcon(SHOP_STARTER.parts.part, 52), el('b', {}, String(SHOP_STARTER.parts.n)), el('small', {}, partName(SHOP_STARTER.parts.part, SHOP_STARTER.parts.n)));
       parts.firstElementChild!.classList.add('loot-pic');
       loot.append(parts);
       for (const name of SHOP_STARTER.weapons) {
