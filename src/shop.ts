@@ -136,7 +136,7 @@ export function initShop(d: ShopDeps) {
           const f = WEAPON_TYPES.findIndex((w) => w.name === name);
           game.addWeapon(wCode(f, rarityStart(WEAPON_TYPES[f].rarity)), 'shop');
         }
-        return `+${money(SHOP_STARTER.crystals)} Eon Crystals, +${money(credits)} credits, +${SHOP_STARTER.parts.n} ${partName(SHOP_STARTER.parts.part, SHOP_STARTER.parts.n)}, and ${SHOP_STARTER.weapons.join(', ')}`;
+        return `+${money(SHOP_STARTER.crystals)} Eon Crystals, +${money(credits)} coins, +${SHOP_STARTER.parts.n} ${partName(SHOP_STARTER.parts.part, SHOP_STARTER.parts.n)}, and ${SHOP_STARTER.weapons.join(', ')}`;
       });
       const buyBtn = bought.querySelector('button')!;
       buyBtn.classList.add('starter-buy');
@@ -152,7 +152,7 @@ export function initShop(d: ShopDeps) {
       };
       const loot = el('ul', { cls: 'starter-loot' },
         svgTile('i-crystal', money(SHOP_STARTER.crystals), 'Eon Crystals', 'gem'),
-        svgTile('i-coin', money(credits), 'Credits', 'coin'));
+        svgTile('i-coin', money(credits), 'Coins', 'coin'));
       const parts = el('li', { cls: 'loot parts' });
       parts.append(partIcon(SHOP_STARTER.parts.part, 52), el('b', {}, String(SHOP_STARTER.parts.n)), el('small', {}, partName(SHOP_STARTER.parts.part, SHOP_STARTER.parts.n)));
       parts.firstElementChild!.classList.add('loot-pic');

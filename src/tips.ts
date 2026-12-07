@@ -15,7 +15,7 @@ export const TIPS: Record<TipId, Tip> = {
     title: 'The Hangar',
     icon: 'i-hangar',
     lines: [
-      'Tap your weapon to open your weapons. Upgrade them with credits, up to Mk X.',
+      'Tap your weapon to open your weapons. Upgrade them with coins, up to Mk X.',
       'Open supply crates for parts, and craft weapons from them.',
     ],
   },
@@ -45,7 +45,7 @@ export const TIPS: Record<TipId, Tip> = {
   depot: {
     title: 'The Supply Depot',
     icon: 'i-coin',
-    lines: ['Free rewards are at the top. Below them, sell crops for credits and catch special offers.'],
+    lines: ['Free rewards are at the top. Below them, sell crops for coins and catch special offers.'],
   },
   cantina: {
     title: 'The Cantina',
@@ -55,12 +55,12 @@ export const TIPS: Record<TipId, Tip> = {
   docks: {
     title: 'The Docks',
     icon: 'i-colony',
-    lines: ['Reaching certain sectors opens new regions of space. Travel to them here for more credits and luck (more and better parts).'],
+    lines: ['Reaching certain sectors opens new regions of space. Travel to them here for more coins and luck (more and better parts).'],
   },
   'region-open': {
     title: 'New Region Open',
     icon: 'i-crystal',
-    lines: ['Travel to it from the Docks in the colony.', 'Each region further out gives more credits and luck.'],
+    lines: ['Travel to it from the Docks in the colony.', 'Each region further out gives more coins and luck.'],
   },
 };
 

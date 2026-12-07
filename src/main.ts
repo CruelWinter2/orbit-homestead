@@ -195,7 +195,7 @@ const effectText: Record<UpgradeId, (lvl: number) => { short: string; spoken: st
   cargo: (lvl) => {
     const m = Math.pow(game.def('cargo').effect, lvl);
     const pct = Math.round((m - 1) * 100);
-    return { short: `+${fmt(pct)}% credits`, spoken: `plus ${say(pct)} percent credits` };
+    return { short: `+${fmt(pct)}% coins`, spoken: `plus ${say(pct)} percent coins` };
   },
 };
 
@@ -235,7 +235,7 @@ for (const def of UPGRADES) {
       sfx.sfxDenied();
       const q = game.quote(def.id, buyAmount === 0 ? Infinity : buyAmount);
       if (q.count === 0) announcer.say(`${def.name} is maxed.`);
-      else announcer.say(`Not enough credits. You need ${sayMoney(q.total - game.s.credits)} more.`);
+      else announcer.say(`Not enough coins. You need ${sayMoney(q.total - game.s.credits)} more.`);
     }
     const wasShown = !b.hidden;
     if (wasShown && game.quote(def.id, Infinity).count === 0) sendingOff.add(def.id);
@@ -394,7 +394,7 @@ function refreshUpgrades(force = false) {
     const costLine = maxed ? 'Maxed' : money(q.total);
     const label = maxed
       ? `${def.name}, level ${lvl}, ${now.spoken}. Maxed.`
-      : `${def.name}, level ${lvl}, ${now.spoken}. Buy ${q.count} level${q.count === 1 ? '' : 's'} for ${sayMoney(q.total)} credits, goes to ${next!.spoken}.${afford ? '' : ' Not enough credits.'}`;
+      : `${def.name}, level ${lvl}, ${now.spoken}. Buy ${q.count} level${q.count === 1 ? '' : 's'} for ${sayMoney(q.total)} coins, goes to ${next!.spoken}.${afford ? '' : ' Not enough coins.'}`;
     if (!force && lastLabel.get(def.id) === label + afford) continue;
     lastLabel.set(def.id, label + afford);
     b.querySelector('.c-name')!.textContent = CARD_NAME[def.id];
@@ -469,7 +469,7 @@ function statusText() {
     ? `Sector ${game.s.sector}, ${giantName()}, ${Math.max(0, Math.ceil(game.bossLeft))} seconds left`
     : `Sector ${game.s.sector}, asteroid ${Math.min(game.s.kills + 1, BALANCE.asteroidsPerSector)} of ${BALANCE.asteroidsPerSector}`;
   const hp = a ? `, ${Math.max(0, Math.round((a.hp / a.maxHp) * 100))}% health left` : '';
-  return `${where}${hp}. ${sayMoney(game.s.credits)} credits, ${sayMoney(game.s.crystals)} Eon Crystals, earning ${sayMoney(game.incomePerSecond())} credits a second.`;
+  return `${where}${hp}. ${sayMoney(game.s.credits)} coins, ${sayMoney(game.s.crystals)} Eon Crystals, earning ${sayMoney(game.incomePerSecond())} coins a second.`;
 }
 $('status-btn').addEventListener('click', () => announcer.now(statusText()));
 
@@ -493,7 +493,7 @@ window.addEventListener('resize', () => {
 
 function refreshHud() {
   setText(credEl, money(game.s.credits));
-  setText(creditsSr, ` ${sayMoney(game.s.credits)} credits`);
+  setText(creditsSr, ` ${sayMoney(game.s.credits)} coins`);
   setText(crystalsEl, money(game.s.crystals));
   // long exact amounts shrink so they stay clear of the coin and crystal icons
   for (const el of [credEl, crystalsEl]) {
@@ -632,9 +632,9 @@ game.on((e: GameEvent) => {
       }
       if (inOrbit()) buzz(e.boss ? [40, 40, 80] : e.tier ? [20, 30, 20] : 12);
       if (e.crystals) {
-        announcer.say(`${TIERS[e.tier].name} asteroid broken! Plus ${sayMoney(e.reward)} credits and ${e.crystals} Eon Crystals.`);
+        announcer.say(`${TIERS[e.tier].name} asteroid broken! Plus ${sayMoney(e.reward)} coins and ${e.crystals} Eon Crystals.`);
         renderer.crystalDrop(e.crystals);
-      } else if (e.tier) announcer.say(`${TIERS[e.tier].name} asteroid broken, plus ${sayMoney(e.reward)} credits.`);
+      } else if (e.tier) announcer.say(`${TIERS[e.tier].name} asteroid broken, plus ${sayMoney(e.reward)} coins.`);
       else if (!e.boss) announcer.say(`Broken, plus ${say(e.reward)}.`, true);
       break;
     case 'spawn':
@@ -646,7 +646,7 @@ game.on((e: GameEvent) => {
       } else if (e.golden) {
         sfx.sfxTier(3);
         caption('Golden giant chime');
-        announcer.say(`A golden giant! It pays ${GOLDEN.pay} times the credits, plus Legendary Parts.`);
+        announcer.say(`A golden giant! It pays ${GOLDEN.pay} times the coins, plus Legendary Parts.`);
       }
       if (e.tier) {
         sfx.sfxTier(e.tier);
@@ -687,7 +687,7 @@ game.on((e: GameEvent) => {
     case 'journey':
       log.event('journey', { stars: e.stars, total: e.total });
       toast(`New Journey! +${e.stars} Journey Stars`);
-      announcer.say(`A new journey begins at sector 1. You earned ${e.stars} Journey Stars, ${e.total} in all: damage and credits times ${fmtStarMult(e.total)}.`);
+      announcer.say(`A new journey begins at sector 1. You earned ${e.stars} Journey Stars, ${e.total} in all: damage and coins times ${fmtStarMult(e.total)}.`);
       save();
       break;
     case 'bossStart':
@@ -721,7 +721,7 @@ game.on((e: GameEvent) => {
       }
       if (e.sector === JOURNEY.minSector && game.s.maxSector === e.sector && game.s.stars === 0) {
         toast('New Journey unlocked on the Ranks screen');
-        announcer.say(`New Journey unlocked. On the Ranks screen you can start again from sector 1 for Journey Stars, each multiplying damage and credits by ${JOURNEY.perStar}.`);
+        announcer.say(`New Journey unlocked. On the Ranks screen you can start again from sector 1 for Journey Stars, each multiplying damage and coins by ${JOURNEY.perStar}.`);
       }
       // reaching a region's unlock sector opens it
       const reg = REGION_UNLOCK.indexOf(e.sector);
@@ -1075,20 +1075,28 @@ function applySettings() {
   setAttr(ecoBtn, 'aria-label', s.eco ? 'Eco Mode, on' : 'Eco Mode, off');
 }
 
-// The Eco switch under the settings gear (also in Settings).
+// The Eco switch under the settings gear (also in Settings). A tap flips the button at once;
+// the scene is rebuilt, saved and announced once the taps stop, so rapid tapping costs nothing.
+const ECO_SETTLE_MS = 350;
 const ecoBtn = $<HTMLButtonElement>('eco-btn');
+let ecoTimer = 0;
 ecoBtn.addEventListener('click', () => {
   sfx.unlockAudio();
   const s = st();
   s.eco = !s.eco;
-  applySettings();
+  setAttr(ecoBtn, 'aria-pressed', String(s.eco));
+  setAttr(ecoBtn, 'aria-label', s.eco ? 'Eco Mode, on' : 'Eco Mode, off');
   sfx.sfxUpgrade();
-  announcer.say(s.eco
-    ? 'Eco Mode on. Saves battery: 30 frames a second, calmer effects, and your fleet fires half as often for double damage.'
-    : 'Eco Mode off. Full speed and full effects.');
-  toast(s.eco ? 'Eco Mode on' : 'Eco Mode off');
-  log.event('setting', { key: 'eco', on: s.eco });
-  save();
+  window.clearTimeout(ecoTimer);
+  ecoTimer = window.setTimeout(() => {
+    applySettings();
+    announcer.say(s.eco
+      ? 'Eco Mode on. Saves battery: 30 frames a second, calmer effects, and your fleet fires half as often for double damage.'
+      : 'Eco Mode off. Full speed and full effects.');
+    toast(s.eco ? 'Eco Mode on' : 'Eco Mode off');
+    log.event('setting', { key: 'eco', on: s.eco });
+    save();
+  }, ECO_SETTLE_MS);
 });
 
 const checks: [string, keyof Settings][] = [
@@ -1262,7 +1270,7 @@ function applyAway(seconds: number) {
   const hrs = game.offlineHours();
   const capped = seconds > r.seconds ? ` Storage fills after ${hrs % 24 === 0 ? `${hrs / 24} day${hrs === 24 ? '' : 's'}` : `${hrs} hours`}.` : '';
   $('welcome-text').replaceChildren('Your fleet earned ', ...withCoin(money(pendingOffline)), ` in ${sayDuration(pendingSeconds)}.${capped}`);
-  $('welcome-text').setAttribute('aria-label', `Your fleet earned ${sayMoney(pendingOffline)} credits in ${sayDuration(pendingSeconds)}.${capped}`);
+  $('welcome-text').setAttribute('aria-label', `Your fleet earned ${sayMoney(pendingOffline)} coins in ${sayDuration(pendingSeconds)}.${capped}`);
   if (!welcome.open) welcome.showModal();
 }
 
@@ -1293,7 +1301,7 @@ $('welcome-double').addEventListener('click', async () => {
     return;
   }
   collectOffline(2);
-  announcer.say(`Doubled! Collected ${sayMoney(doubled)} credits.`);
+  announcer.say(`Doubled! Collected ${sayMoney(doubled)} coins.`);
   toast({ coin: `+${money(doubled)}` });
 });
 

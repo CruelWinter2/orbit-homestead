@@ -3,7 +3,7 @@
 // its rarity colour so strength reads at a glance.
 import {
   BALANCE, DRONE_SKINS, FIRE_METHODS, MARKS, PILOTS, Price, RARITY, type Rarity,
-  SHIP_SKINS, WEAPON_TYPES, weaponDamage, weaponName, weaponRarity, PARTS, wDef, wTier, wType, markOf, markName, wCode, rarityStart,
+  SHIP_SKINS, HIDDEN_SKINS, WEAPON_TYPES, weaponDamage, weaponName, weaponRarity, PARTS, wDef, wTier, wType, markOf, markName, wCode, rarityStart,
   pilotLuck,
 } from './balance';
 
@@ -39,7 +39,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
 function priceText(p: Price, spoken = false): string {
   if (p.finish) return spoken ? `reaching sector ${BALANCE.finalSector}` : `Sector ${BALANCE.finalSector}`;
   if (p.crystals) return spoken ? `${sayMoney(p.crystals)} Eon Crystals` : `${money(p.crystals)}`;
-  if (p.credits) return spoken ? `${sayMoney(p.credits)} credits` : `${money(p.credits)}`;
+  if (p.credits) return spoken ? `${sayMoney(p.credits)} coins` : `${money(p.credits)}`;
   return 'Free';
 }
 
@@ -275,6 +275,12 @@ export function initMenus(d: MenuDeps) {
     wrap.append(picks);
     if (picked !== null) wrap.append(weaponDetail(picked, target, targetName, current));
 
+    return wrap;
+  }
+
+  // The Supply Crate and the parts it fills: its own section under the weapons.
+  function supplies(): Node[] {
+    const s = game.s;
     const price = game.cratePrice();
     const pr0 = game.partRarity();
     const [plo, phi] = PARTS.perCrate;
@@ -287,13 +293,13 @@ export function initMenus(d: MenuDeps) {
     const pr = el('span', { cls: 'price' });
     pr.innerHTML = `<svg aria-hidden="true"><use href="#i-coin"/></svg>${money(price)}`;
     crate.append(pr);
-    crate.setAttribute('aria-label', `Buy a supply crate for ${sayMoney(price)} credits. Holds ${plo} to ${phi} crafting parts, mostly ${RARITY[pr0].name}, sometimes rarer.${s.credits < price ? ' Not enough credits.' : ''}`);
+    crate.setAttribute('aria-label', `Buy a supply crate for ${sayMoney(price)} coins. Holds ${plo} to ${phi} crafting parts, mostly ${RARITY[pr0].name}, sometimes rarer.${s.credits < price ? ' Not enough coins.' : ''}`);
     if (s.credits < price) crate.setAttribute('aria-disabled', 'true');
     crate.onclick = () => {
       const t = game.buyCrate();
       if (t === null) {
         d.sound.no();
-        d.speak(`You need ${sayMoney(price - s.credits)} more credits.`);
+        d.speak(`You need ${sayMoney(price - s.credits)} more coins.`);
         return;
       }
       d.sound.crate();
@@ -304,7 +310,6 @@ export function initMenus(d: MenuDeps) {
       d.save();
       render();
     };
-    wrap.append(crate);
 
     const box = el('div', { cls: 'craft' });
     box.append(el('h4', {}, 'Parts'));
@@ -317,8 +322,7 @@ export function initMenus(d: MenuDeps) {
       chips.append(chip);
     }
     box.append(chips);
-    wrap.append(box);
-    return wrap;
+    return [crate, box];
   }
 
   // The picked weapon: its stats and what can be done with it (build, equip, upgrade).
@@ -409,13 +413,13 @@ export function initMenus(d: MenuDeps) {
       const up = el('button', { type: 'button', cls: 'mini wup' + (s.credits >= price ? ' hot' : '') });
       up.dataset.fk = 'wd-up';
       up.innerHTML = `<span>Upgrade</span><svg aria-hidden="true"><use href="#i-coin"/></svg>${money(price)}`;
-      up.setAttribute('aria-label', `Upgrade ${wt.name} to ${markName(code + 1)}, ${say(shotDamage(code + 1))} damage, for ${sayMoney(price)} credits.${s.credits < price ? ' Not enough credits.' : ''}`);
+      up.setAttribute('aria-label', `Upgrade ${wt.name} to ${markName(code + 1)}, ${say(shotDamage(code + 1))} damage, for ${sayMoney(price)} coins.${s.credits < price ? ' Not enough coins.' : ''}`);
       if (s.credits < price) up.setAttribute('aria-disabled', 'true');
       up.onclick = () => {
         const t = game.upgradeWeapon(code);
         if (t === null) {
           d.sound.no();
-          d.speak(`You need ${sayMoney(price - s.credits)} more credits.`);
+          d.speak(`You need ${sayMoney(price - s.credits)} more coins.`);
           return;
         }
         d.sound.merge();
@@ -447,7 +451,7 @@ export function initMenus(d: MenuDeps) {
   function skinGrid(kind: SkinKind) {
     const s = game.s;
     const rows = kind === 'ship'
-      ? SHIP_SKINS.map((k) => ({ id: k.id, name: k.name, rarity: k.rarity, price: k.price, damage: k.damage, rate: k.rate, method: k.method, credits: 0, about: '' }))
+      ? SHIP_SKINS.filter((k) => !HIDDEN_SKINS.has(k.id)).map((k) => ({ id: k.id, name: k.name, rarity: k.rarity, price: k.price, damage: k.damage, rate: k.rate, method: k.method, credits: 0, about: '' }))
       : kind === 'drone'
         ? DRONE_SKINS.map((k) => ({ id: k.id, name: k.name, rarity: k.rarity, price: k.price, damage: k.damage, rate: k.rate, method: k.method, credits: 0, about: '' }))
         : PILOTS.map((p) => ({ id: p.id, name: p.name, rarity: p.rarity, price: p.price, damage: 0, rate: 0, method: 'single' as const, credits: p.credits, about: p.about }));
@@ -461,11 +465,11 @@ export function initMenus(d: MenuDeps) {
       // each bonus on its own line
       const luck = kind === 'pilot' ? pilotLuck(r as { rarity: Rarity; luck?: number }) : 0;
       const perks = kind === 'pilot'
-        ? (r.credits || luck ? [r.credits ? `+${r.credits}% credits` : 'No credit bonus', luck ? `+${luck}% luck` : 'No luck bonus'] : [])
+        ? (r.credits || luck ? [r.credits ? `+${r.credits}% coins` : 'No coin bonus', luck ? `+${luck}% luck` : 'No luck bonus'] : [])
         : [r.damage && `+${r.damage}% dmg`, r.rate && `+${r.rate}% fire rate`].filter((x): x is string => !!x);
       if (!perks.length) perks.push('No bonus');
       const spoken = kind === 'pilot'
-        ? `${r.credits || luck ? `${r.credits ? `plus ${r.credits} percent credits` : 'no credit bonus'}, ${luck ? `plus ${luck} percent luck` : 'no luck bonus'}` : 'no bonus'}. ${r.about}`
+        ? `${r.credits || luck ? `${r.credits ? `plus ${r.credits} percent coins` : 'no coin bonus'}, ${luck ? `plus ${luck} percent luck` : 'no luck bonus'}` : 'no bonus'}. ${r.about}`
         : [r.damage && `plus ${r.damage} percent damage`, r.rate && `plus ${r.rate} percent fire rate`].filter(Boolean).join(', ') || 'no bonus';
       const preview = kind === 'ship' ? shipArt(r.id) : kind === 'drone' ? droneArt(r.id) : pilotArt(r.id);
       card.append(rarityTag(r.rarity), preview, el('b', {}, r.name), el('span', { cls: 'buff' }, ...perks.map((t) => el('span', {}, t))));
@@ -518,7 +522,7 @@ export function initMenus(d: MenuDeps) {
         }
         if (!afford) {
           d.sound.no();
-          const short = r.price.crystals ? `${sayMoney(r.price.crystals - s.crystals)} more Eon Crystals` : `${sayMoney((r.price.credits ?? 0) - s.credits)} more credits`;
+          const short = r.price.crystals ? `${sayMoney(r.price.crystals - s.crystals)} more Eon Crystals` : `${sayMoney((r.price.credits ?? 0) - s.credits)} more coins`;
           d.speak(`You need ${short} for ${r.name}.`);
           return;
         }
@@ -614,6 +618,7 @@ export function initMenus(d: MenuDeps) {
     return [
       section('Ship', btn, ...ships),
       section('Weapon', ...weaponPanel(0, 'ship')),
+      section('Supplies', ...supplies()),
     ];
   }
 
@@ -677,11 +682,11 @@ export function initMenus(d: MenuDeps) {
           pr.innerHTML = `<svg aria-hidden="true"><use href="#i-coin"/></svg>${money(cost)}`;
           if (s.credits < cost) pr.classList.add('short');
           card.append(pr);
-          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Adds about 100% more damage: it fires beside your ship with its own weapon. Unlock for ${sayMoney(cost)} credits.${s.credits < cost ? ' Not enough credits.' : ''}`);
+          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Adds about 100% more damage: it fires beside your ship with its own weapon. Unlock for ${sayMoney(cost)} coins.${s.credits < cost ? ' Not enough coins.' : ''}`);
           card.onclick = () => {
             if (s.credits < cost) {
               d.sound.no();
-              d.speak(`You need ${sayMoney(cost - s.credits)} more credits to unlock ${game.droneName(i)}.`);
+              d.speak(`You need ${sayMoney(cost - s.credits)} more coins to unlock ${game.droneName(i)}.`);
               return;
             }
             if (game.unlockDrone()) {
@@ -693,7 +698,7 @@ export function initMenus(d: MenuDeps) {
               d.save();
             } else {
               d.sound.no();
-              d.speak(`You need ${sayMoney(cost - s.credits)} more credits.`);
+              d.speak(`You need ${sayMoney(cost - s.credits)} more coins.`);
             }
             render();
           };
@@ -714,6 +719,7 @@ export function initMenus(d: MenuDeps) {
       const skins = droneSkinsOpen ? [el('p', { cls: 'hint' }, 'One skin for all your drones, including any you unlock later.'), skinGrid('drone')] : [];
       out.push(section(game.droneName(droneSlot), droneHero(droneSlot), ...skins, renameRow(droneSlot)));
       out.push(section('Weapon', ...weaponPanel(droneSlot, game.droneName(droneSlot))));
+      out.push(section('Supplies', ...supplies()));
     }
     return out;
   }
@@ -755,10 +761,10 @@ export function initMenus(d: MenuDeps) {
     const hero = el('div', { cls: 'h-hero' });
     tint(hero, p.rarity);
     hero.append(pilotArt(p.id, 110), el('div', { cls: 'h-hero-text' }, rarityTag(p.rarity), el('h3', {}, p.name),
-      ...(p.credits || pilotLuck(p) ? [el('p', {}, p.credits ? `+${p.credits}% credits` : 'No credit bonus'), el('p', { cls: 'luck' }, pilotLuck(p) ? `+${pilotLuck(p)}% luck` : 'No luck bonus')] : [el('p', {}, 'No bonus')]), el('small', {}, p.about)));
+      ...(p.credits || pilotLuck(p) ? [el('p', {}, p.credits ? `+${p.credits}% coins` : 'No coin bonus'), el('p', { cls: 'luck' }, pilotLuck(p) ? `+${pilotLuck(p)}% luck` : 'No luck bonus')] : [el('p', {}, 'No bonus')]), el('small', {}, p.about)));
     hero.setAttribute('role', 'group');
-    hero.setAttribute('aria-label', `Your pilot: ${p.name}, ${p.about}. ${p.credits ? `Plus ${p.credits} percent credits.` : 'No credit bonus.'} ${pilotLuck(p) ? `Plus ${pilotLuck(p)} percent luck.` : 'No luck bonus.'}`);
-    return [hero, section('Pilots', el('p', { cls: 'hint' }, 'Your pilot sits in the cockpit and boosts the credits you earn. Luck is your luck with parts. Higher on rarer pilots, it makes asteroids drop parts more often and gives each part from drops and crates a chance to come one rarity better. Every pilot you own lives in the colony.'), skinGrid('pilot'))];
+    hero.setAttribute('aria-label', `Your pilot: ${p.name}, ${p.about}. ${p.credits ? `Plus ${p.credits} percent coins.` : 'No coin bonus.'} ${pilotLuck(p) ? `Plus ${pilotLuck(p)} percent luck.` : 'No luck bonus.'}`);
+    return [hero, section('Pilots', el('p', { cls: 'hint' }, 'Your pilot sits in the cockpit and boosts the coins you earn. Luck is your luck with parts. Higher on rarer pilots, it makes asteroids drop parts more often and gives each part from drops and crates a chance to come one rarity better. Every pilot you own lives in the colony.'), skinGrid('pilot'))];
   }
 
   function render() {

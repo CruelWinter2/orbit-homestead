@@ -1,5 +1,5 @@
 import { NUMBERED_SONGS } from './tracks';
-import {
+import { HIDDEN_SKINS,
   BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_HOLD, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, priceLevelCap, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, GREENHOUSE, HOMESTEAD, BOOSTS, BoostKind,
@@ -805,7 +805,7 @@ export class Game {
     const names: string[] = [];
     for (const [kind, list] of [['ship', SHIP_SKINS], ['drone', DRONE_SKINS]] as const) {
       for (const k of list) {
-        if (k.price.finish && !this.s.owned[kind].includes(k.id)) {
+        if (k.price.finish && !HIDDEN_SKINS.has(k.id) && !this.s.owned[kind].includes(k.id)) {
           this.s.owned[kind].push(k.id);
           names.push(k.name);
         }

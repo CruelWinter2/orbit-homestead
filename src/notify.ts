@@ -52,7 +52,7 @@ export function initNotify(game: Game, home: Homestead) {
       const k = game.scoutReadyIn(now);
       if (k > 0) add(IDS.scout, now + k, 'Kip Is Back', 'Kip found a crafting part for you at the Supply Depot.');
     }
-    add(IDS.storage, now + game.offlineHours() * 3600e3, 'Storage Full', 'Your fleet has filled its offline storage. Come collect your credits!');
+    add(IDS.storage, now + game.offlineHours() * 3600e3, 'Storage Full', 'Your fleet has filled its offline storage. Come collect your coins!');
     // daily supplies: tomorrow morning if today's are claimed, otherwise this evening
     const evening = hourToday(now, 18);
     const daily = game.dailyReady(now) && evening > now ? evening : hourToday(now, 10, 1);

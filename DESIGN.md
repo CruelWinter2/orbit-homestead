@@ -7,7 +7,7 @@ Status: design for the owner to approve. Nothing built yet.
 
 ## The two halves
 
-1. **The Belt.** Your fleet breaks asteroids on its own and earns credits. You spend credits on upgrades and weapons.
+1. **The Belt.** Your fleet breaks asteroids on its own and earns coins. You spend coins on upgrades and weapons.
 2. **The Colony.** Your home station. A small, lively space village with residents, buildings and a greenhouse. The fleet keeps earning while you're here.
 
 ## The Belt
@@ -18,7 +18,7 @@ Status: design for the owner to approve. Nothing built yet.
 - Your ship fires automatically and always turns to face the asteroid, all the way round from anywhere on screen, and so do the drones, so every bolt leaves its barrel in a straight line. Tapping empty space fires an extra volley the way the ship fires (every barrel for Twin and Triple Shot). The Eon Laser is held instead: while you hold, the beam runs extra thick and adds 5 extra volleys of damage a second; let go and the beam pauses for 0.2 seconds before its idle beam resumes. The Eon Laser sound is the "Plasma Hum" (placeholder, to be reworked): a low, warm energy-blade hum. The passive beam plays it quiet and muffled; holding plays it full, with a pitch rise as it charges and a downward glide on release. It is one continuous sound: holding glides it up to full intensity and letting go glides it back down, without restarting. The hum stops only when no beam is firing: between asteroids and whenever no asteroid is in range. It follows the sound switches: the ship's laser plays only with Ship sounds on and the drones' lasers only with Drone sounds on. Letting go never stops it; it eases back to the passive level, through the short pause too. The beam itself does the same visually: it swells to full thickness when held and shrinks smoothly back to the thin passive beam on release, staying visible through the pause. The ship and drones never touch the asteroid: their noses always keep a small gap (`ROCK_GAP`, 10 px at normal size) from its edge, whatever its size, and the fleet backs off if the asteroid sways towards it. Dragging steers the ship: the drag has to start on the ship itself (a round area a little bigger than the ship), and only that finger steers, so rapid tapping with both thumbs never moves it. Neither is ever required.
 - Screen reader players get a hidden "Fire an extra shot" button instead of tapping the scene.
 - Shot colours say who fired: the ship's bolts are always orange (tapped ones a little longer and thicker), drones' bolts always blue, and the ship's Eon Laser in its ship's colours: Solar Crown gold, Void Monarch violet-blue with a pale lavender core, Celestine shining white with a gold glow (`BEAM_THEMES` in render.ts). Drones' Eon beams stay blue. Damage Numbers: ship yellow-orange, drones white, and any weak-spot hit light red and a size bigger. A weak-spot hit never changes a shot's colour; it also shows a lock ring and plays a higher ping.
-- Each broken asteroid pays credits.
+- Each broken asteroid pays coins.
 
 ### Weak spots
 - Each asteroid has a glowing weak spot on its lower edge, off to one side. Shots land on the side of the asteroid facing the fleet.
@@ -26,14 +26,14 @@ Status: design for the owner to approve. Nothing built yet.
 - On giant asteroids the spot moves every 8 seconds. Steering is never required; it just pays.
 - Screen reader players get a hidden "Line up on the weak spot" button that moves the ship there.
 
-### Upgrades (credits)
+### Upgrades (coins)
 | Upgrade | Effect per level | Notes |
 |---|---|---|
 | Laser Power | +15% damage | |
 | Fire Rate | +10% shots per second | Starts at 1/s, caps at 10/s (level 25) |
-| Cargo Value | +15% credits per asteroid | |
+| Cargo Value | +15% coins per asteroid | |
 
-A maxed upgrade's card is put away and the others share the row, each wider (Fire Rate at level 25 is the usual one; Laser Power and Cargo only at the very end of the numbers). The moment it maxes, the card celebrates: it turns gold and glows, bounces, a "Max Level!" badge stamps over its price, confetti bursts out and a short rising fanfare plays (with a buzz). Then it crouches and drops off the bottom of the screen towards the middle, and the other two cards spring across into its room with a cartoony stretch and wobble (`sendOff` in main.ts). With reduced motion the card is simply put away. Screen readers hear that it's maxed, and focus moves to the next card. With all three maxed, the x1 / x10 / Max picker goes too. Laser Power and Cargo Value start at 10 and 12 credits, each level costing 30% more than the last. Fire Rate stops at level 25, so it costs more: 100 credits, each level 2.2x the last (about 30 billion for all 25), which keeps it level with the other two instead of maxing out in the first few minutes. The x1, x10 and Max buttons pick how many levels a tap buys; the choice is saved and comes back next time the game opens. Each upgrade card's price is for all the levels a tap buys, shown as just the amount (no x10 tag); screen readers hear how many levels it buys.
+A maxed upgrade's card is put away and the others share the row, each wider (Fire Rate at level 25 is the usual one; Laser Power and Cargo only at the very end of the numbers). The moment it maxes, the card celebrates: it turns gold and glows, bounces, a "Max Level!" badge stamps over its price, confetti bursts out and a short rising fanfare plays (with a buzz). Then it crouches and drops off the bottom of the screen towards the middle, and the other two cards spring across into its room with a cartoony stretch and wobble (`sendOff` in main.ts). With reduced motion the card is simply put away. Screen readers hear that it's maxed, and focus moves to the next card. With all three maxed, the x1 / x10 / Max picker goes too. Laser Power and Cargo Value start at 10 and 12 coins, each level costing 30% more than the last. Fire Rate stops at level 25, so it costs more: 100 coins, each level 2.2x the last (about 30 billion for all 25), which keeps it level with the other two instead of maxing out in the first few minutes. The x1, x10 and Max buttons pick how many levels a tap buys; the choice is saved and comes back next time the game opens. Each upgrade card's price is for all the levels a tap buys, shown as just the amount (no x10 tag); screen readers hear how many levels it buys.
 
 ### Sectors
 - 10 asteroids per sector, then a giant asteroid (5x normal health) to break within 30 seconds. The countdown rides just under the giant's health bar and moves with it; the pair sits 15% closer to the giant's centre than a full clearance would put it, but never close enough for the countdown to touch the rock's outline. A crystal giant's crystals pass behind the bar and countdown.
@@ -46,15 +46,15 @@ A maxed upgrade's card is put away and the others share the row, each wider (Fir
 
 ### The Hangar
 - Shots and Eon Laser beams leave from each gun's own barrel tip, following the ship's and drones' bob, recoil and banking. Every Eon Laser beam starts just ahead of its barrel, its rounded, black-outlined end clear of the gun, and its soft glow fades in from the barrel tip instead of spilling back over the ship or drone. Drones with engine pods on their sides (Scrap Drone, Tin Can, Scout, Wraith, Eon Sentinel) burn a small blue flame from each pod and trail a light, soft smoke.
-- Three ship slots: your ship, plus two drones unlocked with credits (1M for Drone 1, 1T for Drone 2), in order; a locked drone card says what to unlock first. Each drone is a second gun with its own weapon (about +100% damage with a weapon as strong as the ship's); its card shows the damage a second it adds, and once a drone has a weapon and fires beside the ship, the Drones tab shows the fleet's total damage a second with each ship's share.
+- Three ship slots: your ship, plus two drones unlocked with coins (1M for Drone 1, 1T for Drone 2), in order; a locked drone card says what to unlock first. Each drone is a second gun with its own weapon (about +100% damage with a weapon as strong as the ship's); its card shows the damage a second it adds, and once a drone has a weapon and fires beside the ship, the Drones tab shows the fleet's total damage a second with each ship's share.
 - Each ship equips one weapon.
 - One damage ladder of 40 ranks, ten per rarity: Common ranks 1 to 10, Rare 11 to 20, Epic 21 to 30, Legendary 31 to 40, each rarity's marks running Mk I to Mk X. Each rank is 1.6x the damage of the one below, so each mark upgrade is +60%, and a rarity's Mk I beats the rarity below at Mk X.
 - Fourteen weapons: 5 Common, 4 Rare, 3 Epic, 2 Legendary. Every weapon of a rarity has the same base damage at the same mark (cards show damage a shot, with the weapon's own damage perk or drawback applied); what sets them apart is a perk and a drawback that suit different ways of playing (see Weapons below).
-- You own each weapon once. It's built from parts at Mk I and upgraded with credits one mark at a time up to Mk X. An upgrade costs what a number of asteroids in your best sector pay you (with every credit bonus): 40 for a Common weapon's first upgrade, 150 Rare, 500 Epic, 1,500 Legendary, and 1.55x more for each mark the weapon already has (a Legendary's last upgrade is about 50,000 asteroids' pay). Because the price follows your sector's pay, an upgrade never becomes trivial.
+- You own each weapon once. It's built from parts at Mk I and upgraded with coins one mark at a time up to Mk X. An upgrade costs what a number of asteroids in your best sector pay you (with every coin bonus): 40 for a Common weapon's first upgrade, 150 Rare, 500 Epic, 1,500 Legendary, and 1.55x more for each mark the weapon already has (a Legendary's last upgrade is about 50,000 asteroids' pay). Because the price follows your sector's pay, an upgrade never becomes trivial.
 - A rarity unlocks for building once half the rarity below is built: 3 of the 5 Common weapons unlock Rare, 2 of the 4 Rare unlock Epic, 2 of the 3 Epic unlock Legendary. Owning any weapon of a rarity also counts as unlocked.
-- Weapons are built from parts (see Parts and crafting). Supply crates (credits: at least a minute of what you're earning, or 20 asteroids' pay with every bonus; the price rises a little with each one bought) and rare asteroid drops give parts.
+- Weapons are built from parts (see Parts and crafting). Supply crates (coins: at least a minute of what you're earning, or 20 asteroids' pay with every bonus; the price rises a little with each one bought) and rare asteroid drops give parts.
 - Asteroid health grows 1.34x per sector, matched to weapon growth (1.6x every 5 sectors), so a weapon at its usual tier breaks asteroids as fast at every sector. From sector 200, where Legendary Mk X becomes the usual tier and weapons stop climbing, it grows 1.185x per sector (`hpLateGrowth`), under what Laser Power and Cargo upgrades add each sector, so the late regions stay reachable, a fleet that falls behind slowly catches up, and Laser Power level 2500 still breaks the final giant.
-- Numbers top out near 1.8e308. Laser Power maxes at level 2500 (`maxLevel` in balance.ts) and Cargo at level 2695, the last level whose price still fits. Credits stop at the top instead of turning infinite.
+- Numbers top out near 1.8e308. Laser Power maxes at level 2500 (`maxLevel` in balance.ts) and Cargo at level 2695, the last level whose price still fits. Coins stop at the top instead of turning infinite.
 - Sector 2000 is the last (`BALANCE.finalSector`). Breaking its giant pops a toast ("You reached the edge of the galaxy!") and says so out loud; after that the fleet stays in sector 2000 and keeps mining with no more giants, and the giant's dot leaves the stage track. Saves past sector 2000 come back to it.
 - The "Auto-Equip Best" switch puts the strongest weapons on the ship and drones.
 - Upgrades multiply every ship; the weapon sets each ship's base damage.
@@ -64,7 +64,7 @@ One screen with three tabs (the separate Skins menu is gone):
 - **Side menu:** Hangar, Colony, Ranks and Shop sit in a menu tucked into the left edge. A small tab on the Hangar button slides it out and back; only the tab moves it. While the menu is out, only a ship or asteroid that would sit under it glides out to its right; anything already clear of it stays where it is, even mid-sway: an asteroid clear of the menu carries on swaying from the spot it was at, never drawn towards the middle. Tucking the menu away gives the whole width back, but nothing is pulled back: a pushed ship or asteroid stays where it went (the asteroid until it breaks). A pushed asteroid settles a little clear of the menu and keeps swaying gently both ways there; once the menu is tucked away it sets off again from where it stands, just as likely to head left as right, and sways around that spot. Nothing jumps: each restart eases in from where the asteroid was. The tab shows the Colony's blue dot while the menu is tucked away.
 - **Weak spot always in reach:** when the ship can't get far enough across to line up (a narrow screen, drones at the edge, or the side menu out), the spot is drawn and counted closer to the middle, so it can always be hit.
 - **Drones at the edges:** a drone never leaves the screen. With a drone on that side, the ship stops a little short of the edge and the drone tucks in against the hull.
-- **Ship:** two drop-downs. Under **Ship**, a big card with your ship, its damage, fire rate and fire method, and a "Ships" pill; tapping it opens the ship skins beneath it. Under **Weapon**, the equipped weapon with a "Weapons" pill; tapping it opens the weapons beneath it (the auto-equip switch, every weapon by rarity, then the supply crate and your parts). Tapping either again closes it.
+- **Ship:** two drop-downs. Under **Ship**, a big card with your ship, its damage, fire rate and fire method, and a "Ships" pill; tapping it opens the ship skins beneath it. Under **Weapon**, the equipped weapon with a "Weapons" pill; tapping it opens the weapons beneath it (the auto-equip switch and the weapon picker). Tapping either again closes it. Under **Supplies**, always shown, the Supply Crate button and your parts. The Drones tab has the same Supplies section under the drone's weapon.
 - **Weapons** open under the equipped weapon. Four rarity boxes along the top work as tick boxes: tick any to see only those rarities, or tick none (or all) to see every weapon in one list. Each box shows its stars, its name and how many of its weapons you've built, or Locked; one line under them says what it takes to unlock the next rarity. Below is one tile per weapon, with its picture, its mark (or "On" for the one equipped here), greyed if unbuilt and with a lock if its rarity is locked. Tapping a tile picks it, and the card under the tiles shows that weapon: a big picture, name, mark and pips, damage (or its damage at Mk I), its perk and drawback in a green and a red box, where it is if it's on another ship, and its buttons: Equip (a weapon on another ship swaps places) and its upgrade price, or "Mk X" when it's maxed; Build with the parts it takes when it isn't built; how to unlock it when its rarity is locked.
 - **Drones:** the fleet's total damage a second (once a drone is firing), then the two drone slots (or their unlock buttons) with each drone's weapon; tap one to select it. Once a drone is unlocked, the selected drone gets the same two drop-downs as the Ship tab: under its name, a big card with its skin, damage, fire rate and fire method and a "Skins" pill that opens the drone skins beneath it (one skin for all drones), then a field to rename it (up to 16 characters; blank goes back to "Drone 1" or "Drone 2"), its name used everywhere it appears; under **Weapon**, its equipped weapon with a "Weapons" pill that opens the weapons beneath it, equipping onto that drone.
 - **Pilot:** your pilot, then every pilot.
@@ -74,9 +74,9 @@ Every card is tinted and framed in its rarity colour. Each of the 14 weapons has
 Three kinds of cosmetics, each with its own job so they never overlap:
 - **Ship skins** boost combat: damage and fire rate, and the top ones change how the ship fires.
 - **Drone skins** boost the drones' damage and fire rate. One drone skin is worn by every drone, including drones unlocked later.
-- **Pilots** (the character in the cockpit) boost credits and luck (the name players see for parts luck: more and better parts).
+- **Pilots** (the character in the cockpit) boost coins and luck (the name players see for parts luck: more and better parts).
 
-The first few of each cost credits; the rest cost Eon Crystals (plain numbers in the tables are Eon Crystals). Buying one keeps it forever; swap any time. Only the equipped skin or pilot counts.
+The first few of each cost coins; the rest cost Eon Crystals (plain numbers in the tables are Eon Crystals). Buying one keeps it forever; swap any time. Only the equipped skin or pilot counts.
 
 #### Rarity colours
 One colour scheme ranks everything in the game: **Common** grey-white, **Rare** blue, **Epic** purple, **Legendary** gold. Asteroid tiers use it, and so do fire methods: Twin Shot is Rare, Triple Shot is Epic, the Eon Laser is Legendary.
@@ -91,11 +91,11 @@ Everything you can buy or collect carries a rarity, shown as a coloured frame an
 - Weapon damage by rarity: Common up to about 343 (Mk X), Rare up to about 37.7K, Epic up to about 4.1M, Legendary up to about 455M.
 
 ### Weapons
-Each weapon has one perk and one drawback. Perks and drawbacks to damage, fire rate, giants, asteroid rarity, the weak spot and crits apply to the ship or drone carrying that weapon. Fleet perks (credits, part drops, extra time against giants, offline earnings, overkill) count once for the whole fleet from whichever equipped weapon gives the most; they don't stack.
-- **Common.** Pulse Laser, steady starter: +15% fire rate, −10% damage. Ion Beam, giant hunter: +30% damage to giants, −15% to other asteroids. Heavy Blaster, heavy hitter: +15% damage, −10% fire rate. Mining Drill, credit farming: +20% credits per break, −15% damage. Plasma Cutter, for steering onto the weak spot: double weak-spot bonus, −10% fire rate.
+Each weapon has one perk and one drawback. Perks and drawbacks to damage, fire rate, giants, asteroid rarity, the weak spot and crits apply to the ship or drone carrying that weapon. Fleet perks (coins, part drops, extra time against giants, offline earnings, overkill) count once for the whole fleet from whichever equipped weapon gives the most; they don't stack.
+- **Common.** Pulse Laser, steady starter: +15% fire rate, −10% damage. Ion Beam, giant hunter: +30% damage to giants, −15% to other asteroids. Heavy Blaster, heavy hitter: +15% damage, −10% fire rate. Mining Drill, coin farming: +20% coins per break, −15% damage. Plasma Cutter, for steering onto the weak spot: double weak-spot bonus, −10% fire rate.
 - **Rare.** Railgun, big hits and taps: +50% damage a shot, −35% fire rate. Arc Thrower, rare-asteroid hunter: +25% damage to Rare and better asteroids, −10% to Common ones. Salvage Ray, parts farming: double part drops, −15% damage. Cryo Lance, slows the giant timer: 5 extra seconds against giants, −10% damage.
 - **Epic.** Graviton Lance, idle play: +30% offline earnings, −10% damage. Nova Cannon, fast clearing: damage past a break carries into the next asteroid (never breaking it outright), −15% fire rate. Prism Splitter, burst: 15% chance of a triple-damage hit, −10% damage.
-- **Legendary.** Quasar Driver, endgame giants: +40% damage to giants and 10 extra seconds against giants, −20% fire rate. Starbreaker, endgame farming: +25% damage and +20% credits, no weak-spot bonus.
+- **Legendary.** Quasar Driver, endgame giants: +40% damage to giants and 10 extra seconds against giants, −20% fire rate. Starbreaker, endgame farming: +25% damage and +20% coins, no weak-spot bonus.
 - Older saves keep every weapon at the same rank and damage, as the first weapon of that rank's rarity (Pulse Laser, Railgun, Graviton Lance or Quasar Driver).
 - Saves from when weapons merged keep the best copy of each weapon (equipped where it was); every other copy comes back as the parts that build that weapon.
 - Auto-Equip Best picks the highest rank; among equal ranks, the weapon already equipped stays.
@@ -116,8 +116,8 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 | Skin | Price | Damage | Fire rate | Fire method |
 |---|---|---|---|---|
 | Hauler | free | | | Single Shot |
-| Patchwork | 1,000,000 credits | +5% | | Single Shot |
-| Prospector | 5,000,000 credits | +10% | +5% | Single Shot |
+| Patchwork | 1,000,000 coins | +5% | | Single Shot |
+| Prospector | 5,000,000 coins | +10% | +5% | Single Shot |
 | Redline | 60 | +15% | +5% | **Twin Shot** |
 | Ironclad | 150 | +20% | +10% | Twin Shot |
 | Comet | 300 | +25% | +10% | Twin Shot |
@@ -127,14 +127,13 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 | Solar Crown | 3,000 | +75% | +30% | **Eon Laser** |
 | Void Monarch | 5,000 | +100% | +40% | Eon Laser |
 | Celestine | 7,500 | +100% | +50% | Eon Laser |
-| Horizon | reward for breaking the sector 2000 giant | +125% | +50% | Eon Laser |
 
 #### Drone skins (one skin for all drones)
 | Skin | Price | Damage | Fire rate |
 |---|---|---|---|
 | Scrap Drone | free | | |
-| Tin Can | 1,000,000 credits | +5% | |
-| Rotor | 5,000,000 credits | +5% | +5% |
+| Tin Can | 1,000,000 coins | +5% | |
+| Rotor | 5,000,000 coins | +5% | +5% |
 | Scout | 75 | +15% | +5%, and Twin Shot |
 | Hornet | 150 | +25% | +10%, and Twin Shot |
 | Firefly | 300 | +35% | +10%, and Twin Shot |
@@ -149,11 +148,11 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 #### Pilots
 The pilot sits in the cockpit, visible on screen, and reacts to the game (cheers when a giant asteroid breaks, looks worried when time runs low). Every pilot you own also moves into the colony as a resident with their own requests and stories.
 
-| Pilot | Price | Credits bonus | Luck |
+| Pilot | Price | Coins bonus | Luck |
 |---|---|---|---|
 | Zib, the green alien (round lime head, big tilted almond eyes, freckles, curled antennae with glowing bulbs) | free | none | none (his cards say "No bonus") |
-| Pip-9, a small repair robot | 1,000,000 credits | +5% | +3% |
-| Barry, a space bear in goggles | 5,000,000 credits | +10% | +3% |
+| Pip-9, a small repair robot | 1,000,000 coins | +5% | +3% |
+| Barry, a space bear in goggles | 5,000,000 coins | +10% | +3% |
 | Quill, a squid-like navigator | 100 | +15% | +8% |
 | Mason, a grizzled human captain | 300 | +25% | +8% |
 | Fenn, a fox salvager with a welding visor | 500 | +30% | +8% |
@@ -168,7 +167,7 @@ Every skin and pilot is reachable with free Eon Crystals from side modes and dai
 ### Asteroid tiers
 Most asteroids are ordinary, but now and then a richer one drifts in, so mining never feels like the same rock forever. Rarer tiers are tougher and pay far more, and each has its own look and arrival sound. Screen readers announce them ("An epic asteroid is drifting in!").
 
-| Tier | Chance | From sector | Health | Credits | Look |
+| Tier | Chance | From sector | Health | Coins | Look |
 |---|---|---|---|---|---|
 | Common | 88.5% (the rest, before rarer tiers unlock) | 1 | normal | normal | plain |
 | Rare | 8% | 3 | x1.5 | x3 | blue veins and gems, blue glow, and the Epic sweep in blue (`RARE_SHEEN` in render.ts; not with reduced motion) |
@@ -180,7 +179,7 @@ Tiers only replace ordinary asteroids, never the giant one, and they count towar
 ### The late game (sector 1000 onwards)
 Everything here lives in the late-game block at the end of balance.ts.
 
-**Landmark giants.** Every 250th sector from 1000 to 2000 the giant is a named landmark with its own colour, a glowing aura, its name over the health bar and art of its own (shape and surface, not an ordinary rock). Each pays out once per journey, on top of its usual credits. Health and timer are a normal giant's.
+**Landmark giants.** Every 250th sector from 1000 to 2000 the giant is a named landmark with its own colour, a glowing aura, its name over the health bar and art of its own (shape and surface, not an ordinary rock). Each pays out once per journey, on top of its usual coins. Health and timer are a normal giant's.
 
 | Sector | Landmark | Look | Reward |
 |---|---|---|---|
@@ -190,18 +189,18 @@ Everything here lives in the late-game block at the end of balance.ts.
 | 1750 | Eclipse | a black disc with a streaming lavender corona and a thin edge of light | same |
 | 2000 | Eternus Crystal | a six-sided cut stone of white marble, gold-inlaid bevels and a light at its centre | 500 Eon Crystals, 50 Legendary Parts |
 
-**Golden giants.** From sector 1000, any other giant has a 5% chance to be golden: a folded nugget of polished gold flecked with white quartz, with a gold aura and "GOLDEN GIANT" over it. It pays 10x a giant's credits, plus 3 Legendary Parts and 10 Eon Crystals.
+**Golden giants.** From sector 1000, any other giant has a 5% chance to be golden: a folded nugget of polished gold flecked with white quartz, with a gold aura and "GOLDEN GIANT" over it. It pays 10x a giant's coins, plus 3 Legendary Parts and 10 Eon Crystals.
 
 The golden giant and every landmark have their own art in `src/specials.ts`, and their own chip and dust colours when hit.
 
 **Blitz.** When the fleet would break an asteroid within a tenth of a second, asteroids arrive and respawn 3 times as fast (`BLITZ`), so an overpowered fleet races through sectors.
 
-**The edge.** Breaking the sector 2000 giant (Eternus Crystal) finishes the journey and, the first time, gives the Horizon ship and the Farlight drone skin. In the Hangar they show a lock and "Sector 2000" until then, and can't be bought or crafted.
+**The edge.** Breaking the sector 2000 giant (Eternus Crystal) finishes the journey and, the first time, gives the Farlight drone skin. (The Horizon ship, +125% damage and +50% fire rate with the Eon Laser, is kept in the files but hidden: `HIDDEN_SKINS` in balance.ts.) In the Hangar they show a lock and "Sector 2000" until then, and can't be bought or crafted.
 
 **New Journey.** From sector 500, the Journey panel at the top of the Ranks screen offers a New Journey: back to sector 1 for Journey Stars. Reaching sector 500 for the first time pops a toast saying so.
 - Stars earned: one per 100 sectors of the journey's furthest sector, plus 10 for breaking the final giant (5 at sector 500, 10 at 1000, 30 for a finished journey).
-- Each star multiplies damage and credits by 10, up to 100 stars (x1e100). Prices counted in asteroid pays scale with it, so crates and seeds keep their place.
-- Starts over: credits, Laser Power, Fire Rate and Cargo levels, the sector and the journey's furthest sector, and crate prices. Stays: Eon Crystals, weapons and their marks, parts, drones, skins, pilots, the colony, and everything opened by the furthest sector ever (regions, songs, crops). Landmark giants pay out again on every journey.
+- Each star multiplies damage and coins by 10, up to 100 stars (x1e100). Prices counted in asteroid pays scale with it, so crates and seeds keep their place.
+- Starts over: coins, Laser Power, Fire Rate and Cargo levels, the sector and the journey's furthest sector, and crate prices. Stays: Eon Crystals, weapons and their marks, parts, drones, skins, pilots, the colony, and everything opened by the furthest sector ever (regions, songs, crops). Landmark giants pay out again on every journey.
 - The button needs two presses ("Tap again to start"). The panel also shows the stars so far and "Captain of the Edge" with how many times the final giant has been broken.
 - Why it's worth it: with 30 stars a fleet that took about a week of play to finish runs sectors 1 to 2000 in a few hours, blitzing most of the way, and every journey pays the landmark crystals and parts again.
 
@@ -210,19 +209,19 @@ The golden giant and every landmark have their own art in `src/specials.ts`, and
 - **Debris Run:** 60 seconds of fast salvage.
 - Each can be played once every 4 hours. Both pay Eon Crystals.
 - Daily Supplies (see below).
-- Eon Crystals buy 30-minute 2x credit boosts, seeds and decorations.
+- Eon Crystals buy 30-minute 2x coin boosts, seeds and decorations.
 
 ### Gem comets
 From Verdant Drift outwards (the fifth region and every one past it, `COMETS.fromRegion`), now and then a small comet with an Eon Crystal for a head streaks across the upper part of the sky, trailing a cyan and violet glow, taking about 7 seconds to cross. Tap it to shatter it (a flash, flying crystal shards and sparkles, a glassy chime) for 1 to 3 Eon Crystals, which fly into the crystal counter. A tap on the comet never fires a shot or steers. They come only while you're flying in one of those regions: at least 10 minutes of time watching them apart (6 an hour at most), about 3 to 4 an hour on average. Screen readers hear "A gem comet is streaking past!" and get a "Catch the gem comet" button while it's on screen.
 
 ### Daily Supplies
-A seven-day calendar of rewards, one claim a day (days start at local midnight). It pops up the first time the game opens each day, after the welcome-back box, and lives in the Supply Depot's Rewards section too. Missing a whole day starts it over at day 1, and after day 7 it starts again at day 1. Kip's streak works the same way. Only days 4 and 7 give Eon Crystals. Each day's cell shows the day, an icon and the reward in full ("3 Common Parts", "22.7K" and a coin, "10 Eon Crystals", "2x Credits (30m)"); a row's cells share the height of the tallest, with shorter rewards centred in the spare room. Four days a row with day 7 across two cells; on narrow phones (380 pixels or less) three a row with day 7 across the bottom, so the text stays readable.
+A seven-day calendar of rewards, one claim a day (days start at local midnight). It pops up the first time the game opens each day, after the welcome-back box, and lives in the Supply Depot's Rewards section too. Missing a whole day starts it over at day 1, and after day 7 it starts again at day 1. Kip's streak works the same way. Only days 4 and 7 give Eon Crystals. Each day's cell shows the day, an icon and the reward in full ("3 Common Parts", "22.7K" and a coin, "10 Eon Crystals", "2x Coins (30m)"); a row's cells share the height of the tallest, with shorter rewards centred in the spare room. Four days a row with day 7 across two cells; on narrow phones (380 pixels or less) three a row with day 7 across the bottom, so the text stays readable.
 
 | Day | Reward |
 |---|---|
-| 1 | 50 asteroid pays of credits (what 50 ordinary asteroids pay in your best sector this run) |
+| 1 | 50 asteroid pays of coins (what 50 ordinary asteroids pay in your best sector this run) |
 | 2 | 3 parts of the rarity your supply crates hold |
-| 3 | Double credits (+100%) for 30 minutes, like Glowcap Soup |
+| 3 | Double coins (+100%) for 30 minutes, like Glowcap Soup |
 | 4 | 10 Eon Crystals |
 | 5 | 3 parts one rarity better than your crates |
 | 6 | 3 Void Orchids, straight into your crops (to sell, cook or give to residents) |
@@ -232,13 +231,13 @@ A seven-day calendar of rewards, one claim a day (days start at local midnight).
 - Earns at the current rate for up to 12 hours while the app is closed (free). Longer storage is sold in the store (see Purchases).
 - The rate is what the fleet makes by itself on the current sector, with no taps, steering or meal boosts: ten asteroids, then the giant. If the fleet can't break the giant in time and giants are retried automatically, the lost timer counts against the rate, the same as in live play. The income shown on screen uses the same sum. Time away never moves the sector forward.
 - Under a minute away is paid quietly with no box. The welcome-back box adds up every time away since the last Collect and shows the total time it covers.
-- On return: "Welcome Back. Your fleet earned 1.2M (coin) in 6 hours." Every amount of credits on screen (this box, daily supplies, crop prices, what a resident pays, toasts like "+15K") is the number followed by a small coin, never the word "credits"; screen readers still hear "credits".
+- On return: "Welcome Back. Your fleet earned 1.2M (coin) in 6 hours." Every amount of coins on screen (this box, daily supplies, crop prices, what a resident pays, toasts like "+15K") is the number followed by a small coin, never the word "coins"; screen readers still hear "coins".
 
 ## The Colony
 
 **Unlocks at sector 10.** Until then the Colony button shows a lock and "Sector 10"; reaching sector 10 announces that the colony is open.
 
-**Its own screen.** The Colony button switches the whole view from the asteroid field to the colony scene (the belt is hidden, not covered) with a warp: a starfield opens out of the button, rushes past with "Heading Home" (or "Back to Orbit"), and closes onto the other screen. "Back to Orbit" returns. Opening a colony building zooms and fades its screen in, and closing it plays that backwards. The fleet keeps mining in the background and the colony's top bar shows credits, Eon Crystals and the fleet's income. Mining sounds are muted while you're home.
+**Its own screen.** The Colony button switches the whole view from the asteroid field to the colony scene (the belt is hidden, not covered) with a warp: a starfield opens out of the button, rushes past with "Heading Home" (or "Back to Orbit"), and closes onto the other screen. "Back to Orbit" returns. Opening a colony building zooms and fades its screen in, and closing it plays that backwards. The fleet keeps mining in the background and the colony's top bar shows coins, Eon Crystals and the fleet's income. Mining sounds are muted while you're home.
 
 **A swipeable panorama.** The colony is three screens wide; swipe left and right (or use the arrows either side of the district name, and the dots above "Back to Orbit") to move between districts. You arrive in the Greenhouse District. Each district's name appears as you reach it. The sky scrolls slower than the ground for depth. The Cantina, Greenhouse, Supply Depot and Docks carry glowing name signs (the Docks sign reads ARRIVED! while a ration shuttle is in), sized by `SIGN_SCALE` in colonyScene.ts.
 - **Leisure District** (left): the Cantina with steam from its chimney and outdoor tables, residents' homes, and the plaza with its fountain and a bench. The string lights here are party colours (gold, coral, ice blue).
@@ -251,7 +250,7 @@ Residents (every pilot you own) each have a home stretch of the colony, so diffe
 ### Stations
 Tapping a station opens its own screen.
 - **Greenhouse:** the garden (see Greenhouse below).
-- **Supply Depot:** top to bottom, Rewards (daily supplies, then cards titled "Ondra, The Quartermaster" for her crystal ration and "Kip, The Parts Scout"), the trading post where harvested plants sell for credits, and special offers for Eon Crystals or crafting parts, at prices that change every few hours.
+- **Supply Depot:** top to bottom, Rewards (daily supplies, then cards titled "Ondra, The Quartermaster" for her crystal ration and "Kip, The Parts Scout"), the trading post where harvested plants sell for coins, and special offers for Eon Crystals or crafting parts, at prices that change every few hours.
 - **Cantina:** residents sit at tables. Each one has a request (bring some crops) that pays a reward and raises friendship, and the cook turns crops into meals that give the fleet a timed boost.
 - **Docks:** travel between regions of space (see Regions below). Tapping the dock pad opens it, unless Ondra's shuttle is waiting there.
 - Every popup ignores taps for its first 0.45 seconds, so a quick double tap on whatever opened it can't also press a button inside (Travel at the Docks, say). Keyboard and screen reader presses are never held back.
@@ -268,7 +267,7 @@ Weapons, ships and drones are crafted from **parts** instead of being found outr
 - **Kip, The Parts Scout** (Supply Depot, Rewards; a young aviator in a leather flight cap and goggles) finds one part every 8 hours; the part is picked when he gets back ("Kip found a Rare Part!") and waits for you to claim it. Base odds: Common 60%, Rare 28%, Epic 10%, Legendary 2%. Each day in a row you claim moves them towards the rarer parts (Common -4, Rare +2, Epic +1.5, Legendary +0.5 points a day), up to a 7-day streak: Common 36%, Rare 40%, Epic 19%, Legendary 5%. Missing a day starts the streak again. The Colony button's dot covers Kip too.
 
 ### Feel
-A busy little space village. Residents walk between buildings, chat in pairs, eat at the cantina, tend plants, fix things and wave at you. Small events: a cargo ship docks, a kid chases a floating space jellyfish, sparks fly at the workshop. Soft ambient music. Nothing to fail. A small counter shows credits coming in from the fleet.
+A busy little space village. Residents walk between buildings, chat in pairs, eat at the cantina, tend plants, fix things and wave at you. Small events: a cargo ship docks, a kid chases a floating space jellyfish, sparks fly at the workshop. Soft ambient music. Nothing to fail. A small counter shows coins coming in from the fleet.
 
 ### Residents
 Humans, aliens and robots, each with a name, a personality and a short backstory told over time. Starting examples: Grenn (slow, gentle alien farmer), Pip (fussy repair robot), Captain Vasquez (retired pilot who tells stories), and a station cat who wanders everywhere.
@@ -284,8 +283,8 @@ Unlocked as the colony grows; each brings new residents and new activity.
 
 ### Visits
 About every 15 to 30 minutes while you're in the colony, a resident walks up with a prompt:
-- **Requests:** "Could you spare 3 Starblooms?" Reward: credits, Eon Crystals or seeds.
-- **Trades:** a merchant offers a rare seed for credits.
+- **Requests:** "Could you spare 3 Starblooms?" Reward: coins, Eon Crystals or seeds.
+- **Trades:** a merchant offers a rare seed for coins.
 - **Stories:** a short tale that unlocks part of that resident's backstory.
 - **Gifts:** from residents you've helped often.
 
@@ -298,16 +297,16 @@ Built now: every resident has a five-chapter story, one chapter per friendship s
 
 ### Greenhouse
 Built now:
-- 3 pots to start, up to 15 in sets of three, so the three-across grid always fills whole rows. Seeds cost credits (priced in "asteroid pays": what one ordinary asteroid in your best sector pays, so crops are worth growing at every stage).
+- 3 pots to start, up to 15 in sets of three, so the three-across grid always fills whole rows. Seeds cost coins (priced in "asteroid pays": what one ordinary asteroid in your best sector pays, so crops are worth growing at every stage).
 - Crops: Starbloom (10 minutes, from sector 10), Ember Fern (30 minutes, sector 10), Moonmelon (1 hour, sector 20), Glowcap (3 hours, sector 35), Void Orchid (6 hours, sector 50).
 - A plant is thirsty when planted and again halfway. Each watering takes 10% off its growing time and adds a crop: 2 crops unwatered, up to 4. Neglect never kills it. "Water all" and "Harvest all".
 - Plants grow in real time, including while the app is closed.
 
-Supply Depot trading post: every crop sells for credits at a price that swings between x0.7 and x1.4 every 4 hours (marked good, usual or low). Two special offers per 4 hours, each once: some crops for 1 to 3 Eon Crystals, and some crops for 3 crafting parts one rarity better than a supply crate's usual (Epic at most).
+Supply Depot trading post: every crop sells for coins at a price that swings between x0.7 and x1.4 every 4 hours (marked good, usual or low). Two special offers per 4 hours, each once: some crops for 1 to 3 Eon Crystals, and some crops for 3 crafting parts one rarity better than a supply crate's usual (Epic at most).
 
-Cantina: each resident (every pilot you own) asks for 3 to 6 of one crop and pays 2.5 times its trading price. Filling a request adds a friendship star (up to 5) and the resident asks again 30 minutes later; reaching 5 stars gives a one-time gift of 5 Eon Crystals. The kitchen cooks meals from crops: Ember Stew (+25% fire rate), Moonmelon Pie (+50% damage), Glowcap Soup (+100% credits), 30 minutes each, stacking up to 2 hours. Running boosts show under the income on the Belt. Offline earnings don't count boosts.
+Cantina: each resident (every pilot you own) asks for 3 to 6 of one crop and pays 2.5 times its trading price. Filling a request adds a friendship star (up to 5) and the resident asks again 30 minutes later; reaching 5 stars gives a one-time gift of 5 Eon Crystals. The kitchen cooks meals from crops: Ember Stew (+25% fire rate), Moonmelon Pie (+50% damage), Glowcap Soup (+100% coins), 30 minutes each, stacking up to 2 hours. Running boosts show under the income on the Belt. Offline earnings don't count boosts.
 
-Greenhouse upgrades (kept forever), shown in this order. Credit prices are counted in asteroid pays at the furthest sector ever reached.
+Greenhouse upgrades (kept forever), shown in this order. Coin prices are counted in asteroid pays at the furthest sector ever reached.
 
 | Upgrade | Levels | Price | Effect |
 |---|---|---|---|
@@ -320,7 +319,7 @@ Collection Book: every crop with how many you have ever grown, and three stamps 
 Planned:
 - Alien seeds grow in real time, 10 minutes to 12 hours.
 - Plants sometimes want water, mist or light. Care speeds growth and improves the harvest. Neglect never kills a plant; it just grows slower.
-- Harvests give credits, the odd Eon Crystal, or a short fleet boost. Examples: Ember Fern (+25% fire rate for 30 minutes), Starbloom (credits), Void Orchid (rare, small chance of a weapon crate).
+- Harvests give coins, the odd Eon Crystal, or a short fleet boost. Examples: Ember Fern (+25% fire rate for 30 minutes), Starbloom (coins), Void Orchid (rare, small chance of a weapon crate).
 - Seeds come from crates, side modes and rare asteroid drops.
 - "Water all" and "Harvest all" buttons.
 - Decorations: lights, pots, furniture.
@@ -331,7 +330,7 @@ A blue dot on the Colony button marks a reward that became ready since the last 
 ## Tutorial
 On the very first start a short tutorial runs (`tutorial.ts`): speech bubbles with a pulsing gold ring on the thing they mean (or an outline round it, for a card), each waiting for the player to do it.
 1. **Welcome**: a warm welcome to the belt and the miner's life, before any instructions. "Glad to Be Here".
-2. **How it works**: the fleet mines asteroids for credits on its own, even while you're away; you lend a hand and spend what you earn to grow. "Let's Go".
+2. **How it works**: the fleet mines asteroids for coins on its own, even while you're away; you lend a hand and spend what you earn to grow. "Let's Go".
 3. **Tap to fire**: the ring sits on the asteroid; 5 taps (or the Fire button) finish it.
 4. **Buy an upgrade**: once a card is affordable, a pulsing gold outline goes round the first card; any purchase finishes it.
 5. **Steer**: the ring marks where to drag the ship to line up under the weak spot (hits there do 25% more damage); lined up for 0.6 seconds finishes it, after the bubble has been up at least 2.5 seconds. Screen readers are told to use the "Line up on the weak spot" button.
@@ -355,13 +354,13 @@ Pop-ups wait for the welcome-back box and daily supplies, and daily supplies wai
 
 - Reaching a region's sector (the furthest ever counts) opens it, seven in all: The Belt (from the start), Ember Reach (sector 50), Frostveil Expanse (100), Verdant Drift (200), Solaris Supercluster (300), Void Rift (400) and Eon Core (500). The sectors live in `REGION_UNLOCK` in balance.ts. Reaching each one pops a toast and says it out loud; the first also shows a tip pointing to the Docks.
 - The Docks in the colony list every region with a small picture, what it's like and its bonus. Open ones have a Travel button, the current one has a flat yellow You Are Here tag, and locked ones say Unlocks at Sector N. On narrow phones (380 pixels or less) the button or tag sits under the picture and text. Each picture shows the region's sky, landmark, a couple of its nebula clouds, stars and one of its planets. Travelling closes the colony with the warp transition ("Warping to Verdant Drift") and drops the fleet into the new region's sky.
-- Regions are scenery plus a bonus: sectors, asteroids and giants carry on exactly the same whichever region you fly in. Each region further out adds +25% to all credits and +2% luck (so +75% at Verdant Drift, +100% at Solaris Supercluster and +125% at Void Rift; Eon Core is the exception at +250% credits, with +12% luck). From Verdant Drift outwards, gem comets also fly past (see Gem comets); the Docks cards list them with the bonus. The bonus is the region you're flying in, not the furthest one opened. The steps live in `REGION_STEP` in balance.ts, and `REGION_CREDITS` sets a region's credit bonus by hand.
+- Regions are scenery plus a bonus: sectors, asteroids and giants carry on exactly the same whichever region you fly in. Each region further out adds +25% to all coins and +2% luck (so +75% at Verdant Drift, +100% at Solaris Supercluster and +125% at Void Rift; Eon Core is the exception at +250% coins, with +12% luck). From Verdant Drift outwards, gem comets also fly past (see Gem comets); the Docks cards list them with the bonus. The bonus is the region you're flying in, not the furthest one opened. The steps live in `REGION_STEP` in balance.ts, and `REGION_CREDITS` sets a region's coin bonus by hand.
 - Each region has its own sky colours, nebula clouds, planets (with their own ring colours), twinkle colour, and one landmark painted into the sky: Ember Reach's dim red giant and floating embers, Frostveil's huge pale moon and snow glints, Verdant Drift's auroras, Solaris Supercluster's blazing star with rays and gold dust (the rays pulse softly together, brightening and dimming by a quarter and barely lengthening, one slow breath every 6 seconds; held still in Eco Mode and with reduced motion, `SUN_RAYS` in regionArt.ts), Void Rift's event horizon (a black shadow inside a thin, blazing photon ring, the far side of its hot disc bent into a glowing collar around it and the near side crossing in front as a thin band, brighter on the left; no stars shine through it), and Eon Core's spiral galaxy. Each region past the Belt also has its own small details drifting over the sky: snowflakes and ice motes falling through Frostveil, embers rising in Ember Reach, glowing spores floating in Verdant Drift, sparkling gold dust in Solaris Supercluster, sparks spiralling into Void Rift's black hole and twinkling cyan and gold crystal glints in Eon Core. They slow with the background in reduced motion (no flicker or sway) and Eco Mode keeps half of them. The art lives in `src/regionArt.ts` and the drifting details in `src/motes.ts`.
 
 ## Colony Shield and raids (online, no live connection)
 
 ### Your shield
-The colony's forcefield has three upgrade tracks, each bought with credits and levelled separately.
+The colony's forcefield has three upgrade tracks, each bought with coins and levelled separately.
 
 | Track | Each level gives | Every 10 levels |
 |---|---|---|
@@ -376,12 +375,12 @@ The colony's forcefield has three upgrade tracks, each bought with credits and l
 ### Raiding
 - An "Outposts" screen lists five other colonies at a similar point in the game (by furthest sector), refreshed a few times a day. Each entry reads: colony name, Fortitude level, and what a win pays.
 - A raid is a 60-second attack, played on your own phone against a saved copy of their forcefield, whose strength comes from their Fortitude. Your fleet's damage, weapons and skins count. Break the forcefield before time runs out to win.
-- A win pays credits and a few Eon Crystals.
+- A win pays coins and a few Eon Crystals.
 
 ### Being raided
 - If your forcefield is broken, your Greenhouse and Civilization buffs drop by 5% of their value. Fortitude is never reduced. That loss is capped at 15% a day, and it heals on its own over 24 hours. A cheap repair heals it straight away.
 - After being raided, your colony is protected for 8 hours. One player can raid the same colony at most once a day.
-- No track ever drops a level and you never lose credits, Eon Crystals, weapons or skins.
+- No track ever drops a level and you never lose coins, Eon Crystals, weapons or skins.
 - Next time you open the game you see who raided you, with a "Raid back" button.
 
 ### How it works without a game server
@@ -389,7 +388,7 @@ Nothing happens live and players never connect to each other. Each phone uploads
 
 ## Leaderboards
 
-The **Ranks** button (under Shop on the Belt) opens the Journey panel (see The late game) and, below it, four online leaderboards: Furthest sector, Credits earned, Strongest weapon (its rank) and Crops harvested. Each shows the top 50 and, if you're outside them, your own place.
+The **Ranks** button (under Shop on the Belt) opens the Journey panel (see The late game) and, below it, four online leaderboards: Furthest sector, Coins earned, Strongest weapon (its rank) and Crops harvested. Each shows the top 50 and, if you're outside them, your own place.
 
 - To appear, you pick a username once: 3 to 16 letters, numbers, spaces or underscores. No two players can share a name, ignoring capitals. Names with rude or staff-sounding words are refused, including ones spelled with digits ("sh1t"), stretched letters or gaps between letters; the word lists are at the top of `server/orbit-api/index.php`. A name can't be changed yet.
 - No account or password. Joining hands the phone a secret key, kept with the save, so only that phone can post scores under the name. Starting a new game keeps the name.
@@ -402,12 +401,12 @@ The **Ranks** button (under Shop on the Belt) opens the Journey panel (see The l
 Ads and purchases. The only ad that shows by itself is a banner at the bottom of the screen (planned; No Ads removes it). Every other ad is one the player chooses to watch.
 
 ### Rewarded ads (optional, the player chooses to watch)
-- **Double offline earnings** (built): the welcome-back box offers a gold button showing a video play badge, "2x" and a coin (read aloud as "Watch an ad to double your credits") above Collect. Watching to the end collects twice what the fleet earned; an ad that doesn't finish doubles nothing and Collect still works. The ad network isn't connected yet (`src/ads.ts`): test builds show a 3-second "Test Ad" in its place.
+- **Double offline earnings** (built): the welcome-back box offers a gold button showing a video play badge, "2x" and a coin (read aloud as "Watch an ad to double your coins") above Collect. Watching to the end collects twice what the fleet earned; an ad that doesn't finish doubles nothing and Collect still works. The ad network isn't connected yet (`src/ads.ts`): test builds show a 3-second "Test Ad" in its place.
 
 ### Purchases
 The **Shop** (Shop button on the Belt) sells, for real money:
 - **No Ads:** $1.99, one-time. Removes the banner ad for good (the banner isn't in the game yet). Ads the player chooses to watch, like doubling offline earnings, stay available.
-- **Starter Pack** ($3.99, once): 500 Eon Crystals, 2.5 million credits, 25 Epic Parts, and three weapons at Mk I: the Rare Cryo Lance, Heavy Blaster and Ion Beam (tiles in order of rarity: gold, gold, purple on top, then the Rare weapon first below) (a weapon already owned comes as the parts that build it). It sits at the top of the Shop with a live countdown, on offer for 3 days from the first time the game was opened; its loot is shown as tiles, crystals and credits on gold, the parts on purple, the weapons in their rarity colours (`firstOpenAt` in the save, set for older saves the first time they load), and is gone once bought or when the week ends.
+- **Starter Pack** ($3.99, once): 500 Eon Crystals, 2.5 million coins, 25 Epic Parts, and three weapons at Mk I: the Rare Cryo Lance, Heavy Blaster and Ion Beam (tiles in order of rarity: gold, gold, purple on top, then the Rare weapon first below) (a weapon already owned comes as the parts that build it). It sits at the top of the Shop with a live countdown, on offer for 3 days from the first time the game was opened; its loot is shown as tiles, crystals and coins on gold, the parts on purple, the weapons in their rarity colours (`firstOpenAt` in the save, set for older saves the first time they load), and is gone once bought or when the week ends.
 - Eon Crystals: 100 for $0.99, 500 for $4.99, 1,000 for $7.49, 5,000 for $29.99, 10,000 for $49.99.
 - Crafting parts: 250 Rare Parts for $1.99, 100 Epic Parts for $4.99, 50 Legendary Parts for $9.99.
 - **Longer offline storage** (permanent upgrades): 1 day for $0.99, 3 days for $2.49, 7 days for $4.99. The free limit is 12 hours. Temporary items come later.
@@ -424,7 +423,7 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 
 - Every button, number and screen works with VoiceOver and TalkBack.
 - Spoken Updates are short and spaced out so the screen reader isn't flooded.
-- A Status button, first in the top bar and heard only by screen readers, reads the sector, the asteroid (or a giant's seconds left), its health, credits, Eon Crystals and income in one go, ahead of anything waiting to be spoken.
+- A Status button, first in the top bar and heard only by screen readers, reads the sector, the asteroid (or a giant's seconds left), its health, coins, Eon Crystals and income in one go, ahead of anything waiting to be spoken.
 - Settings for seeing and hearing the game (see Settings, Accessibility): text size, high contrast, colour-blind support, mono audio, sound captions and how far apart spoken updates come.
 - Asteroids break with a real explosion: a crack, a deep boom, a rumble with a light reverb tail of about a second (longer for giants) and debris raining down, plus each type's own flavour. A low shelf under 180 Hz turns the deepest lows down: 15 dB on common and rare asteroids, which break all the time, and 3 dB (about 30%) on epic, legendary and giant breaks, landmarks included; haptics on big hits and boss kills.
 - Colony life is carried by sound too. Built now: soft generated music in the colony (warm and wandering) and a soundtrack of recorded songs in orbit (see Orbit soundtrack below); the plaza fountain with splashing droplets, muffled chatter by the Cantina and the Supply Depot, birds over the gardens and the docks beacon. Each colony sound gets louder and moves left or right as you scroll towards it, so you can hear where you are. Planned: footsteps and docking ships.

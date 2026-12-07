@@ -201,7 +201,7 @@ export const WEAPON_TYPES: WeaponType[] = [
   { name: 'Pulse Laser', rarity: 'common', role: 'Steady starter', perk: '+15% fire rate', drawback: '−10% damage', fx: { rate: 1.15, dmg: 0.9 } },
   { name: 'Ion Beam', rarity: 'common', role: 'Giant hunter', perk: '+30% damage to giants', drawback: '−15% damage to other asteroids', fx: { boss: 1.3, normal: 0.85 } },
   { name: 'Heavy Blaster', rarity: 'common', role: 'Heavy hitter', perk: '+15% damage', drawback: '−10% fire rate', fx: { dmg: 1.15, rate: 0.9 } },
-  { name: 'Mining Drill', rarity: 'common', role: 'Credit farming', perk: '+20% credits per break', drawback: '−15% damage', fx: { credits: 1.2, dmg: 0.85 } },
+  { name: 'Mining Drill', rarity: 'common', role: 'Coin farming', perk: '+20% coins per break', drawback: '−15% damage', fx: { credits: 1.2, dmg: 0.85 } },
   { name: 'Plasma Cutter', rarity: 'common', role: 'For steering onto the weak spot', perk: 'Double weak-spot bonus', drawback: '−10% fire rate', fx: { weak: 2, rate: 0.9 } },
   { name: 'Railgun', rarity: 'rare', role: 'Big hits and taps', perk: '+50% damage a shot', drawback: '−35% fire rate', fx: { dmg: 1.5, rate: 0.65 } },
   { name: 'Arc Thrower', rarity: 'rare', role: 'Rare asteroid hunter', perk: '+25% damage to Rare and better asteroids', drawback: '−10% damage to Common asteroids', fx: { rare: 1.25, common: 0.9 } },
@@ -211,7 +211,7 @@ export const WEAPON_TYPES: WeaponType[] = [
   { name: 'Nova Cannon', rarity: 'epic', role: 'Fast clearing', perk: 'Overkill damage carries into the next asteroid', drawback: '−15% fire rate', fx: { overkill: true, rate: 0.85 } },
   { name: 'Prism Splitter', rarity: 'epic', role: 'Burst damage', perk: '15% chance of a triple-damage hit', drawback: '−10% damage', fx: { crit: [0.15, 3], dmg: 0.9 } },
   { name: 'Quasar Driver', rarity: 'legendary', role: 'Endgame giants', perk: '+40% damage to giants, 10 extra seconds against giants', drawback: '−20% fire rate', fx: { boss: 1.4, bossTime: 10, rate: 0.8 } },
-  { name: 'Starbreaker', rarity: 'legendary', role: 'Endgame farming', perk: '+25% damage, +20% credits', drawback: 'No weak-spot bonus', fx: { dmg: 1.25, credits: 1.2, weak: 0 } },
+  { name: 'Starbreaker', rarity: 'legendary', role: 'Endgame farming', perk: '+25% damage, +20% coins', drawback: 'No weak-spot bonus', fx: { dmg: 1.25, credits: 1.2, weak: 0 } },
 ];
 export const MARKS = 10;
 export const MAX_WEAPON_TIER = 39;
@@ -285,6 +285,9 @@ export const ECO = { shotsPerSecond: 1.2 };
 export const LASER_HOLD = { boostPerSecond: 5, pauseSeconds: 0.2 };
 
 // `finish`: not sold; given for reaching the final sector.
+// Skins kept in the game's files but left out of the Hangar and never given out (add or remove ids to switch them).
+export const HIDDEN_SKINS = new Set(['horizon']);
+
 export interface Price { credits?: number; crystals?: number; finish?: boolean }
 
 export interface ShipSkinDef { id: string; name: string; rarity: Rarity; price: Price; damage: number; rate: number; method: FireMethod }
@@ -431,7 +434,7 @@ export type BoostKind = 'rate' | 'damage' | 'credits';
 export const BOOSTS: Record<BoostKind, { name: string; bonus: number; label: string }> = {
   rate: { name: 'Fire Rate', bonus: 0.25, label: '+25% fire rate' },
   damage: { name: 'Damage', bonus: 0.5, label: '+50% damage' },
-  credits: { name: 'Credits', bonus: 1, label: '+100% credits' },
+  credits: { name: 'Coins', bonus: 1, label: '+100% coins' },
 };
 
 export interface MealDef { id: string; name: string; needs: Record<string, number>; boost: BoostKind; minutes: number; about: string }
@@ -497,7 +500,7 @@ export const SHOP_CRYSTALS: (ShopItem & { crystals: number })[] = [
 export const SHOP_STARTER: ShopItem & { crystals: number; credits: number; days: number; parts: { part: Rarity; n: number }; weapons: string[] } = {
   id: 'starter_pack', name: 'Starter Pack', price: '$3.99', crystals: 500, credits: 2500000, days: 3, parts: { part: 'epic' as Rarity, n: 25 },
   weapons: ['Cryo Lance', 'Heavy Blaster', 'Ion Beam'],
-  about: '500 Eon Crystals, 2.5M credits, 25 Epic Parts, and three weapons: the Rare Cryo Lance, Heavy Blaster and Ion Beam. Once only.',
+  about: '500 Eon Crystals, 2.5M coins, 25 Epic Parts, and three weapons: the Rare Cryo Lance, Heavy Blaster and Ion Beam. Once only.',
 };
 export const SHOP_PARTS: (ShopItem & { part: Rarity; n: number })[] = [
   { id: 'parts_rare_250', name: '250 Rare Parts', price: '$1.99', part: 'rare', n: 250, about: 'For crafting Rare ships, drones and weapons.' },

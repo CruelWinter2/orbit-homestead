@@ -89,22 +89,22 @@ export function initDevPanel(d: DevDeps) {
     body.append(section('Right Now',
       el('p', { cls: 'dev-stats' },
         `Sector ${s.sector} (best ${s.bestSector}), asteroid ${s.kills} of 10. Damage ${fmt(g().dps())}/s, income ${fmt(g().incomePerSecond())}/s. `
-        + `Credits ${fmt(s.credits)}, Eon Crystals ${fmt(s.crystals)}. Drones ${s.drones}. Speed x${d.speed.get()}.`),
+        + `Coins ${fmt(s.credits)}, Eon Crystals ${fmt(s.crystals)}. Drones ${s.drones}. Speed x${d.speed.get()}.`),
       row(toggle('Stats overlay on screen', d.overlay.get, d.overlay.set)),
     ));
 
     // money
     body.append(section('Money',
-      num('Credits', Math.floor(s.credits), (n) => { s.credits = Math.min(Number.MAX_VALUE, n); done('set-credits', `Credits set to ${fmt(n)}.`, { n }); }),
+      num('Coins', Math.floor(s.credits), (n) => { s.credits = Math.min(Number.MAX_VALUE, n); done('set-credits', `Coins set to ${fmt(n)}.`, { n }); }),
       num('Eon Crystals', s.crystals, (n) => { s.crystals = Math.floor(n); done('set-crystals', `Eon Crystals set to ${fmt(n)}.`, { n }); }),
       row(
-        btn('+1K', () => { g().addCredits(1e3); done('credits', 'Added 1 thousand credits.'); }),
-        btn('+1M', () => { g().addCredits(1e6); done('credits', 'Added 1 million credits.'); }),
-        btn('+1B', () => { g().addCredits(1e9); done('credits', 'Added 1 billion credits.'); }),
-        btn('Credits x10', () => { s.credits = Math.min(Number.MAX_VALUE, s.credits * 10); done('credits', 'Credits times 10.'); }),
+        btn('+1K', () => { g().addCredits(1e3); done('credits', 'Added 1 thousand coins.'); }),
+        btn('+1M', () => { g().addCredits(1e6); done('credits', 'Added 1 million coins.'); }),
+        btn('+1B', () => { g().addCredits(1e9); done('credits', 'Added 1 billion coins.'); }),
+        btn('Coins x10', () => { s.credits = Math.min(Number.MAX_VALUE, s.credits * 10); done('credits', 'Coins times 10.'); }),
       ),
       row(
-        btn('+1 hour of income', () => { const n = g().incomePerSecond() * 3600; g().addCredits(n); done('credits', `Added ${say(n)} credits.`); }),
+        btn('+1 hour of income', () => { const n = g().incomePerSecond() * 3600; g().addCredits(n); done('credits', `Added ${say(n)} coins.`); }),
         btn('+100 crystals', () => { s.crystals += 100; done('crystals', 'Added 100 Eon Crystals.'); }),
         btn('+1,000 crystals', () => { s.crystals += 1000; done('crystals', 'Added 1,000 Eon Crystals.'); }),
       ),

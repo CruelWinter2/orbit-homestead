@@ -11,7 +11,7 @@ const SUBMIT_EVERY = 5 * 60 * 1000;
 type BoardId = 'sector' | 'credits' | 'weapon' | 'crops';
 const BOARDS: { id: BoardId; tab: string; title: string; unit: (n: number) => string; spoken: (n: number) => string }[] = [
   { id: 'sector', tab: 'Sector', title: 'Furthest Sector', unit: (n) => `Sector ${fmt(n)}`, spoken: (n) => `sector ${say(n)}` },
-  { id: 'credits', tab: 'Credits', title: 'Credits Earned', unit: (n) => fmt(n), spoken: (n) => `${say(n)} credits` },
+  { id: 'credits', tab: 'Coins', title: 'Coins Earned', unit: (n) => fmt(n), spoken: (n) => `${say(n)} coins` },
   { id: 'weapon', tab: 'Weapon', title: 'Strongest Weapon', unit: (n) => `Rank ${n}`, spoken: (n) => `weapon rank ${n}` },
   { id: 'crops', tab: 'Crops', title: 'Crops Harvested', unit: (n) => fmt(n), spoken: (n) => `${say(n)} crops` },
 ];

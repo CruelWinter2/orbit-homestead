@@ -85,7 +85,7 @@ export function initTutorial(h: Hooks) {
     },
     {
       id: 'tut-fleet',
-      text: 'Here’s how it works. Your fleet mines asteroids for credits all on its own, even while you’re away. You lend a hand, and spend what you earn to grow.',
+      text: 'Here’s how it works. Your fleet mines asteroids for coins all on its own, even while you’re away. You lend a hand, and spend what you earn to grow.',
       at: () => null,
       button: 'Let’s Go',
       opening: true,
@@ -105,8 +105,8 @@ export function initTutorial(h: Hooks) {
     },
     {
       id: 'tut-upgrade',
-      text: 'You have credits! Tap Laser to hit harder.',
-      spoken: 'You have credits! Buy a Laser upgrade to hit harder.',
+      text: 'You have coins! Tap Laser to hit harder.',
+      spoken: 'You have coins! Buy a Laser upgrade to hit harder.',
       ready: h.canBuy,
       at: () => rectBox(document.querySelector('#upgrade-list .card:not([hidden])')),
       doneOn: 'buy',

@@ -74,11 +74,11 @@ export function dayCell(game: Game, r: DailyReward, k: number, cls: string): HTM
 // is shown as the number with a coin after it (`coin` is set and `short` is just the number).
 export function dailyText(game: Game, r: DailyReward): { short: string; spoken: string; coin?: boolean } {
   const v = game.dailyValue(r);
-  if (v.credits) return { short: money(v.credits), spoken: `${sayMoney(v.credits)} credits`, coin: true };
+  if (v.credits) return { short: money(v.credits), spoken: `${sayMoney(v.credits)} coins`, coin: true };
   if (v.crystals) return { short: `${v.crystals} Eon Crystals`, spoken: `${v.crystals} Eon Crystals` };
   if (v.part) return { short: `${v.n} ${partName(v.part, v.n)}`, spoken: `${v.n} ${partName(v.part, v.n)}` };
   if (v.crop) return { short: `${v.n} ${plural(v.crop, v.n!)}`, spoken: `${v.n} ${plural(v.crop, v.n!)}` };
-  if (r.kind === 'boost') return { short: `${r.boost === 'credits' ? '2x Credits' : BOOSTS[r.boost].label} (${r.minutes}m)`, spoken: `${BOOSTS[r.boost].label} for ${r.minutes} minutes` };
+  if (r.kind === 'boost') return { short: `${r.boost === 'credits' ? '2x Coins' : BOOSTS[r.boost].label} (${r.minutes}m)`, spoken: `${BOOSTS[r.boost].label} for ${r.minutes} minutes` };
   return { short: '', spoken: '' };
 }
 
@@ -289,8 +289,8 @@ export function initStations(d: StationDeps) {
       row.append(icon(c.id), el('span', { cls: 'seed-text' }, el('b', {}, c.name), el('small', {}, open ? `${wait(c.growMinutes * 60e3).short} · ${c.about}` : `Opens at sector ${c.fromSector}`)));
       if (open) {
         const can = empty >= 0 && game.s.credits >= price;
-        const why = empty < 0 ? 'Every pot is in use.' : game.s.credits < price ? `You need ${sayMoney(price - game.s.credits)} more credits.` : '';
-        row.append(button(`plant-${c.id}`, [coin(), money(price)], `Plant ${c.name} for ${sayMoney(price)} credits, ripe in ${wait(c.growMinutes * 60e3).spoken}. ${why}`, can, () => {
+        const why = empty < 0 ? 'Every pot is in use.' : game.s.credits < price ? `You need ${sayMoney(price - game.s.credits)} more coins.` : '';
+        row.append(button(`plant-${c.id}`, [coin(), money(price)], `Plant ${c.name} for ${sayMoney(price)} coins, ripe in ${wait(c.growMinutes * 60e3).spoken}. ${why}`, can, () => {
           home.plant(empty, c.id);
           d.log('plant', { crop: c.id });
           after(`Planted ${c.name} in pot ${empty + 1}. It’s thirsty, give it some water.`);
@@ -329,7 +329,7 @@ export function initStations(d: StationDeps) {
       } else {
         const key = `up-${r.kind}`;
         const can = game.canAfford(price);
-        const cost = price.crystals ? `${price.crystals} Eon Crystals` : `${sayMoney(price.credits!)} credits`;
+        const cost = price.crystals ? `${price.crystals} Eon Crystals` : `${sayMoney(price.credits!)} coins`;
         const short = armed === key ? ['Tap to confirm'] : [price.crystals ? gem() : coin(), price.crystals ? String(price.crystals) : money(price.credits!)];
         const b = button(key, short, `Buy ${r.name} for ${cost}. ${r.now}.${r.next ? ` ${r.next}` : ''}${can ? '' : ' Not enough.'}`, can, () => {
           if (!confirmSpend(key, price.crystals ?? 0, r.name)) return;
@@ -418,11 +418,11 @@ export function initStations(d: StationDeps) {
       const sell = (count: number) => {
         const got = home.sell(c.id, count);
         d.log('sell', { crop: c.id, count });
-        after(`Sold for ${sayMoney(got)} credits.`, `+${money(got)} credits`);
+        after(`Sold for ${sayMoney(got)} coins.`, `+${money(got)} coins`);
       };
       row.append(el('span', { cls: 'btn-pair' },
-        button(`sell1-${c.id}`, 'Sell 1', `Sell one ${c.name} for ${sayMoney(price)} credits. ${mood}. You have ${n}.`, n > 0, () => sell(1)),
-        button(`sellall-${c.id}`, 'All', `Sell all ${n} ${plural(c.id, n)} for ${sayMoney(price * n)} credits.`, n > 0, () => sell(n), 'mini hot'),
+        button(`sell1-${c.id}`, 'Sell 1', `Sell one ${c.name} for ${sayMoney(price)} coins. ${mood}. You have ${n}.`, n > 0, () => sell(1)),
+        button(`sellall-${c.id}`, 'All', `Sell all ${n} ${plural(c.id, n)} for ${sayMoney(price * n)} coins.`, n > 0, () => sell(n), 'mini hot'),
       ));
       list.append(row);
     }
@@ -599,7 +599,7 @@ export function initStations(d: StationDeps) {
   // regions say how far to go.
   function docks(body: HTMLElement) {
     const here = game.s.region;
-    body.append(el('p', { cls: 'hint' }, `Reaching certain sectors opens new regions of space. Fly in any region you've opened: the further out, the more credits and luck it gives (luck brings more parts, and better ones). Sectors carry on the same wherever you fly.`));
+    body.append(el('p', { cls: 'hint' }, `Reaching certain sectors opens new regions of space. Fly in any region you've opened: the further out, the more coins and luck it gives (luck brings more parts, and better ones). Sectors carry on the same wherever you fly.`));
     const list = el('div', { cls: 'regions' });
     REGIONS.forEach((r, i) => {
       const open = game.regionOpen(i);
@@ -607,10 +607,10 @@ export function initStations(d: StationDeps) {
       const pic = regionPreview(i, 96, 60, Math.min(window.devicePixelRatio || 1, 2));
       pic.className = 'region-pic';
       pic.setAttribute('aria-hidden', 'true');
-      const perks = (i ? `+${Math.round(regionCredits(i) * 100)}% credits, +${regionLuck(i)}% luck` : 'No bonus') + (regionHasComets(i) ? ', gem comets' : '');
+      const perks = (i ? `+${Math.round(regionCredits(i) * 100)}% coins, +${regionLuck(i)}% luck` : 'No bonus') + (regionHasComets(i) ? ', gem comets' : '');
       const text = el('div', { cls: 'region-text' }, el('b', {}, r.name), el('small', {}, r.about), el('span', { cls: 'region-perks' }, perks));
       card.append(pic, text);
-      const perksSpoken = (i ? `Plus ${Math.round(regionCredits(i) * 100)} percent credits and ${regionLuck(i)} percent luck.` : 'No bonus.') + (regionHasComets(i) ? ' Gem comets with Eon Crystals fly past.' : '');
+      const perksSpoken = (i ? `Plus ${Math.round(regionCredits(i) * 100)} percent coins and ${regionLuck(i)} percent luck.` : 'No bonus.') + (regionHasComets(i) ? ' Gem comets with Eon Crystals fly past.' : '');
       if (i === here) {
         card.append(el('span', { cls: 'region-state here-badge' }, 'You Are Here'));
         card.setAttribute('aria-label', `${r.name}, you are here. ${r.about} ${perksSpoken}`);
@@ -682,13 +682,13 @@ export function initStations(d: StationDeps) {
       if (q.waitMs === 0) {
         const have = home.have(q.crop);
         card.append(button(`give-${id}`, [icon(q.crop, 22), `Give ${q.n}`],
-          `${pd.name} wants ${q.n} ${plural(q.crop, q.n)} and pays ${sayMoney(q.reward)} credits. You have ${have}.`,
+          `${pd.name} wants ${q.n} ${plural(q.crop, q.n)} and pays ${sayMoney(q.reward)} coins. You have ${have}.`,
           have >= q.n, () => {
             const r = home.fill(id)!;
             d.log('request', { resident: id, level: r.level });
             if (r.gift) d.sound.claim();
             const story = r.story ? ` ${pd.name} has a new story for you: ${r.story.title}. Open Stories to read it.` : '';
-            after(`${pd.name} is happy! Plus ${sayMoney(r.credits)} credits. Friendship ${r.level} of ${HOMESTEAD.friendshipMax}.${r.gift ? ` A gift of ${r.gift} Eon Crystals!` : ''}${story}`,
+            after(`${pd.name} is happy! Plus ${sayMoney(r.credits)} coins. Friendship ${r.level} of ${HOMESTEAD.friendshipMax}.${r.gift ? ` A gift of ${r.gift} Eon Crystals!` : ''}${story}`,
               r.gift ? `${pd.name}: +${r.gift} Eon Crystals!` : r.story ? `${pd.name} has a new story!` : { coin: `+${money(r.credits)}` });
           }));
       }
