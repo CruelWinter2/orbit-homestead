@@ -26,11 +26,19 @@ const SPARKS = { chance: 0.315, front: 0.05, behindFrom: 0.92, behindSpread: 0.6
 // Epic asteroids: a band of light sweeps across the rock every `every` seconds, taking `sweep`: a purple glow
 // `width` of the rock across at `glow` strength, with a white streak at `core` strength down its middle.
 const EPIC_SHEEN = { every: 3.2, sweep: 0.75, glow: 0.55, core: 0.85, width: 0.32, tint: '214,170,255' };
-// Legendary asteroids get a gentler gold one alongside their sparks.
-const LEGEND_SHEEN = { every: 4.2, sweep: 0.9, glow: 0.33, core: 0.5, width: 0.28, tint: '255,214,130' };
-type Sheen = typeof EPIC_SHEEN;
-// Rare asteroids: a four-pointed glint that slowly breathes on the rock's upper edge.
+// Legendary asteroids get the Epic sweep in gold and a gentler gold gleam, taking turns: the
+// gleam runs `shift` seconds after the sweep, half a cycle apart. Sparks come on top.
+const LEGEND_SWEEP = { ...EPIC_SHEEN, every: 4.2, tint: '255,214,130', shift: 0 };
+const LEGEND_SHEEN = { every: 4.2, sweep: 0.9, glow: 0.33, core: 0.5, width: 0.28, tint: '255,214,130', shift: 2.1 };
+type Sheen = typeof EPIC_SHEEN & { shift?: number };
+// Rare, Epic and Legendary asteroids: a four-pointed glint that slowly breathes on the rock's
+// upper edge, its glow in the rarity's colour (`glow` the halo, `edge` the outer points).
 const RARE_GLINT = { period: 2.6, size: 0.12 };
+const GLINT_TINTS: Record<number, { glow: string; edge: string }> = {
+  1: { glow: '190,240,255', edge: 'rgba(127,227,255,0.7)' },
+  2: { glow: '232,205,255', edge: 'rgba(196,140,255,0.75)' },
+  3: { glow: '255,238,175', edge: 'rgba(255,201,60,0.75)' },
+};
 // On the weak spot, drone beams land this far (radians around the rock) either side of the
 // ship's, still inside the glowing spot.
 const BEAM_SPREAD = 0.12;
@@ -1185,7 +1193,10 @@ export class Renderer {
       c.stroke();
     }
     if (a.tier === 2 && !mark && !a.golden && !this.reduceMotion) this.drawSheen(sp.size, a.seed, EPIC_SHEEN);
-    if (a.tier === 3 && !mark && !this.reduceMotion) this.drawSheen(sp.size, a.seed, LEGEND_SHEEN);
+    if (a.tier === 3 && !mark && !this.reduceMotion) {
+      this.drawSheen(sp.size, a.seed, LEGEND_SWEEP);
+      this.drawSheen(sp.size, a.seed, LEGEND_SHEEN);
+    }
     if (this.hitFlash > 0) {
       c.globalAlpha = this.hitFlash * 0.45;
       c.fillStyle = '#ffffff';
@@ -1195,7 +1206,7 @@ export class Renderer {
     c.restore();
     // crystals in front of the rock stay clear of the flash and cracks
     if (sp.front) c.drawImage(sp.front, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
-    if (a.tier === 1 && !mark && !a.golden) this.drawGlint(R);
+    if (a.tier >= 1 && !mark && !a.golden) this.drawGlint(R, GLINT_TINTS[a.tier]);
     c.restore();
     this.hitFlash = Math.max(0, this.hitFlash - dt * 8);
     if (this.game.arriveLeft <= 0) this.drawWeakSpot(dt, R, this.weakAngle(a.weakAngle));
@@ -1291,7 +1302,7 @@ export class Renderer {
   // Epic and Legendary: every few seconds a soft diagonal band of light sweeps across the rock (already
   // clipped to its outline). Each asteroid starts at its own point in the cycle.
   private drawSheen(size: number, seed: number, sh: Sheen) {
-    const t = (this.time + (seed % 1000) / 1000 * sh.every) % sh.every;
+    const t = (((this.time - (sh.shift ?? 0) + (seed % 1000) / 1000 * sh.every) % sh.every) + sh.every) % sh.every;
     if (t > sh.sweep) return;
     const k = t / sh.sweep;
     const c = this.c;
@@ -1318,22 +1329,22 @@ export class Renderer {
     c.restore();
   }
 
-  // Rare: a little four-pointed glint on the rock's upper-left edge that slowly breathes.
-  private drawGlint(R: number) {
+  // Rare and up: a little four-pointed glint on the rock's upper-left edge that slowly breathes.
+  private drawGlint(R: number, tint: { glow: string; edge: string }) {
     const c = this.c;
     const p = this.reduceMotion ? 0.75 : 0.5 + 0.5 * Math.sin((this.time / RARE_GLINT.period) * Math.PI * 2);
     const s = R * RARE_GLINT.size * (0.7 + p * 0.5);
     const x = -R * 0.42, y = -R * 0.5;
     c.save();
     const glow = c.createRadialGradient(x, y, 0, x, y, s * 3.2);
-    glow.addColorStop(0, `rgba(190,240,255,${(0.35 + p * 0.4).toFixed(3)})`);
-    glow.addColorStop(1, 'rgba(190,240,255,0)');
+    glow.addColorStop(0, `rgba(${tint.glow},${(0.35 + p * 0.4).toFixed(3)})`);
+    glow.addColorStop(1, `rgba(${tint.glow},0)`);
     c.fillStyle = glow;
     c.beginPath();
     c.arc(x, y, s * 3.2, 0, Math.PI * 2);
     c.fill();
     c.globalAlpha = 0.6 + p * 0.4;
-    sparkle(c, x, y, s * 1.4, 'rgba(127,227,255,0.7)');
+    sparkle(c, x, y, s * 1.4, tint.edge);
     sparkle(c, x, y, s, '#ffffff');
     c.globalAlpha = 1;
     c.restore();
