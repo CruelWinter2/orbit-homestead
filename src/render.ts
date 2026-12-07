@@ -19,6 +19,10 @@ interface Beam { until: number; acc: number; accT: number; weak: boolean; burstU
 const BEAM_REACH = 0.07;
 // A beam stays on this long after the rock it was cutting breaks, so even an instant kill shows the shot.
 const BEAM_LINGER = 0.2;
+// The asteroid's drawn edge as a share of its radius, and the gap (px at normal ship size)
+// the ship and drones always keep from it.
+const ROCK_EDGE = 1;
+const ROCK_GAP = 10;
 // A legendary asteroid's sparks: the chance each frame of a burst (one to four sparks), the
 // share that flies in front of the rock, and where the rest start, as a share of the rock's
 // radius, so they come out from behind its edge instead of hiding under it.
@@ -313,6 +317,44 @@ export class Renderer {
     const a = this.area();
     this.aimX = Math.max(this.leftIn + this.shipEdge(0), Math.min(this.w - this.rightIn - this.shipEdge(1), this.aimX));
     this.aimY = Math.max(a.top + (a.bottom - a.top) * 0.6, Math.min(this.homeY() + 10, this.aimY));
+    this.aimY = Math.max(this.aimY, this.clearOfRock(this.aimX, 0, this.shipReach()));
+    for (let i = 0; i < 2; i++) {
+      const sp = this.droneSprites[i];
+      if (!sp) continue;
+      const d = this.droneHome(i, this.aimX, 0);
+      this.aimY = Math.max(this.aimY, this.clearOfRock(d.x, d.y, this.droneReach(i)));
+    }
+  }
+
+  // How far the ship and the drones keep from the asteroid: their centres stay at least the
+  // rock's radius plus their own nose length (they always face it) plus ROCK_GAP away, so no
+  // barrel, beam emitter or hull ever overlaps the rock, whatever its size or sway.
+  private shipReach() {
+    return Math.abs(this.ship?.noseY ?? -40) + 5 + 3;
+  }
+  private droneReach(i: number) {
+    return Math.abs(this.droneSprites[i]?.noseY ?? -30) + 4 + 3;
+  }
+  // The lowest y a point at x (offset oy below the ship's centre) may sit at so that it keeps
+  // `reach` plus the gap clear of the asteroid; -Infinity when it is off to the side of it.
+  private clearOfRock(x: number, oy: number, reach: number) {
+    const R = this.game.asteroid ? this.ar : 0;
+    if (!R) return -Infinity;
+    const d = R * ROCK_EDGE + reach + ROCK_GAP * this.shipScale();
+    const dx = x - this.ax;
+    if (Math.abs(dx) >= d) return -Infinity;
+    return this.ay + Math.sqrt(d * d - dx * dx) - oy;
+  }
+  // Where drone i sits beside a ship at (x, y): out to the side, a little lower, tucked in
+  // behind the ship at a screen edge so it stays whole on screen.
+  private droneHome(i: number, x: number, y: number) {
+    const scale = this.shipScale();
+    const sp = this.droneSprites[i];
+    const side = i === 0 ? -1 : 1;
+    const want = x + side * 92 * scale;
+    const edge = sp ? this.droneEdge(sp) : 0;
+    const hx = Math.max(this.leftIn + edge, Math.min(this.w - this.rightIn - edge, want));
+    return { x: hx, y: y + 26 * scale + Math.min(16 * scale, Math.abs(want - hx) * 0.4) };
   }
 
   // Paints the sky once, and the nebula clouds onto a strip twice the screen's height that
@@ -1598,6 +1640,9 @@ export class Renderer {
     const vx = (this.aimX - this.shipX) * follow;
     this.shipX += vx;
     this.shipY += (this.aimY - this.shipY) * follow;
+    // the asteroid can sway or grow towards the ship: the fleet backs off to keep its distance
+    this.clampShip();
+    this.shipY = Math.max(this.shipY, this.clearOfRock(this.shipX, 0, this.shipReach()));
 
     // Always turn to face the asteroid; bank a little when moving sideways.
     this.aim += (this.aimAt(this.shipX, this.shipY) - this.aim) * Math.min(1, dt * 10);
@@ -1905,12 +1950,8 @@ export class Renderer {
       const sp = this.droneSprites[i];
       if (!sp) continue;
       const wg = this.wings[i];
-      const side = i === 0 ? -1 : 1;
       // at a screen edge the drone tucks in behind the ship instead of flying off screen
-      const want = this.shipX + side * 92 * scale;
-      const edge = this.droneEdge(sp);
-      const hx = Math.max(this.leftIn + edge, Math.min(this.w - this.rightIn - edge, want));
-      const hy = this.shipY + 26 * scale + Math.min(16 * scale, Math.abs(want - hx) * 0.4);
+      const { x: hx, y: hy } = this.droneHome(i, this.shipX, this.shipY);
       if (wg.x < 0) {
         wg.x = hx;
         wg.y = hy + 80;
@@ -1918,6 +1959,8 @@ export class Renderer {
       const lag = Math.min(1, dt * 5);
       wg.x += (hx - wg.x) * lag;
       wg.y += (hy - wg.y) * lag;
+      // never into the rock, even while catching up or as the asteroid sways
+      wg.y = Math.max(wg.y, this.clearOfRock(wg.x, 0, this.droneReach(i)));
       wg.aim += (this.aimAt(wg.x, wg.y) - wg.aim) * Math.min(1, dt * 10);
       wg.recoil = Math.max(0, wg.recoil - dt * 10);
       const bob = this.droneBob(i);

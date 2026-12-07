@@ -122,6 +122,9 @@ export interface SaveData {
   // changed this save, which keeps it off the leaderboards.
   board: { name: string; token: string };
   devUsed: boolean;
+  // Names this run: a new game or a loaded save gets a new, later one, so every other open copy
+  // of the game can tell its own run has been replaced.
+  run: string;
   settings: Settings;
 }
 
@@ -195,6 +198,9 @@ export type GameEvent =
   // a whole different save is now in play (a new game, or one loaded in)
   | { kind: 'newSave' };
 
+// starts with the time, so a later run always sorts after an earlier one
+const newRun = () => Date.now().toString(36).padStart(9, '0') + Math.random().toString(36).slice(2, 8);
+
 export function freshSave(): SaveData {
   return {
     v: 1,
@@ -234,6 +240,7 @@ export function freshSave(): SaveData {
     lastSeen: Date.now(),
     board: { name: '', token: '' },
     devUsed: false,
+    run: newRun(),
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
@@ -1445,9 +1452,11 @@ export class Game {
     this.emit({ kind: 'newSave' });
   }
 
-  // Swaps in another save (pasted into the developer panel) and starts it.
-  loadSave(s: SaveData) {
+  // Swaps in another save and starts it: one pasted into the developer panel (a new run), or
+  // the run another open copy of the game has moved on to (`fresh` false, keeping its name).
+  loadSave(s: SaveData, fresh = true) {
     this.s = s;
+    if (fresh) s.run = newRun();
     this.spawnNow(false);
     this.emit({ kind: 'newSave' });
   }

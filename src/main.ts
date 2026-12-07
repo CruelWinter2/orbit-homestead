@@ -64,11 +64,26 @@ function load(): SaveData {
 }
 
 function save() {
+  if (takeNewerRun()) return;
   game.s.lastSeen = Date.now();
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(game.s));
   } catch {
     // Storage can be unavailable in private browsing; the game still runs.
+  }
+}
+
+// Another copy of the game open on this device (a second tab or window) started over or loaded
+// a save. This copy takes up that run instead of writing its own older one over it.
+function takeNewerRun(): boolean {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    const stored = raw ? (JSON.parse(raw) as Partial<SaveData>) : null;
+    if (!stored?.run || stored.run <= game.s.run) return false;
+    game.loadSave(normalizeSave(stored), false);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -205,6 +220,7 @@ for (const def of UPGRADES) {
     + `<span class="c-val" aria-hidden="true"></span><span class="c-next" aria-hidden="true"></span>`
     + `<span class="c-cost" aria-hidden="true"></span>`;
   b.addEventListener('click', () => {
+    if (sendingOff.has(def.id)) return;
     sfx.unlockAudio();
     if (game.buy(def.id, buyAmount === 0 ? Infinity : buyAmount)) {
       sfx.sfxUpgrade();
@@ -218,11 +234,15 @@ for (const def of UPGRADES) {
       if (q.count === 0) announcer.say(`${def.name} is maxed.`);
       else announcer.say(`Not enough credits. You need ${sayMoney(q.total - game.s.credits)} more.`);
     }
+    const wasShown = !b.hidden;
+    if (wasShown && game.quote(def.id, Infinity).count === 0) sendingOff.add(def.id);
     refreshUpgrades(true);
     // a maxed card leaves the row; focus moves to the next card still there
-    if (b.hidden) {
+    if (sendingOff.has(def.id)) {
       announcer.say(`${def.name} is maxed. Its card is put away to give the others more room.`);
-      if (document.activeElement === b) [...upgradeButtons.values()].find((o) => !o.hidden)?.focus();
+      sfx.sfxMaxed();
+      buzz([20, 40, 20, 40, 60]);
+      sendOff(def.id, b);
     }
   });
   $('upgrade-list').appendChild(b);
@@ -269,6 +289,95 @@ new ResizeObserver(() => upgradeButtons.forEach(fitCard)).observe($('upgrade-lis
 const hud = document.querySelector<HTMLElement>('.hud')!;
 new ResizeObserver(() => $('app').style.setProperty('--hud-bottom', `${Math.ceil(hud.getBoundingClientRect().bottom)}px`)).observe(hud);
 
+// A card whose upgrade has just been maxed: a short celebration on the spot, then it drops off
+// the bottom of the screen towards the middle and the other cards spring across into its room.
+// The card stays in the row (and out of reach of taps) until it has gone.
+const sendingOff = new Set<UpgradeId>();
+const CONFETTI = ['#ffd23c', '#ff7ac6', '#7ee0ff', '#a6f5dc', '#c49bff', '#ff9f43'];
+function sendOff(id: UpgradeId, b: HTMLButtonElement) {
+  const finish = () => {
+    const others = [...upgradeButtons.values()].filter((o) => o !== b && !o.hidden);
+    const before = new Map(others.map((o) => [o, o.getBoundingClientRect()]));
+    sendingOff.delete(id);
+    b.classList.remove('maxing');
+    b.style.visibility = '';
+    b.querySelector('.max-party')?.remove();
+    refreshUpgrades(true);
+    if (document.activeElement === b) others[0]?.focus();
+    if (renderer.reduceMotion) return;
+    // each card stretches from where it stood to where it now sits, then wobbles to rest
+    for (const o of others) {
+      const was = before.get(o)!;
+      const now = o.getBoundingClientRect();
+      if (!now.width) continue;
+      const dx = was.left - now.left;
+      const sx = was.width / now.width;
+      o.style.transformOrigin = dx < 0 ? 'right center' : 'left center';
+      o.animate([
+        { transform: `translateX(${dx}px) scaleX(${sx})` },
+        { transform: 'translateX(0) scale(1.08, 0.9)', offset: 0.45 },
+        { transform: 'scale(0.96, 1.06)', offset: 0.7 },
+        { transform: 'scale(1.02, 0.98)', offset: 0.86 },
+        { transform: 'none' },
+      ], { duration: 560, easing: 'ease-out' }).onfinish = () => (o.style.transformOrigin = '');
+    }
+  };
+  if (renderer.reduceMotion) {
+    finish();
+    return;
+  }
+  b.classList.add('maxing');
+  // celebration: a bounce, a "Max Level!" badge stamped over the price and a burst of confetti
+  const party = document.createElement('span');
+  party.className = 'max-party';
+  party.setAttribute('aria-hidden', 'true');
+  const badge = document.createElement('span');
+  badge.className = 'max-badge';
+  badge.textContent = 'Max Level!';
+  party.append(badge);
+  b.append(party);
+  badge.animate([
+    { transform: 'translate(-50%, 10px) scale(0.2)', opacity: 0 },
+    { transform: 'translate(-50%, -6px) scale(1.2)', opacity: 1, offset: 0.5 },
+    { transform: 'translate(-50%, 0) scale(1)', opacity: 1 },
+  ], { duration: 420, easing: 'ease-out', fill: 'forwards' });
+  for (let i = 0; i < 16; i++) {
+    const bit = document.createElement('i');
+    bit.style.background = CONFETTI[i % CONFETTI.length];
+    party.append(bit);
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.3;
+    const d = 50 + Math.random() * 45;
+    bit.animate([
+      { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+      { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px) rotate(${Math.random() * 540 - 270}deg)`, opacity: 1, offset: 0.6 },
+      { transform: `translate(${Math.cos(a) * d * 1.2}px, ${Math.sin(a) * d + 40}px) rotate(${Math.random() * 720 - 360}deg)`, opacity: 0 },
+    ], { duration: 900 + Math.random() * 300, easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)', fill: 'forwards' });
+  }
+  const cheer = b.animate([
+    { transform: 'none' },
+    { transform: 'translateY(-10px) scale(1.08) rotate(-3deg)', offset: 0.25 },
+    { transform: 'translateY(0) scale(0.97) rotate(2deg)', offset: 0.5 },
+    { transform: 'translateY(-4px) scale(1.03) rotate(-1deg)', offset: 0.72 },
+    { transform: 'none' },
+  ], { duration: 800, easing: 'ease-in-out' });
+  cheer.onfinish = () => {
+    // a little crouch, then down and away towards the middle of the bottom edge
+    const r = b.getBoundingClientRect();
+    const dx = window.innerWidth / 2 - (r.left + r.width / 2);
+    const dy = window.innerHeight - r.top + 20;
+    const exit = b.animate([
+      { transform: 'none' },
+      { transform: 'translateY(-8px) scale(1.04, 0.94)', offset: 0.25 },
+      { transform: `translate(${dx}px, ${dy}px) rotate(${dx >= 0 ? 8 : -8}deg) scale(0.8)` },
+    ], { duration: 520, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)', fill: 'forwards' });
+    exit.onfinish = () => {
+      b.style.visibility = 'hidden';
+      exit.cancel();
+      finish();
+    };
+  };
+}
+
 const lastLabel = new Map<UpgradeId, string>();
 function refreshUpgrades(force = false) {
   for (const def of UPGRADES) {
@@ -293,7 +402,7 @@ function refreshUpgrades(force = false) {
     fitCard(b);
     b.setAttribute('aria-label', label);
     b.setAttribute('aria-disabled', String(!afford));
-    b.hidden = maxed;
+    b.hidden = maxed && !sendingOff.has(def.id);
   }
   // with every upgrade maxed, the x1 / x10 / Max picker has nothing left to buy
   document.querySelector<HTMLElement>('.buy-amount')!.hidden = [...upgradeButtons.values()].every((o) => o.hidden);
@@ -1349,6 +1458,7 @@ function step(now: number) {
 // so a single bad draw can never freeze the game.
 const frameErrors = new Set<string>();
 function frame(now: number) {
+  lastFrame = performance.now();
   if (!running) return;
   try {
     step(now);
@@ -1368,6 +1478,13 @@ function frame(now: number) {
 // Music, sounds and the game loop all stop; coming back counts the time away like a closed game.
 let pageGone = false;
 let unfocused = false;
+// the Android app reports its own pauses (apppause / appresume)
+let appPaused = false;
+// frames stopped coming while the page still says it is on screen (some phones' web views
+// when the screen turns off): treated as put away until frames or a touch come back
+let stalled = false;
+let lastFrame = performance.now();
+const STALL_MS = 2500;
 function leave() {
   jukebox.setVisible(false);
   if (!running) return;
@@ -1402,8 +1519,10 @@ function comeBack() {
   }
 }
 function checkPresence() {
-  if (document.hidden || pageGone || unfocused) leave();
-  else comeBack();
+  if (document.hidden || pageGone || unfocused || appPaused || stalled) {
+    leave();
+    if (stalled) watchForFrames();
+  } else comeBack();
 }
 document.addEventListener('visibilitychange', checkPresence);
 window.addEventListener('pagehide', () => {
@@ -1427,6 +1546,32 @@ for (const ev of ['focus', 'pointerdown', 'keydown']) {
   }, true);
 }
 window.addEventListener('pagehide', save);
+window.addEventListener('apppause', () => {
+  appPaused = true;
+  checkPresence();
+});
+window.addEventListener('appresume', () => {
+  appPaused = false;
+  stalled = false;
+  checkPresence();
+});
+setInterval(() => {
+  if (!running || stalled || performance.now() - lastFrame < STALL_MS) return;
+  stalled = true;
+  checkPresence();
+}, 1000);
+// once stalled, the game loop is stopped, so a frame request is what notices the screen is back
+let watching = false;
+function watchForFrames() {
+  if (watching) return;
+  watching = true;
+  requestAnimationFrame(() => {
+    watching = false;
+    if (!stalled) return;
+    stalled = false;
+    checkPresence();
+  });
+}
 
 applyAway(awayAtStart);
 setTimeout(offerDaily, 800);

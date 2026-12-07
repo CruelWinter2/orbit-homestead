@@ -247,10 +247,10 @@ export function initDevPanel(d: DevDeps) {
     // save
     const boxId = `dev-${uid++}`;
     const box = el('textarea', { id: boxId, rows: 4, spellcheck: false });
-    const wipe = btn(armed ? 'Tap again to wipe everything' : 'Start over', () => {
+    const wipe = btn(armed ? 'Tap Again to Wipe Everything' : 'Start Over', () => {
       if (!armed) {
         armed = true;
-        d.speak('Tap Start over again to wipe this game.');
+        d.speak('Tap Start Over again to wipe this game.');
         render();
         return;
       }

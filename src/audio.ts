@@ -430,6 +430,13 @@ export function sfxUpgrade() {
   tone('triangle', 660, 990, 0.1, 0.12);
 }
 
+// An upgrade reaching its top level: a quick rising fanfare that ends on a held chord.
+export function sfxMaxed() {
+  if (!groups.ui) return;
+  [523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.09, 0.16, i * 0.08));
+  [1047, 1319, 1568].forEach((f) => tone('sine', f, f, 0.07, 0.5, 0.26));
+}
+
 export function sfxDenied() {
   if (!groups.ui) return;
   tone('square', 160, 140, 0.06, 0.12);
