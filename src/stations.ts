@@ -599,7 +599,7 @@ export function initStations(d: StationDeps) {
   // regions say how far to go.
   function docks(body: HTMLElement) {
     const here = game.s.region;
-    body.append(el('p', { cls: 'hint' }, `Reaching certain sectors opens new regions of space. Fly in any region you've opened: the further out, the more credits and parts luck it gives. Sectors carry on the same wherever you fly.`));
+    body.append(el('p', { cls: 'hint' }, `Reaching certain sectors opens new regions of space. Fly in any region you've opened: the further out, the more credits and luck it gives (luck brings more parts, and better ones). Sectors carry on the same wherever you fly.`));
     const list = el('div', { cls: 'regions' });
     REGIONS.forEach((r, i) => {
       const open = game.regionOpen(i);
@@ -607,10 +607,10 @@ export function initStations(d: StationDeps) {
       const pic = regionPreview(i, 96, 60, Math.min(window.devicePixelRatio || 1, 2));
       pic.className = 'region-pic';
       pic.setAttribute('aria-hidden', 'true');
-      const perks = (i ? `+${Math.round(regionCredits(i) * 100)}% credits, +${regionLuck(i)}% parts luck` : 'No bonus') + (regionHasComets(i) ? ', gem comets' : '');
+      const perks = (i ? `+${Math.round(regionCredits(i) * 100)}% credits, +${regionLuck(i)}% luck` : 'No bonus') + (regionHasComets(i) ? ', gem comets' : '');
       const text = el('div', { cls: 'region-text' }, el('b', {}, r.name), el('small', {}, r.about), el('span', { cls: 'region-perks' }, perks));
       card.append(pic, text);
-      const perksSpoken = (i ? `Plus ${Math.round(regionCredits(i) * 100)} percent credits and ${regionLuck(i)} percent parts luck.` : 'No bonus.') + (regionHasComets(i) ? ' Gem comets with Eon Crystals fly past.' : '');
+      const perksSpoken = (i ? `Plus ${Math.round(regionCredits(i) * 100)} percent credits and ${regionLuck(i)} percent luck.` : 'No bonus.') + (regionHasComets(i) ? ' Gem comets with Eon Crystals fly past.' : '');
       if (i === here) {
         card.append(el('span', { cls: 'region-state here-badge' }, 'You Are Here'));
         card.setAttribute('aria-label', `${r.name}, you are here. ${r.about} ${perksSpoken}`);

@@ -74,7 +74,7 @@ Every card is tinted and framed in its rarity colour. Each of the 14 weapons has
 Three kinds of cosmetics, each with its own job so they never overlap:
 - **Ship skins** boost combat: damage and fire rate, and the top ones change how the ship fires.
 - **Drone skins** boost the drones' damage and fire rate. One drone skin is worn by every drone, including drones unlocked later.
-- **Pilots** (the character in the cockpit) boost credits and parts luck.
+- **Pilots** (the character in the cockpit) boost credits and luck (the name players see for parts luck: more and better parts).
 
 The first few of each cost credits; the rest cost Eon Crystals (plain numbers in the tables are Eon Crystals). Buying one keeps it forever; swap any time. Only the equipped skin or pilot counts.
 
@@ -118,15 +118,15 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 | Hauler | free | | | Single Shot |
 | Patchwork | 1,000,000 credits | +5% | | Single Shot |
 | Prospector | 5,000,000 credits | +10% | +5% | Single Shot |
-| Redline | 15 | +15% | +5% | **Twin Shot** |
-| Ironclad | 50 | +20% | +10% | Twin Shot |
-| Comet | 150 | +25% | +10% | Twin Shot |
-| Aurora | 350 | +35% | +15% | **Triple Shot** |
-| Nebula Runner | 850 | +50% | +20% | Triple Shot |
-| Tempest | 1,350 | +60% | +25% | Triple Shot |
-| Solar Crown | 2,000 | +75% | +30% | **Eon Laser** |
+| Redline | 60 | +15% | +5% | **Twin Shot** |
+| Ironclad | 150 | +20% | +10% | Twin Shot |
+| Comet | 300 | +25% | +10% | Twin Shot |
+| Aurora | 500 | +35% | +15% | **Triple Shot** |
+| Nebula Runner | 1,000 | +50% | +20% | Triple Shot |
+| Tempest | 1,750 | +60% | +25% | Triple Shot |
+| Solar Crown | 3,000 | +75% | +30% | **Eon Laser** |
 | Void Monarch | 5,000 | +100% | +40% | Eon Laser |
-| Celestine | 10,000 | +100% | +50% | Eon Laser |
+| Celestine | 7,500 | +100% | +50% | Eon Laser |
 | Horizon | reward for breaking the sector 2000 giant | +125% | +50% | Eon Laser |
 
 #### Drone skins (one skin for all drones)
@@ -135,33 +135,33 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 | Scrap Drone | free | | |
 | Tin Can | 1,000,000 credits | +5% | |
 | Rotor | 5,000,000 credits | +5% | +5% |
-| Scout | 30 | +15% | +5%, and Twin Shot |
-| Hornet | 100 | +25% | +10%, and Twin Shot |
-| Firefly | 200 | +35% | +10%, and Twin Shot |
-| Starling | 300 | +50% | +15%, and Triple Shot |
-| Wraith | 800 | +100% | +20%, and Triple Shot |
-| Valkyrie | 1,500 | +125% | +25%, and Triple Shot |
-| Seraph | 2,000 | +150% | +25%, and the Eon Laser |
+| Scout | 75 | +15% | +5%, and Twin Shot |
+| Hornet | 150 | +25% | +10%, and Twin Shot |
+| Firefly | 300 | +35% | +10%, and Twin Shot |
+| Starling | 500 | +50% | +15%, and Triple Shot |
+| Wraith | 1,000 | +100% | +20%, and Triple Shot |
+| Valkyrie | 1,750 | +125% | +25%, and Triple Shot |
+| Seraph | 2,500 | +150% | +25%, and the Eon Laser |
 | Eon Sentinel | 5,000 | +200% | +40%, and the Eon Laser |
-| Halo Warden | 10,000 | +200% | +50%, and the Eon Laser |
+| Halo Warden | 7,500 | +200% | +50%, and the Eon Laser |
 | Farlight | reward for breaking the sector 2000 giant | +250% | +50%, and the Eon Laser |
 
 #### Pilots
 The pilot sits in the cockpit, visible on screen, and reacts to the game (cheers when a giant asteroid breaks, looks worried when time runs low). Every pilot you own also moves into the colony as a resident with their own requests and stories.
 
-| Pilot | Price | Credits bonus | Parts luck |
+| Pilot | Price | Credits bonus | Luck |
 |---|---|---|---|
 | Zib, the green alien (round lime head, big tilted almond eyes, freckles, curled antennae with glowing bulbs) | free | none | none (his cards say "No bonus") |
 | Pip-9, a small repair robot | 1,000,000 credits | +5% | +3% |
 | Barry, a space bear in goggles | 5,000,000 credits | +10% | +3% |
-| Quill, a squid-like navigator | 75 | +15% | +8% |
-| Mason, a grizzled human captain | 250 | +25% | +8% |
-| Fenn, a fox salvager with a welding visor | 450 | +30% | +8% |
-| Lumi, a glowing star spirit | 700 | +40% | +15% |
-| Vex, a hotshot ace | 2,000 | +60% | +15% |
-| The Navigator, an ancient being | 6,000 | +100% | +15% |
+| Quill, a squid-like navigator | 100 | +15% | +8% |
+| Mason, a grizzled human captain | 300 | +25% | +8% |
+| Fenn, a fox salvager with a welding visor | 500 | +30% | +8% |
+| Lumi, a glowing star spirit | 1,000 | +40% | +15% |
+| Vex, a hotshot ace | 2,500 | +60% | +15% |
+| The Navigator, an ancient being | 5,000 | +100% | +15% |
 
-Parts luck rises with the pilot's rarity. Asteroids drop parts that much more often, and every part from an asteroid drop or a supply crate has that chance to come one rarity better. Kip's scout odds and the daily supplies are not affected.
+Luck (parts luck, shown to players as just "Luck") rises with the pilot's rarity. Asteroids drop parts that much more often, and every part from an asteroid drop or a supply crate has that chance to come one rarity better. Kip's scout odds and the daily supplies are not affected.
 
 Every skin and pilot is reachable with free Eon Crystals from side modes and daily logins; buying Eon Crystals only gets there sooner.
 
@@ -264,7 +264,7 @@ Weapons, ships and drones are crafted from **parts** instead of being found outr
 - Ships and drones can be crafted from parts in the Hangar, or bought with crystals as before.
 - Parts come from supply crates (2 to 3 parts of the rarity your progress has reached, sometimes one or two rarities better), asteroid drops, the trading post's parts offer (3 parts one rarity better than crates, Epic at most), Kip the scout and the Shop.
 - Each broken asteroid may drop one part: 1 in 20 a Common Part, 1 in 100 Rare, 1 in 250 Epic, 1 in 500 Legendary.
-- Rarer parts only turn up by chance once you've gone far enough: Rare Parts from sector 10, Epic from 25, Legendary from 50 (the furthest sector reached; `PARTS.findFrom`). This covers asteroid drops, supply crates, Kip's scout and parts luck; a rarer roll before then comes out as the best rarity already open. Parts bought, traded for or given as daily supplies aren't limited.
+- Rarer parts only turn up by chance once you've gone far enough: Rare Parts from sector 10, Epic from 25, Legendary from 50 (the furthest sector reached; `PARTS.findFrom`). This covers asteroid drops, supply crates, Kip's scout and luck; a rarer roll before then comes out as the best rarity already open. Parts bought, traded for or given as daily supplies aren't limited.
 - **Kip, The Parts Scout** (Supply Depot, Rewards; a young aviator in a leather flight cap and goggles) finds one part every 8 hours; the part is picked when he gets back ("Kip found a Rare Part!") and waits for you to claim it. Base odds: Common 60%, Rare 28%, Epic 10%, Legendary 2%. Each day in a row you claim moves them towards the rarer parts (Common -4, Rare +2, Epic +1.5, Legendary +0.5 points a day), up to a 7-day streak: Common 36%, Rare 40%, Epic 19%, Legendary 5%. Missing a day starts the streak again. The Colony button's dot covers Kip too.
 
 ### Feel
@@ -311,8 +311,8 @@ Greenhouse upgrades (kept forever), shown in this order. Credit prices are count
 
 | Upgrade | Levels | Price | Effect |
 |---|---|---|---|
-| Sprinklers | 1 | 300 Eon Crystals | every plant gets both its waterings as soon as it's planted |
-| Rich Soil | 3 | 100, 250, 500 Eon Crystals | one more crop from every harvest per level |
+| Sprinklers | 1 | 250 Eon Crystals | every plant gets both its waterings as soon as it's planted |
+| Rich Soil | 3 | 50, 200, 500 Eon Crystals | one more crop from every harvest per level |
 | More Pots | 4 | pots 4 to 6: 400 pays; 7 to 9: 2,000 pays; 10 to 12: 150 Eon Crystals; 13 to 15: 400 Eon Crystals | three more pots each, up to 15. Saves that bought pots one at a time round up to the next set of three, keeping every plant |
 
 Collection Book: every crop with how many you have ever grown, and three stamps each: Bronze at 10 grown (+2 Eon Crystals), Silver at 100 (+5) and Gold at 500 (+10), awarded at harvest. Each stamp shows its letter in a circle of its medal colour: faded until earned, then full colour, tilted and stamped on. Crops you haven't grown show as "Not Grown Yet · Plant One Above" (or "Unknown Crop" and "Unlocks at Sector N" before their sector).
@@ -329,15 +329,16 @@ Planned:
 A blue dot on the Colony button marks a reward that became ready since the last visit: Ondra's ration, Kip's part or the daily supplies. Opening the colony clears it, whether or not they're claimed; it comes back when the next one becomes ready. The button's spoken label always lists what's ready.
 
 ## Tutorial
-On the very first start a short tutorial runs (`tutorial.ts`): speech bubbles with a pulsing gold ring on the thing they mean, each waiting for the player to do it.
-1. **Welcome**: the fleet mines asteroids for credits on its own, even while you're away. "Let's Go".
-2. **Tap to fire**: the ring sits on the asteroid; 5 taps (or the Fire button) finish it.
-3. **Buy an upgrade**: once a card is affordable, the ring sits on the first card; any purchase finishes it.
-4. **Steer**: the ring marks where to drag the ship to line up under the weak spot (hits there do 25% more damage); lined up for 0.6 seconds finishes it, after the bubble has been up at least 2.5 seconds. Screen readers are told to use the "Line up on the weak spot" button.
-5. **The menu**: the ring sits on the menu tab; opening it or "Got It" finishes it.
-6. **You're all set!** for 4 seconds.
+On the very first start a short tutorial runs (`tutorial.ts`): speech bubbles with a pulsing gold ring on the thing they mean (or an outline round it, for a card), each waiting for the player to do it.
+1. **Welcome**: a warm welcome to the belt and the miner's life, before any instructions. "Glad to Be Here".
+2. **How it works**: the fleet mines asteroids for credits on its own, even while you're away; you lend a hand and spend what you earn to grow. "Let's Go".
+3. **Tap to fire**: the ring sits on the asteroid; 5 taps (or the Fire button) finish it.
+4. **Buy an upgrade**: once a card is affordable, a pulsing gold outline goes round the first card; any purchase finishes it.
+5. **Steer**: the ring marks where to drag the ship to line up under the weak spot (hits there do 25% more damage); lined up for 0.6 seconds finishes it, after the bubble has been up at least 2.5 seconds. Screen readers are told to use the "Line up on the weak spot" button.
+6. **The menu**: the ring sits on the menu tab, and the bubble names what's in it (Hangar, Colony, Ranks and Shop); opening it or "Got It" finishes it.
+7. **Send-off**: a farewell that wishes the player luck and sends them off to mine; "Let's Mine", or it goes after 12 seconds.
 
-Steps 1 to 5 have "Skip Tutorial", which ends the run at once. Each bubble is spoken as it appears. Bubbles wait while a dialog is open or the player is in the colony, and the daily supplies wait until the tutorial is over. Later, players who came through the tutorial get one bubble at their first giant (break it before the timer runs out) and one when a giant first gets away (buy upgrades, it comes back). Saves whose seen list already holds "intro" (they had the welcome pop-up) skip all of it; Start Over runs it again.
+Steps 1 to 6 have "Skip Tutorial", which ends the run at once. Each bubble is spoken as it appears. Bubbles wait while a dialog is open or the player is in the colony, and the daily supplies wait until the tutorial is over. Later, players who came through the tutorial get one bubble at their first giant (break it before the timer runs out) and one when a giant first gets away (buy upgrades, it comes back). Saves whose seen list already holds "intro" (they had the welcome pop-up) skip all of it; Start Over runs it again.
 
 ## First-time pop-ups
 A short pop-up (an icon, a title, a few lines and "Got it") explains things the first time they come up, once per save:
@@ -354,7 +355,7 @@ Pop-ups wait for the welcome-back box and daily supplies, and daily supplies wai
 
 - Reaching a region's sector (the furthest ever counts) opens it, seven in all: The Belt (from the start), Ember Reach (sector 50), Frostveil Expanse (100), Verdant Drift (200), Solaris Supercluster (300), Void Rift (400) and Eon Core (500). The sectors live in `REGION_UNLOCK` in balance.ts. Reaching each one pops a toast and says it out loud; the first also shows a tip pointing to the Docks.
 - The Docks in the colony list every region with a small picture, what it's like and its bonus. Open ones have a Travel button, the current one has a flat yellow You Are Here tag, and locked ones say Unlocks at Sector N. On narrow phones (380 pixels or less) the button or tag sits under the picture and text. Each picture shows the region's sky, landmark, a couple of its nebula clouds, stars and one of its planets. Travelling closes the colony with the warp transition ("Warping to Verdant Drift") and drops the fleet into the new region's sky.
-- Regions are scenery plus a bonus: sectors, asteroids and giants carry on exactly the same whichever region you fly in. Each region further out adds +25% to all credits and +2% parts luck (so +75% at Verdant Drift, +100% at Solaris Supercluster and +125% at Void Rift; Eon Core is the exception at +250% credits, with +12% parts luck). From Verdant Drift outwards, gem comets also fly past (see Gem comets); the Docks cards list them with the bonus. The bonus is the region you're flying in, not the furthest one opened. The steps live in `REGION_STEP` in balance.ts, and `REGION_CREDITS` sets a region's credit bonus by hand.
+- Regions are scenery plus a bonus: sectors, asteroids and giants carry on exactly the same whichever region you fly in. Each region further out adds +25% to all credits and +2% luck (so +75% at Verdant Drift, +100% at Solaris Supercluster and +125% at Void Rift; Eon Core is the exception at +250% credits, with +12% luck). From Verdant Drift outwards, gem comets also fly past (see Gem comets); the Docks cards list them with the bonus. The bonus is the region you're flying in, not the furthest one opened. The steps live in `REGION_STEP` in balance.ts, and `REGION_CREDITS` sets a region's credit bonus by hand.
 - Each region has its own sky colours, nebula clouds, planets (with their own ring colours), twinkle colour, and one landmark painted into the sky: Ember Reach's dim red giant and floating embers, Frostveil's huge pale moon and snow glints, Verdant Drift's auroras, Solaris Supercluster's blazing star with rays and gold dust (the rays pulse softly together, brightening and dimming by a quarter and barely lengthening, one slow breath every 6 seconds; held still in Eco Mode and with reduced motion, `SUN_RAYS` in regionArt.ts), Void Rift's event horizon (a black shadow inside a thin, blazing photon ring, the far side of its hot disc bent into a glowing collar around it and the near side crossing in front as a thin band, brighter on the left; no stars shine through it), and Eon Core's spiral galaxy. Each region past the Belt also has its own small details drifting over the sky: snowflakes and ice motes falling through Frostveil, embers rising in Ember Reach, glowing spores floating in Verdant Drift, sparkling gold dust in Solaris Supercluster, sparks spiralling into Void Rift's black hole and twinkling cyan and gold crystal glints in Eon Core. They slow with the background in reduced motion (no flicker or sway) and Eco Mode keeps half of them. The art lives in `src/regionArt.ts` and the drifting details in `src/motes.ts`.
 
 ## Colony Shield and raids (online, no live connection)
@@ -406,16 +407,14 @@ Ads and purchases. The only ad that shows by itself is a banner at the bottom of
 ### Purchases
 The **Shop** (Shop button on the Belt) sells, for real money:
 - **No Ads:** $1.99, one-time. Removes the banner ad for good (the banner isn't in the game yet). Ads the player chooses to watch, like doubling offline earnings, stay available.
-- Eon Crystals: 100 for $0.99, 500 for $3.99, 1,000 for $7.49, 5,000 for $29.99, 10,000 for $49.99.
+- **Starter Pack** ($3.99, once): 500 Eon Crystals, 2.5 million credits, 25 Epic Parts, and three weapons at Mk I: Heavy Blaster, Ion Beam and the Rare Cryo Lance (a weapon already owned comes as the parts that build it). It sits at the top of the Shop with a live countdown, on offer for 7 days from the first time the game was opened; its loot is shown as tiles, crystals and credits on gold, the parts on purple, the weapons in their rarity colours (`firstOpenAt` in the save, set for older saves the first time they load), and is gone once bought or when the week ends.
+- Eon Crystals: 100 for $0.99, 500 for $4.99, 1,000 for $7.49, 5,000 for $29.99, 10,000 for $49.99.
 - Crafting parts: 250 Rare Parts for $1.99, 100 Epic Parts for $4.99, 50 Legendary Parts for $9.99.
 - **Longer offline storage** (permanent upgrades): 1 day for $0.99, 3 days for $2.49, 7 days for $4.99. The free limit is 12 hours. Temporary items come later.
 
 Each purchase takes a second tap to confirm. A Restore Purchases button at the bottom of the Shop brings back one-time purchases (No Ads and offline storage) after a reinstall or on a new phone; until billing is connected it only re-applies what the save already has. The stores' billing is not connected yet: in test builds purchases complete without a charge and the Shop says so.
 
-Nothing in the game costs more than 10,000 Eon Crystals.
-
-Planned:
-- A starter pack: Eon Crystals plus a good weapon, offered once.
+Nothing in the game costs more than 7,500 Eon Crystals, and the biggest prices match a crystal pack (500, 1,000, 5,000).
 
 Nothing that can only be bought with money is needed to progress. Drones, the colony and every region are all reachable for free.
 

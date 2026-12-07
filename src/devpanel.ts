@@ -223,6 +223,18 @@ export function initDevPanel(d: DevDeps) {
           s.daily.day = g().dayOf(Date.now()) - 1;
           done('daily', 'Daily supplies can be claimed again.');
         }),
+        btn('Starter Pack On Offer Again', () => {
+          s.firstOpenAt = Date.now();
+          delete s.purchases.starter_pack;
+          done('starter', 'Starter Pack is on offer for a fresh 7 days.');
+        }),
+        btn('Starter Pack Ends in 1 Minute', () => {
+          s.firstOpenAt = Date.now() - 7 * 864e5 + 60e3;
+          delete s.purchases.starter_pack;
+          done('starter', 'Starter Pack ends in a minute.');
+        }),
+      ),
+      row(
         btn('Jump to Day 7', () => {
           s.daily.day = g().dayOf(Date.now()) - 1;
           s.daily.claimed = 6;

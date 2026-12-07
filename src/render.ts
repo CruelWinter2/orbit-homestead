@@ -589,15 +589,18 @@ export class Renderer {
 
   // Where the tutorial points: the ship, the asteroid, and the spot the ship would steer to
   // to line up on the weak spot (none until the asteroid has arrived).
+  // Where the tutorial points, in window coordinates (the canvas is offset from the window's
+  // corner on a computer, where the game sits in a centred column).
   tutorialPoints() {
     const a = this.game.asteroid;
-    const rock = a ? { x: this.ax, y: this.ay, r: this.ar } : null;
+    const off = this.canvas.getBoundingClientRect();
+    const rock = a ? { x: off.left + this.ax, y: off.top + this.ay, r: this.ar } : null;
     let target: { x: number; y: number } | null = null;
     if (a && this.game.arriveLeft <= 0) {
       const x = this.ax + Math.tan(this.weakAngle(a.weakAngle)) * (this.aimY - this.ay);
-      target = { x: Math.max(this.leftIn + this.shipEdge(0), Math.min(this.w - this.rightIn - this.shipEdge(1), x)), y: this.aimY };
+      target = { x: off.left + Math.max(this.leftIn + this.shipEdge(0), Math.min(this.w - this.rightIn - this.shipEdge(1), x)), y: off.top + this.aimY };
     }
-    return { ship: { x: this.shipX, y: this.shipY }, rock, target };
+    return { ship: { x: off.left + this.shipX, y: off.top + this.shipY }, rock, target };
   }
 
   // Moves the ship to where its shots land on the weak spot.

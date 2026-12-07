@@ -1,8 +1,9 @@
-// The Shop: Eon Crystal packs, crafting parts, then the permanent perks (longer offline storage and No Ads), bought with
+// The Shop: a one-time Starter Pack, Eon Crystal packs, crafting parts, then the permanent perks (longer offline storage and No Ads), bought with
 // real money through billing.ts. A purchase takes a second tap to confirm. Restore Purchases at
 // the bottom brings back one-time purchases after a reinstall or on a new phone.
-import { RARITY, SHOP_CRYSTALS, SHOP_NO_ADS, SHOP_PARTS, SHOP_STORAGE, type ShopItem } from './balance';
+import { RARITY, SHOP_CRYSTALS, SHOP_NO_ADS, SHOP_PARTS, SHOP_STARTER, SHOP_STORAGE, WEAPON_TYPES, rarityStart, wCode, type ShopItem } from './balance';
 import { LIVE, buy, restore } from './billing';
+import { makeWeaponIcon } from './weaponArt';
 import { drawPart, partName } from './partArt';
 import { money } from './format';
 import type { Game } from './game';
@@ -27,6 +28,13 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
   return e;
 }
 
+// time left on an offer: days and hours, or hours and minutes on its last day
+function left(ms: number) {
+  const m = Math.max(0, Math.floor(ms / 60e3));
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), min = m % 60;
+  return d ? `${d}d ${h}h` : h ? `${h}h ${min}m` : `${min}m`;
+}
+
 const days = (h: number) => (h % 24 === 0 ? `${h / 24} day${h === 24 ? '' : 's'}` : `${h} hours`);
 
 export function initShop(d: ShopDeps) {
@@ -37,6 +45,7 @@ export function initShop(d: ShopDeps) {
   // the product waiting for its confirming second tap, and when that runs out
   let armed: { id: string; until: number } | null = null;
   let busy = false;
+  let tick = 0;
 
   dlg.querySelector('.sheet-close')!.addEventListener('click', () => closePopup(dlg));
 
@@ -113,6 +122,62 @@ export function initShop(d: ShopDeps) {
     const scroll = body.scrollTop;
     body.replaceChildren();
     if (!LIVE) body.append(el('p', { cls: 'shop-note' }, 'Test build: purchases here are free and nothing is charged. Real payments come with the store release.'));
+
+    // the Starter Pack, until it's bought or its week runs out: a showcase card of everything inside
+    const starterLeft = game.s.firstOpenAt + SHOP_STARTER.days * 864e5 - Date.now();
+    if (!game.s.purchases[SHOP_STARTER.id] && starterLeft > 0) {
+      const credits = SHOP_STARTER.credits;
+      const item = SHOP_STARTER;
+      const bought = card(item, el('span'), () => {
+        game.s.crystals += SHOP_STARTER.crystals;
+        game.s.credits += credits;
+        game.addPart(SHOP_STARTER.parts.part, SHOP_STARTER.parts.n, 'shop');
+        for (const name of SHOP_STARTER.weapons) {
+          const f = WEAPON_TYPES.findIndex((w) => w.name === name);
+          game.addWeapon(wCode(f, rarityStart(WEAPON_TYPES[f].rarity)), 'shop');
+        }
+        return `+${money(SHOP_STARTER.crystals)} Eon Crystals, +${money(credits)} credits, +${SHOP_STARTER.parts.n} ${partName(SHOP_STARTER.parts.part, SHOP_STARTER.parts.n)}, and ${SHOP_STARTER.weapons.join(', ')}`;
+      });
+      const buyBtn = bought.querySelector('button')!;
+      buyBtn.classList.add('starter-buy');
+
+      const timer = el('span', { cls: 'starter-timer' }, `Ends in ${left(starterLeft)}`);
+      timer.dataset.ends = String(game.s.firstOpenAt + SHOP_STARTER.days * 864e5);
+      const svgTile = (icon: string, big: string, small: string, cls: string) => {
+        const t = el('li', { cls: `loot ${cls}` });
+        const pic = el('span', { cls: 'loot-pic' });
+        pic.innerHTML = `<svg aria-hidden="true"><use href="#${icon}"/></svg>`;
+        t.append(pic, el('b', {}, big), el('small', {}, small));
+        return t;
+      };
+      const loot = el('ul', { cls: 'starter-loot' },
+        svgTile('i-crystal', money(SHOP_STARTER.crystals), 'Eon Crystals', 'gem'),
+        svgTile('i-coin', money(credits), 'Credits', 'coin'));
+      const parts = el('li', { cls: 'loot parts' });
+      parts.append(partIcon(SHOP_STARTER.parts.part, 46), el('b', {}, String(SHOP_STARTER.parts.n)), el('small', {}, partName(SHOP_STARTER.parts.part, SHOP_STARTER.parts.n)));
+      parts.firstElementChild!.classList.add('loot-pic');
+      loot.append(parts);
+      for (const name of SHOP_STARTER.weapons) {
+        const r = WEAPON_TYPES.find((w) => w.name === name)!.rarity;
+        const t = el('li', { cls: `loot weapon ${r}` });
+        const pic = makeWeaponIcon(name, 52, dpr, RARITY[r].color);
+        pic.className = 'loot-pic';
+        pic.setAttribute('aria-hidden', 'true');
+        t.append(pic, el('b', {}, name), el('small', {}, RARITY[r].name));
+        loot.append(t);
+      }
+      const crystalPack = SHOP_CRYSTALS.find((c) => c.crystals === SHOP_STARTER.crystals);
+      const shine = el('span', { cls: 'starter-shine' });
+      shine.setAttribute('aria-hidden', 'true');
+      body.append(el('section', { cls: 'starter' },
+        shine,
+        el('span', { cls: 'starter-ribbon' }, 'One-Time Offer'),
+        el('div', { cls: 'starter-top' }, el('h3', {}, 'Starter Pack'), timer),
+        loot,
+        el('div', { cls: 'starter-foot' },
+          el('p', { cls: 'starter-value' }, crystalPack ? `Costs less than the ${money(crystalPack.crystals)} crystals alone. Everything else is a bonus.` : 'Everything here for one low price.'),
+          buyBtn)));
+    }
 
     body.append(el('h3', {}, 'Eon Crystals'));
     const cr = el('div', { cls: 'shop-list' });
@@ -192,6 +257,16 @@ export function initShop(d: ShopDeps) {
   return {
     open() {
       armed = null;
+      // the Starter Pack's countdown ticks while the Shop is open, and the offer goes when it ends
+      window.clearInterval(tick);
+      tick = window.setInterval(() => {
+        if (!dlg.open) return window.clearInterval(tick);
+        const t = body.querySelector<HTMLElement>('.starter-timer');
+        if (!t) return;
+        const ms = Number(t.dataset.ends) - Date.now();
+        if (ms <= 0) render();
+        else t.textContent = `Ends in ${left(ms)}`;
+      }, 1000);
       dlg.showModal();
       render();
       body.scrollTop = 0;

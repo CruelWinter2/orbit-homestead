@@ -281,6 +281,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   animation: coach-ring 1.1s ease-in-out infinite;
 }
 .coach-ring[hidden] { display: none; }
+.coach-ring.box { border-radius: 22px; animation-name: coach-box; }
+@keyframes coach-box { 50% { transform: scale(1.05); opacity: 0.7; } }
 @keyframes coach-ring { 50% { transform: scale(1.25); opacity: 0.7; } }
 @media (prefers-reduced-motion: reduce) {
   .coach.coach-in, .coach-ring { animation: none; }
@@ -680,7 +682,8 @@ dialog.sheet[open] { display: flex; }
   position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 2px;
   background: var(--rar-bg, #fff); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink);
 }
-.pick.sel { background: #fff3c4; outline: 3px solid #ff9f43; outline-offset: 2px; }
+/* the picked tile: a mint ring (no rarity uses mint), drawn above its neighbours */
+.pick.sel { z-index: 1; box-shadow: 0 3px 0 var(--ink), 0 0 0 4px #2fd3a5, 0 0 0 6px var(--ink); }
 .pick.unbuilt .pick-art, .pick.locked .pick-art { opacity: 0.5; filter: grayscale(0.6); }
 .pick-art { width: 100%; height: auto; max-width: 56px; }
 .pick-on, .pick-mk {
@@ -718,6 +721,77 @@ dialog.sheet[open] { display: flex; }
   .wd-head .w-dmg { grid-column: 1 / -1; justify-self: start; }
   .wd-traits { grid-template-columns: 1fr; }
 }
+/* Starter Pack: a dark, gold-trimmed showcase of everything inside */
+.starter {
+  position: relative; display: grid; gap: 12px; padding: 30px 12px 14px;
+  color: #fff; border: 3px solid var(--ink); border-radius: 20px;
+  background: radial-gradient(circle at 85% 0%, rgba(255,201,60,0.35), transparent 45%), linear-gradient(160deg, #3a2178, #24124f 60%, #160b33);
+  box-shadow: 0 5px 0 var(--ink), inset 0 0 0 3px #ffc93c, inset 0 0 0 5px rgba(22,11,51,0.6);
+}
+/* a slow gold glint across the card, clipped to it by its own layer */
+.starter-shine { position: absolute; inset: 0; overflow: hidden; border-radius: 17px; pointer-events: none; }
+.starter-shine::after {
+  content: ""; position: absolute; inset: -40% auto -40% -60%; width: 40%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255,233,168,0.28), transparent); transform: skewX(-18deg);
+  animation: starter-glint 4.5s ease-in-out infinite;
+}
+@keyframes starter-glint { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+.starter-ribbon {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%); padding: 3px 16px 4px;
+  font-family: var(--display); font-size: 0.8rem; letter-spacing: 0.04em; color: var(--ink);
+  background: linear-gradient(180deg, #ffe58a, #ffc93c 60%, #e0a21a); border: 3px solid var(--ink); border-top: 0; border-radius: 0 0 12px 12px;
+  white-space: nowrap;
+}
+.starter > :not(.starter-shine):not(.starter-ribbon) { position: relative; }
+.starter-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.sheet-body .starter h3 {
+  margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.7rem; line-height: 1; color: #ffd54a;
+  -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; letter-spacing: 0.01em;
+}
+.starter-timer {
+  font-family: var(--display); font-size: 0.9rem; font-variant-numeric: tabular-nums; color: #fff;
+  background: #c8324a; border: 2px solid var(--ink); border-radius: 999px; padding: 2px 10px; box-shadow: 0 2px 0 var(--ink);
+}
+.starter-loot { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+/* crystals, credits and parts on the top row, the three weapons on the row below */
+.loot { grid-column: span 2; }
+/* crystals and credits in legendary gold, the parts in epic purple */
+.loot.gem, .loot.coin {
+  background: radial-gradient(circle at 50% 30%, rgba(255,233,168,0.45), transparent 65%), linear-gradient(160deg, #8a5a0c, #5a3606);
+  box-shadow: inset 0 0 0 2px #ffc93c, 0 0 12px rgba(255,201,60,0.5);
+}
+.loot.parts {
+  background: radial-gradient(circle at 50% 30%, rgba(226,184,255,0.4), transparent 65%), linear-gradient(160deg, #6a2fb0, #3b1470);
+  box-shadow: inset 0 0 0 2px #b36bff, 0 0 12px rgba(179,107,255,0.55);
+}
+.loot.gem small, .loot.coin small { color: #ffe9a8; }
+.loot.parts small { color: #ecd6ff; }
+.loot.parts b { font-size: 1.35rem; color: #e2b8ff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+.loot {
+  display: grid; justify-items: center; align-content: start; gap: 2px; padding: 8px 4px; text-align: center;
+  border: 2px solid var(--ink); border-radius: 14px; background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 2px rgba(255,201,60,0.5);
+}
+.loot-pic { width: 52px; height: 52px; display: grid; place-items: center; }
+.loot-pic svg { width: 40px; height: 40px; filter: drop-shadow(0 0 6px rgba(255,255,255,0.45)); }
+.loot b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; line-height: 1.1; color: #fff; overflow-wrap: anywhere; }
+.loot small { font-size: 0.75rem; font-weight: 700; color: #d9ccff; }
+.loot.gem b, .loot.coin b { font-size: 1.35rem; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+.loot.gem b { color: #9fe3ff; }
+.loot.coin b { color: #ffd54a; }
+.loot.weapon { background: #eef1f7; color: var(--ink); }
+.loot.weapon.rare { background: #e3f1ff; box-shadow: inset 0 0 0 2px #4aa8ff, 0 0 12px rgba(74,168,255,0.6); }
+.loot.weapon b { color: var(--ink); font-size: 0.85rem; }
+.loot.weapon small { color: #5b4f7a; }
+.loot.weapon.rare small { color: #1d5fa8; }
+.starter-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.starter-value { margin: 0; font-size: 0.85rem; font-weight: 700; color: #ffe9a8; line-height: 1.3; }
+.mini.starter-buy {
+  min-width: 108px; min-height: 52px; font-size: 1.35rem; color: var(--ink);
+  background: linear-gradient(180deg, #fff1b0, #ffc93c 55%, #f0a91c); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink), 0 0 18px rgba(255,201,60,0.55);
+}
+.mini.starter-buy.confirming { font-size: 0.95rem; }
+@container (max-width: 20em) { .starter-foot { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .starter-shine::after { animation: none; display: none; } }
 .crate { background: linear-gradient(90deg, color-mix(in srgb, var(--rar, #7ee8c9) 45%, #a6f5dc), #7ee8c9); }
 
 /* drone slots */

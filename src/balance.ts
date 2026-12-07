@@ -298,15 +298,15 @@ export const SHIP_SKINS: ShipSkinDef[] = [
   { id: 'patchwork', name: 'Patchwork', rarity: 'common', price: { credits: 1000000 }, damage: 5, rate: 0, method: 'single' },
   { id: 'prospector', name: 'Prospector', rarity: 'common', price: { credits: 5000000 }, damage: 10, rate: 5, method: 'single' },
   // Rare skins fire Twin Shot, Epic Triple Shot, Legendary the Eon Laser.
-  { id: 'redline', name: 'Redline', rarity: 'rare', price: { crystals: 15 }, damage: 15, rate: 5, method: 'twin' },
-  { id: 'ironclad', name: 'Ironclad', rarity: 'rare', price: { crystals: 50 }, damage: 20, rate: 10, method: 'twin' },
-  { id: 'comet', name: 'Comet', rarity: 'rare', price: { crystals: 150 }, damage: 25, rate: 10, method: 'twin' },
-  { id: 'aurora', name: 'Aurora', rarity: 'epic', price: { crystals: 350 }, damage: 35, rate: 15, method: 'triple' },
-  { id: 'nebula', name: 'Nebula Runner', rarity: 'epic', price: { crystals: 850 }, damage: 50, rate: 20, method: 'triple' },
-  { id: 'tempest', name: 'Tempest', rarity: 'epic', price: { crystals: 1350 }, damage: 60, rate: 25, method: 'triple' },
-  { id: 'solar', name: 'Solar Crown', rarity: 'legendary', price: { crystals: 2000 }, damage: 75, rate: 30, method: 'laser' },
+  { id: 'redline', name: 'Redline', rarity: 'rare', price: { crystals: 60 }, damage: 15, rate: 5, method: 'twin' },
+  { id: 'ironclad', name: 'Ironclad', rarity: 'rare', price: { crystals: 150 }, damage: 20, rate: 10, method: 'twin' },
+  { id: 'comet', name: 'Comet', rarity: 'rare', price: { crystals: 300 }, damage: 25, rate: 10, method: 'twin' },
+  { id: 'aurora', name: 'Aurora', rarity: 'epic', price: { crystals: 500 }, damage: 35, rate: 15, method: 'triple' },
+  { id: 'nebula', name: 'Nebula Runner', rarity: 'epic', price: { crystals: 1000 }, damage: 50, rate: 20, method: 'triple' },
+  { id: 'tempest', name: 'Tempest', rarity: 'epic', price: { crystals: 1750 }, damage: 60, rate: 25, method: 'triple' },
+  { id: 'solar', name: 'Solar Crown', rarity: 'legendary', price: { crystals: 3000 }, damage: 75, rate: 30, method: 'laser' },
   { id: 'void', name: 'Void Monarch', rarity: 'legendary', price: { crystals: 5000 }, damage: 100, rate: 40, method: 'laser' },
-  { id: 'celestine', name: 'Celestine', rarity: 'legendary', price: { crystals: 10000 }, damage: 100, rate: 50, method: 'laser' },
+  { id: 'celestine', name: 'Celestine', rarity: 'legendary', price: { crystals: 7500 }, damage: 100, rate: 50, method: 'laser' },
   { id: 'horizon', name: 'Horizon', rarity: 'legendary', price: { finish: true }, damage: 125, rate: 50, method: 'laser' },
 ];
 
@@ -314,15 +314,15 @@ export const DRONE_SKINS: DroneSkinDef[] = [
   { id: 'scrap', name: 'Scrap Drone', rarity: 'common', price: {}, damage: 0, rate: 0, method: 'single' },
   { id: 'tincan', name: 'Tin Can', rarity: 'common', price: { credits: 1000000 }, damage: 5, rate: 0, method: 'single' },
   { id: 'buzzer', name: 'Rotor', rarity: 'common', price: { credits: 5000000 }, damage: 5, rate: 5, method: 'single' },
-  { id: 'scout', name: 'Scout', rarity: 'rare', price: { crystals: 30 }, damage: 15, rate: 5, method: 'twin' },
-  { id: 'hornet', name: 'Hornet', rarity: 'rare', price: { crystals: 100 }, damage: 25, rate: 10, method: 'twin' },
-  { id: 'firefly', name: 'Firefly', rarity: 'rare', price: { crystals: 200 }, damage: 35, rate: 10, method: 'twin' },
-  { id: 'starling', name: 'Starling', rarity: 'epic', price: { crystals: 300 }, damage: 50, rate: 15, method: 'triple' },
-  { id: 'wraith', name: 'Wraith', rarity: 'epic', price: { crystals: 800 }, damage: 100, rate: 20, method: 'triple' },
-  { id: 'valkyrie', name: 'Valkyrie', rarity: 'epic', price: { crystals: 1500 }, damage: 125, rate: 25, method: 'triple' },
-  { id: 'seraph', name: 'Seraph', rarity: 'legendary', price: { crystals: 2000 }, damage: 150, rate: 25, method: 'laser' },
+  { id: 'scout', name: 'Scout', rarity: 'rare', price: { crystals: 75 }, damage: 15, rate: 5, method: 'twin' },
+  { id: 'hornet', name: 'Hornet', rarity: 'rare', price: { crystals: 150 }, damage: 25, rate: 10, method: 'twin' },
+  { id: 'firefly', name: 'Firefly', rarity: 'rare', price: { crystals: 300 }, damage: 35, rate: 10, method: 'twin' },
+  { id: 'starling', name: 'Starling', rarity: 'epic', price: { crystals: 500 }, damage: 50, rate: 15, method: 'triple' },
+  { id: 'wraith', name: 'Wraith', rarity: 'epic', price: { crystals: 1000 }, damage: 100, rate: 20, method: 'triple' },
+  { id: 'valkyrie', name: 'Valkyrie', rarity: 'epic', price: { crystals: 1750 }, damage: 125, rate: 25, method: 'triple' },
+  { id: 'seraph', name: 'Seraph', rarity: 'legendary', price: { crystals: 2500 }, damage: 150, rate: 25, method: 'laser' },
   { id: 'sentinel', name: 'Eon Sentinel', rarity: 'legendary', price: { crystals: 5000 }, damage: 200, rate: 40, method: 'laser' },
-  { id: 'warden', name: 'Halo Warden', rarity: 'legendary', price: { crystals: 10000 }, damage: 200, rate: 50, method: 'laser' },
+  { id: 'warden', name: 'Halo Warden', rarity: 'legendary', price: { crystals: 7500 }, damage: 200, rate: 50, method: 'laser' },
   { id: 'farlight', name: 'Farlight', rarity: 'legendary', price: { finish: true }, damage: 250, rate: 50, method: 'laser' },
 ];
 
@@ -335,12 +335,12 @@ export const PILOTS: PilotDef[] = [
   { id: 'zib', name: 'Zib', rarity: 'common', about: 'a cheerful green alien', price: {}, credits: 0, luck: 0 },
   { id: 'pip', name: 'Pip-9', rarity: 'common', about: 'a small repair robot', price: { credits: 1000000 }, credits: 5 },
   { id: 'grizz', name: 'Barry', rarity: 'common', about: 'a space bear in goggles', price: { credits: 5000000 }, credits: 10 },
-  { id: 'quill', name: 'Quill', rarity: 'rare', about: 'a squid-like navigator', price: { crystals: 75 }, credits: 15 },
-  { id: 'mason', name: 'Mason', rarity: 'rare', about: 'a grizzled human captain', price: { crystals: 250 }, credits: 25 },
-  { id: 'fenn', name: 'Fenn', rarity: 'rare', about: 'a fox salvager with a welding visor', price: { crystals: 450 }, credits: 30 },
-  { id: 'lumi', name: 'Lumi', rarity: 'epic', about: 'a glowing star spirit', price: { crystals: 700 }, credits: 40 },
-  { id: 'vex', name: 'Vex', rarity: 'epic', about: 'a hotshot ace pilot', price: { crystals: 2000 }, credits: 60 },
-  { id: 'navigator', name: 'The Navigator', rarity: 'epic', about: 'an ancient, hooded being', price: { crystals: 6000 }, credits: 100 },
+  { id: 'quill', name: 'Quill', rarity: 'rare', about: 'a squid-like navigator', price: { crystals: 100 }, credits: 15 },
+  { id: 'mason', name: 'Mason', rarity: 'rare', about: 'a grizzled human captain', price: { crystals: 300 }, credits: 25 },
+  { id: 'fenn', name: 'Fenn', rarity: 'rare', about: 'a fox salvager with a welding visor', price: { crystals: 500 }, credits: 30 },
+  { id: 'lumi', name: 'Lumi', rarity: 'epic', about: 'a glowing star spirit', price: { crystals: 1000 }, credits: 40 },
+  { id: 'vex', name: 'Vex', rarity: 'epic', about: 'a hotshot ace pilot', price: { crystals: 2500 }, credits: 60 },
+  { id: 'navigator', name: 'The Navigator', rarity: 'epic', about: 'an ancient, hooded being', price: { crystals: 5000 }, credits: 100 },
 ];
 
 // ---------------------------------------------------------------- weak spots
@@ -444,7 +444,7 @@ export const MEALS: MealDef[] = [
 // ---------------------------------------------------------------- parts and crafting
 
 // Items are crafted from parts of their rarity: Common, Rare, Epic or Legendary Parts.
-// A craft takes this many parts. (Nothing costs more than 10,000 Eon Crystals.)
+// A craft takes this many parts. (Nothing costs more than 7,500 Eon Crystals.)
 // Upgrading a weapon one mark costs what this many asteroids in your best sector pay you (with
 // every credit bonus), times markGrowth for each mark it already has.
 export const WEAPON_UPGRADE = {
@@ -486,11 +486,19 @@ export const PARTS = {
 export interface ShopItem { id: string; name: string; price: string; about: string }
 export const SHOP_CRYSTALS: (ShopItem & { crystals: number })[] = [
   { id: 'crystals_100', name: '100 Eon Crystals', price: '$0.99', crystals: 100, about: 'A handful of crystals.' },
-  { id: 'crystals_500', name: '500 Eon Crystals', price: '$3.99', crystals: 500, about: 'A pouch of crystals.' },
+  { id: 'crystals_500', name: '500 Eon Crystals', price: '$4.99', crystals: 500, about: 'A pouch of crystals.' },
   { id: 'crystals_1000', name: '1,000 Eon Crystals', price: '$7.49', crystals: 1000, about: 'A crate of crystals.' },
   { id: 'crystals_5000', name: '5,000 Eon Crystals', price: '$29.99', crystals: 5000, about: 'A vault of crystals.' },
   { id: 'crystals_10000', name: '10,000 Eon Crystals', price: '$49.99', crystals: 10000, about: 'A whole asteroid of crystals. Best value.' },
 ];
+// Starter Pack: a one-time bundle at the top of the Shop, on offer for `days` days from the
+// first time the game is opened, with a countdown, until it's bought. Weapons are given at
+// Mk I; one already owned turns into the parts it takes to build.
+export const SHOP_STARTER: ShopItem & { crystals: number; credits: number; days: number; parts: { part: Rarity; n: number }; weapons: string[] } = {
+  id: 'starter_pack', name: 'Starter Pack', price: '$3.99', crystals: 500, credits: 2500000, days: 7, parts: { part: 'epic' as Rarity, n: 25 },
+  weapons: ['Heavy Blaster', 'Ion Beam', 'Cryo Lance'],
+  about: '500 Eon Crystals, 2.5M credits, 25 Epic Parts, and three weapons: Heavy Blaster, Ion Beam and the Rare Cryo Lance. Once only.',
+};
 export const SHOP_PARTS: (ShopItem & { part: Rarity; n: number })[] = [
   { id: 'parts_rare_250', name: '250 Rare Parts', price: '$1.99', part: 'rare', n: 250, about: 'For crafting Rare ships, drones and weapons.' },
   { id: 'parts_epic_100', name: '100 Epic Parts', price: '$4.99', part: 'epic', n: 100, about: 'For crafting Epic ships, drones and weapons.' },
@@ -577,9 +585,9 @@ export const GREENHOUSE = {
   plotStep: 3,
   plotSets: [{ pays: 400 }, { pays: 2000 }, { crystals: 150 }, { crystals: 400 }] as { pays?: number; crystals?: number }[],
   // Rich soil: each level adds one crop to every harvest.
-  soilCrystals: [100, 250, 500],
+  soilCrystals: [50, 200, 500],
   // Sprinklers water every plant for you, as soon as it's planted.
-  sprinklerCrystals: 300,
+  sprinklerCrystals: 250,
   // Collection book stamps: grow this many of a crop for a one-time crystal gift.
   stamps: [
     { name: 'Bronze', grown: 10, crystals: 2 },

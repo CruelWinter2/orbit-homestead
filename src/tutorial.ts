@@ -1,10 +1,11 @@
 // The first-time tutorial: a few speech bubbles that point at the real thing and wait for the
-// player to do it. Welcome, tap to fire, buy an upgrade, steer under the weak spot, the menu
+// player to do it. Welcome, how it works, tap to fire, buy an upgrade, steer under the weak spot, the menu
 // tab. Later, the first giant gets a bubble of its own, and so does the first one that gets
 // away. Every step shows once per save (its id goes in SaveData.seen); Skip Tutorial ends the
 // opening steps at once. A save whose seen list holds "intro" has had its welcome and skips it all.
 
-type Pt = { x: number; y: number };
+// a point, or (with w and h) a box whose top edge is centred on x, y
+type Pt = { x: number; y: number; w?: number; h?: number };
 export type TutorialEvent = 'tap' | 'buy' | 'menu' | 'bossStart' | 'bossFail';
 
 interface Hooks {
@@ -54,6 +55,14 @@ const ALIGNED_SECONDS = 0.6;
 // a step that the player may already have done stays up at least this long, to be read
 const MIN_READ_SECONDS = 2.5;
 
+// the whole of an element, for the ring to outline
+const rectBox = (el: Element | null): Pt | null => {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  if (!r.width) return null;
+  return { x: r.left + r.width / 2, y: r.top, w: r.width, h: r.height };
+};
+
 const rectPoint = (el: Element | null, side: 'top' | 'centre' = 'top'): Pt | null => {
   if (!el) return null;
   const r = el.getBoundingClientRect();
@@ -69,7 +78,14 @@ export function initTutorial(h: Hooks) {
   const OPENING: Step[] = [
     {
       id: 'tut-welcome',
-      text: 'Welcome, Commander! Your fleet mines asteroids for credits on its own, even while you’re away.',
+      text: 'Welcome to the belt, Commander! Out here among the drifting rocks and far-off stars, miners like you make a living one asteroid at a time. It’s quiet, honest work, and the view never gets old. We’re glad you’re here.',
+      at: () => null,
+      button: 'Glad to Be Here',
+      opening: true,
+    },
+    {
+      id: 'tut-fleet',
+      text: 'Here’s how it works. Your fleet mines asteroids for credits all on its own, even while you’re away. You lend a hand, and spend what you earn to grow.',
       at: () => null,
       button: 'Let’s Go',
       opening: true,
@@ -92,7 +108,7 @@ export function initTutorial(h: Hooks) {
       text: 'You have credits! Tap Laser to hit harder.',
       spoken: 'You have credits! Buy a Laser upgrade to hit harder.',
       ready: h.canBuy,
-      at: () => rectPoint(document.querySelector('#upgrade-list .card:not([hidden])')),
+      at: () => rectBox(document.querySelector('#upgrade-list .card:not([hidden])')),
       doneOn: 'buy',
       opening: true,
     },
@@ -110,8 +126,8 @@ export function initTutorial(h: Hooks) {
     },
     {
       id: 'tut-menu',
-      text: 'Your Hangar, Ranks and Shop are in this menu.',
-      spoken: 'Your Hangar, Ranks and Shop are in the Menus button.',
+      text: 'Your Hangar, Colony, Ranks and Shop are in this menu.',
+      spoken: 'Your Hangar, Colony, Ranks and Shop are in the Menus button.',
       at: () => rectPoint(document.getElementById('side-toggle'), 'centre'),
       doneOn: 'menu',
       button: 'Got It',
@@ -119,9 +135,10 @@ export function initTutorial(h: Hooks) {
     },
     {
       id: 'tut-done',
-      text: 'You’re all set! Break asteroids to reach new sectors.',
+      text: 'That’s everything, Commander. The belt is yours now: break asteroids, push to new sectors, and keep that fleet growing. Every upgrade counts. Good luck out there!',
       at: () => null,
-      lasts: 4,
+      button: 'Let’s Mine',
+      lasts: 12,
       opening: true,
     },
   ];
@@ -136,7 +153,7 @@ export function initTutorial(h: Hooks) {
     bossFail: {
       id: 'tut-giant-away',
       text: 'The giant got away. Buy upgrades to hit harder, and it comes back for another try.',
-      at: () => rectPoint(document.querySelector('#upgrade-list .card:not([hidden])')),
+      at: () => rectBox(document.querySelector('#upgrade-list .card:not([hidden])')),
       button: 'Got It',
       lasts: 9,
     },
@@ -208,31 +225,40 @@ export function initTutorial(h: Hooks) {
     box.classList.add('coach-in');
     place();
     h.say(s.spoken ?? s.text);
-    if (s.id === 'tut-welcome') go.focus({ preventScroll: true });
+    if (s.id === 'tut-welcome' || s.id === 'tut-fleet' || s.id === 'tut-done') go.focus({ preventScroll: true });
   }
 
   // puts the bubble above or below what it points at, kept on screen
   function place() {
     if (!step) return;
     const p = step.at();
-    const vw = window.innerWidth;
+    // bubbles stay inside the game's column (the whole window on a phone)
+    const app = document.getElementById('app')!.getBoundingClientRect();
+    const minX = Math.max(0, app.left);
+    const maxX = Math.min(window.innerWidth, app.right);
     const vh = window.innerHeight;
     const bw = box.offsetWidth;
     const bh = box.offsetHeight;
     if (!p) {
       ring.hidden = true;
-      box.style.left = `${Math.round((vw - bw) / 2)}px`;
+      box.style.left = `${Math.round((minX + maxX - bw) / 2)}px`;
       box.style.top = `${Math.round(vh * 0.52 - bh / 2)}px`;
       box.dataset.tail = 'none';
       return;
     }
     ring.hidden = false;
-    ring.style.left = `${Math.round(p.x - 22)}px`;
-    ring.style.top = `${Math.round(p.y - 22)}px`;
+    // a box gets an outline around it; a point gets the round ring centred on it
+    const isBox = p.w !== undefined && p.h !== undefined;
+    const pad = 6;
+    ring.classList.toggle('box', isBox);
+    ring.style.width = isBox ? `${Math.round(p.w! + pad * 2)}px` : '';
+    ring.style.height = isBox ? `${Math.round(p.h! + pad * 2)}px` : '';
+    ring.style.left = `${Math.round(isBox ? p.x - p.w! / 2 - pad : p.x - 22)}px`;
+    ring.style.top = `${Math.round(isBox ? p.y - pad : p.y - 22)}px`;
     const below = step.side ? step.side === 'below' : p.y < vh * 0.4;
-    const gap = 30;
-    const top = below ? p.y + gap : p.y - gap - bh;
-    const left = Math.max(10, Math.min(vw - bw - 10, p.x - bw / 2));
+    const gap = isBox ? 18 : 30;
+    const top = below ? p.y + (isBox ? p.h! : 0) + gap : p.y - gap - bh;
+    const left = Math.max(minX + 10, Math.min(maxX - bw - 10, p.x - bw / 2));
     box.style.left = `${Math.round(left)}px`;
     box.style.top = `${Math.round(Math.max(10, Math.min(vh - bh - 10, top)))}px`;
     box.dataset.tail = below ? 'up' : 'down';

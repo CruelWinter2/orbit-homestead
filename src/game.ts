@@ -76,6 +76,8 @@ export interface SaveData {
   region: number;
   // Daily supplies: the local day of the last claim, and how many days of the calendar are claimed.
   daily: { day: number; claimed: number };
+  // when this save was first opened (ms); the Starter Pack is on offer for a week from then
+  firstOpenAt: number;
   kills: number;
   bossFailed: boolean;
   // The final sector's giant has been broken: no more giants, the fleet just mines.
@@ -191,7 +193,7 @@ export type GameEvent =
   | { kind: 'sector'; sector: number; newType: boolean; typeIndex: number }
   | { kind: 'finished' }
   | { kind: 'upgrade'; id: UpgradeId; count: number; level: number }
-  | { kind: 'weapon'; tier: number; source: 'crate' | 'drop' | 'craft' }
+  | { kind: 'weapon'; tier: number; source: 'crate' | 'drop' | 'craft' | 'shop' }
   | { kind: 'part'; id: string; n: number; source: PartSource }
   | { kind: 'wupgrade'; tier: number; price: number }
   | { kind: 'loadout' }
@@ -212,6 +214,7 @@ export function freshSave(): SaveData {
     maxSector: 1,
     region: 0,
     daily: { day: 0, claimed: 0 },
+    firstOpenAt: 0,
     kills: 0,
     bossFailed: false,
     finished: false,
@@ -264,6 +267,7 @@ function openRegion(data: Partial<SaveData>): number {
 
 export function normalizeSave(data: Partial<SaveData>): SaveData {
   const out = normalizeSaveData(data);
+  if (!(out.firstOpenAt > 0)) out.firstOpenAt = Date.now();
   if ((data.wv ?? 1) < 3) oneOfEach(out);
   return out;
 }
@@ -1211,7 +1215,7 @@ export class Game {
 
   // You own each weapon once. A weapon you already have keeps the higher mark of the two, and the
   // other copy comes back as the parts that build it.
-  addWeapon(tier: number, source: 'crate' | 'drop' | 'craft') {
+  addWeapon(tier: number, source: 'crate' | 'drop' | 'craft' | 'shop') {
     const have = this.ownedOf(wType(tier));
     if (have !== null) {
       const keep = Math.max(have, tier);
