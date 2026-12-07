@@ -496,8 +496,8 @@ export const SHOP_CRYSTALS: (ShopItem & { crystals: number })[] = [
 // Mk I; one already owned turns into the parts it takes to build.
 export const SHOP_STARTER: ShopItem & { crystals: number; credits: number; days: number; parts: { part: Rarity; n: number }; weapons: string[] } = {
   id: 'starter_pack', name: 'Starter Pack', price: '$3.99', crystals: 500, credits: 2500000, days: 7, parts: { part: 'epic' as Rarity, n: 25 },
-  weapons: ['Heavy Blaster', 'Ion Beam', 'Cryo Lance'],
-  about: '500 Eon Crystals, 2.5M credits, 25 Epic Parts, and three weapons: Heavy Blaster, Ion Beam and the Rare Cryo Lance. Once only.',
+  weapons: ['Cryo Lance', 'Heavy Blaster', 'Ion Beam'],
+  about: '500 Eon Crystals, 2.5M credits, 25 Epic Parts, and three weapons: the Rare Cryo Lance, Heavy Blaster and Ion Beam. Once only.',
 };
 export const SHOP_PARTS: (ShopItem & { part: Rarity; n: number })[] = [
   { id: 'parts_rare_250', name: '250 Rare Parts', price: '$1.99', part: 'rare', n: 250, about: 'For crafting Rare ships, drones and weapons.' },
