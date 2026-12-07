@@ -626,7 +626,7 @@ dialog.sheet[open] { display: flex; }
   background: linear-gradient(90deg, color-mix(in srgb, var(--rar, #fff) 45%, #fff), #fff 75%);
   box-shadow: 0 4px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent);
 }
-.wslot .w-art { width: 90px; height: 56px; flex: none; }
+.wslot .w-art { width: 64px; height: 64px; flex: none; }
 .wslot-btn {
   display: grid; justify-items: center; gap: 14px; width: 100%; padding: 0 0 4px; border: 0; background: none;
   font: inherit; color: inherit; text-align: inherit; cursor: pointer;
@@ -640,14 +640,13 @@ dialog.sheet[open] { display: flex; }
   border: 3px solid var(--ink); border-radius: 999px; padding: 2px 14px; box-shadow: 0 3px 0 var(--ink);
 }
 .w-meta { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; justify-items: start; flex: 1; min-width: 0; }
-.wslot .mk, .wrow .mk { flex-wrap: wrap; row-gap: 2px; }
-@media (max-width: 380px) { .wslot { gap: 8px; padding: 10px; } .wslot .w-art { width: 58px; height: 36px; } }
+.wslot .mk, .wdetail .mk { flex-wrap: wrap; row-gap: 2px; }
+@media (max-width: 380px) { .wslot { gap: 8px; padding: 10px; } .wslot .w-art { width: 52px; height: 52px; } }
 .w-meta b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; }
 .mk { display: inline-flex; align-items: center; gap: 6px; font-family: var(--display); color: color-mix(in srgb, var(--rar-deep, #5b4f7a) 65%, var(--ink)); white-space: nowrap; }
 .pips { display: inline-flex; gap: 2px; }
 .pips i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid #b3adc6; background: #fff; }
 .pips i.on { border-color: var(--ink); background: color-mix(in srgb, var(--rar-deep, #c98a12) 80%, var(--ink)); }
-.w-rank { font-size: 0.8rem; color: #5b4f7a; }
 /* The number sits centred over the word "damage", whatever its length. */
 .w-dmg { display: grid; justify-items: center; text-align: center; min-width: 4.5em; flex: none; }
 .w-dmg b { font-family: var(--display); font-weight: 400; font-size: 1.6rem; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; line-height: 1; }
@@ -657,14 +656,68 @@ dialog.sheet[open] { display: flex; }
 
 /* storage grid */
 .armory { display: grid; gap: 10px; container-type: inline-size; }
-/* a narrow weapons list puts each row's buttons on their own line under the weapon */
-@container (max-width: 21em) {
-  .wrow { grid-template-columns: auto minmax(0, 1fr); }
-  .wrow > .w-btns { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: stretch; }
-  .wrow > .w-btns > * { flex: 1 1 0; }
+/* rarity toggles above the weapons: a tick box, the rarity's stars, its name and count */
+.rfilter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.rbox {
+  position: relative; display: grid; justify-items: center; gap: 1px; padding: 6px 2px 5px; min-height: 76px;
+  font-family: var(--display); color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 3px 0 var(--ink);
 }
-.w-btns { display: flex; gap: 6px; justify-content: flex-end; }
-.w-btns .mini { padding: 4px 8px; min-height: 40px; font-size: 0.9rem; }
+.rbox.on { background: #ffe9a8; }
+.rbox.locked { background: #ece9f2; color: #6d6680; }
+.rbox.locked .rbox-art { opacity: 0.6; }
+.rbox-art { width: 48px; height: 30px; }
+.rbox-name { font-size: 0.85rem; line-height: 1.05; max-width: 100%; overflow-wrap: anywhere; }
+.rbox-count { font-family: var(--body); font-weight: 700; font-size: 0.75rem; color: #5b4f7a; }
+.rbox-tick { position: absolute; top: 4px; left: 4px; width: 14px; height: 14px; border: 2px solid var(--ink); border-radius: 4px; background: #fff; box-sizing: border-box; }
+.rbox.on .rbox-tick { background: #ff9f2e; }
+.rbox.on .rbox-tick::after { content: ""; position: absolute; left: 3px; top: 0; width: 4px; height: 7px; border: solid var(--ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.rbox:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+/* too narrow for four across (small phones, large text): two by two */
+@container (max-width: 20em) { .rfilter { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* one tile per weapon; the picked one is outlined and shown in the card below */
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; }
+.pick {
+  position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 2px;
+  background: var(--rar-bg, #fff); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink);
+}
+.pick.sel { background: #fff3c4; outline: 3px solid #ff9f43; outline-offset: 2px; }
+.pick.unbuilt .pick-art, .pick.locked .pick-art { opacity: 0.5; filter: grayscale(0.6); }
+.pick-art { width: 100%; height: auto; max-width: 56px; }
+.pick-on, .pick-mk {
+  position: absolute; top: 3px; right: 3px; font-family: var(--display); font-size: 0.68rem; line-height: 1;
+  padding: 2px 5px; border: 2px solid var(--ink); border-radius: 999px; background: #7ee8c9;
+}
+.pick-mk { background: #fff; }
+.pick-lock { position: absolute; bottom: 3px; right: 3px; width: 12px; height: 10px; border: 2px solid var(--ink); border-radius: 3px; background: #ffc93c; }
+.pick-lock::before { content: ""; position: absolute; left: 1px; bottom: 8px; width: 6px; height: 6px; border: 2px solid var(--ink); border-bottom: 0; border-radius: 5px 5px 0 0; }
+.pick:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+/* the picked weapon */
+.wdetail { display: grid; gap: 8px; padding: 12px; background: #fff; border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink); }
+.wd-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.wd-art { width: 84px; height: 84px; }
+.wd-name { display: grid; gap: 3px; justify-items: start; min-width: 0; }
+.wd-name b { font-family: var(--display); font-weight: 400; font-size: 1.3rem; line-height: 1.1; }
+.wd-name small, .wd-where { color: #5b4f7a; font-weight: 700; font-size: 0.85rem; }
+.wd-traits { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.85rem; }
+.wd-traits span { padding: 6px 8px; border: 2px solid var(--ink); border-radius: 12px; font-weight: 700; }
+.wd-traits i { font-style: normal; font-size: 0.8em; }
+.wd-traits .perk { background: #e3f8ec; color: #1f6f4a; }
+.wd-traits .drawback { background: #fdeaea; color: #9a3442; }
+.wd-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.wd-btns .mini { min-height: 46px; justify-content: center; }
+.mini.equipped { background: #e9e6ef; color: #6d6680; border-color: #7a7488; box-shadow: 0 2px 0 #7a7488; }
+.mini.wup { display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 8px; }
+.mini.wup svg { width: 18px; height: 18px; flex: none; }
+.mini.wup span { margin-right: 4px; }
+/* a long price wraps under the word Upgrade instead of squeezing it */
+.wd-btns .mini.wup { flex-wrap: wrap; white-space: normal; row-gap: 0; padding: 4px 8px; }
+.craft-btn { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.mini.maxed-tag { display: inline-flex; align-items: center; justify-content: center; }
+@media (max-width: 360px) {
+  .wd-head { grid-template-columns: auto minmax(0, 1fr); }
+  .wd-head .w-dmg { grid-column: 1 / -1; justify-self: start; }
+  .wd-traits { grid-template-columns: 1fr; }
+}
 .crate { background: linear-gradient(90deg, color-mix(in srgb, var(--rar, #7ee8c9) 45%, #a6f5dc), #7ee8c9); }
 
 /* drone slots */
@@ -815,35 +868,8 @@ dialog.sheet[open] { display: flex; }
   .seed > .btn-pair > * { flex: 1; }
 }
 
-/* weapons by rarity: built ones to equip and upgrade, the rest to build */
-.wgroup {
-  display: grid; gap: 6px; padding: 10px; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink);
-  background: color-mix(in srgb, var(--rar, #fff) 18%, #fff);
-}
-.wgroup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.wgroup-head b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; }
-.wgroup-head small { color: #5b4f7a; font-size: 0.85rem; font-weight: 700; flex-basis: 100%; }
-.wgroup .empty { margin: 0; }
-.wrow {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 10px;
-  border: 2px solid var(--ink); border-radius: 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--rar, #fff) 30%, #fff), #fff 70%);
-}
-.wrow.on { box-shadow: inset 0 0 0 3px var(--gold); }
-.wrow .w-art { width: 48px; height: 36px; align-self: start; margin-top: 2px; }
-.wrow-text { display: grid; gap: 2px; min-width: 0; justify-items: start; }
-.wrow-text b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; }
-.wrow-text small { color: #5b4f7a; font-size: 0.8rem; line-height: 1.2; }
-.wrow-dmg { font-variant-numeric: tabular-nums; font-weight: 700; }
-.wrow .craft-btn { min-width: 96px; height: 40px; padding: 0 10px; white-space: nowrap; }
-.w-btns { display: grid; gap: 6px; justify-items: stretch; }
-/* buttons are at least this wide and grow for a long price; the weapon's text gives way */
-.w-btns .mini { min-width: 96px; }
 .mini.wup { display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 8px; }
 .mini.wup svg { width: 18px; height: 18px; flex: none; }
-.w-btns .maxed-tag { text-align: center; }
-@media (max-width: 380px) {
-  .w-btns .mini, .wrow .craft-btn { min-width: 80px; }
-}
 
 /* Pop-ups zoom and fade in, and back out when closed. Small boxes pop with a little bounce. */
 dialog[open] { animation: station-in 0.4s ease-out; }
@@ -1149,9 +1175,9 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
    see-through panels go solid, outlines get thicker and greyed-out items stay readable. */
 .hc { --hc-line: 4px; }
 .hc .hint, .hc .empty, .hc .s-dmg, .hc .s-lock, .hc .w-info small, .hc .dev-stats, .hc .h-hero-text small,
-.hc .h-stats dt, .hc .w-rank, .hc .w-dmg small, .hc .fleet-rows, .hc .dslot.locked .price.req,
-.hc .set-sec .toggle small, .hc .set-hint, .hc .plot-status, .hc .seed-text small, .hc .wgroup-head small,
-.hc .wrow-text small, .hc .craft .chip small, .hc .craft-text small, .hc .shop-text small, .hc .shop-restore small, .hc .shop-perks-head p,
+.hc .h-stats dt, .hc .w-dmg small, .hc .fleet-rows, .hc .dslot.locked .price.req,
+.hc .set-sec .toggle small, .hc .set-hint, .hc .plot-status, .hc .seed-text small,
+.hc .craft .chip small, .hc .craft-text small, .hc .shop-text small, .hc .shop-restore small, .hc .shop-perks-head p,
 .hc .scout-hint, .hc .scout-odds .odd-name, .hc #daily-text b, .hc .region-text small, .hc .region-state,
 .hc .lb-rules, .hc .mk, .hc .region.locked .region-perks, .hc .card .c-lvl { color: var(--ink); opacity: 1; }
 .hc .card .c-next, .hc .crate-text small, .hc .skin .buff, .hc .h-hero-text p, .hc .region-perks { color: #063d2c; }

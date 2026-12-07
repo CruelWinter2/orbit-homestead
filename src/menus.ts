@@ -2,14 +2,15 @@
 // its skins or pilots, and (for Ship and Drones) the weapon storage. Everything is tinted in
 // its rarity colour so strength reads at a glance.
 import {
-  BALANCE, DRONE_SKINS, FIRE_METHODS, MARKS, MAX_WEAPON_TIER, PILOTS, Price, RARITY, type Rarity,
-  SHIP_SKINS, WEAPON_TYPES, weaponDamage, weaponName, weaponRarity, PARTS, wDef, wTier, wType, markOf, markName, typesOf,
+  BALANCE, DRONE_SKINS, FIRE_METHODS, MARKS, PILOTS, Price, RARITY, type Rarity,
+  SHIP_SKINS, WEAPON_TYPES, weaponDamage, weaponName, weaponRarity, PARTS, wDef, wTier, wType, markOf, markName, wCode, rarityStart,
   pilotLuck,
 } from './balance';
 
 // A weapon's damage for each shot, with its own damage trait applied (Pulse Laser's -10% and so on).
 const shotDamage = (t: number) => weaponDamage(t) * (wDef(t).fx.dmg ?? 1);
 import { makeDrone, makePilotPortrait, makeShip, makeTierEmblem } from './art';
+import { makeWeaponIcon } from './weaponArt';
 import { fmt, say, money, sayMoney } from './format';
 import { drawPart, partName, partRarity } from './partArt';
 import type { Game, SkinKind } from './game';
@@ -54,6 +55,9 @@ function blank(cls: string) {
   b.setAttribute('aria-hidden', 'true');
   return b;
 }
+
+// pale backgrounds for weapon tiles, by rarity
+const PALE: Record<Rarity, string> = { common: '#eef1f7', rare: '#e3f1ff', epic: '#f2e6ff', legendary: '#fff3d0' };
 
 function tint(node: HTMLElement, r: Rarity) {
   node.style.setProperty('--rar', RARITY[r].color);
@@ -104,6 +108,9 @@ export function initMenus(d: MenuDeps) {
   let armed: string | null = null;
   // The weapons (crate, crafting and storage) open under the equipped weapon when it's tapped.
   let weaponsOpen = false;
+  // rarities ticked in the weapons list (none ticked shows them all), and the weapon picked there
+  const shownRarities = new Set<Rarity>();
+  let picked: number | null = null;
   let shipsOpen = false;
   let droneSkinsOpen = false;
   let armTimer = 0;
@@ -124,8 +131,11 @@ export function initMenus(d: MenuDeps) {
     return false;
   };
 
-  // Weapons show their rarity as a star badge (the mark is shown by the pips beside it).
-  const weaponArt = (tier: number, size: number) => art(`w${weaponRarity(tier)}:${size}`, () => makeTierEmblem(weaponRarity(tier), size, dpr), 'w-art');
+  // Each weapon type has its own drawing; its mark shows in the pips beside it.
+  const weaponArt = (tier: number, size: number) => {
+    const f = wType(tier);
+    return art(`wi${f}:${size}`, () => makeWeaponIcon(WEAPON_TYPES[f].name, size, dpr, RARITY[weaponRarity(tier)].color), 'w-art');
+  };
   const shipArt = (id: string, scale = 0.62) => art(`s${id}:${game.s.pilot}:${scale}`, () => makeShip(id, game.s.pilot, scale, dpr).canvas);
   const droneArt = (id: string, scale = 1.1) => art(`d${id}:${scale}`, () => makeDrone(id, scale, dpr).canvas);
   const pilotArt = (id: string, size = 92) => art(`p${id}:${size}`, () => makePilotPortrait(id, size, dpr));
@@ -144,17 +154,16 @@ export function initMenus(d: MenuDeps) {
     const r = weaponRarity(tier);
     tint(card, r);
     card.append(
-      weaponArt(tier, 56),
+      weaponArt(tier, 64),
       el('div', { cls: 'w-meta' },
         rarityTag(r),
         el('b', {}, wDef(tier).name),
         el('span', { cls: 'mk' }, markName(tier), pips(tier)),
-        el('span', { cls: 'w-rank' }, `Rank ${wTier(tier) + 1} of ${MAX_WEAPON_TIER + 1}`),
         traits(wType(tier))),
       el('span', { cls: 'w-dmg' }, el('b', {}, fmt(shotDamage(tier))), el('small', {}, 'damage')),
     );
     card.setAttribute('role', 'group');
-    card.setAttribute('aria-label', `Equipped: ${weaponName(tier)}, ${RARITY[r].name}, rank ${wTier(tier) + 1} of ${MAX_WEAPON_TIER + 1}, ${say(shotDamage(tier))} damage a shot. ${traitsSaid(wType(tier))}.`);
+    card.setAttribute('aria-label', `Equipped: ${weaponName(tier)}, ${RARITY[r].name}, ${markName(tier)}, ${say(shotDamage(tier))} damage a shot. ${traitsSaid(wType(tier))}.`);
     return card;
   }
 
@@ -200,30 +209,71 @@ export function initMenus(d: MenuDeps) {
     sw.append(el('label', { cls: 'switch' }, input, 'Auto-Equip Best'));
     wrap.append(sw);
 
-    // every weapon, by rarity: the ones you own to equip and upgrade, the rest to build
-    const current = s.slots[target];
+    // rarity toggles: tick any to show only those, none (or all) shows every weapon
     const order = Object.keys(RARITY) as Rarity[];
+    const filter = el('div', { cls: 'rfilter', role: 'group' });
+    filter.setAttribute('aria-label', 'Show rarities');
     for (const r of order) {
-      const types = typesOf(r);
       const prog = game.rarityProgress(r);
       const open = game.rarityOpen(r);
-      const group = el('div', { cls: 'wgroup' });
-      tint(group, r);
-      const nextR = order[order.indexOf(r) + 1];
-      const head = el('div', { cls: 'wgroup-head' }, rarityTag(r), el('b', {}, `${prog.have} of ${prog.of} built`));
-      if (nextR) head.append(el('small', {}, prog.have >= prog.need ? `${RARITY[nextR].name} unlocked` : `Build ${prog.need} to unlock ${RARITY[nextR].name}`));
-      group.append(head);
-      if (!open) {
-        const prev = order[order.indexOf(r) - 1];
-        const pp = game.rarityProgress(prev);
-        group.append(el('p', { cls: 'empty' }, `Locked. Build ${pp.need} of the ${pp.of} ${RARITY[prev].name} weapons to unlock (${pp.have} so far).`));
-        wrap.append(group);
-        continue;
-      }
-      for (const f of types) group.append(weaponRow(f, target, targetName, current));
-      wrap.append(group);
+      const on = shownRarities.has(r);
+      const b = el('button', { type: 'button', cls: 'rbox' + (on ? ' on' : '') + (open ? '' : ' locked') });
+      tint(b, r);
+      b.dataset.fk = `rbox-${r}`;
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', `${RARITY[r].name}, ${open ? `${prog.have} of ${prog.of} built` : 'locked'}`);
+      const tick = el('span', { cls: 'rbox-tick' });
+      tick.setAttribute('aria-hidden', 'true');
+      b.append(tick, art(`e${r}:30`, () => makeTierEmblem(r, 30, dpr), 'rbox-art'),
+        el('span', { cls: 'rbox-name' }, RARITY[r].name),
+        el('span', { cls: 'rbox-count' }, open ? `${prog.have}/${prog.of}` : 'Locked'));
+      b.onclick = () => {
+        if (on) shownRarities.delete(r);
+        else shownRarities.add(r);
+        render();
+      };
+      filter.append(b);
     }
-    wrap.append(el('p', { cls: 'hint' }, 'Upgrade a weapon with credits, one mark at a time up to Mk X. Each mark is 1.6 times the damage of the last, and every rarity starts above the one before it.'));
+    wrap.append(filter);
+    // the next rarity to unlock, and how far along it is
+    const nextLocked = order.find((r) => !game.rarityOpen(r));
+    if (nextLocked) {
+      const prev = order[order.indexOf(nextLocked) - 1];
+      const pp = game.rarityProgress(prev);
+      wrap.append(el('p', { cls: 'hint' }, `Build ${pp.need} ${RARITY[prev].name} weapons to unlock ${RARITY[nextLocked].name} (${pp.have} so far).`));
+    }
+
+    // one tile per weapon in the rarities shown
+    const current = s.slots[target];
+    const shown = WEAPON_TYPES.map((_, f) => f).filter((f) => !shownRarities.size || shownRarities.has(WEAPON_TYPES[f].rarity));
+    if (picked === null || !shown.includes(picked)) {
+      const eqType = current !== null ? shown.find((f) => game.ownedOf(f) === current) : undefined;
+      picked = eqType ?? shown[0] ?? 0;
+    }
+    const picks = el('div', { cls: 'picks' });
+    for (const f of shown) {
+      const wt = WEAPON_TYPES[f];
+      const code = game.ownedOf(f);
+      const open = game.rarityOpen(wt.rarity);
+      const isOn = code !== null && code === current;
+      const t = el('button', { type: 'button', cls: 'pick' + (f === picked ? ' sel' : '') + (code === null ? ' unbuilt' : '') + (open ? '' : ' locked') });
+      tint(t, wt.rarity);
+      t.dataset.fk = `pick-${f}`;
+      t.style.setProperty('--rar-bg', PALE[wt.rarity]);
+      t.setAttribute('aria-pressed', String(f === picked));
+      t.setAttribute('aria-label', `${wt.name}, ${RARITY[wt.rarity].name}, ${!open ? 'locked' : code === null ? 'not built' : `${markName(code)}${isOn ? `, on the ${targetName}` : ''}`}`);
+      t.append(art(`wi${f}:52`, () => makeWeaponIcon(wt.name, 52, dpr, RARITY[wt.rarity].color), 'pick-art'));
+      if (isOn) t.append(el('span', { cls: 'pick-on' }, 'On'));
+      else if (code !== null) t.append(el('span', { cls: 'pick-mk' }, markName(code)));
+      if (!open) t.append(el('span', { cls: 'pick-lock' }));
+      t.onclick = () => {
+        picked = f;
+        render();
+      };
+      picks.append(t);
+    }
+    wrap.append(picks);
+    if (picked !== null) wrap.append(weaponDetail(picked, target, targetName, current));
 
     const price = game.cratePrice();
     const pr0 = game.partRarity();
@@ -271,24 +321,46 @@ export function initMenus(d: MenuDeps) {
     return wrap;
   }
 
-  // One weapon: owned ones equip and upgrade, the rest build from parts.
-  function weaponRow(f: number, target: number, targetName: string, current: number | null) {
+  // The picked weapon: its stats and what can be done with it (build, equip, upgrade).
+  function weaponDetail(f: number, target: number, targetName: string, current: number | null) {
     const s = game.s;
     const wt = WEAPON_TYPES[f];
     const code = game.ownedOf(f);
-    const row = el('div', { cls: 'wrow' + (code !== null && code === current ? ' on' : '') });
-    tint(row, wt.rarity);
-    const btns = el('div', { cls: 'w-btns' });
+    const open = game.rarityOpen(wt.rarity);
+    const card = el('div', { cls: 'wdetail' });
+    tint(card, wt.rarity);
+    const shown = code ?? wCode(f, rarityStart(wt.rarity));
+    const head = el('div', { cls: 'wd-head' });
+    const name = el('span', { cls: 'wd-name' }, rarityTag(wt.rarity), el('b', {}, wt.name));
+    if (code !== null) name.append(el('span', { cls: 'mk' }, markName(code), pips(code)));
+    else name.append(el('small', {}, open ? 'Not built' : 'Locked'));
+    head.append(art(`wi${f}:84`, () => makeWeaponIcon(wt.name, 84, dpr, RARITY[wt.rarity].color), 'wd-art'), name,
+      el('span', { cls: 'w-dmg' }, el('b', {}, fmt(shotDamage(shown))), el('small', {}, code === null ? 'at Mk I' : 'damage')));
+    card.append(head);
+    const arrow = (t: string) => {
+      const a = el('i', {}, t);
+      a.setAttribute('aria-hidden', 'true');
+      return a;
+    };
+    card.append(el('div', { cls: 'wd-traits' }, el('span', { cls: 'perk' }, arrow('▲ '), wt.perk), el('span', { cls: 'drawback' }, arrow('▼ '), wt.drawback)));
+    if (code !== null && code !== current && game.s.slots.includes(code)) card.append(el('small', { cls: 'wd-where' }, whereIs(code)));
+    const btns = el('div', { cls: 'wd-btns' });
+    if (!open) {
+      const order = Object.keys(RARITY) as Rarity[];
+      const prev = order[order.indexOf(wt.rarity) - 1];
+      const pp = game.rarityProgress(prev);
+      card.append(el('p', { cls: 'empty' }, game.rarityOpen(prev)
+        ? `Build ${pp.need} ${RARITY[prev].name} weapons to unlock (${pp.have} so far).`
+        : `Unlock ${RARITY[prev].name} weapons first.`));
+      return card;
+    }
     if (code === null) {
       const rec = game.weaponRecipe(f);
       const make = game.craftTier(f)!;
       const n = game.parts(rec.id);
-      row.append(
-        weaponArt(make, 40),
-        el('span', { cls: 'wrow-text' }, el('b', {}, wt.name), el('small', {}, wt.role), traits(f), el('small', {}, `Not built · Mk I would be ${fmt(shotDamage(make))} dmg`)),
-      );
       const ok = n >= rec.n;
-      const b = el('button', { type: 'button', cls: 'mini craft-btn' + (ok ? ' hot' : '') }, partIcon(rec.id, 20), `${n}/${rec.n}`);
+      const b = el('button', { type: 'button', cls: 'mini craft-btn' + (ok ? ' hot' : '') }, 'Build', partIcon(rec.id, 20), `${n}/${rec.n}`);
+      b.dataset.fk = 'wd-build';
       b.setAttribute('aria-label', `Build ${wt.name}, ${RARITY[wt.rarity].name}, from ${rec.n} ${partName(rec.id, rec.n)}. You have ${n}. ${traitsSaid(f)}. It starts at Mk I, ${say(shotDamage(make))} damage.`);
       if (!ok) b.setAttribute('aria-disabled', 'true');
       b.onclick = () => {
@@ -306,21 +378,14 @@ export function initMenus(d: MenuDeps) {
         render();
       };
       btns.append(b);
-      row.append(btns);
-      return row;
+      card.append(btns);
+      return card;
     }
     const where = whereIs(code);
-    row.append(
-      weaponArt(code, 40),
-      el('span', { cls: 'wrow-text' },
-        el('b', {}, wt.name),
-        el('span', { cls: 'mk' }, markName(code), pips(code)),
-        el('small', {}, wt.role), traits(f),
-        el('small', { cls: 'wrow-dmg' }, `${fmt(shotDamage(code))} dmg · ${where}`)),
-    );
     if (code !== current) {
       const better = current === null || wTier(code) > wTier(current);
       const eq = el('button', { type: 'button', cls: 'mini' + (better ? ' buy' : '') }, better ? 'Equip ▲' : 'Equip');
+      eq.dataset.fk = 'wd-equip';
       eq.setAttribute('aria-label', `Equip ${weaponName(code)}, ${say(shotDamage(code))} damage, on the ${targetName}${current !== null ? (wTier(code) > wTier(current) ? ', an upgrade' : ', weaker than what it has') : ''}. ${where}.`);
       eq.onclick = () => {
         if (!game.equip(target, code)) {
@@ -333,13 +398,17 @@ export function initMenus(d: MenuDeps) {
         render();
       };
       btns.append(eq);
+    } else {
+      const on = el('span', { cls: 'mini equipped' }, 'Equipped');
+      btns.append(on);
     }
     const price = game.weaponUpgradePrice(code);
     if (price === null) {
-      btns.append(el('span', { cls: 'maxed-tag' }, 'Mk X'));
+      btns.append(el('span', { cls: 'mini maxed-tag' }, 'Mk X'));
     } else {
       const up = el('button', { type: 'button', cls: 'mini wup' + (s.credits >= price ? ' hot' : '') });
-      up.innerHTML = `<svg aria-hidden="true"><use href="#i-coin"/></svg>${money(price)}`;
+      up.dataset.fk = 'wd-up';
+      up.innerHTML = `<span>Upgrade</span><svg aria-hidden="true"><use href="#i-coin"/></svg>${money(price)}`;
       up.setAttribute('aria-label', `Upgrade ${wt.name} to ${markName(code + 1)}, ${say(shotDamage(code + 1))} damage, for ${sayMoney(price)} credits.${s.credits < price ? ' Not enough credits.' : ''}`);
       if (s.credits < price) up.setAttribute('aria-disabled', 'true');
       up.onclick = () => {
@@ -358,8 +427,8 @@ export function initMenus(d: MenuDeps) {
       };
       btns.append(up);
     }
-    row.append(btns);
-    return row;
+    card.append(btns);
+    return card;
   }
 
   // A part's icon, for chips and buttons.
@@ -694,6 +763,8 @@ export function initMenus(d: MenuDeps) {
 
   function render() {
     const keepScroll = body.scrollTop;
+    // a control that was focused comes back focused after the rebuild
+    const fk = (document.activeElement as HTMLElement | null)?.dataset?.fk;
     body.replaceChildren();
     const tabs = el('div', { cls: 'tabs', role: 'tablist' });
     for (const [k, label] of [['ship', 'Ship'], ['drone', 'Drones'], ['pilot', 'Pilot']] as [Tab, string][]) {
@@ -709,6 +780,7 @@ export function initMenus(d: MenuDeps) {
     }
     body.append(tabs, ...(tab === 'ship' ? shipTab() : tab === 'drone' ? droneTab() : pilotTab()));
     body.scrollTop = keepScroll;
+    if (fk) (body.querySelector(`[data-fk="${fk}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
   }
 
   dlg.querySelector('.sheet-close')!.addEventListener('click', () => closePopup(dlg));

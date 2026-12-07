@@ -1212,6 +1212,7 @@ let overlayOn = false;
 const dev = initDevPanel({
   game,
   comet: () => sendComet(),
+  resetTutorial: () => tutorial.reset(),
   renderer,
   save,
   applyAway: (secs) => applyAway(secs),

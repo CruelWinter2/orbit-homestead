@@ -19,6 +19,8 @@ export interface DevDeps {
   speed: { get: () => number; set: (n: number) => void };
   overlay: { get: () => boolean; set: (on: boolean) => void };
   comet: () => void;
+  // starts the first-time tutorial over for the current save
+  resetTutorial: () => void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { cls?: string } = {}, ...kids: (Node | string)[]) {
@@ -171,6 +173,69 @@ export function initDevPanel(d: DevDeps) {
       row(
         btn('Open the colony now', () => { s.bestSector = Math.max(s.bestSector, 10); s.maxSector = Math.max(s.maxSector, 10); done('colony', 'Colony unlocked.'); }),
         btn("Make Ondra's ration ready", () => { s.rationClaimedAt = 0; done('ration', 'Ration ready to claim.'); }),
+      ),
+    ));
+
+    // the newer features, each set up to be tried straight away
+    const owned = () => s.owned.pilot;
+    body.append(section('Newer Features',
+      row(
+        btn('Replay the Tutorial', () => {
+          s.seen = s.seen.filter((id) => !id.startsWith('tut-') && id !== 'intro');
+          d.resetTutorial();
+          dlg.close();
+          done('tutorial', 'Tutorial starts over.');
+        }),
+        btn('Reset First-Time Tips', () => {
+          s.seen = s.seen.filter((id) => id.startsWith('tut-') || id === 'intro');
+          done('tips', 'First-time tips will show again.');
+        }),
+      ),
+      row(
+        btn('Fire Rate One Below Max', () => {
+          s.levels.rate = Math.max(s.levels.rate, g().levelCap('rate') - 1);
+          s.credits = Math.max(s.credits, 1e300);
+          done('rate', 'Fire Rate is one level from max. Buy it to see the maxed card leave.');
+        }),
+        btn('Build Every Weapon', () => {
+          for (let pass = 0; pass < 4; pass++) {
+            for (let f = 0; f < 14; f++) {
+              const c = g().craftTier(f);
+              if (c !== null) g().addWeapon(c, 'craft');
+            }
+          }
+          done('weapons', 'Every weapon built, at Mk I.');
+        }),
+      ),
+      row(
+        btn('Max Friendship', () => {
+          for (const id of owned()) s.home.friends[id] = 5;
+          done('friends', 'Every resident at 5 friendship stars, with all their stories.');
+        }),
+        btn('Reset Friendship', () => {
+          s.home.friends = {};
+          s.home.stories = {};
+          done('friends', 'Friendship and stories reset.');
+        }),
+      ),
+      row(
+        btn('Daily Supplies Ready Again', () => {
+          s.daily.day = g().dayOf(Date.now()) - 1;
+          done('daily', 'Daily supplies can be claimed again.');
+        }),
+        btn('Jump to Day 7', () => {
+          s.daily.day = g().dayOf(Date.now()) - 1;
+          s.daily.claimed = 6;
+          done('daily', 'Next daily claim is day 7.');
+        }),
+      ),
+      row(
+        btn('Pretend the Phone Slept 3 Seconds', () => {
+          dlg.close();
+          window.dispatchEvent(new Event('apppause'));
+          setTimeout(() => window.dispatchEvent(new Event('appresume')), 3000);
+          d.log('dev', { what: 'sleep' });
+        }),
       ),
     ));
 

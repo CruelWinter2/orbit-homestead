@@ -12,10 +12,11 @@ export interface Track { id: string; title: string; artist: string; region: stri
 export const SONGS_AT_START = 4;
 
 export const TRACKS: Track[] = [
+  // the main theme: first in the list, so it's the first song a new player hears
+  { id: 'moonlit-reverie', title: 'Moonlit Reverie', artist: 'Nick Petrov', region: 'belt', fadeIn: 2.5 },
   { id: 'adrift', title: 'Adrift', artist: 'Hanna Lindgren', region: 'belt', fadeIn: 2 },
   { id: 'deja-vu', title: 'Deja Vu', artist: 'Auxjack', region: 'belt', fadeIn: 1.5 },
   { id: 'yesterday', title: 'Yesterday', artist: 'Aventure', region: 'belt', fadeIn: 2 },
-  { id: 'moonlit-reverie', title: 'Moonlit Reverie', artist: 'Nick Petrov', region: 'belt', fadeIn: 2.5 },
   { id: 'letting-go-of-the-day', title: 'Letting Go of the Day', artist: 'Hanna Lindgren', region: 'ember', fadeIn: 1 },
   { id: 'orbit', title: 'Orbit', artist: 'Van Sandano', region: 'ember', fadeIn: 1.5 },
   { id: 'unbreakable-resolve', title: 'Unbreakable Resolve', artist: 'Lunar Years', region: 'ember', fadeIn: 1 },
