@@ -294,7 +294,7 @@ Every prompt can be accepted, declined or saved for later. Ignoring one costs no
 ### Friendship
 Helping a resident raises their friendship level, unlocking more of their story and a small permanent bonus at the top level (for example, Pip at max gives +5% fire rate).
 
-Built now: every resident has a five-chapter story, one chapter per friendship heart. Each heart says "has a new story for you", and the resident's card in the Cantina gets a Stories drawer (marked New! until opened) with every chapter told so far. Friendship shows as a row of five plump drawn hearts, pink when earned and pale when not; the Stories drawer sits under the row, below the Give button.
+Built now: every resident has a five-chapter story, one chapter per friendship star. Each star says "has a new story for you", and the resident's card in the Cantina gets a Stories drawer (marked New! until opened) with every chapter told so far. Friendship shows as a row of five chunky drawn stars, gold when earned and pale when not; the Stories drawer sits under the row, below the Give button.
 
 ### Greenhouse
 Built now:
@@ -305,7 +305,7 @@ Built now:
 
 Supply Depot trading post: every crop sells for credits at a price that swings between x0.7 and x1.4 every 4 hours (marked good, usual or low). Two special offers per 4 hours, each once: some crops for 1 to 3 Eon Crystals, and some crops for 3 crafting parts one rarity better than a supply crate's usual (Epic at most).
 
-Cantina: each resident (every pilot you own) asks for 3 to 6 of one crop and pays 2.5 times its trading price. Filling a request adds a heart (up to 5) and the resident asks again 30 minutes later; reaching 5 hearts gives a one-time gift of 5 Eon Crystals. The kitchen cooks meals from crops: Ember Stew (+25% fire rate), Moonmelon Pie (+50% damage), Glowcap Soup (+100% credits), 30 minutes each, stacking up to 2 hours. Running boosts show under the income on the Belt. Offline earnings don't count boosts.
+Cantina: each resident (every pilot you own) asks for 3 to 6 of one crop and pays 2.5 times its trading price. Filling a request adds a friendship star (up to 5) and the resident asks again 30 minutes later; reaching 5 stars gives a one-time gift of 5 Eon Crystals. The kitchen cooks meals from crops: Ember Stew (+25% fire rate), Moonmelon Pie (+50% damage), Glowcap Soup (+100% credits), 30 minutes each, stacking up to 2 hours. Running boosts show under the income on the Belt. Offline earnings don't count boosts.
 
 Greenhouse upgrades (kept forever), shown in this order. Credit prices are counted in asteroid pays at the furthest sector ever reached.
 

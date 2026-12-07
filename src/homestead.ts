@@ -280,12 +280,12 @@ export class Homestead {
     const r = rng(now % 1e9);
     const can = this.unlocked();
     this.h.requests[id] = { crop: can[Math.floor(r() * can.length)].id, n: 3 + Math.floor(r() * 4), readyAt: now + HOMESTEAD.requestCooldownMinutes * 60e3 };
-    // each new heart tells the next chapter of the resident's story
+    // each new friendship star tells the next chapter of the resident's story
     const story = level > before ? chapters(id)[level - 1] ?? null : null;
     return { credits: q.reward, level, gift, story };
   }
 
-  // Story chapters a resident has told (one per heart), and how many of them are still unread.
+  // Story chapters a resident has told (one per friendship star), and how many of them are still unread.
   storiesTold(id: string): Chapter[] {
     return chapters(id).slice(0, this.friendship(id));
   }

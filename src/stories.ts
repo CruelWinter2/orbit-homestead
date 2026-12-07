@@ -1,4 +1,4 @@
-// Each resident's backstory, told one chapter per friendship heart.
+// Each resident's backstory, told one chapter per friendship star.
 
 export interface Chapter { title: string; text: string }
 

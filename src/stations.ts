@@ -13,8 +13,8 @@ import { makePilotPortrait } from './art';
 import { closePopup } from './popups';
 import { regionPreview } from './regionArt';
 
-// A round, plump heart for the friendship rows, drawn wider than it is tall.
-const HEART_PATH = 'M13 21.5C6 17 1.5 13.3 1.5 8.4 1.5 4.6 4.3 1.8 7.7 1.8c2.3 0 4.2 1.2 5.3 3.1 1.1-1.9 3-3.1 5.3-3.1 3.4 0 6.2 2.8 6.2 6.6 0 4.9-4.5 8.6-11.5 13.1z';
+// A chunky five-pointed star for the friendship rows.
+const STAR_PATH = 'M12 1.8l3.1 6.4 7 1-5.1 4.9 1.2 7-6.2-3.3-6.2 3.3 1.2-7L1.9 9.2l7-1z';
 
 export type Station = 'greenhouse' | 'depot' | 'cantina' | 'docks';
 
@@ -642,7 +642,7 @@ export function initStations(d: StationDeps) {
   function cantina(body: HTMLElement) {
     const now = Date.now();
     body.append(el('h3', {}, 'Residents'));
-    body.append(el('p', { cls: 'hint' }, `Bring residents what they ask for. They pay well, and they become friends: at ${HOMESTEAD.friendshipMax} hearts they give you ${HOMESTEAD.friendGiftCrystals} Eon Crystals.`));
+    body.append(el('p', { cls: 'hint' }, `Bring residents what they ask for. They pay well, and they become friends: at ${HOMESTEAD.friendshipMax} stars they give you ${HOMESTEAD.friendGiftCrystals} Eon Crystals.`));
     const list = el('div', { cls: 'residents' });
     for (const id of home.residents()) {
       const pd = PILOTS.find((p) => p.id === id)!;
@@ -651,18 +651,18 @@ export function initStations(d: StationDeps) {
       const card = el('div', { cls: 'resident' });
       const portrait = makePilotPortrait(id, 56, dpr);
       portrait.setAttribute('aria-hidden', 'true');
-      const hearts = el('span', { cls: 'hearts' });
-      // plump drawn hearts: filled pink for each heart earned, pale for the rest
-      hearts.innerHTML = Array.from({ length: HOMESTEAD.friendshipMax }, (_, k) => `<svg viewBox="0 0 26 23" class="${k < f ? 'on' : ''}"><path d="${HEART_PATH}"/><path class="shine" d="M6.2 6.4c1-1.6 2.9-2.1 4.3-1.2"/></svg>`).join('');
-      hearts.setAttribute('aria-label', `Friendship ${f} of ${HOMESTEAD.friendshipMax}`);
-      hearts.setAttribute('role', 'img');
+      const stars = el('span', { cls: 'friend-stars' });
+      // gold for each friendship star earned, pale for the rest
+      stars.innerHTML = Array.from({ length: HOMESTEAD.friendshipMax }, (_, k) => `<svg viewBox="0 0 24 23" class="${k < f ? 'on' : ''}"><path d="${STAR_PATH}"/><path class="shine" d="M8.6 9.6l1.2-2.4"/></svg>`).join('');
+      stars.setAttribute('aria-label', `Friendship ${f} of ${HOMESTEAD.friendshipMax} stars`);
+      stars.setAttribute('role', 'img');
       const ask = el('small', { cls: 'ask' });
       const askText = () => (home.request(id).waitMs > 0 ? `Back with a new request in ${wait(home.request(id).waitMs).short}` : `Wants ${q.n} ${plural(q.crop, q.n)}\nPays ${money(q.reward)}`);
       if (q.waitMs > 0) {
         ask.textContent = askText();
         timers.push({ node: ask, text: askText });
       } else ask.append(`Wants ${q.n} ${plural(q.crop, q.n)}\nPays `, ...withCoin(money(q.reward)));
-      card.append(portrait, el('span', { cls: 'seed-text' }, el('b', {}, pd.name), hearts, ask));
+      card.append(portrait, el('span', { cls: 'seed-text' }, el('b', {}, pd.name), stars, ask));
       const told = home.storiesTold(id);
       if (told.length) {
         const unread = home.unread(id);

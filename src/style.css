@@ -794,12 +794,12 @@ dialog.sheet[open] { display: flex; }
 .basket { display: grid; gap: 8px; }
 .rewards { display: grid; gap: 8px; scroll-margin-top: 8px; }
 .resident canvas, .reward canvas { width: 56px; height: 56px; border-radius: 12px; }
-.hearts { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0; }
-.hearts svg { width: 20px; height: 18px; flex: none; overflow: visible; }
-.hearts path { fill: #f3e6f0; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
-.hearts .on path { fill: #ff5a8a; }
-.hearts path.shine { fill: none; stroke: transparent; stroke-width: 2; stroke-linecap: round; }
-.hearts .on path.shine { stroke: rgba(255,255,255,0.75); }
+.friend-stars { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0; }
+.friend-stars svg { width: 21px; height: 20px; flex: none; overflow: visible; }
+.friend-stars path { fill: #ece6f5; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.friend-stars .on path { fill: #ffc93c; }
+.friend-stars path.shine { fill: none; stroke: transparent; stroke-width: 2; stroke-linecap: round; }
+.friend-stars .on path.shine { stroke: rgba(255,255,255,0.85); }
 .needs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 .need { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; font-size: 0.85rem; }
 .need.short { color: #b0453a; }
