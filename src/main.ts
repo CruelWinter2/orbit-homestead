@@ -30,6 +30,7 @@ import * as music from './music';
 import { Jukebox } from './jukebox';
 import { songsUnlocked } from './tracks';
 import { initTips } from './tips';
+import { initTutorial } from './tutorial';
 import { closePopup, initPopups } from './popups';
 
 // Text size setting: the root text size as a share of the normal one.
@@ -223,6 +224,7 @@ for (const def of UPGRADES) {
     if (sendingOff.has(def.id)) return;
     sfx.unlockAudio();
     if (game.buy(def.id, buyAmount === 0 ? Infinity : buyAmount)) {
+      tutorial.on('buy');
       sfx.sfxUpgrade();
       buzz(15);
       b.classList.remove('bought');
@@ -573,10 +575,12 @@ game.on((e: GameEvent) => {
       if (e.boss) log.event('giant-won', { sector: game.s.sector - 1, seconds: Math.round((performance.now() - bossStartedAt) / 100) / 10 });
       break;
     case 'bossStart':
+      tutorial.on('bossStart');
       bossStartedAt = performance.now();
       log.event('giant-start', { sector: game.s.sector, dps: Math.round(game.dps()), hp: Math.round(game.asteroid?.maxHp ?? 0) });
       break;
     case 'bossFail':
+      tutorial.on('bossFail');
       log.event('giant-failed', { sector: game.s.sector, dps: Math.round(game.dps()), levels: { ...game.s.levels } });
       break;
     case 'sector':
@@ -602,6 +606,7 @@ game.on((e: GameEvent) => {
     case 'newSave':
       // the sky, settings and screens all follow the save now in play
       if (colony.isActive()) colony.leave();
+      tutorial.reset();
       renderer.setRegion(game.s.region);
       applySettings();
       jukebox.resync();
@@ -771,6 +776,7 @@ canvas.addEventListener('pointerdown', (ev) => {
   // Ships with the Eon Laser are held down to boost the beam; everything else fires on tap.
   if (!game.shipFiresLaser()) game.tap(performance.now());
   if (game.fleetHasLaser()) setHold(true);
+  tutorial.on('tap');
   log.count('sceneTouches');
   canvas.setPointerCapture(ev.pointerId);
   renderer.dragStart(...local(ev), ev.pointerId);
@@ -812,6 +818,7 @@ $('fire').addEventListener('click', () => {
     setTimeout(() => setHold(false), 1000);
   }
   if (!game.shipFiresLaser()) game.tap(performance.now());
+  tutorial.on('tap');
 });
 challengeBtn.addEventListener('click', () => {
   sfx.unlockAudio();
@@ -899,6 +906,7 @@ function setSide(open: boolean) {
 sideToggle.addEventListener('click', () => {
   sfx.sfxUpgrade();
   setSide(sideNav.classList.contains('shut'));
+  if (!sideNav.classList.contains('shut')) tutorial.on('menu');
 });
 // ---------- Hangar and Skins
 const menus = initMenus({
@@ -1294,7 +1302,7 @@ let dailyShownDay = -1;
 function offerDaily() {
   const today = game.dayOf(Date.now());
   if (!game.dailyReady() || dailyShownDay === today || dailyDlg.open) return;
-  if (welcome.open || tips.isOpen() || document.querySelector('dialog.sheet[open]')) return;
+  if (welcome.open || tips.isOpen() || tutorial.active() || document.querySelector('dialog.sheet[open]')) return;
   dailyShownDay = today;
   const idx = game.dailyIndex();
   const cal = $('daily-cal');
@@ -1351,7 +1359,22 @@ welcome.addEventListener('close', () => {
   setTimeout(offerDaily, 400);
 });
 dailyDlg.addEventListener('close', () => setTimeout(tips.pump, 300));
-tips.show('intro');
+// the first-time tutorial; saves that saw the old welcome pop-up have had their intro
+const tutorial = initTutorial({
+  seen: () => game.s.seen,
+  markSeen: (id) => {
+    if (game.s.seen.includes(id)) return;
+    game.s.seen.push(id);
+    log.event('tip', { id });
+    save();
+  },
+  say: (t) => announcer.now(t),
+  busy: () => !!document.querySelector('dialog[open]') || colony.isActive() || !startScreen.hidden,
+  canBuy: () => UPGRADES.some((u) => { const q = game.quote(u.id, 1); return q.count > 0 && q.total <= game.s.credits; }),
+  aligned: () => game.weakAligned,
+  points: () => renderer.tutorialPoints(),
+  done: () => setTimeout(offerDaily, 800),
+});
 // saves already past the first region boundary hear about regions once
 if (game.s.maxSector >= REGION_UNLOCK[1]) tips.show('region-open');
 
@@ -1431,6 +1454,7 @@ function step(now: number) {
     if (game.weakAligned) log.count('alignedSec', dt);
     else if (renderer.weakDistance <= WEAK_SPOT.hitRadius * 2) log.count('nearMissSec', dt);
   }
+  tutorial.tick();
   hudTimer += dt;
   saveTimer += dt;
   if (hudTimer > 0.25) {

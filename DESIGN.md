@@ -328,9 +328,19 @@ Planned:
 ### Colony button dot
 A blue dot on the Colony button marks a reward that became ready since the last visit: Ondra's ration, Kip's part or the daily supplies. Opening the colony clears it, whether or not they're claimed; it comes back when the next one becomes ready. The button's spoken label always lists what's ready.
 
+## Tutorial
+On the very first start a short tutorial runs (`tutorial.ts`): speech bubbles with a pulsing gold ring on the thing they mean, each waiting for the player to do it.
+1. **Welcome**: the fleet mines asteroids for credits on its own, even while you're away. "Let's Go".
+2. **Tap to fire**: the ring sits on the asteroid; 5 taps (or the Fire button) finish it.
+3. **Buy an upgrade**: once a card is affordable, the ring sits on the first card; any purchase finishes it.
+4. **Steer**: the ring marks where to drag the ship to line up under the weak spot (hits there do 25% more damage); lined up for 0.6 seconds finishes it, after the bubble has been up at least 2.5 seconds. Screen readers are told to use the "Line up on the weak spot" button.
+5. **The menu**: the ring sits on the menu tab; opening it or "Got It" finishes it.
+6. **You're all set!** for 4 seconds.
+
+Steps 1 to 5 have "Skip Tutorial", which ends the run at once. Each bubble is spoken as it appears. Bubbles wait while a dialog is open or the player is in the colony, and the daily supplies wait until the tutorial is over. Later, players who came through the tutorial get one bubble at their first giant (break it before the timer runs out) and one when a giant first gets away (buy upgrades, it comes back). Saves that had the old welcome pop-up skip all of it; Start Over runs it again.
+
 ## First-time pop-ups
 A short pop-up (an icon, a title, a few lines and "Got it") explains things the first time they come up, once per save:
-- **Intro**, on the very first start: the fleet mines on its own, tap to fire, steer under the weak spot, buy upgrades.
 - **The Hangar** and **the Shop**, the first time each opens.
 - **The Colony Is Open!** on reaching sector 10, and **Welcome Home** on the first visit.
 - **The Greenhouse**, **Supply Depot**, **Cantina** and **Docks**, the first time each opens.

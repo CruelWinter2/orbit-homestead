@@ -587,6 +587,19 @@ export class Renderer {
     return Math.max(Math.min(lo, 0), Math.min(Math.max(hi, 0), angle));
   }
 
+  // Where the tutorial points: the ship, the asteroid, and the spot the ship would steer to
+  // to line up on the weak spot (none until the asteroid has arrived).
+  tutorialPoints() {
+    const a = this.game.asteroid;
+    const rock = a ? { x: this.ax, y: this.ay, r: this.ar } : null;
+    let target: { x: number; y: number } | null = null;
+    if (a && this.game.arriveLeft <= 0) {
+      const x = this.ax + Math.tan(this.weakAngle(a.weakAngle)) * (this.aimY - this.ay);
+      target = { x: Math.max(this.leftIn + this.shipEdge(0), Math.min(this.w - this.rightIn - this.shipEdge(1), x)), y: this.aimY };
+    }
+    return { ship: { x: this.shipX, y: this.shipY }, rock, target };
+  }
+
   // Moves the ship to where its shots land on the weak spot.
   lineUp() {
     const a = this.game.asteroid;

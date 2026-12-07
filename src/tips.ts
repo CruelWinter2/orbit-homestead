@@ -1,25 +1,16 @@
 import { closePopup } from './popups';
-// One-time pop-ups: the intro, the first visit to each menu and colony building, and unlocks.
+// One-time pop-ups: the first visit to each menu and colony building, and unlocks. The
+// first start has the tutorial instead (tutorial.ts).
 // Each shows once per save; the ids shown are kept in SaveData.seen.
 
 export type TipId =
-  | 'intro' | 'hangar' | 'shop'
+  | 'hangar' | 'shop'
   | 'colony-open' | 'colony' | 'greenhouse' | 'depot' | 'cantina' | 'docks'
   | 'region-open';
 
 export interface Tip { title: string; icon: string; lines: string[] }
 
 export const TIPS: Record<TipId, Tip> = {
-  intro: {
-    title: 'Welcome, Commander!',
-    icon: 'i-coin',
-    lines: [
-      'Your fleet mines asteroids for credits, even while you’re away.',
-      'Tap to fire. Steer under the weak spot for extra damage.',
-      'Buy upgrades below to mine faster.',
-      'The tab on the left opens the Hangar, Ranks and Shop.',
-    ],
-  },
   hangar: {
     title: 'The Hangar',
     icon: 'i-hangar',
