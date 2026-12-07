@@ -127,6 +127,7 @@ export class ColonyScene {
   private spots = { ondra: { x: 0, y: 0 }, greenhouse: { x: 0, y: 0, r: 0 }, docks: { x: 0, y: 0 }, fountain: { x: 0, y: 0 }, steam: { x: 0, y: 0 }, pond: { x: 0, y: 0, rx: 0, ry: 0 } };
   // The pond's water outline, for clipping ripples, and the ripples on it.
   private pondWater: Path2D | null = null;
+  private pondPads: Path2D[] = [];
   private ripples: { x: number; y: number; t: number }[] = [];
   // Street lamps along the path; strings of lanterns hang between them.
   private posts: number[] = [];
@@ -712,7 +713,7 @@ export class ColonyScene {
 
     // gardening shed
     house(g, sw * 1.84, gy + 2, sw * 0.13, '#c98a4a', '#e0c09a', false, (x) => meadowY(x, sw * DISTRICTS.length, gy));
-    this.pondWater = paintPond(g, this.spots.pond);
+    ({ water: this.pondWater, pads: this.pondPads } = paintPond(g, this.spots.pond));
     // raised flower beds
     plantBed(g, sw * 1.575, py + 48, 48, 14, 5);
     plantBed(g, sw * 1.725, py + 48, 48, 14, 9);
@@ -1131,13 +1132,21 @@ export class ColonyScene {
     }
   }
 
-  // Rings that spread and fade on the pond now and then, and glints that shimmer.
+  // Rings that spread and fade on the pond now and then, and glints that shimmer, all kept off the lily pads.
   private drawPond(dt: number) {
     const pd = this.spots.pond;
     if (!this.pondWater || !this.visible(pd.x, pd.rx + 40)) return;
     const c = this.c;
     c.save();
     c.clip(this.pondWater);
+    // ripples and glints stay on open water: each lily pad is cut out of the clip
+    const around = new Path2D();
+    around.rect(pd.x - pd.rx * 2, pd.y - pd.ry * 4, pd.rx * 4, pd.ry * 8);
+    for (const pad of this.pondPads) {
+      const cut = new Path2D(around);
+      cut.addPath(pad);
+      c.clip(cut, 'evenodd');
+    }
     if (!this.reduceMotion) {
       if (this.ripples.length < 3 && Math.random() < dt * 0.7) {
         const a = Math.random() * Math.PI * 2;
@@ -1910,8 +1919,8 @@ let windows: [number, number][] = [];
 
 // A garden pond seen from the front: an uneven shoreline, an earth bank showing at the back,
 // water that darkens with depth, lily pads, reeds and loose stones. Returns the water's
-// outline so the animated ripples can be clipped to it.
-function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number }): Path2D {
+// outline and the lily pads' so the animated ripples can be clipped to the open water.
+function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number }): { water: Path2D; pads: Path2D[] } {
   const { x, y, rx, ry } = pd;
   const r = rng(23);
   const wobble = (a: number) => 1 + 0.07 * Math.sin(2 * a + 0.6) + 0.05 * Math.sin(3 * a + 2.1) + 0.025 * Math.sin(5 * a + 1);
@@ -1990,7 +1999,9 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
   g.lineWidth = 2.5;
   g.stroke(bank);
 
-  // lily pads with a notch, a shadow beneath each, one in flower
+  // lily pads with a notch, a shadow beneath each, one in flower; their outlines (shadow and
+  // flower included) keep the ripples off them
+  const padShapes: Path2D[] = [];
   const pads: [number, number, number, number][] = [
     [-0.5, 0.02, 1.05, 0.4], [-0.22, 0.34, 0.7, 2.2], [0.28, -0.12, 0.85, 4.1], [0.5, 0.26, 1.15, 1.2], [0.05, 0.14, 0.55, 5.3],
   ];
@@ -1999,6 +2010,10 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
     const ly = y - ry * 0.1 + fy * ry;
     const w = 8 * s;
     const h = 4 * s;
+    const keep = new Path2D();
+    keep.ellipse(lx + 0.3, ly + 0.7, w + 1.5, h + 2, 0, 0, Math.PI * 2);
+    if (i === 3) keep.arc(lx - w * 0.15, ly - 3, 5, 0, Math.PI * 2);
+    padShapes.push(keep);
     g.fillStyle = 'rgba(8,30,50,0.35)';
     g.beginPath();
     g.ellipse(lx + 0.5, ly + 1.4, w, h, 0, 0, Math.PI * 2);
@@ -2093,10 +2108,13 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
     g.fillStyle = 'rgba(255,220,190,0.35)';
     g.fillRect(bx - 1.2, top + 1.5, 1, 5);
   }
-  // a smaller clump at the back left, each blade rooted on the shore curve and fanning out
-  for (const pass of [0, 1]) {
-    for (const [ox, len, lean] of [[-9, 10, -0.45], [-5, 15, -0.26], [-1, 18, -0.08], [3, 14, 0.16], [6, 10, 0.34]]) {
-      const p = edge(Math.PI + 0.5 + ox / (0.48 * rx), 1.2);
+  // a smaller clump at the back left, each blade rooted on the shore curve and fanning out;
+  // each is inked and filled in turn, back to front, so overlapping blades keep their outlines
+  const tuft = [[-9, 10, -0.45], [-5, 15, -0.26], [-1, 18, -0.08], [3, 14, 0.16], [6, 10, 0.34]]
+    .map(([ox, len, lean]) => ({ p: edge(Math.PI + 0.5 + ox / (0.48 * rx), 1.2), ox, len, lean }))
+    .sort((a, b) => a.p.y - b.p.y);
+  for (const { p, ox, len, lean } of tuft) {
+    for (const pass of [0, 1]) {
       g.strokeStyle = pass ? (ox % 2 ? '#6cbf5c' : '#4f9e4a') : INK;
       g.lineWidth = pass ? 1.8 : 3.6;
       g.beginPath();
@@ -2154,7 +2172,7 @@ function paintPond(g: Ctx, pd: { x: number; y: number; rx: number; ry: number })
     g.ellipse(st.x - st.s * 0.35, st.y - st.s * 0.3, st.s * 0.35, st.s * 0.16, -0.2, 0, Math.PI * 2);
     g.fill();
   }
-  return water;
+  return { water, pads: padShapes };
 }
 
 // How big the glowing name signs are (1 = 12 pixel lettering).
@@ -3162,7 +3180,7 @@ function cafeTable(g: Ctx, x: number, y: number) {
 }
 
 // A raised timber flower bed: soil over the back rim, a row of mixed flowers (daisies, tulips,
-// round clusters and open blossoms) on leafy stems, corner posts and two front boards.
+// round clusters and open blossoms) on short stems in a fan of leaves, corner posts and two front boards.
 function plantBed(g: Ctx, x: number, y: number, w: number, h: number, seed: number) {
   const r = rng(seed * 101);
   const s = w / 56;
@@ -3201,31 +3219,11 @@ function plantBed(g: Ctx, x: number, y: number, w: number, h: number, seed: numb
     g.stroke();
     g.restore();
   };
-  for (let i = 0; i < n; i++) {
-    // middle stems stand tallest, outer ones lean gently out, each with a slight S-bend
-    const u = n > 1 ? i / (n - 1) : 0.5;
-    const px = x - w / 2 + 6 * s + u * (w - 12 * s) + (r() - 0.5) * 2.5;
-    const tall = (10 + 7 * Math.sin(Math.PI * (i + 0.5) / n) + r() * 4) * s;
-    const lean = (u - 0.5) * 5 + (r() - 0.5) * 2.5;
-    const fx = px + lean;
-    const fy = y - 2 - tall;
-    const bend = (r() - 0.5) * 3;
-    inkLine(g, 1.3, '#3f8f4a', () => {
-      g.moveTo(px, y);
-      g.bezierCurveTo(px + bend, y - tall * 0.4, fx - lean * 0.4 - bend, fy + tall * 0.35, fx, fy);
-    });
-    // two leaves on alternate sides, low on the stem
-    const side = r() < 0.5 ? -1 : 1;
-    for (const [t, sd, len] of [[0.22 + r() * 0.1, side, 6.5], [0.45 + r() * 0.1, -side, 5.5]]) {
-      const lx = px + (fx - px) * t * t + bend * t * (1 - t);
-      leaf(lx, y - tall * t, -Math.PI / 2 + sd * (0.75 + r() * 0.25), len * s);
-    }
-    const col = colors[(i + seed) % colors.length];
-    const kind = (i + seed) % 4;
-    // heads face along the stem
+  // one flower head, turned by `tilt`
+  const head = (fx: number, fy: number, tilt: number, col: string, kind: number) => {
     g.save();
     g.translate(fx, fy);
-    g.rotate(Math.atan2(lean, tall) * 0.8);
+    g.rotate(tilt);
     g.strokeStyle = INK;
     g.lineWidth = 1;
     if (kind === 0) {
@@ -3290,6 +3288,27 @@ function plantBed(g: Ctx, x: number, y: number, w: number, h: number, seed: numb
       g.stroke();
     }
     g.restore();
+  };
+  // short stems, mostly hidden by a fan of three leaves at the base; the middle ones a little taller
+  for (let i = 0; i < n; i++) {
+    const u = n > 1 ? i / (n - 1) : 0.5;
+    const px = x - w / 2 + 6 * s + u * (w - 12 * s) + (r() - 0.5) * 2.5;
+    const base = y - 1;
+    const tall = (5 + 3 * Math.sin(Math.PI * (i + 0.5) / n) + r() * 2) * s;
+    const lean = (u - 0.5) * 3 + (r() - 0.5) * 1.5;
+    const bend = (r() - 0.5) * 2;
+    const side = r() < 0.5 ? -1 : 1;
+    const fx = px + lean;
+    const fy = base - tall;
+    inkLine(g, 1.6, '#3f8f4a', () => {
+      g.moveTo(px, base);
+      g.quadraticCurveTo(px + bend, base - tall * 0.55, fx, fy);
+    });
+    const ll = 7.5 * s;
+    leaf(px, base, -Math.PI / 2 - side * (0.95 + r() * 0.25), ll);
+    leaf(px, base, -Math.PI / 2 + side * (0.85 + r() * 0.25), ll * 0.9);
+    leaf(px, base, -Math.PI / 2 + side * (0.25 + r() * 0.2), ll * 0.75);
+    head(fx, fy, Math.atan2(lean, tall) * 0.8, colors[(i + seed) % colors.length], (i + seed) % 4);
   }
   // leaves spilling over the front
   leaf(x - w * 0.3, y + 1, 2.6, 7 * s);
