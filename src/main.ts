@@ -260,6 +260,9 @@ function fitCard(b: HTMLElement) {
   }
 }
 new ResizeObserver(() => upgradeButtons.forEach(fitCard)).observe($('upgrade-list'));
+// the side menu starts below the top bar, music player included
+const hud = document.querySelector<HTMLElement>('.hud')!;
+new ResizeObserver(() => $('app').style.setProperty('--hud-bottom', `${Math.ceil(hud.getBoundingClientRect().bottom)}px`)).observe(hud);
 
 const lastLabel = new Map<UpgradeId, string>();
 function refreshUpgrades(force = false) {

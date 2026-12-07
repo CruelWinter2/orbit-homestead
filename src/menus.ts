@@ -165,7 +165,7 @@ export function initMenus(d: MenuDeps) {
     card.removeAttribute('role');
     card.removeAttribute('aria-label');
     card.setAttribute('aria-hidden', 'true');
-    const more = el('span', { cls: 'w-open' }, weaponsOpen ? 'Hide weapons ▴' : 'Weapons ▾');
+    const more = el('span', { cls: 'w-open' }, weaponsOpen ? 'Hide Weapons ▴' : 'Weapons ▾');
     more.setAttribute('aria-hidden', 'true');
     const btn = el('button', { type: 'button', cls: 'wslot-btn' }, card, more);
     btn.setAttribute('aria-expanded', String(weaponsOpen));
@@ -197,7 +197,7 @@ export function initMenus(d: MenuDeps) {
       d.save();
       render();
     };
-    sw.append(el('label', { cls: 'switch' }, input, 'Auto-equip best'));
+    sw.append(el('label', { cls: 'switch' }, input, 'Auto-Equip Best'));
     wrap.append(sw);
 
     // every weapon, by rarity: the ones you own to equip and upgrade, the rest to build
@@ -531,7 +531,7 @@ export function initMenus(d: MenuDeps) {
     hero.append(shipArt(skin.id, 0.9), el('div', { cls: 'h-hero-text' }, rarityTag(skin.rarity), el('h3', {}, skin.name), stats));
     hero.setAttribute('aria-hidden', 'true');
     // the ship card is a button that drops the other ships down beneath it, like the weapon below
-    const more = el('span', { cls: 'w-open' }, shipsOpen ? 'Hide ships ▴' : 'Ships ▾');
+    const more = el('span', { cls: 'w-open' }, shipsOpen ? 'Hide Ships ▴' : 'Ships ▾');
     more.setAttribute('aria-hidden', 'true');
     const btn = el('button', { type: 'button', cls: 'wslot-btn ship-btn' }, hero, more);
     btn.setAttribute('aria-expanded', String(shipsOpen));
@@ -557,7 +557,7 @@ export function initMenus(d: MenuDeps) {
     input.addEventListener('input', () => {
       if (/^\s/.test(input.value)) input.value = input.value.replace(/^\s+/, '');
     });
-    const saveBtn = el('button', { type: 'button', cls: 'mini buy' }, 'Save name');
+    const saveBtn = el('button', { type: 'button', cls: 'mini buy' }, 'Save Name');
     const apply = () => {
       const name = game.renameDrone(i, input.value);
       d.sound.ok();
@@ -602,13 +602,13 @@ export function initMenus(d: MenuDeps) {
       } else {
         const cost = i === s.drones + 1 ? game.nextDroneCost() : null;
         // a drone is a second gun: with the same weapon it adds as much damage as the ship again
-        card.append(el('b', {}, game.droneName(i)), el('span', { cls: 's-lock' }, cost ? 'Unlock' : 'Locked'), el('span', { cls: 'dslot-dmg' }, '+1x damage'));
+        card.append(el('b', {}, game.droneName(i)), el('span', { cls: 's-lock' }, cost ? 'Unlock' : 'Locked'), el('span', { cls: 'dslot-dmg' }, '+100% damage'));
         if (cost) {
           const pr = el('span', { cls: 'price' });
           pr.innerHTML = `<svg aria-hidden="true"><use href="#i-coin"/></svg>${money(cost)}`;
           if (s.credits < cost) pr.classList.add('short');
           card.append(pr);
-          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Adds 1x more damage: it fires beside your ship with its own weapon. Unlock for ${sayMoney(cost)} credits.${s.credits < cost ? ' Not enough credits.' : ''}`);
+          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Adds about 100% more damage: it fires beside your ship with its own weapon. Unlock for ${sayMoney(cost)} credits.${s.credits < cost ? ' Not enough credits.' : ''}`);
           card.onclick = () => {
             if (s.credits < cost) {
               d.sound.no();
@@ -632,14 +632,14 @@ export function initMenus(d: MenuDeps) {
           // where the price would be, what has to happen first
           card.append(el('span', { cls: 'price req' }, `Unlock ${game.droneName(i - 1)} first`));
           card.setAttribute('aria-disabled', 'true');
-          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Adds 1x more damage. Unlock ${game.droneName(i - 1)} first.`);
+          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Adds about 100% more damage. Unlock ${game.droneName(i - 1)} first.`);
         }
       }
       slots.append(card);
     }
     // the fleet total only means something once a drone is firing beside the ship
     if (game.fleetDamage().parts.length > 1) out.push(fleetPanel());
-    out.push(section('Drones', el('p', { cls: 'hint' }, 'Each drone fires beside your ship with its own weapon: about 1x more damage with a weapon as strong as the ship\'s.'), slots));
+    out.push(section('Drones', el('p', { cls: 'hint' }, 'Each drone fires beside your ship with its own weapon: about +100% damage with a weapon as strong as the ship\'s.'), slots));
     if (s.drones > 0) {
       if (droneSlot > s.drones) droneSlot = 1;
       const skins = droneSkinsOpen ? [el('p', { cls: 'hint' }, 'One skin for all your drones, including any you unlock later.'), skinGrid('drone')] : [];
@@ -667,7 +667,7 @@ export function initMenus(d: MenuDeps) {
       : el('dl', { cls: 'h-stats' }, el('dt', {}, 'Damage'), el('dd', {}, 'No weapon yet'), el('dt', {}, 'Fires'), el('dd', {}, fm.name));
     hero.append(droneArt(skin.id, 0.9), el('div', { cls: 'h-hero-text' }, rarityTag(skin.rarity), el('h3', {}, skin.name), stats));
     hero.setAttribute('aria-hidden', 'true');
-    const more = el('span', { cls: 'w-open' }, droneSkinsOpen ? 'Hide skins ▴' : 'Skins ▾');
+    const more = el('span', { cls: 'w-open' }, droneSkinsOpen ? 'Hide Skins ▴' : 'Skins ▾');
     more.setAttribute('aria-hidden', 'true');
     const btn = el('button', { type: 'button', cls: 'wslot-btn ship-btn' }, hero, more);
     btn.setAttribute('aria-expanded', String(droneSkinsOpen));

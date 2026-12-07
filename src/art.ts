@@ -1449,7 +1449,7 @@ function star(g: Ctx, x: number, y: number, r: number, light: string, mid: strin
 }
 
 const STAR_COLORS: Record<string, [string, string, string, string | null]> = {
-  common: ['#ffffff', '#e4e7ef', '#9aa1b5', null],
+  common: ['#f4f6fa', '#b9c0d0', '#737b92', null],
   rare: ['#d6ecff', '#4aa8ff', '#1f6fc9', null],
   epic: ['#f0dcff', '#b36bff', '#7432c9', '#b36bff'],
   legendary: ['#fff6c9', '#ffc93c', '#d98a12', '#ffc93c'],
@@ -1465,7 +1465,7 @@ export function makeTierEmblem(rarity: 'common' | 'rare' | 'epic' | 'legendary',
   const s = size;
   const draw = (x: number, y: number, r: number) => star(g, x, y, r, l, m, d, glow);
   // Spacing between stars follows the Epic badge: a clear gap between neighbouring points.
-  if (rarity === 'common') draw(cx, cy + s * 0.02, s * 0.26);
+  if (rarity === 'common') draw(cx, cy + s * 0.02, s * 0.34);
   else if (rarity === 'rare') {
     draw(cx - s * 0.305, cy + s * 0.04, s * 0.28);
     draw(cx + s * 0.305, cy + s * 0.04, s * 0.28);

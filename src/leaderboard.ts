@@ -187,7 +187,7 @@ export function initLeaderboard(o: {
       holder.replaceChildren(...out);
     } catch {
       const p = el('p', 'lb-error', 'Couldn’t load the leaderboard. Check your connection and try again.');
-      const again = el('button', 'mini', 'Try again');
+      const again = el('button', 'mini', 'Try Again');
       again.type = 'button';
       again.onclick = () => list(holder);
       holder.replaceChildren(p, again);
