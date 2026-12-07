@@ -725,12 +725,13 @@ export class ColonyScene {
     const dw = sw * DEPOT.w;
     const db = gy + 4 + DEPOT.drop;
     building(g, dx, db, dw, '#f2e3c6', '#4ecdc4', 'SUPPLY DEPOT', '#9ff0ff');
-    // crates stacked on the ground beside the depot
+    // crates stacked on the ground beside the depot: a small one sitting on the big one's lid,
+    // halfway back, and another beside them on the ground
     const kx = dx + dw / 2 + 16;
-    shadow(g, kx + 9, db, 30, 5);
+    shadow(g, kx + 11, db, 32, 5);
     crate(g, kx, db - 1, 20, false);
-    crate(g, kx + 20, db - 1, 16, true);
-    crate(g, kx + 7, db - 21, 15, true);
+    crate(g, kx + 20 * CRATE_DEPTH.x * 0.5 - 1, db - 21 + 20 * CRATE_DEPTH.y * 0.5, 14, true);
+    crate(g, kx + 20, db - 1, 15, true);
     // grass tucked against the foot of the stack
     clump(g, kx - 10, db + 1.5, 8, 71);
     clump(g, kx + 27.5, db + 1, 5, 74);
@@ -856,6 +857,7 @@ export class ColonyScene {
     g.fill();
     g.stroke();
     handcart(g, sw * 2.62, py + 64);
+    mine(g, sw * 2.855, py + 70);
   }
 
   // ------------------------------------------------------------ frame
@@ -2983,7 +2985,7 @@ const LANTERN_HUES = [
 ];
 
 // A porter's handcart, bottom centre at (x, y): a plank bed on two spoked wheels, a pull
-// handle on the left and a load of crates.
+// handle on the left and a tub heaped with ore fresh off the asteroids, Eon Crystals in it.
 function handcart(g: Ctx, x: number, y: number) {
   shadow(g, x, y + 2, 40, 5);
   // handle and its crossbar
@@ -2995,10 +2997,97 @@ function handcart(g: Ctx, x: number, y: number) {
     g.moveTo(x - 50, y - 33);
     g.lineTo(x - 42, y - 27);
   });
-  // load: two crates side by side and one on top
-  crate(g, x - 13, y - 16, 22, true);
-  crate(g, x + 12, y - 16, 20, false);
-  crate(g, x - 2, y - 37, 17, false);
+  // the load: a heap of ore rocks, back ones first, with crystal shards poking out of it
+  const rock = (rx: number, ry: number, r: number, tone: string, seed: number) => {
+    g.fillStyle = tone;
+    g.beginPath();
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2;
+      const rr = r * (0.82 + 0.18 * Math.sin(seed + k * 2.3));
+      const px = rx + Math.cos(a) * rr;
+      const py = ry + Math.sin(a) * rr * 0.85;
+      if (k) g.lineTo(px, py);
+      else g.moveTo(px, py);
+    }
+    g.closePath();
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.5;
+    g.lineJoin = 'round';
+    g.stroke();
+    // a lit top edge and a couple of pits
+    g.fillStyle = 'rgba(255,255,255,0.22)';
+    g.beginPath();
+    g.ellipse(rx - r * 0.25, ry - r * 0.35, r * 0.4, r * 0.18, -0.3, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = 'rgba(30,25,45,0.35)';
+    g.beginPath();
+    g.arc(rx + r * 0.3, ry + r * 0.1, r * 0.14, 0, Math.PI * 2);
+    g.arc(rx - r * 0.2, ry + r * 0.35, r * 0.1, 0, Math.PI * 2);
+    g.fill();
+  };
+  const shard = (sx: number, sy: number, h: number, lean: number) => {
+    g.save();
+    g.translate(sx, sy);
+    g.rotate(lean);
+    g.fillStyle = '#7fe3ff';
+    g.beginPath();
+    g.moveTo(0, -h);
+    g.lineTo(h * 0.28, -h * 0.55);
+    g.lineTo(h * 0.2, 0);
+    g.lineTo(-h * 0.2, 0);
+    g.lineTo(-h * 0.28, -h * 0.55);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.3;
+    g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.7)';
+    g.beginPath();
+    g.moveTo(-h * 0.06, -h * 0.85);
+    g.lineTo(-h * 0.16, -h * 0.5);
+    g.lineTo(-h * 0.08, -h * 0.15);
+    g.closePath();
+    g.fill();
+    g.restore();
+  };
+  rock(x - 12, y - 32, 9, '#8a7f8f', 1);
+  rock(x + 11, y - 33, 9.5, '#7a7088', 4);
+  shard(x + 1, y - 34, 16, 0.1);
+  shard(x - 21, y - 28, 12, -0.5);
+  rock(x - 2, y - 39, 8, '#978c9c', 7);
+  shard(x + 21, y - 29, 12, 0.5);
+  rock(x - 19, y - 27, 7.5, '#857b8c', 2);
+  rock(x + 4, y - 28, 9, '#8f8496', 5);
+  shard(x - 8, y - 27, 10, -0.15);
+  rock(x + 21, y - 26, 7, '#7d7389', 9);
+  // the tub: a low bin with sloped sides and a rim, sitting on the bed
+  g.fillStyle = '#5f6878';
+  g.beginPath();
+  g.moveTo(x - 29, y - 25);
+  g.lineTo(x + 29, y - 25);
+  g.lineTo(x + 26, y - 16);
+  g.lineTo(x - 26, y - 16);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 2;
+  g.lineJoin = 'round';
+  g.stroke();
+  g.fillStyle = '#8d97a8';
+  g.beginPath();
+  g.roundRect(x - 31, y - 27.5, 62, 4, 2);
+  g.fill();
+  g.lineWidth = 1.6;
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.25)';
+  g.fillRect(x - 27, y - 22, 52, 1.5);
+  for (const rx of [x - 20, x, x + 20]) {
+    g.fillStyle = 'rgba(29,20,51,0.55)';
+    g.beginPath();
+    g.arc(rx, y - 20.5, 1, 0, Math.PI * 2);
+    g.fill();
+  }
   // bed
   woodPlank(g, x - 32, y - 17, 64, 6);
   // wheels
@@ -3024,6 +3113,326 @@ function handcart(g: Ctx, x: number, y: number) {
     g.arc(wx, y - 6, 2, 0, Math.PI * 2);
     g.fill();
   }
+}
+
+// A small Eon Crystal mine, bottom centre at (x, y): a rocky mound with crystals growing out
+// of it, a timber-framed tunnel mouth with a lantern and a sign, rails running out to a little
+// ore cart, and two miner droids: one with a drill arm on watch by the tunnel, one sitting up
+// on the rock taking a break.
+function mine(g: Ctx, x: number, y: number) {
+  shadow(g, x, y + 1, 50, 6);
+  // the mound
+  const pts: [number, number][] = [[-48, 0], [-44, -16], [-34, -30], [-20, -40], [-4, -45], [12, -43], [26, -37], [38, -26], [46, -12], [49, 0]];
+  const rg = g.createLinearGradient(x, y - 45, x, y);
+  rg.addColorStop(0, '#9a90a8');
+  rg.addColorStop(1, '#6b6278');
+  g.fillStyle = rg;
+  g.beginPath();
+  pts.forEach(([px, py], i) => (i ? g.lineTo(x + px, y + py) : g.moveTo(x + px, y + py)));
+  g.closePath();
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 2.2;
+  g.lineJoin = 'round';
+  g.stroke();
+  // cracks and a lit ridge
+  g.strokeStyle = 'rgba(29,20,51,0.45)';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(x - 36, y - 20);
+  g.lineTo(x - 30, y - 14);
+  g.lineTo(x - 33, y - 8);
+  g.moveTo(x + 30, y - 30);
+  g.lineTo(x + 34, y - 22);
+  g.moveTo(x + 22, y - 12);
+  g.lineTo(x + 28, y - 8);
+  g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.3)';
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.moveTo(x - 30, y - 33);
+  g.quadraticCurveTo(x - 14, y - 43, x + 4, y - 42);
+  g.stroke();
+  // crystals growing out of the rock
+  const shard = (sx: number, sy: number, h: number, lean: number) => {
+    g.save();
+    g.translate(sx, sy);
+    g.rotate(lean);
+    g.fillStyle = 'rgba(127,227,255,0.3)';
+    g.beginPath();
+    g.ellipse(0, -h * 0.5, h * 0.55, h * 0.75, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#7fe3ff';
+    g.beginPath();
+    g.moveTo(0, -h);
+    g.lineTo(h * 0.3, -h * 0.55);
+    g.lineTo(h * 0.22, 0);
+    g.lineTo(-h * 0.22, 0);
+    g.lineTo(-h * 0.3, -h * 0.55);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.3;
+    g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.75)';
+    g.beginPath();
+    g.moveTo(-h * 0.06, -h * 0.85);
+    g.lineTo(-h * 0.17, -h * 0.5);
+    g.lineTo(-h * 0.08, -h * 0.15);
+    g.closePath();
+    g.fill();
+    g.restore();
+  };
+  shard(x - 24, y - 37, 12, -0.4);
+  shard(x - 18, y - 39, 8, 0.1);
+  shard(x + 30, y - 31, 11, 0.55);
+  shard(x + 40, y - 17, 7, 0.9);
+  // tunnel mouth: dark inside with lantern light on the floor
+  const mx = x - 2;
+  g.fillStyle = '#1d1433';
+  g.beginPath();
+  g.moveTo(mx - 14, y);
+  g.lineTo(mx - 14, y - 22);
+  g.quadraticCurveTo(mx, y - 34, mx + 14, y - 22);
+  g.lineTo(mx + 14, y);
+  g.closePath();
+  g.fill();
+  const lg = g.createRadialGradient(mx, y - 3, 1, mx, y - 3, 14);
+  lg.addColorStop(0, 'rgba(255,190,90,0.45)');
+  lg.addColorStop(1, 'rgba(255,190,90,0)');
+  g.fillStyle = lg;
+  g.fillRect(mx - 14, y - 20, 28, 20);
+  // timber frame: two posts and a lintel
+  woodPlank(g, mx - 18, y - 27, 5, 27, '#9a6538', '#6b3e20', false);
+  woodPlank(g, mx + 13, y - 27, 5, 27, '#9a6538', '#6b3e20', false);
+  woodPlank(g, mx - 21, y - 31, 42, 6, '#b77b46', '#8a5530');
+  // sign on the lintel's front
+  g.fillStyle = '#2a2340';
+  g.beginPath();
+  g.roundRect(mx - 15, y - 42, 30, 10, 2);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.5;
+  g.stroke();
+  g.fillStyle = '#9ff0ff';
+  g.font = "7px 'Orbit Display', sans-serif";
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('EON MINE', mx, y - 36.6);
+  // lantern hanging from the lintel
+  inkLine(g, 1, '#5f6878', () => {
+    g.moveTo(mx + 9, y - 25);
+    g.lineTo(mx + 9, y - 21);
+  });
+  const glow = g.createRadialGradient(mx + 9, y - 18, 0.5, mx + 9, y - 18, 9);
+  glow.addColorStop(0, 'rgba(255,214,120,0.8)');
+  glow.addColorStop(1, 'rgba(255,214,120,0)');
+  g.fillStyle = glow;
+  g.beginPath();
+  g.arc(mx + 9, y - 18, 9, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#ffd166';
+  g.beginPath();
+  g.roundRect(mx + 7, y - 21, 4, 5, 1);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1;
+  g.stroke();
+  // rails out of the tunnel, angled down to the left towards the path
+  const rail = (t: number) => ({ x: mx - t * 34, y: y + t * 9 });
+  g.strokeStyle = '#6b3e20';
+  g.lineWidth = 2;
+  for (let k = 0; k <= 4; k++) {
+    const p = rail(k / 4);
+    g.beginPath();
+    g.moveTo(p.x - 9, p.y);
+    g.lineTo(p.x + 9, p.y);
+    g.stroke();
+  }
+  for (const off of [-6, 6]) {
+    inkLine(g, 1.6, '#c8ced8', () => {
+      const a = rail(0);
+      const b = rail(1);
+      g.moveTo(a.x + off, a.y - 1);
+      g.lineTo(b.x + off, b.y - 1);
+    });
+  }
+  // a little ore cart on the rails just outside
+  const cp = rail(0.55);
+  for (const wx of [cp.x - 6, cp.x + 6]) {
+    g.fillStyle = '#3a3550';
+    g.beginPath();
+    g.arc(wx, cp.y - 2, 3, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.2;
+    g.stroke();
+  }
+  for (const [ox, oy, r] of [[-4, -13, 4], [3, -14, 4.5]]) {
+    g.fillStyle = '#857b8c';
+    g.beginPath();
+    g.arc(cp.x + ox, cp.y + oy, r, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.2;
+    g.stroke();
+  }
+  shard(cp.x, cp.y - 12, 8, 0.15);
+  g.fillStyle = '#8d97a8';
+  g.beginPath();
+  g.moveTo(cp.x - 10, cp.y - 12);
+  g.lineTo(cp.x + 10, cp.y - 12);
+  g.lineTo(cp.x + 8, cp.y - 4);
+  g.lineTo(cp.x - 8, cp.y - 4);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.6;
+  g.stroke();
+  // droid on watch: yellow body with hazard stripes, a headlamp, tracks and a drill arm
+  minerDroid(g, x + 26, y + 6, 1, false);
+  // droid on a break, sitting on the mound's left shoulder with its legs over the edge
+  minerDroid(g, x - 33, y - 21, -1, true);
+}
+
+// A small miner droid, feet at (x, y), facing `dir` (1 right, -1 left). Standing on tracks
+// with a drill arm, or sitting with two little legs over the edge of its seat.
+function minerDroid(g: Ctx, x: number, y: number, dir: number, sitting: boolean) {
+  g.save();
+  g.translate(x, y);
+  g.scale(dir, 1);
+  g.lineJoin = 'round';
+  if (!sitting) {
+    shadow(g, 0, 1, 10, 2.5);
+    // tracks
+    g.fillStyle = '#3a3550';
+    g.beginPath();
+    g.roundRect(-8, -5, 16, 6, 3);
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.5;
+    g.stroke();
+    g.fillStyle = '#8d97a8';
+    for (const wx of [-4.5, 0, 4.5]) {
+      g.beginPath();
+      g.arc(wx, -2, 1.3, 0, Math.PI * 2);
+      g.fill();
+    }
+  } else {
+    // seated: thighs out in front along the rock, shins hanging over its edge
+    inkLine(g, 2.2, '#5f6878', () => {
+      g.moveTo(-2, -4);
+      g.lineTo(6, -3);
+      g.lineTo(7, 4);
+      g.moveTo(1, -3);
+      g.lineTo(9, -2);
+      g.lineTo(10.5, 4.5);
+    });
+    g.fillStyle = '#3a3550';
+    for (const fx of [8, 11.5]) {
+      g.beginPath();
+      g.roundRect(fx - 2.5, 3.5, 5, 2.6, 1.2);
+      g.fill();
+      g.strokeStyle = INK;
+      g.lineWidth = 1;
+      g.stroke();
+    }
+  }
+  const by = sitting ? -4 : -5;
+  // body with hazard stripes
+  g.fillStyle = '#ffc93c';
+  g.beginPath();
+  g.roundRect(-7, by - 12, 14, 12, 3);
+  g.fill();
+  g.save();
+  g.beginPath();
+  g.roundRect(-7, by - 5, 14, 4, 1);
+  g.clip();
+  g.fillStyle = '#2a2340';
+  for (let k = -3; k < 4; k++) {
+    g.beginPath();
+    g.moveTo(-7 + k * 4, by - 1);
+    g.lineTo(-5 + k * 4, by - 5);
+    g.lineTo(-3 + k * 4, by - 5);
+    g.lineTo(-5 + k * 4, by - 1);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.roundRect(-7, by - 12, 14, 12, 3);
+  g.stroke();
+  // head: a dome with a headlamp and a visor
+  const hy = by - 16;
+  g.fillStyle = '#e6ebf2';
+  g.beginPath();
+  g.arc(0, hy, 5.5, Math.PI, 0);
+  g.lineTo(5.5, hy + 3);
+  g.lineTo(-5.5, hy + 3);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.fillStyle = '#2a2340';
+  g.beginPath();
+  g.roundRect(-1, hy - 1.5, 6, 3, 1.5);
+  g.fill();
+  g.fillStyle = '#7fe3ff';
+  g.beginPath();
+  g.arc(2.8, hy, 1, 0, Math.PI * 2);
+  g.fill();
+  // headlamp on top, and its beam
+  g.fillStyle = 'rgba(255,240,170,0.28)';
+  g.beginPath();
+  g.moveTo(2, hy - 6);
+  g.lineTo(16, hy - 10);
+  g.lineTo(16, hy);
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#ffe58a';
+  g.beginPath();
+  g.roundRect(-1, hy - 8, 4, 3, 1);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1;
+  g.stroke();
+  if (!sitting) {
+    // drill arm held forward
+    inkLine(g, 2, '#8d97a8', () => {
+      g.moveTo(6, by - 7);
+      g.lineTo(10, by - 6);
+    });
+    g.fillStyle = '#c8ced8';
+    g.beginPath();
+    g.moveTo(10, by - 8.5);
+    g.lineTo(17, by - 6);
+    g.lineTo(10, by - 3.5);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.2;
+    g.stroke();
+    g.strokeStyle = 'rgba(29,20,51,0.5)';
+    g.lineWidth = 0.7;
+    g.beginPath();
+    g.moveTo(12, by - 7.6);
+    g.lineTo(12.6, by - 4.4);
+    g.moveTo(14.4, by - 6.8);
+    g.lineTo(14.8, by - 5.2);
+    g.stroke();
+  } else {
+    // arms resting, a pickaxe leaning against it
+    inkLine(g, 1.4, '#7e4a24', () => {
+      g.moveTo(-9, by + 2);
+      g.lineTo(-4, by - 13);
+    });
+    inkLine(g, 1.6, '#8d97a8', () => {
+      g.moveTo(-9, by - 13);
+      g.quadraticCurveTo(-4, by - 16, 1, by - 12);
+    });
+  }
+  g.restore();
 }
 
 // A park bench seen from the front: two backrest slats, a seat with its front edge showing,
@@ -3330,11 +3739,46 @@ function plantBed(g: Ctx, x: number, y: number, w: number, h: number, seed: numb
   }
 }
 
-// A wooden shipping crate, bottom centre at (x, y): framed edges, a diagonal brace, nails and,
-// on some, a stencilled arrow.
+// How far a crate's back edges sit from its front ones, as a share of its size: up and to the
+// right, so its lid and right side show.
+const CRATE_DEPTH = { x: 0.3, y: -0.24 };
+
+// A wooden shipping crate, front face's bottom centre at (x, y): a lid and right side in
+// perspective behind framed edges, a diagonal brace, nails and, on some, a stencilled arrow.
 function crate(g: Ctx, x: number, y: number, s: number, stencil: boolean) {
   const x0 = x - s / 2;
   const y0 = y - s;
+  const ox = s * CRATE_DEPTH.x;
+  const oy = s * CRATE_DEPTH.y;
+  const face = (pts: number[][], fill: string) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+    g.closePath();
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.6;
+    g.lineJoin = 'round';
+    g.stroke();
+  };
+  // lid, lit from above, with the frame's rim and a board seam
+  face([[x0, y0], [x0 + ox, y0 + oy], [x0 + s + ox, y0 + oy], [x0 + s, y0]], '#e8b47a');
+  g.strokeStyle = 'rgba(80,40,15,0.4)';
+  g.lineWidth = 0.7;
+  g.beginPath();
+  g.moveTo(x0 + ox * 0.5 + 2, y0 + oy * 0.5);
+  g.lineTo(x0 + s + ox * 0.5 - 2, y0 + oy * 0.5);
+  g.stroke();
+  // right side in shade, with its corner post
+  face([[x0 + s, y0], [x0 + s + ox, y0 + oy], [x0 + s + ox, y + oy], [x0 + s, y]], '#8a5530');
+  g.strokeStyle = 'rgba(40,20,10,0.35)';
+  g.lineWidth = 0.7;
+  for (const k of [0.33, 0.66]) {
+    g.beginPath();
+    g.moveTo(x0 + s, y0 + s * k);
+    g.lineTo(x0 + s + ox, y0 + s * k + oy);
+    g.stroke();
+  }
   const bg = g.createLinearGradient(x0, y0, x0 + s, y);
   bg.addColorStop(0, '#d9a066');
   bg.addColorStop(1, '#a8683a');
