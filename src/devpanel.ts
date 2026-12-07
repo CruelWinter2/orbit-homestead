@@ -1,6 +1,6 @@
 // Developer panel (prototype only): everything needed to try any part of the game quickly.
 // Opened from Settings. Remove before store release.
-import { BALANCE, CROPS, DRONE_SKINS, MAX_WEAPON_TIER, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName, typesOf, tierRarity, wCode } from './balance';
+import { BALANCE, SHOP_STARTER, CROPS, DRONE_SKINS, MAX_WEAPON_TIER, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName, typesOf, tierRarity, wCode } from './balance';
 import { fmt, say } from './format';
 import type { Game } from './game';
 import { normalizeSave } from './game';
@@ -226,10 +226,10 @@ export function initDevPanel(d: DevDeps) {
         btn('Starter Pack On Offer Again', () => {
           s.firstOpenAt = Date.now();
           delete s.purchases.starter_pack;
-          done('starter', 'Starter Pack is on offer for a fresh 7 days.');
+          done('starter', `Starter Pack is on offer for a fresh ${SHOP_STARTER.days} days.`);
         }),
         btn('Starter Pack Ends in 1 Minute', () => {
-          s.firstOpenAt = Date.now() - 7 * 864e5 + 60e3;
+          s.firstOpenAt = Date.now() - SHOP_STARTER.days * 864e5 + 60e3;
           delete s.purchases.starter_pack;
           done('starter', 'Starter Pack ends in a minute.');
         }),

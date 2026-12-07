@@ -495,7 +495,7 @@ export const SHOP_CRYSTALS: (ShopItem & { crystals: number })[] = [
 // first time the game is opened, with a countdown, until it's bought. Weapons are given at
 // Mk I; one already owned turns into the parts it takes to build.
 export const SHOP_STARTER: ShopItem & { crystals: number; credits: number; days: number; parts: { part: Rarity; n: number }; weapons: string[] } = {
-  id: 'starter_pack', name: 'Starter Pack', price: '$3.99', crystals: 500, credits: 2500000, days: 7, parts: { part: 'epic' as Rarity, n: 25 },
+  id: 'starter_pack', name: 'Starter Pack', price: '$3.99', crystals: 500, credits: 2500000, days: 3, parts: { part: 'epic' as Rarity, n: 25 },
   weapons: ['Cryo Lance', 'Heavy Blaster', 'Ion Beam'],
   about: '500 Eon Crystals, 2.5M credits, 25 Epic Parts, and three weapons: the Rare Cryo Lance, Heavy Blaster and Ion Beam. Once only.',
 };
