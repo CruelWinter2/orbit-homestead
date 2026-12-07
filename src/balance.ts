@@ -286,7 +286,7 @@ export const LASER_HOLD = { boostPerSecond: 5, pauseSeconds: 0.2 };
 
 // `finish`: not sold; given for reaching the final sector.
 // Skins kept in the game's files but left out of the Hangar and never given out (add or remove ids to switch them).
-export const HIDDEN_SKINS = new Set(['horizon']);
+export const HIDDEN_SKINS = new Set(['horizon', 'farlight']);
 
 export interface Price { credits?: number; crystals?: number; finish?: boolean }
 
@@ -637,7 +637,8 @@ export const BLITZ = { seconds: 0.1, speed: 3 };
 // New Journey: from sector `minSector`, start again at sector 1 for Journey Stars. Stars are one
 // per `starSectors` of the furthest sector, plus `finishStars` for breaking the final giant.
 // Each star multiplies damage and credits by `perStar`, up to `maxStars` stars.
-export const JOURNEY = { minSector: 500, starSectors: 100, finishStars: 10, perStar: 10, maxStars: 100 };
+// `on` switches New Journey and its Journey Stars on or off (off: no panel, no stars counted).
+export const JOURNEY = { on: false, minSector: 500, starSectors: 100, finishStars: 10, perStar: 10, maxStars: 100 };
 export function journeyStars(bestSector: number, finished: boolean): number {
   if (bestSector < JOURNEY.minSector) return 0;
   return Math.floor(bestSector / JOURNEY.starSectors) + (finished ? JOURNEY.finishStars : 0);

@@ -123,6 +123,8 @@ export interface SaveData {
   // Leaderboard identity (blank until the player joins), and whether the developer panel has
   // changed this save, which keeps it off the leaderboards.
   board: { name: string; token: string };
+  // seconds spent playing with the game on screen
+  playSeconds: number;
   devUsed: boolean;
   // Names this run: a new game or a loaded save gets a new, later one, so every other open copy
   // of the game can tell its own run has been replaced.
@@ -242,6 +244,7 @@ export function freshSave(): SaveData {
     colonySeenAt: 0,
     lastSeen: Date.now(),
     board: { name: '', token: '' },
+    playSeconds: 0,
     devUsed: false,
     run: newRun(),
     settings: {
@@ -505,6 +508,7 @@ export class Game {
 
   // Journey Stars: damage and credits multiply by JOURNEY.perStar for each one.
   starMult(): number {
+    if (!JOURNEY.on) return 1;
     return Math.pow(JOURNEY.perStar, Math.min(this.s.stars, JOURNEY.maxStars));
   }
 
@@ -822,6 +826,7 @@ export class Game {
   // Start again from sector 1 for Journey Stars. Credits, upgrade levels, sectors and crate prices
   // start over; everything else stays.
   newJourney(): boolean {
+    if (!JOURNEY.on) return false;
     const stars = this.journeyStarsNow();
     if (stars <= 0) return false;
     const s = this.s;

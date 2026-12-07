@@ -1,4 +1,4 @@
-// The Journey panel at the top of the Ranks screen: Journey Stars, finishes, and the New Journey
+// The Journey panel (not shown while JOURNEY.on is false): Journey Stars, finishes, and the New Journey
 // button (pressed twice to start, so a stray tap can't wipe a run).
 import { BALANCE, JOURNEY } from './balance';
 import type { Game } from './game';

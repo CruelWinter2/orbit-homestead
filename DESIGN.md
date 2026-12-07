@@ -61,7 +61,7 @@ A maxed upgrade's card is put away and the others share the row, each wider (Fir
 
 ### The Hangar screen
 One screen with three tabs (the separate Skins menu is gone):
-- **Side menu:** Hangar, Colony, Ranks and Shop sit in a menu tucked into the left edge. A small tab on the Hangar button slides it out and back; only the tab moves it. While the menu is out, only a ship or asteroid that would sit under it glides out to its right; anything already clear of it stays where it is, even mid-sway: an asteroid clear of the menu carries on swaying from the spot it was at, never drawn towards the middle. Tucking the menu away gives the whole width back, but nothing is pulled back: a pushed ship or asteroid stays where it went (the asteroid until it breaks). A pushed asteroid settles a little clear of the menu and keeps swaying gently both ways there; once the menu is tucked away it sets off again from where it stands, just as likely to head left as right, and sways around that spot. Nothing jumps: each restart eases in from where the asteroid was. The tab shows the Colony's blue dot while the menu is tucked away.
+- **Side menu:** Hangar, Colony, Profile and Shop sit in a menu tucked into the left edge. A small tab on the Hangar button slides it out and back; only the tab moves it. While the menu is out, only a ship or asteroid that would sit under it glides out to its right; anything already clear of it stays where it is, even mid-sway: an asteroid clear of the menu carries on swaying from the spot it was at, never drawn towards the middle. Tucking the menu away gives the whole width back, but nothing is pulled back: a pushed ship or asteroid stays where it went (the asteroid until it breaks). A pushed asteroid settles a little clear of the menu and keeps swaying gently both ways there; once the menu is tucked away it sets off again from where it stands, just as likely to head left as right, and sways around that spot. Nothing jumps: each restart eases in from where the asteroid was. The tab shows the Colony's blue dot while the menu is tucked away.
 - **Weak spot always in reach:** when the ship can't get far enough across to line up (a narrow screen, drones at the edge, or the side menu out), the spot is drawn and counted closer to the middle, so it can always be hit.
 - **Drones at the edges:** a drone never leaves the screen. With a drone on that side, the ship stops a little short of the edge and the drone tucks in against the hull.
 - **Ship:** two drop-downs. Under **Ship**, a big card with your ship, its damage, fire rate and fire method, and a "Ships" pill; tapping it opens the ship skins beneath it. Under **Weapon**, the equipped weapon with a "Weapons" pill; tapping it opens the weapons beneath it (the auto-equip switch and the weapon picker). Tapping either again closes it. Under **Supplies**, always shown, the Supply Crate button and your parts. The Drones tab has the same Supplies section under the drone's weapon.
@@ -143,7 +143,6 @@ The guns on the ship's nose match the fire method: one cannon for Single Shot, t
 | Seraph | 2,500 | +150% | +25%, and the Eon Laser |
 | Eon Sentinel | 5,000 | +200% | +40%, and the Eon Laser |
 | Halo Warden | 7,500 | +200% | +50%, and the Eon Laser |
-| Farlight | reward for breaking the sector 2000 giant | +250% | +50%, and the Eon Laser |
 
 #### Pilots
 The pilot sits in the cockpit, visible on screen, and reacts to the game (cheers when a giant asteroid breaks, looks worried when time runs low). Every pilot you own also moves into the colony as a resident with their own requests and stories.
@@ -195,9 +194,9 @@ The golden giant and every landmark have their own art in `src/specials.ts`, and
 
 **Blitz.** When the fleet would break an asteroid within a tenth of a second, asteroids arrive and respawn 3 times as fast (`BLITZ`), so an overpowered fleet races through sectors.
 
-**The edge.** Breaking the sector 2000 giant (Eternus Crystal) finishes the journey and, the first time, gives the Farlight drone skin. (The Horizon ship, +125% damage and +50% fire rate with the Eon Laser, is kept in the files but hidden: `HIDDEN_SKINS` in balance.ts.) In the Hangar they show a lock and "Sector 2000" until then, and can't be bought or crafted.
+**The edge.** Breaking the sector 2000 giant (Eternus Crystal) finishes the journey and, the first time, gives no skin for now. (The Horizon ship and the Farlight drone skin are kept in the files but hidden: `HIDDEN_SKINS` in balance.ts.) In the Hangar they show a lock and "Sector 2000" until then, and can't be bought or crafted.
 
-**New Journey.** From sector 500, the Journey panel at the top of the Ranks screen offers a New Journey: back to sector 1 for Journey Stars. Reaching sector 500 for the first time pops a toast saying so.
+**New Journey** (switched off for now: `JOURNEY.on` in balance.ts; no panel, no stars counted). From sector 500, the Journey panel at the top of the Profile screen offers a New Journey: back to sector 1 for Journey Stars. Reaching sector 500 for the first time pops a toast saying so.
 - Stars earned: one per 100 sectors of the journey's furthest sector, plus 10 for breaking the final giant (5 at sector 500, 10 at 1000, 30 for a finished journey).
 - Each star multiplies damage and coins by 10, up to 100 stars (x1e100). Prices counted in asteroid pays scale with it, so crates and seeds keep their place.
 - Starts over: coins, Laser Power, Fire Rate and Cargo levels, the sector and the journey's furthest sector, and crate prices. Stays: Eon Crystals, weapons and their marks, parts, drones, skins, pilots, the colony, and everything opened by the furthest sector ever (regions, songs, crops). Landmark giants pay out again on every journey.
@@ -334,7 +333,7 @@ On the very first start a short tutorial runs (`tutorial.ts`): speech bubbles wi
 3. **Tap to fire**: the ring sits on the asteroid; 5 taps (or the Fire button) finish it.
 4. **Buy an upgrade**: once a card is affordable, a pulsing gold outline goes round the first card; any purchase finishes it.
 5. **Steer**: the ring marks where to drag the ship to line up under the weak spot (hits there do 25% more damage); lined up for 0.6 seconds finishes it, after the bubble has been up at least 2.5 seconds. Screen readers are told to use the "Line up on the weak spot" button.
-6. **The menu**: the ring sits on the menu tab, and the bubble names what's in it (Hangar, Colony, Ranks and Shop); opening it or "Got It" finishes it.
+6. **The menu**: the ring sits on the menu tab, and the bubble names what's in it (Hangar, Colony, Profile and Shop); opening it or "Got It" finishes it.
 7. **Send-off**: a farewell that wishes the player luck and sends them off to mine; "Let's Mine", or it goes after 12 seconds.
 
 Steps 1 to 6 have "Skip Tutorial", which ends the run at once. Each bubble is spoken as it appears. Bubbles wait while a dialog is open or the player is in the colony, and the daily supplies wait until the tutorial is over. Later, players who came through the tutorial get one bubble at their first giant (break it before the timer runs out) and one when a giant first gets away (buy upgrades, it comes back). Saves whose seen list already holds "intro" (they had the welcome pop-up) skip all of it; Start Over runs it again.
@@ -388,13 +387,15 @@ Nothing happens live and players never connect to each other. Each phone uploads
 
 ## Leaderboards
 
-The **Ranks** button (under Shop on the Belt) opens the Journey panel (see The late game) and, below it, four online leaderboards: Furthest sector, Coins earned, Strongest weapon (its rank) and Crops harvested. Each shows the top 50 and, if you're outside them, your own place.
-
-- To appear, you pick a username once: 3 to 16 letters, numbers, spaces or underscores. No two players can share a name, ignoring capitals. Names with rude or staff-sounding words are refused, including ones spelled with digits ("sh1t"), stretched letters or gaps between letters; the word lists are at the top of `server/orbit-api/index.php`. A name can't be changed yet.
+The **Profile** button (under Shop on the Belt) opens the Profile screen: Account, Your Stats, then Leaderboards. Forms are part of the page, never pop-ups.
+- **Account.** Sign In (username and password, with Forgot Your Password? and New Here? Create an Account), Create Account (username: 3 to 16 letters, numbers, spaces or underscores, unique ignoring capitals; rude or staff-sounding names are refused, including ones spelled with digits or stretched letters; password of at least 8 characters; email optional), and the reset forms. Making an account shows a recovery code once (12 letters and digits in groups of four, on one line, with Copy and I've Saved It). Forgot Your Password? emails a 6-digit code that lasts 15 minutes, or the player uses the recovery code; either sets a new password, signs out every other device, and a used recovery code is replaced by a new one shown once. Signed in: the name, Sign Out, and Add an Email for Password Resets (folded away until tapped; needs the password). Accounts made before passwords existed are asked to set one.
+- Signing in hands the phone a secret key, kept with the save, so it can post scores under the name; each device has its own. Scores post when the screen is opened, every 5 minutes while playing, and when the game goes into the background. Only a better score replaces an older one. Saves changed with the developer panel never post.
+- **Your Stats.** Playtime (time with the game on screen, in orbit or at the colony), Power Level (the whole fleet's damage a second), Furthest Sector, Coins Earned, Strongest Weapon and Crops Harvested, then, when signed in, your placing on each leaderboard ("#3 of 12" or Not ranked yet).
+- **Leaderboards.** Four tabs: Furthest sector, Coins earned, Strongest weapon (its rank) and Crops harvested. Each shows the top 50 and, if you're outside them, your own place. Anyone can look; posting needs an account.
 - No account or password. Joining hands the phone a secret key, kept with the save, so only that phone can post scores under the name. Starting a new game keeps the name.
 - Scores post when the board is opened, every 5 minutes while playing, and when the game goes into the background. Only a better score replaces an older one. Saves changed with the developer panel never post.
 - Offline, the boards say they couldn't load and offer Try Again; the game itself doesn't need them.
-- The server is one PHP file on cruelwinter.org (`server/orbit-api/index.php`, published with `scripts/deploy-api.sh`) and an SQLite database beside it that the web can't read. It caps joins at 5 new names an hour from one address and scores at one post every 20 seconds per player.
+- The server is one PHP file on cruelwinter.org (`server/orbit-api/index.php`, published with `scripts/deploy-api.sh`) and an SQLite database beside it that the web can't read. It caps joins at 5 new names an hour from one address and scores at one post every 20 seconds per player. Passwords and codes are stored only as hashes. Wrong passwords are limited (10 per account and 30 per address every 15 minutes), as are reset emails (3 per account and 10 per address an hour) and wrong codes (10 an hour). Reset emails go out from no-reply@cruelwinter.org through the site's own mail settings.
 
 ## Money
 

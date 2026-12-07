@@ -453,7 +453,7 @@ export function initMenus(d: MenuDeps) {
     const rows = kind === 'ship'
       ? SHIP_SKINS.filter((k) => !HIDDEN_SKINS.has(k.id)).map((k) => ({ id: k.id, name: k.name, rarity: k.rarity, price: k.price, damage: k.damage, rate: k.rate, method: k.method, credits: 0, about: '' }))
       : kind === 'drone'
-        ? DRONE_SKINS.map((k) => ({ id: k.id, name: k.name, rarity: k.rarity, price: k.price, damage: k.damage, rate: k.rate, method: k.method, credits: 0, about: '' }))
+        ? DRONE_SKINS.filter((k) => !HIDDEN_SKINS.has(k.id)).map((k) => ({ id: k.id, name: k.name, rarity: k.rarity, price: k.price, damage: k.damage, rate: k.rate, method: k.method, credits: 0, about: '' }))
         : PILOTS.map((p) => ({ id: p.id, name: p.name, rarity: p.rarity, price: p.price, damage: 0, rate: 0, method: 'single' as const, credits: p.credits, about: p.about }));
     const current = kind === 'ship' ? s.shipSkin : kind === 'pilot' ? s.pilot : s.droneSkin;
     const grid = el('div', { cls: kind === 'pilot' ? 'skin-grid pilots' : 'skin-grid' });

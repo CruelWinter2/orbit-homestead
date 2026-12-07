@@ -126,8 +126,8 @@ export function initTutorial(h: Hooks) {
     },
     {
       id: 'tut-menu',
-      text: 'Your Hangar, Colony, Ranks and Shop are in this menu.',
-      spoken: 'Your Hangar, Colony, Ranks and Shop are in the Menus button.',
+      text: 'Your Hangar, Colony, Profile and Shop are in this menu.',
+      spoken: 'Your Hangar, Colony, Profile and Shop are in the Menus button.',
       at: () => rectPoint(document.getElementById('side-toggle'), 'centre'),
       doneOn: 'menu',
       button: 'Got It',

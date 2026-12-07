@@ -1,9 +1,18 @@
 <?php
-// Orbit Homestead leaderboard. One file, one SQLite database in ./data (closed to the web).
-//   POST ?a=join    {"name": "..."}                      -> {"name", "token"} or 409 if taken
-//   POST ?a=submit  {"token", "stats": {board: value}}    -> {"ok": true}
-//   GET  ?a=top&board=sector[&token=...]                 -> {"rows": [...], "me": {...}|null}
-// Boards and their sanity caps are listed in BOARDS. Names are unique ignoring case.
+// Orbit Homestead leaderboards and accounts. One file, one SQLite database in ./data (closed to the web).
+//   POST ?a=register {"name", "password", "email"?}        -> {"name", "token", "recovery"} or 409 if taken
+//   POST ?a=login    {"name", "password"}                  -> {"name", "token"}
+//   POST ?a=set_password {"token", "password", "email"?}   -> {"recovery"} (accounts made before passwords)
+//   POST ?a=set_email {"token", "password", "email"}       -> {"ok": true}
+//   POST ?a=forgot   {"name"}                              -> {"ok": true} (emails a code if the account has an email)
+//   POST ?a=reset    {"name", "code", "password"}          -> {"name", "token", "recovery"?} (email code or recovery code)
+//   POST ?a=logout   {"token"}                             -> {"ok": true}
+//   GET  ?a=me&token=...                                    -> {"name", "hasPassword", "hasEmail", "ranks": {board: {rank, players}}}
+//   POST ?a=join     {"name"}                              -> {"name", "token"} (older versions of the game)
+//   POST ?a=submit   {"token", "stats": {board: value}}    -> {"ok": true}
+//   GET  ?a=top&board=sector[&token=...]                   -> {"rows": [...], "me": {...}|null}
+// Boards and their sanity caps are listed in BOARDS. Names are unique ignoring case. Reset emails go
+// out through the site's own mail settings (the email block of ../core/config.php).
 
 declare(strict_types=1);
 
@@ -16,6 +25,19 @@ const BOARDS = [
 const TOP = 50;
 const SUBMIT_GAP = 20;        // seconds between submissions from one player
 const JOINS_PER_HOUR = 5;     // new names per address per hour
+const MIN_PASSWORD = 8;       // shortest password allowed
+const CODE_MINUTES = 15;      // how long an emailed reset code lasts
+// attempts allowed per window: [count, seconds]
+const LIMITS = [
+    'login_name' => [10, 900],  // wrong passwords for one account
+    'login_addr' => [30, 900],  // wrong passwords from one address
+    'forgot_name' => [3, 3600], // reset emails for one account
+    'forgot_addr' => [10, 3600],
+    'reset_name' => [10, 3600], // wrong reset codes for one account
+];
+// letters and digits for recovery codes, without ones that are easy to misread (0/O, 1/I/L)
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const MAIL_FROM_NAME = 'Orbit Homestead';
 // Names holding any of these are refused, however they are spaced, cased, stretched
 // ("fuuuck") or spelled with digits ("sh1t"). Keep entries lower-case letters only.
 const BLOCKED = [
@@ -91,6 +113,13 @@ function db(): PDO {
         PRIMARY KEY (player, board))');
     $pdo->exec('CREATE INDEX IF NOT EXISTS scores_rank ON scores (board, value DESC, updated)');
     $pdo->exec('CREATE TABLE IF NOT EXISTS joins (addr TEXT NOT NULL, at INTEGER NOT NULL)');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS tokens (token_hash TEXT PRIMARY KEY, player INTEGER NOT NULL, created INTEGER NOT NULL)');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS attempts (kind TEXT NOT NULL, who TEXT NOT NULL, at INTEGER NOT NULL)');
+    // account columns, added to databases made before accounts had passwords
+    $have = array_column($pdo->query('PRAGMA table_info(players)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+    foreach (['pass_hash TEXT', 'email TEXT', 'recovery_hash TEXT', 'reset_hash TEXT', 'reset_expires INTEGER NOT NULL DEFAULT 0'] as $col) {
+        if (!in_array(explode(' ', $col)[0], $have, true)) $pdo->exec("ALTER TABLE players ADD COLUMN $col");
+    }
     return $pdo;
 }
 
@@ -102,9 +131,98 @@ function body(): array {
 
 function player(PDO $pdo, $token): ?array {
     if (!is_string($token) || !preg_match('/^[0-9a-f]{64}$/', $token)) return null;
+    $h = hash('sha256', $token);
+    $q = $pdo->prepare('SELECT p.* FROM tokens t JOIN players p ON p.id = t.player WHERE t.token_hash = ?');
+    $q->execute([$h]);
+    if ($p = $q->fetch(PDO::FETCH_ASSOC)) return $p;
     $q = $pdo->prepare('SELECT * FROM players WHERE token_hash = ?');
-    $q->execute([hash('sha256', $token)]);
+    $q->execute([$h]);
     return $q->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
+function by_name(PDO $pdo, $name): ?array {
+    if (!is_string($name)) return null;
+    $q = $pdo->prepare('SELECT * FROM players WHERE name_key = ?');
+    $q->execute([strtolower(preg_replace('/\s+/', ' ', trim($name)))]);
+    return $q->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
+function addr(): string {
+    return hash('sha256', ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '') . 'orbit');
+}
+
+// A fresh sign-in key for a player (one per device).
+function new_token(PDO $pdo, int $player): string {
+    $token = bin2hex(random_bytes(32));
+    $pdo->prepare('INSERT INTO tokens (token_hash, player, created) VALUES (?, ?, ?)')->execute([hash('sha256', $token), $player, time()]);
+    return $token;
+}
+
+// Counts attempts of a kind; refuses with 429 once the window's limit is reached.
+function limited(PDO $pdo, string $kind, string $who): void {
+    [$max, $secs] = LIMITS[$kind];
+    $pdo->prepare('DELETE FROM attempts WHERE kind = ? AND at < ?')->execute([$kind, time() - $secs]);
+    $q = $pdo->prepare('SELECT COUNT(*) FROM attempts WHERE kind = ? AND who = ?');
+    $q->execute([$kind, $who]);
+    if ((int)$q->fetchColumn() >= $max) out(429, ['error' => 'slow_down']);
+}
+function attempt(PDO $pdo, string $kind, string $who): void {
+    $pdo->prepare('INSERT INTO attempts (kind, who, at) VALUES (?, ?, ?)')->execute([$kind, $who, time()]);
+}
+
+function good_password($pw): string {
+    if (!is_string($pw) || mb_strlen($pw) < MIN_PASSWORD || strlen($pw) > 200) out(400, ['error' => 'bad_password']);
+    return $pw;
+}
+
+// An email address, or '' for none; refuses one that isn't an address.
+function good_email($email): string {
+    $email = trim((string)($email ?? ''));
+    if ($email === '') return '';
+    if (strlen($email) > 200 || !filter_var($email, FILTER_VALIDATE_EMAIL)) out(400, ['error' => 'bad_email']);
+    return strtolower($email);
+}
+
+// A new recovery code (shown to the player once), stored only as a hash.
+function new_recovery(PDO $pdo, int $player): string {
+    $c = '';
+    for ($i = 0; $i < 12; $i++) $c .= CODE_CHARS[random_int(0, strlen(CODE_CHARS) - 1)];
+    $pdo->prepare('UPDATE players SET recovery_hash = ? WHERE id = ?')->execute([password_hash($c, PASSWORD_DEFAULT), $player]);
+    return implode('-', str_split($c, 4));
+}
+
+function send_code(string $to, string $name, string $code): bool {
+    $site = dirname(__DIR__);
+    $conf = (require "$site/core/config.php")['email'] ?? null;
+    if (!$conf || !is_file("$site/vendor/autoload.php")) return false;
+    require_once "$site/vendor/autoload.php";
+    $m = new PHPMailer\PHPMailer\PHPMailer(true);
+    try {
+        $m->isSMTP();
+        $m->Host = $conf['host'];
+        $m->Port = (int)$conf['port'];
+        $m->SMTPAuth = true;
+        $m->SMTPSecure = PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
+        $m->Username = $conf['username'];
+        $m->Password = $conf['password'];
+        $m->CharSet = 'UTF-8';
+        $m->setFrom($conf['email'], MAIL_FROM_NAME);
+        $m->addAddress($to);
+        $m->Subject = "Your Orbit Homestead reset code: $code";
+        $m->Body = "Hi $name,\n\nYour code to reset your Orbit Homestead password is: $code\n\nIt works for " . CODE_MINUTES . " minutes. If you didn't ask for it, you can ignore this email.\n";
+        $m->send();
+        return true;
+    } catch (Throwable $e) {
+        error_log('orbit reset mail: ' . $e->getMessage());
+        return false;
+    }
+}
+
+function valid_name($raw): string {
+    $name = preg_replace('/\s+/', ' ', trim((string)($raw ?? '')));
+    if (!preg_match('/^[A-Za-z0-9_ ]{3,16}$/', $name)) out(400, ['error' => 'bad_name']);
+    if (rude(strtolower($name))) out(400, ['error' => 'blocked_name']);
+    return $name;
 }
 
 $a = $_GET['a'] ?? '';
@@ -131,6 +249,135 @@ try {
         }
         $pdo->prepare('INSERT INTO joins (addr, at) VALUES (?, ?)')->execute([$addr, $now]);
         out(200, ['name' => $name, 'token' => $token]);
+    }
+
+    $post = $_SERVER['REQUEST_METHOD'] === 'POST';
+
+    if ($a === 'register' && $post) {
+        $b = body();
+        $name = valid_name($b['name'] ?? '');
+        $pw = good_password($b['password'] ?? null);
+        $email = good_email($b['email'] ?? '');
+        $addr = addr();
+        $now = time();
+        $pdo->prepare('DELETE FROM joins WHERE at < ?')->execute([$now - 3600]);
+        $q = $pdo->prepare('SELECT COUNT(*) FROM joins WHERE addr = ?');
+        $q->execute([$addr]);
+        if ((int)$q->fetchColumn() >= JOINS_PER_HOUR) out(429, ['error' => 'slow_down']);
+        try {
+            $pdo->prepare('INSERT INTO players (name, name_key, token_hash, created, pass_hash, email) VALUES (?, ?, ?, ?, ?, ?)')
+                ->execute([$name, strtolower($name), hash('sha256', bin2hex(random_bytes(32))), $now, password_hash($pw, PASSWORD_DEFAULT), $email ?: null]);
+        } catch (PDOException $e) {
+            out(409, ['error' => 'taken']);
+        }
+        $id = (int)$pdo->lastInsertId();
+        $pdo->prepare('INSERT INTO joins (addr, at) VALUES (?, ?)')->execute([$addr, $now]);
+        out(200, ['name' => $name, 'token' => new_token($pdo, $id), 'recovery' => new_recovery($pdo, $id)]);
+    }
+
+    if ($a === 'login' && $post) {
+        $b = body();
+        $addr = addr();
+        $p = by_name($pdo, $b['name'] ?? '');
+        $nameKey = $p ? (string)$p['id'] : 'none';
+        limited($pdo, 'login_addr', $addr);
+        limited($pdo, 'login_name', $nameKey);
+        $pw = $b['password'] ?? '';
+        if (!$p || !$p['pass_hash'] || !is_string($pw) || !password_verify($pw, $p['pass_hash'])) {
+            attempt($pdo, 'login_addr', $addr);
+            attempt($pdo, 'login_name', $nameKey);
+            out(401, ['error' => $p && !$p['pass_hash'] ? 'no_password' : 'wrong']);
+        }
+        out(200, ['name' => $p['name'], 'token' => new_token($pdo, (int)$p['id'])]);
+    }
+
+    if ($a === 'set_password' && $post) {
+        $b = body();
+        $p = player($pdo, $b['token'] ?? null);
+        if (!$p) out(401, ['error' => 'unknown_player']);
+        if ($p['pass_hash']) out(409, ['error' => 'has_password']);
+        $pw = good_password($b['password'] ?? null);
+        $email = good_email($b['email'] ?? '');
+        $pdo->prepare('UPDATE players SET pass_hash = ?, email = COALESCE(?, email) WHERE id = ?')
+            ->execute([password_hash($pw, PASSWORD_DEFAULT), $email ?: null, $p['id']]);
+        out(200, ['recovery' => new_recovery($pdo, (int)$p['id'])]);
+    }
+
+    if ($a === 'set_email' && $post) {
+        $b = body();
+        $p = player($pdo, $b['token'] ?? null);
+        if (!$p) out(401, ['error' => 'unknown_player']);
+        $pw = $b['password'] ?? '';
+        if (!$p['pass_hash'] || !is_string($pw) || !password_verify($pw, $p['pass_hash'])) out(401, ['error' => 'wrong']);
+        $email = good_email($b['email'] ?? '');
+        $pdo->prepare('UPDATE players SET email = ? WHERE id = ?')->execute([$email ?: null, $p['id']]);
+        out(200, ['ok' => true]);
+    }
+
+    if ($a === 'forgot' && $post) {
+        $addr = addr();
+        limited($pdo, 'forgot_addr', $addr);
+        attempt($pdo, 'forgot_addr', $addr);
+        $p = by_name($pdo, body()['name'] ?? '');
+        // the answer is the same whether or not the account exists or has an email
+        if ($p && $p['email']) {
+            limited($pdo, 'forgot_name', (string)$p['id']);
+            attempt($pdo, 'forgot_name', (string)$p['id']);
+            $code = (string)random_int(100000, 999999);
+            $pdo->prepare('UPDATE players SET reset_hash = ?, reset_expires = ? WHERE id = ?')
+                ->execute([password_hash($code, PASSWORD_DEFAULT), time() + CODE_MINUTES * 60, $p['id']]);
+            if (!send_code($p['email'], $p['name'], $code)) out(502, ['error' => 'mail_failed']);
+        }
+        out(200, ['ok' => true]);
+    }
+
+    if ($a === 'reset' && $post) {
+        $b = body();
+        $p = by_name($pdo, $b['name'] ?? '');
+        if (!$p) out(401, ['error' => 'wrong_code']);
+        limited($pdo, 'reset_name', (string)$p['id']);
+        $code = strtoupper(preg_replace('/[\s-]+/', '', (string)($b['code'] ?? '')));
+        $byEmail = preg_match('/^\d{6}$/', $code) && $p['reset_hash'] && (int)$p['reset_expires'] >= time() && password_verify($code, $p['reset_hash']);
+        $byRecovery = !$byEmail && strlen($code) === 12 && $p['recovery_hash'] && password_verify($code, $p['recovery_hash']);
+        if (!$byEmail && !$byRecovery) {
+            attempt($pdo, 'reset_name', (string)$p['id']);
+            out(401, ['error' => 'wrong_code']);
+        }
+        $pw = good_password($b['password'] ?? null);
+        // a reset signs every device out; the one resetting gets a fresh key
+        $pdo->prepare('DELETE FROM tokens WHERE player = ?')->execute([$p['id']]);
+        $pdo->prepare('UPDATE players SET pass_hash = ?, reset_hash = NULL, reset_expires = 0, token_hash = ? WHERE id = ?')
+            ->execute([password_hash($pw, PASSWORD_DEFAULT), hash('sha256', bin2hex(random_bytes(32))), $p['id']]);
+        $res = ['name' => $p['name'], 'token' => new_token($pdo, (int)$p['id'])];
+        // a used recovery code is spent: a new one replaces it
+        if ($byRecovery) $res['recovery'] = new_recovery($pdo, (int)$p['id']);
+        out(200, $res);
+    }
+
+    if ($a === 'logout' && $post) {
+        $t = body()['token'] ?? '';
+        if (is_string($t)) $pdo->prepare('DELETE FROM tokens WHERE token_hash = ?')->execute([hash('sha256', $t)]);
+        out(200, ['ok' => true]);
+    }
+
+    if ($a === 'me') {
+        $p = player($pdo, $_GET['token'] ?? null);
+        if (!$p) out(401, ['error' => 'unknown_player']);
+        $ranks = [];
+        foreach (array_keys(BOARDS) as $board) {
+            $total = $pdo->prepare('SELECT COUNT(*) FROM scores WHERE board = ? AND value > 0');
+            $total->execute([$board]);
+            $q = $pdo->prepare('SELECT value, updated FROM scores WHERE player = ? AND board = ?');
+            $q->execute([$p['id'], $board]);
+            $rank = null;
+            if (($s = $q->fetch(PDO::FETCH_ASSOC)) && $s['value'] > 0) {
+                $q = $pdo->prepare('SELECT COUNT(*) FROM scores WHERE board = ? AND (value > ? OR (value = ? AND updated < ?))');
+                $q->execute([$board, $s['value'], $s['value'], $s['updated']]);
+                $rank = (int)$q->fetchColumn() + 1;
+            }
+            $ranks[$board] = ['rank' => $rank, 'players' => (int)$total->fetchColumn()];
+        }
+        out(200, ['name' => $p['name'], 'hasPassword' => (bool)$p['pass_hash'], 'hasEmail' => (bool)$p['email'], 'ranks' => $ranks]);
     }
 
     if ($a === 'submit' && $_SERVER['REQUEST_METHOD'] === 'POST') {

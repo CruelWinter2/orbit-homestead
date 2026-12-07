@@ -13,7 +13,6 @@ import { initMenus } from './menus';
 import { PlayLog } from './playlog';
 import { initDevPanel } from './devpanel';
 import { showRewarded } from './ads';
-import { journeyBox } from './journey';
 import { initLeaderboard } from './leaderboard';
 import { initColony } from './colony';
 import { Homestead } from './homestead';
@@ -719,9 +718,9 @@ game.on((e: GameEvent) => {
         tips.show('colony-open');
         if (inOrbit()) sfx.sfxCollect();
       }
-      if (e.sector === JOURNEY.minSector && game.s.maxSector === e.sector && game.s.stars === 0) {
-        toast('New Journey unlocked on the Ranks screen');
-        announcer.say(`New Journey unlocked. On the Ranks screen you can start again from sector 1 for Journey Stars, each multiplying damage and coins by ${JOURNEY.perStar}.`);
+      if (JOURNEY.on && e.sector === JOURNEY.minSector && game.s.maxSector === e.sector && game.s.stars === 0) {
+        toast('New Journey unlocked on the Profile screen');
+        announcer.say(`New Journey unlocked. On the Profile screen you can start again from sector 1 for Journey Stars, each multiplying damage and coins by ${JOURNEY.perStar}.`);
       }
       // reaching a region's unlock sector opens it
       const reg = REGION_UNLOCK.indexOf(e.sector);
@@ -737,7 +736,7 @@ game.on((e: GameEvent) => {
     case 'finished':
       log.event('finished', {});
       toast('You reached the edge of the galaxy!');
-      announcer.say(`The last giant is broken. Sector ${BALANCE.finalSector} is the edge of the galaxy, and your fleet will keep mining it. A New Journey on the Ranks screen now earns ${JOURNEY.finishStars} bonus Journey Stars.`);
+      announcer.say(`The last giant is broken. Sector ${BALANCE.finalSector} is the edge of the galaxy, and your fleet will keep mining it.${JOURNEY.on ? ` A New Journey on the Profile screen now earns ${JOURNEY.finishStars} bonus Journey Stars.` : ''}`);
       if (inOrbit()) sfx.sfxCollect();
       save();
       break;
@@ -939,7 +938,6 @@ const shop = initShop({
 const ranksDlg = $<HTMLDialogElement>('ranks');
 const ranks = initLeaderboard({
   game, dlg: ranksDlg, save, speak: (t) => announcer.say(t),
-  top: () => journeyBox(game, { speak: (t) => announcer.say(t), done: () => closePopup(ranksDlg) }),
 });
 $('open-ranks').addEventListener('click', () => {
   sfx.unlockAudio();
@@ -1464,6 +1462,8 @@ function step(now: number) {
     if (game.weakAligned) log.count('alignedSec', dt);
     else if (renderer.weakDistance <= WEAK_SPOT.hitRadius * 2) log.count('nearMissSec', dt);
   }
+  // time with the game on screen, in orbit or at the colony
+  game.s.playSeconds += dt;
   tutorial.tick();
   hudTimer += dt;
   saveTimer += dt;

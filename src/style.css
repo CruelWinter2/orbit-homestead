@@ -1215,9 +1215,11 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .lb-input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .lb-rules { color: #5b4f7a; }
 .lb-go { justify-self: stretch; }
-.lb-msg { margin: 0; min-height: 1.3em; font-weight: 700; color: #8a2f3a; }
+.lb-msg { margin: 0; font-weight: 700; color: #8a2f3a; }
+.lb-msg:empty { display: none; }
 .lb-who { font-weight: 700; }
-.lb-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.lb-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (max-width: 22em) { .lb-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .lb-tabs .tab { padding: 6px 2px; font-size: 0.85rem; white-space: nowrap; }
 .lb-holder { display: grid; gap: 10px; }
 .lb-head { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1rem; }
@@ -1235,6 +1237,40 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .lb-rank { font-family: var(--display); font-size: 1.05rem; text-align: center; font-variant-numeric: tabular-nums; }
 .lb-name { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 .lb-val { font-family: var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.p-sec { display: grid; gap: 10px; }
+.sheet-body .p-title { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.25rem; }
+.p-sub { margin: 6px 0 0; font-family: var(--display); font-weight: 400; font-size: 1.05rem; }
+.lb-who-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.lb-who-row .lb-who { margin: 0; overflow-wrap: anywhere; }
+.lb-join .lb-link + .lb-link { margin-top: -6px; }
+.lb-link {
+  justify-self: start; padding: 6px 2px; min-height: 40px; font: inherit; font-weight: 700; color: #4a2b8a;
+  background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; text-align: left;
+}
+.lb-link:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
+.lb-recovery { display: grid; gap: 8px; padding: 12px; border: 3px solid var(--ink); border-radius: 16px; background: #fff3c4; }
+.lb-recovery h4 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.05rem; }
+.lb-recovery .hint { margin: 0; }
+.lb-code {
+  margin: 0; padding: 8px 10px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.3rem; font-weight: 700;
+  letter-spacing: 0.06em; text-align: center; background: #fff; border: 2px solid var(--ink); border-radius: 10px;
+  overflow-wrap: anywhere; user-select: all;
+}
+.lb-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.lb-btns .mini { min-height: 44px; }
+.p-stats { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.p-stat {
+  display: grid; gap: 2px; align-content: start; padding: 8px 10px; background: #fff;
+  border: 2px solid var(--ink); border-radius: 12px; box-shadow: 0 2px 0 var(--ink);
+}
+.p-stat dt { font-size: 0.8rem; font-weight: 700; color: #5b4f7a; }
+.p-stat dd { margin: 0; font-family: var(--display); font-size: 1.2rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.p-places { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.p-place {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 10px;
+  padding: 6px 10px; background: #fff; border: 2px solid var(--ink); border-radius: 10px;
+}
+.p-place b { font-family: var(--display); font-weight: 400; font-variant-numeric: tabular-nums; }
 .lb-error { margin: 0; font-weight: 700; color: #8a2f3a; }
 
 /* a weapon's perk and drawback */

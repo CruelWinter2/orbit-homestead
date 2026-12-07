@@ -1,8 +1,12 @@
-// Online leaderboards. A player joins with a unique username; the server hands back a key that
-// is kept in the save and proves the scores are theirs. Scores go up when the board is opened
-// and every few minutes while playing. Saves changed with the developer panel never post.
+// The Profile screen: the player's account, their stats, then the online leaderboards. An account
+// is a unique username and a password (an email is optional); the server hands back a key that is
+// kept in the save and proves the scores are theirs. A forgotten password is reset with a code
+// emailed to the account's address, or with the recovery code shown once when the account was
+// made. Scores go up when the screen is opened and every few minutes while playing. Saves changed
+// with the developer panel never post.
 import type { Game } from './game';
-import { fmt, say } from './format';
+import { fmt, say, sayDuration } from './format';
+import { weaponName, wTier } from './balance';
 import { closePopup } from './popups';
 
 const API = 'https://cruelwinter.org/orbit-api/index.php';
@@ -39,13 +43,22 @@ export function initLeaderboard(o: {
   dlg: HTMLDialogElement;
   save: () => void;
   speak: (t: string) => void;
-  // shown above the boards (the Journey panel)
-  top: () => HTMLElement;
 }) {
   const { game, dlg } = o;
   const body = dlg.querySelector<HTMLElement>('.sheet-body')!;
   let board: BoardId = 'sector';
   let lastSubmit = 0;
+  // which account form is showing while signed out
+  let mode: 'signin' | 'create' | 'forgot' | 'reset' = 'signin';
+  // what the player has typed, kept when the forms switch
+  const draft = { name: '', email: '' };
+  // a recovery code to show once, until the player says it's saved
+  let recovery: string | null = null;
+  // the signed-in account, as the server sees it
+  let account: { hasPassword: boolean; hasEmail: boolean; ranks: Record<string, { rank: number | null; players: number }> } | null = null;
+  let note = '';
+  // the optional Add an Email form, folded away until asked for
+  let emailOpen = false;
 
   const stats = () => {
     const s = game.s;
@@ -64,74 +77,332 @@ export function initLeaderboard(o: {
     lastSubmit = Date.now();
     try {
       const r = await call('submit', { body: { token: b.token, stats: stats() } });
-      // the server doesn't know this key: drop it so the player can join again
-      if (r.status === 401) {
-        game.s.board = { name: '', token: '' };
-        o.save();
-      }
+      // the server doesn't know this key (signed out elsewhere, or a reset): sign out here too
+      if (r.status === 401) signedOut('You were signed out. Sign in again to keep posting scores.');
     } catch {
       // offline: try again next time
     }
   }
 
-  function joinForm() {
-    const wrap = el('div', 'lb-join');
-    wrap.append(
-      el('h3', 'journey-title', 'Leaderboards'),
-      el('p', 'hint', 'Pick a username to compare your progress with other players. It is shown on the leaderboards and can’t be changed later.'),
-    );
-    const label = el('label', 'lb-label', 'Username');
+  function signedOut(why = '') {
+    game.s.board = { name: '', token: '' };
+    account = null;
+    mode = 'signin';
+    note = why;
+    o.save();
+  }
+
+  async function loadAccount() {
+    if (!game.s.board.token) return;
+    try {
+      const r = await call('me', { query: { token: game.s.board.token } });
+      if (r.status === 401) signedOut('You were signed out. Sign in again to keep posting scores.');
+      else if (r.status === 200) account = r.data;
+    } catch {
+      account = null;
+    }
+  }
+
+  // The words for a server's answer, for the player.
+  const said = (err: string, status: number) => ({
+    taken: 'That name is taken. Try another, or sign in if it’s yours.',
+    blocked_name: 'That name isn’t allowed. Pick one without rude words.',
+    bad_name: 'Use 3 to 16 letters, numbers, spaces or _.',
+    bad_password: 'Passwords need at least 8 characters.',
+    bad_email: 'That doesn’t look like an email address.',
+    wrong: 'That username and password don’t match.',
+    no_password: 'That account has no password yet. Sign in on the phone it was made on and set one there.',
+    wrong_code: 'That code didn’t work. Check it and try again, or ask for a new one.',
+    slow_down: 'Too many tries. Wait a few minutes and try again.',
+    mail_failed: 'The email couldn’t be sent right now. Try again soon, or use your recovery code.',
+  } as Record<string, string>)[err] ?? (status ? 'Something went wrong. Try again in a moment.' : 'Couldn’t reach the server. Check your connection and try again.');
+
+  // A labelled text field; `key` keeps focus on it across redraws.
+  function field(label: string, type: string, key: string, auto: string, value = '', hint = '') {
+    const id = `pf-${key}`;
+    const l = el('label', 'lb-label', label);
+    l.htmlFor = id;
     const input = el('input', 'lb-input');
-    input.type = 'text';
-    input.maxLength = 16;
-    input.autocomplete = 'off';
+    input.type = type;
+    input.id = id;
+    input.setAttribute('autocomplete', auto);
     input.spellcheck = false;
-    input.id = 'lb-name';
-    label.htmlFor = 'lb-name';
-    const rules = el('small', 'lb-rules', '3 to 16 letters, numbers, spaces or _. Keep it friendly: rude names are refused.');
-    rules.id = 'lb-rules';
-    input.setAttribute('aria-describedby', 'lb-rules lb-msg');
+    input.value = value;
+    input.dataset.fk = id;
+    if (type === 'text') input.maxLength = 16;
+    const parts: HTMLElement[] = [l, input];
+    if (hint) {
+      const h = el('small', 'lb-rules', hint);
+      h.id = `${id}-hint`;
+      input.setAttribute('aria-describedby', h.id);
+      parts.push(h);
+    }
+    return { input, parts };
+  }
+
+  function linkBtn(text: string, key: string, go: () => void) {
+    const b = el('button', 'lb-link', text);
+    b.type = 'button';
+    b.dataset.fk = key;
+    b.onclick = go;
+    return b;
+  }
+
+  // One form: its fields, a main button and a status line; `send` returns a message to show, or
+  // nothing once it has moved on.
+  function form(fields: HTMLElement[], label: string, key: string, send: (msg: HTMLElement) => Promise<string | void>, extra: HTMLElement[] = []) {
+    const f = el('form', 'lb-join');
     const msg = el('p', 'lb-msg');
-    msg.id = 'lb-msg';
     msg.setAttribute('role', 'status');
-    const btn = el('button', 'primary lb-go', 'Join the Leaderboards');
-    btn.type = 'button';
-    const go = async () => {
-      const name = input.value.trim().replace(/\s+/g, ' ');
-      if (!/^[A-Za-z0-9_ ]{3,16}$/.test(name)) {
-        msg.textContent = 'Use 3 to 16 letters, numbers, spaces or _.';
-        input.focus();
-        return;
-      }
-      btn.disabled = true;
-      msg.textContent = 'Joining…';
+    if (note) {
+      msg.textContent = note;
+      note = '';
+    }
+    const go = el('button', 'primary lb-go', label);
+    go.type = 'submit';
+    go.dataset.fk = key;
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      go.disabled = true;
+      msg.textContent = 'One moment…';
       try {
-        const r = await call('join', { body: { name } });
-        if (r.status === 200 && r.data.token) {
-          game.s.board = { name: r.data.name, token: r.data.token };
-          o.save();
-          o.speak(`Joined as ${r.data.name}.`);
-          await submit(true);
-          render();
-          return;
+        const out = await send(msg);
+        if (out !== undefined) {
+          msg.textContent = out;
+          o.speak(out);
         }
-        msg.textContent = r.data.error === 'taken' ? `${name} is taken. Try another name.`
-          : r.data.error === 'blocked_name' ? 'That name isn’t allowed. Pick one without rude words.'
-            : r.data.error === 'slow_down' ? 'Too many new names from here. Try again in an hour.'
-              : 'Couldn’t join right now. Try again in a moment.';
       } catch {
-        msg.textContent = 'Couldn’t reach the leaderboards. Check your connection and try again.';
+        msg.textContent = said('', 0);
       }
-      btn.disabled = false;
-      input.focus();
+      go.disabled = false;
     };
-    btn.onclick = go;
-    input.onkeydown = (e) => {
-      if (e.key === 'Enter') go();
+    f.append(...fields, go, msg, ...extra);
+    return f;
+  }
+
+  // the player's name as typed, tidied the way the server tidies it
+  const tidy = (v: string) => v.trim().replace(/\s+/g, ' ');
+
+  async function signedIn(name: string, token: string, code?: string) {
+    game.s.board = { name, token };
+    o.save();
+    if (code) recovery = code;
+    o.speak(code ? `Signed in as ${name}. Your recovery code is on screen: save it somewhere safe.` : `Signed in as ${name}.`);
+    await submit(true);
+    await loadAccount();
+    render();
+    (body.querySelector<HTMLElement>(code ? '[data-fk="pf-saved"]' : '[data-fk="pf-out"]'))?.focus();
+  }
+
+  function recoveryCard() {
+    const card = el('div', 'lb-recovery');
+    card.append(
+      el('h4', '', 'Your Recovery Code'),
+      el('p', 'lb-code', recovery!),
+      el('p', 'hint', 'Copy it or write it down somewhere safe. If you forget your password, it lets you set a new one. It won’t be shown again.'),
+    );
+    const row = el('div', 'lb-btns');
+    const copy = el('button', 'mini', 'Copy');
+    copy.type = 'button';
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(recovery!);
+        o.speak('Recovery code copied.');
+        copy.textContent = 'Copied';
+      } catch {
+        o.speak('Couldn’t copy. Write the code down instead.');
+      }
     };
-    wrap.append(label, input, rules, btn, msg);
-    if (game.s.devUsed) msg.textContent = 'This save was changed with developer tools, so its scores won’t be posted.';
-    return wrap;
+    const ok = el('button', 'mini buy', 'I’ve Saved It');
+    ok.type = 'button';
+    ok.dataset.fk = 'pf-saved';
+    ok.onclick = () => {
+      recovery = null;
+      render();
+      body.querySelector<HTMLElement>('[data-fk="pf-out"]')?.focus();
+    };
+    row.append(copy, ok);
+    card.append(row);
+    return card;
+  }
+
+  function signedOutForms(): HTMLElement[] {
+    const swap = (m: typeof mode, key: string) => () => {
+      mode = m;
+      render();
+      body.querySelector<HTMLElement>(`[data-fk="${key}"]`)?.focus();
+    };
+    if (mode === 'create') {
+      const n = field('Username', 'text', 'name', 'username', draft.name, '3 to 16 letters, numbers, spaces or _. Shown on the leaderboards and can’t be changed. Rude names are refused.');
+      const p = field('Password', 'password', 'pw', 'new-password', '', 'At least 8 characters.');
+      const m = field('Email (optional)', 'email', 'email', 'email', draft.email, 'Only used to send you a code if you forget your password.');
+      n.input.oninput = () => (draft.name = n.input.value);
+      m.input.oninput = () => (draft.email = m.input.value);
+      return [
+        el('p', 'hint', 'Make an account to join the leaderboards and keep your name on any phone.'),
+        form([...n.parts, ...p.parts, ...m.parts], 'Create Account', 'pf-create', async () => {
+          const name = tidy(n.input.value);
+          if (!/^[A-Za-z0-9_ ]{3,16}$/.test(name)) return said('bad_name', 400);
+          if (p.input.value.length < 8) return said('bad_password', 400);
+          const r = await call('register', { body: { name, password: p.input.value, email: m.input.value.trim() } });
+          if (r.status === 200 && r.data.token) return void (await signedIn(r.data.name, r.data.token, r.data.recovery));
+          return said(r.data.error, r.status);
+        }, [linkBtn('Have an account? Sign In', 'pf-to-signin', swap('signin', 'pf-name'))]),
+      ];
+    }
+    if (mode === 'forgot') {
+      const n = field('Username', 'text', 'name', 'username', draft.name);
+      n.input.oninput = () => (draft.name = n.input.value);
+      return [
+        el('p', 'hint', 'We’ll email a 6-digit code to the address on your account. No email on it? Use your recovery code instead.'),
+        form(n.parts, 'Email Me a Code', 'pf-send', async () => {
+          const name = tidy(n.input.value);
+          if (!name) return 'Type your username first.';
+          const r = await call('forgot', { body: { name } });
+          if (r.status !== 200) return said(r.data.error, r.status);
+          draft.name = name;
+          mode = 'reset';
+          note = 'If that account has an email, a code is on its way. It works for 15 minutes; check your spam folder too.';
+          render();
+          body.querySelector<HTMLElement>('[data-fk="pf-code"]')?.focus();
+        }, [linkBtn('I Have a Recovery Code', 'pf-to-reset', swap('reset', 'pf-code')), linkBtn('Back to Sign In', 'pf-to-signin', swap('signin', 'pf-name'))]),
+      ];
+    }
+    if (mode === 'reset') {
+      const n = field('Username', 'text', 'name', 'username', draft.name);
+      const c = field('Code', 'text', 'code', 'one-time-code', '', 'The 6-digit code from your email, or your recovery code.');
+      c.input.maxLength = 20;
+      const p = field('New Password', 'password', 'pw', 'new-password', '', 'At least 8 characters.');
+      n.input.oninput = () => (draft.name = n.input.value);
+      return [form([...n.parts, ...c.parts, ...p.parts], 'Set New Password', 'pf-reset', async () => {
+        const name = tidy(n.input.value);
+        if (!name || !c.input.value.trim()) return 'Type your username and the code.';
+        if (p.input.value.length < 8) return said('bad_password', 400);
+        const r = await call('reset', { body: { name, code: c.input.value, password: p.input.value } });
+        if (r.status === 200 && r.data.token) return void (await signedIn(r.data.name, r.data.token, r.data.recovery));
+        return said(r.data.error, r.status);
+      }, [linkBtn('Email Me a New Code', 'pf-to-forgot', swap('forgot', 'pf-name')), linkBtn('Back to Sign In', 'pf-to-signin', swap('signin', 'pf-name'))])];
+    }
+    const n = field('Username', 'text', 'name', 'username', draft.name);
+    const p = field('Password', 'password', 'pw', 'current-password');
+    n.input.oninput = () => (draft.name = n.input.value);
+    return [
+      el('p', 'hint', 'Sign in to join the leaderboards and keep your name on any phone.'),
+      form([...n.parts, ...p.parts], 'Sign In', 'pf-signin', async () => {
+        const name = tidy(n.input.value);
+        if (!name || !p.input.value) return 'Type your username and password.';
+        const r = await call('login', { body: { name, password: p.input.value } });
+        if (r.status === 200 && r.data.token) return void (await signedIn(r.data.name, r.data.token));
+        return said(r.data.error, r.status);
+      }, [linkBtn('Forgot Your Password?', 'pf-to-forgot', swap('forgot', 'pf-name')), linkBtn('New Here? Create an Account', 'pf-to-create', swap('create', 'pf-name'))]),
+    ];
+  }
+
+  function accountSection() {
+    const sec = el('section', 'p-sec');
+    sec.append(el('h3', 'p-title', 'Account'));
+    if (recovery) sec.append(recoveryCard());
+    const b = game.s.board;
+    if (!b.token) {
+      sec.append(...signedOutForms());
+      if (game.s.devUsed) sec.append(el('p', 'hint', 'This save was changed with developer tools, so its scores won’t be posted.'));
+      return sec;
+    }
+    const who = el('div', 'lb-who-row');
+    who.append(el('p', 'lb-who', `Signed in as ${b.name}`));
+    const out = el('button', 'mini', 'Sign Out');
+    out.type = 'button';
+    out.dataset.fk = 'pf-out';
+    out.onclick = async () => {
+      const token = b.token;
+      signedOut();
+      o.speak('Signed out.');
+      render();
+      body.querySelector<HTMLElement>('[data-fk="pf-name"]')?.focus();
+      call('logout', { body: { token } }).catch(() => {});
+    };
+    who.append(out);
+    sec.append(who);
+    if (game.s.devUsed) sec.append(el('p', 'hint', 'This save was changed with developer tools, so its scores aren’t posted.'));
+    if (account && !account.hasPassword) {
+      const p = field('Password', 'password', 'pw', 'new-password', '', 'At least 8 characters.');
+      const m = field('Email (optional)', 'email', 'email', 'email', draft.email, 'Only used to send you a code if you forget your password.');
+      m.input.oninput = () => (draft.email = m.input.value);
+      sec.append(el('h4', 'p-sub', 'Set a Password'), el('p', 'hint', 'Your name isn’t protected yet. Set a password so it stays yours and you can sign in on another phone.'),
+        form([...p.parts, ...m.parts], 'Save Password', 'pf-setpw', async () => {
+          if (p.input.value.length < 8) return said('bad_password', 400);
+          const r = await call('set_password', { body: { token: b.token, password: p.input.value, email: m.input.value.trim() } });
+          if (r.status === 200 && r.data.recovery) return void (await signedIn(b.name, b.token, r.data.recovery));
+          return said(r.data.error, r.status);
+        }));
+    } else if (account && !account.hasEmail && !emailOpen) {
+      sec.append(linkBtn('Add an Email for Password Resets', 'pf-to-email', () => {
+        emailOpen = true;
+        render();
+        body.querySelector<HTMLElement>('[data-fk="pf-email"]')?.focus();
+      }));
+    } else if (account && !account.hasEmail) {
+      const m = field('Email', 'email', 'email', 'email', draft.email);
+      const p = field('Your Password', 'password', 'pw', 'current-password');
+      m.input.oninput = () => (draft.email = m.input.value);
+      sec.append(el('h4', 'p-sub', 'Add an Email'), el('p', 'hint', 'Optional. With an email on your account, a forgotten password can be reset by email.'),
+        form([...m.parts, ...p.parts], 'Save Email', 'pf-email', async () => {
+          if (!m.input.value.trim()) return 'Type your email address.';
+          const r = await call('set_email', { body: { token: b.token, email: m.input.value.trim(), password: p.input.value } });
+          if (r.status === 200) {
+            account!.hasEmail = true;
+            o.speak('Email saved.');
+            render();
+            return;
+          }
+          return said(r.data.error, r.status);
+        }));
+    }
+    return sec;
+  }
+
+  // Playtime as hours and minutes.
+  const played = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
+  };
+
+  function statsSection() {
+    const s = game.s;
+    const sec = el('section', 'p-sec');
+    sec.append(el('h3', 'p-title', 'Your Stats'));
+    const best = [...Object.entries(s.weapons).filter(([, n]) => n > 0).map(([c]) => Number(c)), ...s.slots.filter((c): c is number => c !== null)]
+      .sort((a, b) => wTier(b) - wTier(a))[0];
+    const power = game.fleetDamage().total;
+    const rows: [string, string, string][] = [
+      ['Playtime', played(s.playSeconds), sayDuration(s.playSeconds)],
+      ['Power Level', fmt(power), `${say(power)}, your fleet's damage a second`],
+      ['Furthest Sector', fmt(s.maxSector), say(s.maxSector)],
+      ['Coins Earned', fmt(s.totalEarned), say(s.totalEarned)],
+      ['Strongest Weapon', best === undefined ? 'None' : weaponName(best), best === undefined ? 'none' : weaponName(best)],
+      ['Crops Harvested', fmt(stats().crops), say(stats().crops)],
+    ];
+    const dl = el('dl', 'p-stats');
+    for (const [k, v, spoken] of rows) {
+      const row = el('div', 'p-stat');
+      const dd = el('dd', '', v);
+      dd.setAttribute('aria-label', spoken);
+      row.append(el('dt', '', k), dd);
+      dl.append(row);
+    }
+    sec.append(dl);
+    if (game.s.board.token && account) {
+      sec.append(el('h4', 'p-sub', 'Leaderboard Placings'));
+      const ul = el('ul', 'p-places');
+      for (const b of BOARDS) {
+        const r = account.ranks[b.id];
+        const li = el('li', 'p-place');
+        li.append(el('span', '', b.title), el('b', '', r?.rank ? `#${r.rank} of ${r.players}` : 'Not ranked yet'));
+        ul.append(li);
+      }
+      sec.append(ul);
+    }
+    return sec;
   }
 
   function tabs() {
@@ -145,8 +416,9 @@ export function initLeaderboard(o: {
       k.setAttribute('aria-selected', String(board === b.id));
       k.onclick = () => {
         board = b.id;
-        render();
-        dlg.querySelector<HTMLElement>('.lb-tabs [aria-selected="true"]')?.focus();
+        const holder = body.querySelector<HTMLElement>('.lb-holder');
+        t.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', String(x === k)));
+        if (holder) list(holder);
       };
       t.append(k);
     }
@@ -195,15 +467,10 @@ export function initLeaderboard(o: {
   }
 
   function render() {
-    body.replaceChildren(o.top());
-    if (!game.s.board.token) {
-      body.append(joinForm());
-      return;
-    }
-    const who = el('p', 'hint lb-who', `Playing as ${game.s.board.name}`);
-    if (game.s.devUsed) who.textContent += '. This save was changed with developer tools, so its scores aren’t posted.';
     const holder = el('div', 'lb-holder');
-    body.append(el('h3', 'journey-title', 'Leaderboards'), who, tabs(), holder);
+    const boards = el('section', 'p-sec');
+    boards.append(el('h3', 'p-title', 'Leaderboards'), tabs(), holder);
+    body.replaceChildren(accountSection(), statsSection(), boards);
     list(holder);
   }
 
@@ -215,14 +482,12 @@ export function initLeaderboard(o: {
 
   return {
     async open() {
+      render();
+      dlg.showModal();
       if (game.s.board.token) {
-        body.replaceChildren(o.top(), el('p', 'hint lb-wait', 'Loading…'));
-        dlg.showModal();
         await submit(true);
-        render();
-      } else {
-        render();
-        dlg.showModal();
+        await loadAccount();
+        if (dlg.open) render();
       }
     },
   };
