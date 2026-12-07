@@ -2763,7 +2763,7 @@ function gardenTools(g: Ctx, x: number, top: number, base: number, ground: (x: n
     g.stroke();
   }
   g.restore();
-  // spade, in front: D grip at the top, blade resting in the grass
+  // spade, in front: short T grip at the top, blade resting in the grass
   const sfx = x + 7;
   const sfy = ground(sfx) + 5;
   const stx = x + 2.5;
@@ -2775,11 +2775,8 @@ function gardenTools(g: Ctx, x: number, top: number, base: number, ground: (x: n
   g.translate(sfx, sfy);
   g.rotate(ang);
   handle(0, -9, 0, -len);
+  handle(-2.2, -len - 0.6, 2.2, -len - 0.6);
   g.strokeStyle = INK;
-  g.lineWidth = 1.6;
-  g.beginPath();
-  g.ellipse(0, -len - 2.6, 2.4, 2.8, 0, 0, Math.PI * 2);
-  g.stroke();
   const bl = g.createLinearGradient(-4, 0, 4, 0);
   bl.addColorStop(0, '#e6ebf2');
   bl.addColorStop(1, '#8d97a8');
@@ -3295,7 +3292,7 @@ function plantBed(g: Ctx, x: number, y: number, w: number, h: number, seed: numb
     const px = x - w / 2 + 6 * s + u * (w - 12 * s) + (r() - 0.5) * 2.5;
     const base = y - 1;
     const tall = (5 + 3 * Math.sin(Math.PI * (i + 0.5) / n) + r() * 2) * s;
-    const lean = (u - 0.5) * 3 + (r() - 0.5) * 1.5;
+    const lean = (u - 0.5) * 2 + (r() - 0.5);
     const bend = (r() - 0.5) * 2;
     const side = r() < 0.5 ? -1 : 1;
     const fx = px + lean;
@@ -3308,7 +3305,7 @@ function plantBed(g: Ctx, x: number, y: number, w: number, h: number, seed: numb
     leaf(px, base, -Math.PI / 2 - side * (0.95 + r() * 0.25), ll);
     leaf(px, base, -Math.PI / 2 + side * (0.85 + r() * 0.25), ll * 0.9);
     leaf(px, base, -Math.PI / 2 + side * (0.25 + r() * 0.2), ll * 0.75);
-    head(fx, fy, Math.atan2(lean, tall) * 0.8, colors[(i + seed) % colors.length], (i + seed) % 4);
+    head(fx, fy, Math.atan2(lean, tall) * 0.35, colors[(i + seed) % colors.length], (i + seed) % 4);
   }
   // leaves spilling over the front
   leaf(x - w * 0.3, y + 1, 2.6, 7 * s);
