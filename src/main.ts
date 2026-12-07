@@ -219,6 +219,11 @@ for (const def of UPGRADES) {
       else announcer.say(`Not enough credits. You need ${sayMoney(q.total - game.s.credits)} more.`);
     }
     refreshUpgrades(true);
+    // a maxed card leaves the row; focus moves to the next card still there
+    if (b.hidden) {
+      announcer.say(`${def.name} is maxed. Its card is put away to give the others more room.`);
+      if (document.activeElement === b) [...upgradeButtons.values()].find((o) => !o.hidden)?.focus();
+    }
   });
   $('upgrade-list').appendChild(b);
   upgradeButtons.set(def.id, b);
@@ -288,8 +293,10 @@ function refreshUpgrades(force = false) {
     fitCard(b);
     b.setAttribute('aria-label', label);
     b.setAttribute('aria-disabled', String(!afford));
-    b.classList.toggle('maxed', maxed);
+    b.hidden = maxed;
   }
+  // with every upgrade maxed, the x1 / x10 / Max picker has nothing left to buy
+  document.querySelector<HTMLElement>('.buy-amount')!.hidden = [...upgradeButtons.values()].every((o) => o.hidden);
 }
 
 const amountOf = (btn: HTMLButtonElement) => (btn.dataset.amount === 'max' ? 0 : Number(btn.dataset.amount));
