@@ -3292,20 +3292,24 @@ function plantBed(g: Ctx, x: number, y: number, w: number, h: number, seed: numb
     const px = x - w / 2 + 6 * s + u * (w - 12 * s) + (r() - 0.5) * 2.5;
     const base = y - 1;
     const tall = (5 + 3 * Math.sin(Math.PI * (i + 0.5) / n) + r() * 2) * s;
-    const lean = (u - 0.5) * 2 + (r() - 0.5);
-    const bend = (r() - 0.5) * 2;
+    // the stem rises straight up, its top off by a fraction of a pixel either way
+    const lean = (r() - 0.5) * 0.5;
+    const bend = (r() - 0.5) * 0.4;
     const side = r() < 0.5 ? -1 : 1;
     const fx = px + lean;
     const fy = base - tall;
+    const cx = px + lean * 0.5 + bend;
+    const cy = base - tall * 0.5;
     inkLine(g, 1.6, '#3f8f4a', () => {
       g.moveTo(px, base);
-      g.quadraticCurveTo(px + bend, base - tall * 0.55, fx, fy);
+      g.quadraticCurveTo(cx, cy, fx, fy);
     });
     const ll = 7.5 * s;
     leaf(px, base, -Math.PI / 2 - side * (0.95 + r() * 0.25), ll);
     leaf(px, base, -Math.PI / 2 + side * (0.85 + r() * 0.25), ll * 0.9);
     leaf(px, base, -Math.PI / 2 + side * (0.25 + r() * 0.2), ll * 0.75);
-    head(fx, fy, Math.atan2(lean, tall) * 0.35, colors[(i + seed) % colors.length], (i + seed) % 4);
+    // the head faces the way the stem's tip points
+    head(fx, fy, Math.atan2(fx - cx, cy - fy), colors[(i + seed) % colors.length], (i + seed) % 4);
   }
   // leaves spilling over the front
   leaf(x - w * 0.3, y + 1, 2.6, 7 * s);
