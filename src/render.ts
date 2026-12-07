@@ -638,8 +638,9 @@ export class Renderer {
         // pushed aside: it settles a little clear of the menu, with room to keep swaying
         const r = Math.min(this.w * 0.08, (hi - lo) / 2);
         restart(Math.max(lo + r, Math.min(hi - r, this.ax)));
-      } else if ((lo < this.swayLo || hi > this.swayHi) && before < room(this.ax) - 0.5) {
-        // given room back after being held: it sets off again from where it stands
+      } else if (Math.abs(room(this.swayC) - before) > 0.01) {
+        // clear of the menu but its sway would grow or shrink: it carries on from where it
+        // stands, so opening the menu never draws it in and closing it never sends it back
         restart(this.ax);
       }
       this.swayLo = lo;
