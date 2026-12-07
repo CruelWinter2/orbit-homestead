@@ -665,9 +665,10 @@ dialog.sheet[open] { display: flex; }
 
 /* Locked drone cards: name at the top, status in the middle, price at the bottom, so both
    cards line up whether or not they show a price. */
-.dslot.locked { grid-template-rows: auto 1fr auto auto; align-items: center; }
-.dslot.locked .s-lock { align-self: center; }
-.dslot.locked .price { align-self: end; padding-bottom: 4px; min-height: 1.6em; }
+/* name, status and damage on the same lines in every locked card; the price or what to unlock first sits at the bottom */
+.dslot.locked { grid-template-rows: auto auto auto 1fr; align-content: stretch; }
+.dslot.locked .s-lock { margin: 8px 0 6px; }
+.dslot.locked .price { align-self: end; padding-bottom: 4px; min-height: 1.6em; display: flex; align-items: center; justify-content: center; }
 .dslot.locked .price.req { font-size: 0.72rem; line-height: 1.2; color: #5b4f7a; white-space: normal; text-align: center; }
 
 /* Settings sheet */
