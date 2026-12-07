@@ -337,7 +337,7 @@ On the very first start a short tutorial runs (`tutorial.ts`): speech bubbles wi
 5. **The menu**: the ring sits on the menu tab; opening it or "Got It" finishes it.
 6. **You're all set!** for 4 seconds.
 
-Steps 1 to 5 have "Skip Tutorial", which ends the run at once. Each bubble is spoken as it appears. Bubbles wait while a dialog is open or the player is in the colony, and the daily supplies wait until the tutorial is over. Later, players who came through the tutorial get one bubble at their first giant (break it before the timer runs out) and one when a giant first gets away (buy upgrades, it comes back). Saves that had the old welcome pop-up skip all of it; Start Over runs it again.
+Steps 1 to 5 have "Skip Tutorial", which ends the run at once. Each bubble is spoken as it appears. Bubbles wait while a dialog is open or the player is in the colony, and the daily supplies wait until the tutorial is over. Later, players who came through the tutorial get one bubble at their first giant (break it before the timer runs out) and one when a giant first gets away (buy upgrades, it comes back). Saves whose seen list already holds "intro" (they had the welcome pop-up) skip all of it; Start Over runs it again.
 
 ## First-time pop-ups
 A short pop-up (an icon, a title, a few lines and "Got it") explains things the first time they come up, once per save:

@@ -1359,7 +1359,7 @@ welcome.addEventListener('close', () => {
   setTimeout(offerDaily, 400);
 });
 dailyDlg.addEventListener('close', () => setTimeout(tips.pump, 300));
-// the first-time tutorial; saves that saw the old welcome pop-up have had their intro
+// the first-time tutorial; a save with "intro" in its seen list has had its welcome
 const tutorial = initTutorial({
   seen: () => game.s.seen,
   markSeen: (id) => {

@@ -2,7 +2,7 @@
 // player to do it. Welcome, tap to fire, buy an upgrade, steer under the weak spot, the menu
 // tab. Later, the first giant gets a bubble of its own, and so does the first one that gets
 // away. Every step shows once per save (its id goes in SaveData.seen); Skip Tutorial ends the
-// opening steps at once. Saves that already saw the old welcome pop-up ("intro") skip it all.
+// opening steps at once. A save whose seen list holds "intro" has had its welcome and skips it all.
 
 type Pt = { x: number; y: number };
 export type TutorialEvent = 'tap' | 'buy' | 'menu' | 'bossStart' | 'bossFail';
@@ -291,7 +291,7 @@ export function initTutorial(h: Hooks) {
         show(s);
       }
     },
-    // the opening run is still going (the old welcome pop-up stays away)
+    // the opening run is still going (the daily supplies wait for it)
     active: () => opening,
     // a different save is now in play (started over, or loaded): its own progress decides
     reset() {
