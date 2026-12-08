@@ -17,6 +17,11 @@ export function setBeltMuted(m: boolean) {
 }
 let lastShot = 0;
 
+// The final output level at 100% Master volume. A limiter after it catches the loudest moments
+// (a giant breaking over music) so they never crackle: LIMIT.threshold in dB, then how hard it holds.
+const OUT_LEVEL = 0.75;
+const LIMIT = { threshold: -2, knee: 2, ratio: 20, attack: 0.003, release: 0.2 };
+
 // Sound groups the player can switch off separately, and the Master volume (0 to 1).
 export const groups = { ship: true, drone: true, asteroid: true, ui: true };
 let volume = 1;
@@ -27,7 +32,7 @@ export function setGroups(g: Partial<typeof groups>) {
 
 export function setVolume(v: number) {
   volume = Math.max(0, Math.min(1, v));
-  if (out) out.gain.value = enabled ? 0.6 * volume : 0;
+  if (out) out.gain.value = enabled ? OUT_LEVEL * volume : 0;
 }
 
 // The Sounds volume (0 to 1): game and colony sounds only, under the Master volume.
@@ -51,7 +56,7 @@ export function setMono(on: boolean) {
 
 export function setSound(on: boolean) {
   enabled = on;
-  if (out) out.gain.value = on ? 0.6 * volume : 0;
+  if (out) out.gain.value = on ? OUT_LEVEL * volume : 0;
 }
 
 // Browsers only allow audio after a user gesture; call this from one.
@@ -61,8 +66,14 @@ export function unlockAudio() {
     if (!AC) return;
     ctx = new AC();
     out = ctx.createGain();
-    out.gain.value = enabled ? 0.6 * volume : 0;
-    out.connect(ctx.destination);
+    out.gain.value = enabled ? OUT_LEVEL * volume : 0;
+    const limit = ctx.createDynamicsCompressor();
+    limit.threshold.value = LIMIT.threshold;
+    limit.knee.value = LIMIT.knee;
+    limit.ratio.value = LIMIT.ratio;
+    limit.attack.value = LIMIT.attack;
+    limit.release.value = LIMIT.release;
+    out.connect(limit).connect(ctx.destination);
     applyMono();
     master = ctx.createGain();
     master.gain.value = soundsVolume;

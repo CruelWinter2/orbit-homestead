@@ -29,7 +29,7 @@ const ROCK_GAP = 10;
 // radius, so they come out from behind its edge instead of hiding under it.
 // Each spark is a little four-pointed star with a soft glow that twinkles as it drifts off
 // (`size` its largest radius in px, `twinkle` how fast it flickers).
-const SPARKS = { chance: 0.42, front: 0.12, behindFrom: 0.92, behindSpread: 0.68, size: [2.5, 6] as [number, number], twinkle: [7, 16] as [number, number] };
+const SPARKS = { chance: 0.315, front: 0.12, behindFrom: 0.92, behindSpread: 0.68, size: [2.5, 6] as [number, number], twinkle: [7, 16] as [number, number] };
 // Epic asteroids: a band of light sweeps across the rock every `every` seconds, taking `sweep`: a purple glow
 // `width` of the rock across at `glow` strength, with a white streak at `core` strength down its middle.
 const EPIC_SHEEN = { every: 3.2, sweep: 0.75, glow: 0.55, core: 0.85, width: 0.32, tint: '214,170,255' };
