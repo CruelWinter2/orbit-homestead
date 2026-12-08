@@ -3,6 +3,7 @@
 // the bottom brings back one-time purchases after a reinstall or on a new phone.
 import { RARITY, SHOP_CRYSTALS, SHOP_NO_ADS, SHOP_PARTS, SHOP_STARTER, SHOP_STORAGE, WEAPON_TYPES, rarityStart, wCode, type ShopItem } from './balance';
 import { LIVE, buy, restore } from './billing';
+import { isOnline, netNote } from './net';
 import { makeWeaponIcon } from './weaponArt';
 import { drawPart, partName } from './partArt';
 import { money } from './format';
@@ -79,6 +80,11 @@ export function initShop(d: ShopDeps) {
         ? `Confirm: buy ${item.name} for ${item.price}.${LIVE ? '' : ' Test build, no charge.'}`
         : `${item.name}, ${item.price}. ${item.about}`);
     if (owned) b.setAttribute('aria-disabled', 'true');
+    // Try Again after a failure: the purchase was already confirmed, so it goes straight through
+    const tryAgain = () => {
+      armed = { id: item.id, until: Date.now() + 4000 };
+      body.querySelector<HTMLButtonElement>(`[data-key="${item.id}"]`)?.click();
+    };
     b.onclick = async () => {
       if (owned || busy) return;
       if (!(armed?.id === item.id && armed.until > Date.now())) {
@@ -94,13 +100,18 @@ export function initShop(d: ShopDeps) {
         return;
       }
       armed = null;
+      if (!isOnline()) {
+        d.sound.no();
+        if (await netNote('offline', 'Buying from the Shop')) tryAgain();
+        return;
+      }
       busy = true;
       const ok = await buy(item.id);
       busy = false;
       if (!ok) {
         d.sound.no();
-        d.speak('The purchase didn’t go through. You weren’t charged.');
         render();
+        if (await netNote('buy-failed')) tryAgain();
         return;
       }
       const got = grant();
@@ -226,14 +237,18 @@ export function initShop(d: ShopDeps) {
   const permanent = [SHOP_NO_ADS.id, ...SHOP_STORAGE.map((s) => s.id)];
   async function restorePurchases() {
     if (busy) return;
+    if (!isOnline()) {
+      d.sound.no();
+      if (await netNote('offline', 'Restoring purchases')) restorePurchases();
+      return;
+    }
     busy = true;
     const have = permanent.filter((id) => (game.s.purchases[id] ?? 0) > 0);
     const ids = await restore(have);
     busy = false;
     if (!ids) {
       d.sound.no();
-      d.speak('Couldn’t reach the store to restore purchases. Try again in a moment.');
-      d.toast('Couldn’t reach the store');
+      if (await netNote('restore-failed')) restorePurchases();
       return;
     }
     const names: string[] = [];

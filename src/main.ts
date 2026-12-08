@@ -13,6 +13,7 @@ import { initMenus } from './menus';
 import { PlayLog } from './playlog';
 import { initDevPanel } from './devpanel';
 import { showRewarded } from './ads';
+import { initNet, needsNet, netNote } from './net';
 import { initLeaderboard } from './leaderboard';
 import { initColony } from './colony';
 import { Homestead } from './homestead';
@@ -1346,15 +1347,21 @@ $('welcome-double').addEventListener('click', async () => {
   if (adPlaying) return;
   adPlaying = true;
   const doubled = pendingOffline * 2;
-  const watched = await showRewarded((t) => announcer.say(t));
+  await needsNet('Watching an ad', async () => {
+    for (;;) {
+      const result = await showRewarded((t) => announcer.say(t));
+      if (result === 'watched') {
+        collectOffline(2);
+        announcer.say(`Doubled! Collected ${sayMoney(doubled)} coins.`);
+        toast({ coin: `+${money(doubled)}` });
+        return;
+      }
+      sfx.sfxDenied();
+      // a failed ad can be tried again; one closed early just explains
+      if (!(await netNote(result === 'failed' ? 'ad-failed' : 'ad-closed'))) return;
+    }
+  });
   adPlaying = false;
-  if (!watched) {
-    announcer.say('The ad didn’t finish, so nothing was doubled. You can still collect.');
-    return;
-  }
-  collectOffline(2);
-  announcer.say(`Doubled! Collected ${sayMoney(doubled)} coins.`);
-  toast({ coin: `+${money(doubled)}` });
 });
 
 // ---------- daily supplies
@@ -1405,6 +1412,7 @@ $('daily-later').addEventListener('click', () => closePopup(dailyDlg));
 // ---------- one-time pop-ups
 // They wait for the welcome-back box and daily supplies; daily supplies wait for them in turn.
 initPopups();
+initNet({ speak: (t) => announcer.say(t), toast: (t) => toast(t) });
 const tips = initTips({
   dlg: $<HTMLDialogElement>('tip'),
   seen: () => game.s.seen,

@@ -402,8 +402,15 @@ The **Profile** button (under Shop on the Belt) opens the Profile screen: Accoun
 
 Ads and purchases. The only ad that shows by itself is a banner at the bottom of the screen (planned; No Ads removes it). Every other ad is one the player chooses to watch.
 
+### Without a connection
+Everything that needs the internet (rewarded ads, purchases, Restore Purchases, and signing in and the leaderboards on the Profile screen) checks for a connection first (`src/net.ts`). Offline, or when one fails, a small pop-up explains in plain words: a crossed-out signal icon, a title, one line and OK, with a gold Try Again on top when retrying makes sense. Focus lands on Try Again (or OK), and the words are spoken too.
+- **You're Offline:** "(Watching an ad / Buying from the Shop / Restoring purchases / Your account) needs an internet connection. Connect to Wi-Fi or mobile data and try again." Try Again checks again and carries on if the connection is back (an ad plays, a confirmed purchase goes straight through without a second confirm tap).
+- **No Ad Right Now** (none could load, with Try Again), **Ad Closed Early** (no reward, OK only), **Purchase Didn't Go Through** ("You weren't charged", with Try Again), **Couldn't Reach the Store** (restore failed, with Try Again).
+- The Profile screen shows a pink line at the top while offline ("You're offline. Your stats are below; signing in and the leaderboards need a connection."), coming and going with the connection; the boards themselves say they couldn't load and offer Try Again.
+- Going offline mid-game shows a "You're offline" toast (spoken with what still works), and "Back online" when it returns. Everything else in the game works offline.
+
 ### Rewarded ads (optional, the player chooses to watch)
-- **Double offline earnings** (built): the welcome-back box offers a gold button showing a video play badge, "2x" and a coin (read aloud as "Watch an ad to double your coins") above Collect. Watching to the end collects twice what the fleet earned; an ad that doesn't finish doubles nothing and Collect still works. The ad network isn't connected yet (`src/ads.ts`): test builds show a 3-second "Test Ad" in its place.
+- **Double offline earnings** (built): the welcome-back box offers a gold button showing a video play badge, "2x" and a coin (read aloud as "Watch an ad to double your coins") above Collect. Watching to the end collects twice what the fleet earned; an ad that doesn't finish doubles nothing and Collect still works (see Without a connection for the pop-ups). The ad network isn't connected yet (`src/ads.ts`): test builds show a 3-second "Test Ad" in its place.
 
 ### Purchases
 The **Shop** (Shop button on the Belt) sells, for real money:

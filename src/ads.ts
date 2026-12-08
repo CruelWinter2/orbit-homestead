@@ -5,9 +5,11 @@ export const LIVE = false;
 // how long the stand-in runs, in seconds
 const STAND_IN_SECONDS = 3;
 
-// Plays a rewarded ad; resolves true if it was watched to the end (the reward is earned).
-export function showRewarded(say: (text: string) => void): Promise<boolean> {
-  if (LIVE) return Promise.resolve(false);
+// Plays a rewarded ad. Resolves 'watched' when it ran to the end (the reward is earned),
+// 'closed' when the player shut it early and 'failed' when none could load.
+export type AdResult = 'watched' | 'closed' | 'failed';
+export function showRewarded(say: (text: string) => void): Promise<AdResult> {
+  if (LIVE) return Promise.resolve('failed');
   const dlg = document.getElementById('ad-stand-in') as HTMLDialogElement;
   const left = dlg.querySelector('.ad-left') as HTMLElement;
   return new Promise((done) => {
@@ -21,7 +23,7 @@ export function showRewarded(say: (text: string) => void): Promise<boolean> {
       if (n > 0) return;
       window.clearInterval(t);
       dlg.close();
-      done(true);
+      done('watched');
     }, 1000);
   });
 }

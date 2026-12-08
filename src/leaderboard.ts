@@ -8,6 +8,7 @@ import type { Game } from './game';
 import { fmt, say, sayDuration } from './format';
 import { weaponName, wTier } from './balance';
 import { closePopup } from './popups';
+import { isOnline, netNote } from './net';
 
 const API = 'https://cruelwinter.org/orbit-api/index.php';
 const SUBMIT_EVERY = 5 * 60 * 1000;
@@ -163,6 +164,10 @@ export function initLeaderboard(o: {
     go.dataset.fk = key;
     f.onsubmit = async (e) => {
       e.preventDefault();
+      if (!isOnline()) {
+        if (await netNote('offline', 'Your account')) f.requestSubmit();
+        return;
+      }
       go.disabled = true;
       msg.textContent = 'One moment…';
       try {
@@ -468,13 +473,19 @@ export function initLeaderboard(o: {
 
   function render() {
     const holder = el('div', 'lb-holder');
+    // offline: say so up top; the stats still show, the account and boards wait for a connection
+    const off = isOnline() ? [] : [el('p', 'lb-offline', 'You’re offline. Your stats are below; signing in and the leaderboards need a connection.')];
     const boards = el('section', 'p-sec');
     boards.append(el('h3', 'p-title', 'Leaderboards'), tabs(), holder);
-    body.replaceChildren(accountSection(), statsSection(), boards);
+    body.replaceChildren(...off, accountSection(), statsSection(), boards);
     list(holder);
   }
 
   dlg.querySelector('.sheet-close')!.addEventListener('click', () => closePopup(dlg));
+  // the offline line comes and goes with the connection while the screen is open
+  for (const ev of ['online', 'offline']) addEventListener(ev, () => {
+    if (dlg.open && !body.querySelector('input:focus')) render();
+  });
   setInterval(() => submit(), 60 * 1000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') submit(true);
