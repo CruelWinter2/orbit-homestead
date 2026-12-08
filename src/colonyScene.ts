@@ -4,7 +4,7 @@
 import { drawPilot } from './art';
 import { drawResident, hasOutfit, strideOf } from './residents';
 import { INK, offscreen, rng, sparkle } from './sprites';
-import { SHUTTLE_SIZE, paintShuttle } from './shuttleArt';
+import { SHUTTLE_SIZE, paintShuttle, paintShuttleFlames, paintShuttleLights } from './shuttleArt';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -94,6 +94,8 @@ const SUITS = ['#ff9f43', '#4ecdc4', '#c49bff', '#ff7ac6', '#ffd166', '#7fd6ff',
 // below its first spot it stands (the sign and beacon move with it). It stands just off the
 // pad's left edge so a landed shuttle never covers it.
 const MAST_IN = 0.125;
+// Ondra's cargo lander on the pad, as a share of its drawn size (see shuttleArt.ts)
+const LANDER_SCALE = 0.46;
 const MAST_DROP = 8;
 
 export class ColonyScene {
@@ -1246,28 +1248,32 @@ export class ColonyScene {
       c.drawImage(label, mastX - 66 * SIGN_SCALE, gy - 57 + MAST_DROP - 13 * SIGN_SCALE, 132 * SIGN_SCALE, 26 * SIGN_SCALE);
     }
     if (sh.state === 'away' || !this.visible(dk.x, 120)) return;
-    const flying = sh.state !== 'parked';
     const x = dk.x;
-    // parked, its feet (20 below the hull's centre) stand on the middle of the pad
-    const y = padY - 20 + sh.y;
-    // engine flame while landing or lifting off
-    if (flying) {
-      const fl = 14 + Math.sin(this.time * 30) * 3;
-      c.drawImage(this.glow('rgba(255,200,90,0.8)', 'rgba(255,120,40,0)'), x - 16, y + 12, 32, fl + 14);
-    }
+    const w = SHUTTLE_SIZE.w * LANDER_SCALE, h = SHUTTLE_SIZE.h * LANDER_SCALE;
+    // its footpads (the bottom of its box) stand on the middle of the pad once down
+    const cy = padY + 2 - h / 2 + sh.y;
+    // engines: full power lifting off, easing down as it nears the pad on the way in, off parked
+    const power = sh.state === 'leaving' ? 1 : sh.state === 'landing' ? Math.min(1, 0.35 + -sh.y / 120) : 0;
     // soft shadow on the pad grows as it lands
     const near = Math.max(0, 1 + sh.y / 200);
     c.globalAlpha = 0.35 * near;
     c.fillStyle = '#1d1433';
     c.beginPath();
-    c.ellipse(x, padY, 30 * near + 4, 5 * near + 1, 0, 0, Math.PI * 2);
+    c.ellipse(x, padY, 36 * near + 4, 5 * near + 1, 0, 0, Math.PI * 2);
     c.fill();
     c.globalAlpha = 1;
-    c.drawImage(this.shuttleImg(), x - 40, y - 30, 80, 56);
-    // landing lights blink while it waits
-    if (sh.state === 'parked' && (this.reduceMotion || Math.sin(this.time * 5) > 0)) {
-      for (const lx of [x - 25, x + 25]) c.drawImage(this.glow('rgba(141,255,138,0.9)', 'rgba(141,255,138,0)'), lx - 7, y + 10, 14, 14);
-    }
+    c.save();
+    c.translate(x, cy);
+    c.scale(LANDER_SCALE, LANDER_SCALE);
+    paintShuttleFlames(c, power, this.time, this.reduceMotion);
+    c.restore();
+    c.drawImage(this.shuttleImg(), x - w / 2, cy - h / 2, w, h);
+    // nav lights: steady while flying, blinking while it waits on the pad
+    c.save();
+    c.translate(x, cy);
+    c.scale(LANDER_SCALE, LANDER_SCALE);
+    paintShuttleLights(c, sh.state !== 'parked' || this.reduceMotion || Math.sin(this.time * 5) > 0);
+    c.restore();
   }
 
   private shuttleImg() {

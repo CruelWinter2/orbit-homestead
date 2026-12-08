@@ -1,5 +1,5 @@
 import { BALANCE, LANDMARKS, RARITY, SHIP_SKINS, TIERS, WEAK_SPOT } from './balance';
-import { SHUTTLE_SIZE, paintShuttle } from './shuttleArt';
+import { SHUTTLE_SIZE, paintShuttle, paintShuttleFlames, paintShuttleLights } from './shuttleArt';
 import { DroneSprite, ShipSprite, HALO_FRONT_ALPHA, HALO_TILT, drawHalo, makeDrone, makeShip, orbitRing } from './art';
 import { fmt, money } from './format';
 import type { Game } from './game';
@@ -845,9 +845,9 @@ export class Renderer {
   }
 
   // ---- Ondra's shuttle in the distance
-  // Now and then her supply shuttle crosses the sky far behind the asteroid, small and a little
-  // faded, nose first with a flickering engine. Every FLYBY.every[0] to [1] seconds; never with
-  // reduced motion.
+  // Now and then her cargo lander crosses the sky far behind the asteroid, small and a little
+  // faded, leaning into its flight with its engines flickering. Every FLYBY.every[0] to [1]
+  // seconds; never with reduced motion.
   private flyby: { x: number; y: number; dir: number; t: number } | null = null;
   private flybyIn = FLYBY.first;
   private shuttleArt: HTMLCanvasElement | null = null;
@@ -878,15 +878,16 @@ export class Renderer {
     c.save();
     c.translate(f.x, y);
     c.scale(f.dir, 1);
-    c.rotate(-0.08);
+    // leaning into its flight, engines firing down and back
+    c.rotate(0.14);
     c.globalAlpha = FLYBY.alpha;
-    // engine glow trailing behind
-    const fl = 0.75 + 0.25 * Math.sin(f.t * 30);
-    c.fillStyle = 'rgba(255,190,90,0.55)';
-    c.beginPath();
-    c.ellipse(-w * 0.48 - 6 * fl, h * 0.02, 7 * fl, 2.6, 0, 0, Math.PI * 2);
-    c.fill();
+    c.save();
+    c.scale(FLYBY.scale, FLYBY.scale);
+    paintShuttleFlames(c, 0.8, f.t);
+    c.restore();
     c.drawImage(this.shuttleArt, -w / 2, -h / 2, w, h);
+    c.scale(FLYBY.scale, FLYBY.scale);
+    paintShuttleLights(c, true);
     c.restore();
     if (f.x < -80 || f.x > this.w + 80) this.flyby = null;
   }
@@ -2334,7 +2335,7 @@ export class Renderer {
 // Which legendary ships carry an aura, and of what sort.
 // Ondra's shuttle flying past in the sky: seconds until the first pass, seconds between passes
 // [min, max], seconds to cross, drawn size (share of its colony size) and opacity.
-const FLYBY = { first: 45, every: [100, 200] as [number, number], seconds: 9, scale: 0.55, alpha: 0.85 };
+const FLYBY = { first: 45, every: [100, 200] as [number, number], seconds: 9, scale: 0.3, alpha: 0.85 };
 
 // Solar Crown's rays: how fast each one pulses in and out (radians a second).
 const RAY_SPEED = [0.9, 1.4, 0.7, 1.15, 1.6, 0.8, 1.25, 0.65, 1.5, 1.0, 0.75, 1.35];
