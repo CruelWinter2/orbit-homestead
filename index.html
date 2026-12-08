@@ -205,7 +205,12 @@
     <section id="colony-screen" class="colony-screen" aria-labelledby="colony-heading" hidden>
       <canvas aria-hidden="true"></canvas>
       <header class="colony-hud">
-        <h2 id="colony-heading" tabindex="-1" class="colony-title">Colony</h2>
+        <div class="colony-left">
+          <button id="colony-settings" type="button" class="icon-btn" aria-label="Settings">
+            <svg aria-hidden="true"><use href="#i-gear"/></svg>
+          </button>
+          <h2 id="colony-heading" tabindex="-1" class="colony-title">Colony</h2>
+        </div>
         <div class="wallet">
           <p class="pill"><svg aria-hidden="true"><use href="#i-coin"/></svg><span id="colony-credits" class="num">0</span><span class="sr-only"> coins</span></p>
           <p class="pill"><svg aria-hidden="true"><use href="#i-crystal"/></svg><span id="colony-crystals" class="num">0</span><span class="sr-only"> Eon Crystals</span></p>

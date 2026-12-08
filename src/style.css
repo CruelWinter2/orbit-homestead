@@ -569,8 +569,9 @@ dialog.sheet[open] { display: flex; }
   position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start;
   padding: calc(env(safe-area-inset-top) + 10px) 12px 0; pointer-events: none;
 }
+.colony-left { display: flex; align-items: center; gap: 10px; min-width: 0; pointer-events: auto; }
 .colony-title {
-  margin: 4px 0 0; font-family: var(--display); font-weight: 400; font-size: 1.9rem; color: #fff;
+  margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.9rem; color: #fff;
   -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill;
 }
 .colony-title:focus { outline: none; }

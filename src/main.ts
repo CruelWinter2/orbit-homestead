@@ -998,6 +998,11 @@ const colony = initColony({
     game.s.colonySeenAt = Date.now();
     tips.show('colony');
     $('app').classList.add('in-colony');
+    // the Colony's gear sits exactly where the belt's gear is
+    const beltGear = $('open-settings').getBoundingClientRect();
+    const colGear = $('colony-settings');
+    colGear.style.marginLeft = '0px';
+    colGear.style.marginLeft = `${Math.round(beltGear.left - colGear.getBoundingClientRect().left)}px`;
     renderer.setShown(false);
     sfx.setBeltMuted(true);
     music.setScene('colony');
@@ -1205,12 +1210,15 @@ music.initMusic();
 // reminders exist only in the phone apps
 $('set-notify').closest('label')!.hidden = !notify.native;
 
-$('open-settings').addEventListener('click', () => {
+// the gear on the belt and the one on the Colony screen open the same Settings
+const openSettings = () => {
   fillSettings();
   // Accessibility starts folded every time Settings opens
   ($('set-a11y') as HTMLDetailsElement).open = false;
   settingsDlg.showModal();
-});
+};
+$('open-settings').addEventListener('click', openSettings);
+$('colony-settings').addEventListener('click', openSettings);
 
 // Developer panel (prototype only).
 let speed = 1;

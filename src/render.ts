@@ -1693,8 +1693,8 @@ export class Renderer {
     this.drawCrownLight(scale);
     c.restore();
     this.flames(sh.engines, scale);
-    // the muzzle flash sits behind the barrels
-    if (this.recoil > 0.6) {
+    // the muzzle flash sits behind the barrels; the Eon Laser has none, its beam is the flash
+    if (this.recoil > 0.6 && SHIP_SKINS.find((k) => k.id === this.game.s.shipSkin)?.method !== 'laser') {
       c.globalAlpha = (this.recoil - 0.6) * 2.5;
       sh.barrels.forEach((bx, i) => sparkle(c, bx, sh.noseY + sh.setback[i] - 4, 7, '#fff6c9'));
       c.globalAlpha = 1;
@@ -1755,7 +1755,9 @@ export class Renderer {
       c.fillStyle = hexA('#ffc93c', 0.16 + 0.3 * p);
       for (let i = 0; i < 12; i++) {
         const a = spin + (i / 12) * Math.PI * 2;
-        const len = r * (i % 2 ? 1.25 : 1.45);
+        // each ray reaches out and draws back on its own slow beat, like sunlight flaring
+        const beat = this.reduceMotion ? 0 : Math.sin(t * RAY_SPEED[i] + i * 2.39);
+        const len = r * ((i % 2 ? 1.25 : 1.45) + 0.16 * beat);
         c.beginPath();
         c.moveTo(Math.cos(a - 0.07) * r * 0.9, -2 + Math.sin(a - 0.07) * r * 0.9);
         c.lineTo(Math.cos(a) * len, -2 + Math.sin(a) * len);
@@ -2280,6 +2282,8 @@ export class Renderer {
 
 // Drops finished effects in place, so the arrays aren't rebuilt every frame.
 // Which legendary ships carry an aura, and of what sort.
+// Solar Crown's rays: how fast each one pulses in and out (radians a second).
+const RAY_SPEED = [0.9, 1.4, 0.7, 1.15, 1.6, 0.8, 1.25, 0.65, 1.5, 1.0, 0.75, 1.35];
 const AURAS: Record<string, 'solar' | 'void' | 'celestine'> = { solar: 'solar', void: 'void', celestine: 'celestine' };
 // Eon Laser colours for each ship that fires one: `glow` is the soft light around the beam and
 // where it hits, `body` the beam itself, `core` the bright line down its middle.
