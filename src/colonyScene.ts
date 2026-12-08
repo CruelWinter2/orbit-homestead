@@ -727,12 +727,12 @@ export class ColonyScene {
     const dw = sw * DEPOT.w;
     const db = gy + 4 + DEPOT.drop;
     building(g, dx, db, dw, '#f2e3c6', '#4ecdc4', 'SUPPLY DEPOT', '#9ff0ff');
-    // crates stacked on the ground beside the depot: a small one sitting on the big one's lid,
-    // halfway back, and another beside them on the ground
+    // crates stacked on the ground beside the depot: a small one sitting on the big one, a little
+    // left of centre, and another beside them on the ground
     const kx = dx + dw / 2 + 16;
     shadow(g, kx + 11, db, 32, 5);
     crate(g, kx, db - 1, 20, false);
-    crate(g, kx + 20 * CRATE_DEPTH.x * 0.5 - 1, db - 21 + 20 * CRATE_DEPTH.y * 0.5, 14, true);
+    crate(g, kx - 1.5, db - 21, 14, true);
     crate(g, kx + 20, db - 1, 15, true);
     // grass tucked against the foot of the stack
     clump(g, kx - 10, db + 1.5, 8, 71);
@@ -3651,46 +3651,12 @@ function plantBed(g: Ctx, x: number, y: number, w: number, h: number, seed: numb
   }
 }
 
-// How far a crate's back edges sit from its front ones, as a share of its size: up and to the
-// right, so its lid and right side show.
-const CRATE_DEPTH = { x: 0.3, y: -0.24 };
-
-// A wooden shipping crate, front face's bottom centre at (x, y): a lid and right side in
-// perspective behind framed edges, a diagonal brace, nails and, on some, a stencilled arrow.
+// A wooden shipping crate seen straight on, like the rest of the colony, its bottom centre at
+// (x, y): planks shaded top to bottom, a framed edge with a lit lid board along the top, a
+// diagonal brace, nails and, on some, a stencilled arrow.
 function crate(g: Ctx, x: number, y: number, s: number, stencil: boolean) {
   const x0 = x - s / 2;
   const y0 = y - s;
-  const ox = s * CRATE_DEPTH.x;
-  const oy = s * CRATE_DEPTH.y;
-  const face = (pts: number[][], fill: string) => {
-    g.fillStyle = fill;
-    g.beginPath();
-    pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
-    g.closePath();
-    g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 1.6;
-    g.lineJoin = 'round';
-    g.stroke();
-  };
-  // lid, lit from above, with the frame's rim and a board seam
-  face([[x0, y0], [x0 + ox, y0 + oy], [x0 + s + ox, y0 + oy], [x0 + s, y0]], '#e8b47a');
-  g.strokeStyle = 'rgba(80,40,15,0.4)';
-  g.lineWidth = 0.7;
-  g.beginPath();
-  g.moveTo(x0 + ox * 0.5 + 2, y0 + oy * 0.5);
-  g.lineTo(x0 + s + ox * 0.5 - 2, y0 + oy * 0.5);
-  g.stroke();
-  // right side in shade, with its corner post
-  face([[x0 + s, y0], [x0 + s + ox, y0 + oy], [x0 + s + ox, y + oy], [x0 + s, y]], '#8a5530');
-  g.strokeStyle = 'rgba(40,20,10,0.35)';
-  g.lineWidth = 0.7;
-  for (const k of [0.33, 0.66]) {
-    g.beginPath();
-    g.moveTo(x0 + s, y0 + s * k);
-    g.lineTo(x0 + s + ox, y0 + s * k + oy);
-    g.stroke();
-  }
   const bg = g.createLinearGradient(x0, y0, x0 + s, y);
   bg.addColorStop(0, '#d9a066');
   bg.addColorStop(1, '#a8683a');
@@ -3712,6 +3678,9 @@ function crate(g: Ctx, x: number, y: number, s: number, stencil: boolean) {
   g.fillRect(x0, y - f, s, f);
   g.fillRect(x0, y0, f, s);
   g.fillRect(x0 + s - f, y0, f, s);
+  // the lid board catches the light
+  g.fillStyle = '#c98a52';
+  g.fillRect(x0 + 1, y0 + 1, s - 2, f * 0.45);
   g.save();
   g.beginPath();
   g.rect(x0 + f, y0 + f, s - f * 2, s - f * 2);
