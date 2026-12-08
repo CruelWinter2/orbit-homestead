@@ -510,6 +510,8 @@ Twenty-two recorded songs play in orbit, one after another, never overlapping: a
 
 ## Eco Mode
 
+The top bar has the settings gear on the left, the coin and crystal pills on the right, and the Sector label and stage track centred on the screen between them: the two sides take equal room (as wide as the wider side), the Sector block fills what's left (120 to 230 pixels), and on narrow phones the Sector label shrinks a little to stay on one line.
+
 A leaf "Eco" switch sits under the settings gear (and in Settings, Visuals). It saves battery while still looking finished: the game draws 30 frames a second instead of the screen's full rate, at a slightly lower resolution on sharp screens; the background barely drifts (stars, clouds and planets move at 8% of full speed, `SKY_PACE` in `render.ts`, the fast white streaks don't appear and the stars stop twinkling); fewer rock chips and dust puffs fly (the same as Reduced effects); the crystal icon stops twinkling; and every gun fires at a slow, zen pace of about 1.2 shots a second (Fire Rate level 2). Each gun earns its damage every frame at its real rate, counting the weak spot and bonuses as they are at that moment (critical hits at their average worth), and each slow shot delivers exactly what was earned since the last one. So Eco Mode never hits harder or sooner: lining up on the weak spot only as a slow shot fires earns nothing extra, switching Eco on and off neither gains nor loses damage, and a giant's countdown pays in whatever is still banked before it can end the fight. Eon Laser beams stay a steady, unbroken beam. Taps and the Eon Laser hold work as normal.
 
 ## Settings

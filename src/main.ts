@@ -313,6 +313,17 @@ function placeSide() {
   $('app').style.setProperty('--side-gap', `${gap}px`);
   $('app').style.setProperty('--side-btn-h', `${h}px`);
 }
+// the Sector block stays centred between two equal side columns as wide as the wider side
+// (each pill's coin or crystal icon hangs PILL_ICON_OUT px past its left edge)
+const PILL_ICON_OUT = 10;
+function placeHud() {
+  const wallet = [...hud.querySelectorAll<HTMLElement>('.wallet > *')].map((e) => e.offsetWidth + (e.classList.contains('pill') ? PILL_ICON_OUT : 0));
+  const side = Math.max($('open-settings').closest<HTMLElement>('.hud-left')!.offsetWidth, ...wallet);
+  hud.style.setProperty('--hud-side', `${side}px`);
+}
+const hudWatch = new ResizeObserver(placeHud);
+hud.querySelectorAll<HTMLElement>('.wallet > *').forEach((e) => hudWatch.observe(e));
+hudWatch.observe($('open-settings').closest<HTMLElement>('.hud-left')!);
 const sideWatch = new ResizeObserver(placeSide);
 sideWatch.observe(hud);
 sideWatch.observe($('app'));

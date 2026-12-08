@@ -69,9 +69,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hud {
   position: absolute; left: 0; right: 0; top: 0;
   padding: calc(env(safe-area-inset-top) + 10px) 12px 0;
-  display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 10px;
-  pointer-events: none;
+  /* two equal side columns keep the Sector block in the middle; --hud-side (set from main.ts)
+     is the wider of the gear column and the wallet, and the Sector block takes what's left */
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 10px;
+  pointer-events: none; container-type: inline-size;
 }
+.hud-left { justify-self: start; }
+.hud .wallet { justify-self: end; }
 .hud > * { pointer-events: auto; }
 
 .icon-btn {
@@ -85,7 +89,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .icon-btn:active svg { transform: rotate(30deg); }
 @media (prefers-reduced-motion: reduce) { .icon-btn svg { transition: none; } }
 
-.stage { display: grid; justify-items: center; gap: 6px; padding-top: 6px; }
+.stage {
+  display: grid; justify-items: center; gap: 6px; padding-top: 6px;
+  width: 180px; width: clamp(120px, calc(100cqw - 20px - 2 * var(--hud-side, 88px)), 230px);
+}
 .stage-track { display: flex; align-items: center; width: 100%; max-width: 230px; }
 .stage-track .seg {
   flex: 1; height: 10px; background: #4a3d7a; border: 2.5px solid var(--ink); border-right-width: 0;
@@ -99,12 +106,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .stage-track .boss.now { background: var(--coral); }
 .stage-pill {
-  margin: 0; font-family: var(--display); font-size: 1.35rem; color: #fff; letter-spacing: 0.02em;
+  margin: 0; font-family: var(--display); font-size: 1.35rem; color: #fff; letter-spacing: 0.02em; white-space: nowrap;
 }
+/* on narrow phones the label shrinks a little to stay on one line in the middle */
+@container (max-width: 350px) { .stage-pill { font-size: min(1.35rem, 5.6cqw); } }
 
 .wallet { display: grid; gap: 6px; justify-items: end; }
 .pill {
-  margin: 0; display: flex; align-items: center; gap: 6px; min-width: 112px; justify-content: flex-end;
+  margin: 0; display: flex; align-items: center; gap: 6px; min-width: 88px; justify-content: flex-end;
   background: var(--pill); border: 3px solid var(--ink); border-radius: 999px; padding: 1px 12px 1px 24px;
   box-shadow: 0 3px 0 var(--ink); position: relative;
 }
