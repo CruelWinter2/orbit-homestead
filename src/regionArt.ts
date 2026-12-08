@@ -294,7 +294,10 @@ export const REGION_ART: RegionArt[] = [
       g.restore();
     },
   },
-  // Eon Core: a spiral galaxy turns behind everything
+  // Eon Core, the last region: a grand spiral galaxy turning behind everything (its arms and its
+  // brighter core at their own speeds, see GALAXY), under prismatic light beams from its heart,
+  // layered nebulae, a web of faint filaments, distant galaxies and a dense, many-coloured field
+  // of stars.
   {
     sky: ['#0b0820', '#1a1446', '#0f2a4a'],
     clouds: ['rgba(142,240,255,0.18)', 'rgba(255,201,60,0.14)', 'rgba(180,120,255,0.2)', 'rgba(255,255,255,0.08)'],
@@ -306,30 +309,244 @@ export const REGION_ART: RegionArt[] = [
     motes: 'glint',
     twinkle: '#bff6ff',
     landmark: (g, w, h, r) => {
-      const x = w * 0.5, y = h * 0.3, R = w * 0.55;
-      glow(g, x, y, R, [[0, 'rgba(255,240,200,0.5)'], [0.3, 'rgba(180,140,255,0.18)'], [1, 'rgba(80,60,180,0)']]);
+      const { x: gx, y: gy } = galaxyAt(w, h);
+      // layered nebula washes: teal high on the left, magenta on the right, gold low down
+      glow(g, w * 0.12, h * 0.18, w * 0.75, [[0, 'rgba(60,200,220,0.2)'], [0.6, 'rgba(40,120,180,0.07)'], [1, 'rgba(20,40,90,0)']]);
+      glow(g, w * 0.95, h * 0.42, w * 0.7, [[0, 'rgba(220,80,200,0.18)'], [0.6, 'rgba(120,40,160,0.07)'], [1, 'rgba(60,20,90,0)']]);
+      glow(g, w * 0.3, h * 0.82, w * 0.8, [[0, 'rgba(255,190,90,0.12)'], [0.6, 'rgba(200,110,60,0.05)'], [1, 'rgba(80,40,40,0)']]);
+      glow(g, gx, gy, w * 0.95, [[0, 'rgba(255,240,200,0.32)'], [0.25, 'rgba(180,140,255,0.16)'], [1, 'rgba(80,60,180,0)']]);
+      // a web of faint filaments
+      ribbon(g, w, h * 0.12, h * 0.05, w * 0.12, '#8ef0ff', r);
+      ribbon(g, w, h * 0.55, h * 0.08, w * 0.16, '#c49bff', r);
+      ribbon(g, w, h * 0.78, h * 0.06, w * 0.1, '#ffd27a', r);
+      // prismatic beams of light fanning out from the galaxy's heart
       g.save();
-      g.translate(x, y);
-      g.scale(1, 0.55);
-      g.rotate(-0.4);
-      for (let arm = 0; arm < 2; arm++) {
-        for (let i = 0; i < 160; i++) {
-          const t = i / 160;
-          const a = arm * Math.PI + t * Math.PI * 3.2;
-          const d = R * 0.08 + t * R * 0.9;
-          const px = Math.cos(a) * d + (r() - 0.5) * R * 0.08;
-          const py = Math.sin(a) * d + (r() - 0.5) * R * 0.08;
-          g.fillStyle = t < 0.3 ? 'rgba(255,240,190,0.7)' : r() < 0.5 ? 'rgba(142,240,255,0.55)' : 'rgba(200,170,255,0.5)';
-          g.beginPath();
-          g.arc(px, py, (1 - t) * 2.4 + 0.6, 0, Math.PI * 2);
-          g.fill();
-        }
+      g.globalCompositeOperation = 'lighter';
+      const beams = ['142,240,255', '196,150,255', '255,214,130', '255,140,210'];
+      for (let k = 0; k < 9; k++) {
+        const a = -Math.PI * 0.05 + (k / 9) * Math.PI * 1.1 + (r() - 0.5) * 0.15;
+        const len = h * (0.9 + r() * 0.5);
+        const wd = 0.025 + r() * 0.04;
+        const col = beams[k % beams.length];
+        const lg = g.createLinearGradient(gx, gy, gx + Math.cos(a) * len, gy + Math.sin(a) * len);
+        lg.addColorStop(0, `rgba(${col},0.09)`);
+        lg.addColorStop(0.4, `rgba(${col},0.03)`);
+        lg.addColorStop(1, `rgba(${col},0)`);
+        g.fillStyle = lg;
+        g.beginPath();
+        g.moveTo(gx, gy);
+        g.lineTo(gx + Math.cos(a - wd) * len, gy + Math.sin(a - wd) * len);
+        g.lineTo(gx + Math.cos(a + wd) * len, gy + Math.sin(a + wd) * len);
+        g.closePath();
+        g.fill();
       }
       g.restore();
-      glow(g, x, y, R * 0.12, [[0, 'rgba(255,255,240,0.95)'], [1, 'rgba(255,220,150,0)']]);
+      // distant galaxies: small tilted spirals and smudges scattered over the sky
+      for (let k = 0; k < 7; k++) {
+        const x = w * (0.05 + r() * 0.9), y = h * (0.05 + r() * 0.9);
+        if (Math.hypot(x - gx, (y - gy) * 1.6) < w * 0.55) continue;
+        miniGalaxy(g, x, y, w * (0.025 + r() * 0.035), r() * Math.PI, 0.3 + r() * 0.5, r);
+      }
+      // a dense field of stars in many colours, and a few bright ones with diffraction spikes
+      const tints = ['255,255,255', '191,246,255', '255,230,180', '220,190,255', '255,190,220'];
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 420; k++) {
+        g.fillStyle = `rgba(${tints[Math.floor(r() * tints.length)]},${(0.2 + r() * 0.6).toFixed(2)})`;
+        g.beginPath();
+        g.arc(r() * w, r() * h, 0.3 + r() * r() * 1.3, 0, Math.PI * 2);
+        g.fill();
+      }
+      for (let k = 0; k < 9; k++) {
+        const x = r() * w, y = r() * h, s = w * (0.012 + r() * 0.014);
+        const col = tints[k % tints.length];
+        glow(g, x, y, s * 2.4, [[0, `rgba(${col},0.55)`], [1, `rgba(${col},0)`]]);
+        g.strokeStyle = `rgba(${col},0.55)`;
+        g.lineWidth = 0.8;
+        g.beginPath();
+        g.moveTo(x - s * 3, y);
+        g.lineTo(x + s * 3, y);
+        g.moveTo(x, y - s * 3);
+        g.lineTo(x, y + s * 3);
+        g.stroke();
+      }
+      g.restore();
     },
+    live: (g, w, h, t) => drawGalaxy(g, w, h, t),
   },
 ];
+
+// The Eon Core's galaxy, seen tilted: where its heart sits (shares of the sky), its radius (share
+// of the sky's width), its tilt, and how fast (radians a second) the outer arms and the brighter
+// inner core turn; the core turns faster, so the arms seem to wind. The core breathes on a
+// `breathe`-second beat and a soft cross of light turns over it. `stars` sets how many stars make
+// up the arms (painted once into a picture, then turned every frame).
+const GALAXY = { x: 0.5, y: 0.3, r: 0.72, squash: 0.52, lean: -0.4, arms: 0.035, core: 0.09, breathe: 6, stars: 4200 };
+
+const galaxyAt = (w: number, h: number) => ({ x: w * GALAXY.x, y: h * GALAXY.y, R: w * GALAXY.r });
+
+// A small faraway spiral galaxy at (x, y), radius s, turned by a, flattened to `flat`.
+function miniGalaxy(g: Ctx, x: number, y: number, s: number, a: number, flat: number, r: () => number) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(a);
+  g.scale(1, flat);
+  g.globalCompositeOperation = 'lighter';
+  glow(g, 0, 0, s, [[0, 'rgba(255,240,210,0.45)'], [0.35, 'rgba(180,170,255,0.18)'], [1, 'rgba(120,100,220,0)']]);
+  for (let arm = 0; arm < 2; arm++) {
+    for (let i = 0; i < 26; i++) {
+      const u = i / 26;
+      const an = arm * Math.PI + u * Math.PI * 2.4;
+      const d = s * (0.12 + u * 0.85);
+      g.fillStyle = `rgba(200,230,255,${(0.5 * (1 - u)).toFixed(2)})`;
+      g.beginPath();
+      g.arc(Math.cos(an) * d + (r() - 0.5) * s * 0.1, Math.sin(an) * d + (r() - 0.5) * s * 0.1, Math.max(0.4, s * 0.05 * (1 - u)), 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  glow(g, 0, 0, s * 0.18, [[0, 'rgba(255,255,240,0.9)'], [1, 'rgba(255,230,180,0)']]);
+  g.restore();
+}
+
+// The galaxy's two pictures, face-on: the arms (stars, dust lanes, pink star-forming knots,
+// blue clusters and crystal sparkles) and the bright barred core. Made once per size.
+let galaxyCache: { key: string; arms: HTMLCanvasElement; core: HTMLCanvasElement } | null = null;
+function galaxyArt(R: number, scale: number) {
+  const key = `${Math.round(R)}|${scale}`;
+  if (galaxyCache?.key === key) return galaxyCache;
+  const r = rng(9090);
+  const S = R * 2;
+  // the arms
+  const A = offscreen(S, S, scale);
+  const g = A.g;
+  g.translate(R, R);
+  glow(g, 0, 0, R, [[0, 'rgba(255,230,190,0.35)'], [0.3, 'rgba(170,140,255,0.16)'], [0.7, 'rgba(90,120,220,0.06)'], [1, 'rgba(60,60,160,0)']]);
+  // a logarithmic spiral: arm k at turn u (0 at the core, 1 at the rim)
+  const spiral = (arm: number, u: number, spread: number) => {
+    const an = arm + u * Math.PI * 3.4;
+    const d = R * (0.1 + u * 0.88);
+    const jit = (r() - 0.5) * spread * R * (0.3 + u);
+    return [Math.cos(an) * d + Math.cos(an + Math.PI / 2) * jit, Math.sin(an) * d + Math.sin(an + Math.PI / 2) * jit];
+  };
+  const arms = [0, Math.PI];
+  const faint = [Math.PI / 2, Math.PI * 1.5];
+  g.globalCompositeOperation = 'lighter';
+  // soft arm glow first, then the stars
+  for (const arm of arms) {
+    for (let i = 0; i < 110; i++) {
+      const u = i / 110;
+      const [px, py] = spiral(arm, u, 0.05);
+      const rad = R * (0.2 - u * 0.1);
+      glow(g, px, py, rad, [[0, `rgba(${u < 0.3 ? '255,220,170' : u < 0.65 ? '150,200,255' : '190,160,255'},${(0.3 * (1 - u * 0.5)).toFixed(3)})`], [1, 'rgba(0,0,0,0)']]);
+    }
+  }
+  for (let k = 0; k < GALAXY.stars; k++) {
+    const main = r() < 0.78;
+    const arm = main ? arms[k % 2] : faint[k % 2];
+    const u = Math.pow(r(), 0.8);
+    const [px, py] = spiral(arm, u, main ? 0.16 : 0.24);
+    const col = u < 0.25 ? '255,236,190' : r() < 0.55 ? '160,225,255' : r() < 0.7 ? '205,175,255' : '255,255,255';
+    g.fillStyle = `rgba(${col},${((main ? 0.9 : 0.5) * (1 - u * 0.4) * (0.45 + r() * 0.55)).toFixed(2)})`;
+    g.beginPath();
+    g.arc(px, py, Math.max(0.45, (1.6 - u * 0.8) * (0.5 + r() * 0.9)), 0, Math.PI * 2);
+    g.fill();
+  }
+  // pink star-forming knots and hot blue clusters strung along the arms
+  for (let k = 0; k < 70; k++) {
+    const [px, py] = spiral(arms[k % 2], 0.2 + r() * 0.75, 0.1);
+    const pink = k % 3 !== 0;
+    glow(g, px, py, R * (0.016 + r() * 0.022), [[0, pink ? 'rgba(255,130,200,0.8)' : 'rgba(150,220,255,0.85)'], [1, 'rgba(0,0,0,0)']]);
+  }
+  // crystal sparkles: tiny four-pointed cyan stars where Eon Crystals form
+  g.fillStyle = 'rgba(190,250,255,0.9)';
+  for (let k = 0; k < 26; k++) {
+    const [px, py] = spiral(arms[k % 2], 0.2 + r() * 0.7, 0.08);
+    const s = R * (0.009 + r() * 0.009);
+    g.beginPath();
+    g.moveTo(px, py - s * 2);
+    g.quadraticCurveTo(px, py, px + s * 2, py);
+    g.quadraticCurveTo(px, py, px, py + s * 2);
+    g.quadraticCurveTo(px, py, px - s * 2, py);
+    g.quadraticCurveTo(px, py, px, py - s * 2);
+    g.fill();
+  }
+  // dark dust lanes along the inner edge of each arm
+  g.globalCompositeOperation = 'source-over';
+  g.lineCap = 'round';
+  for (const arm of arms) {
+    for (const [lw, a] of [[R * 0.035, 0.22], [R * 0.014, 0.35]] as [number, number][]) {
+      g.strokeStyle = `rgba(14,8,34,${a})`;
+      g.lineWidth = lw;
+      g.beginPath();
+      for (let i = 0; i <= 60; i++) {
+        const u = 0.06 + (i / 60) * 0.6;
+        const an = arm + u * Math.PI * 3.4 - 0.22;
+        const d = R * (0.1 + u * 0.88);
+        if (i) g.lineTo(Math.cos(an) * d, Math.sin(an) * d);
+        else g.moveTo(Math.cos(an) * d, Math.sin(an) * d);
+      }
+      g.stroke();
+    }
+  }
+  // the barred core: a golden bar through a bright bulge
+  const CS = R * 0.7;
+  const C = offscreen(CS, CS, scale);
+  const c = C.g;
+  c.translate(CS / 2, CS / 2);
+  c.globalCompositeOperation = 'lighter';
+  c.save();
+  c.scale(1, 0.38);
+  glow(c, 0, 0, CS * 0.48, [[0, 'rgba(255,225,160,0.6)'], [0.5, 'rgba(255,190,110,0.2)'], [1, 'rgba(255,160,80,0)']]);
+  c.restore();
+  glow(c, 0, 0, CS * 0.3, [[0, 'rgba(255,250,235,0.95)'], [0.35, 'rgba(255,225,170,0.55)'], [1, 'rgba(255,200,130,0)']]);
+  for (let k = 0; k < 160; k++) {
+    const a = r() * Math.PI * 2, d = Math.pow(r(), 1.6) * CS * 0.42;
+    c.fillStyle = `rgba(255,240,${190 + Math.floor(r() * 60)},${(0.3 + r() * 0.5).toFixed(2)})`;
+    c.beginPath();
+    c.arc(Math.cos(a) * d, Math.sin(a) * d * (0.4 + 0.6 * (1 - d / (CS * 0.42))), 0.4 + r() * 0.8, 0, Math.PI * 2);
+    c.fill();
+  }
+  galaxyCache = { key, arms: A.c, core: C.c };
+  return galaxyCache;
+}
+
+// The galaxy at `t` seconds: arms and core turning at their own speeds in the tilted disc, the
+// heart breathing, and a soft cross of light slowly turning over it.
+function drawGalaxy(g: Ctx, w: number, h: number, t: number) {
+  const { x, y, R } = galaxyAt(w, h);
+  const scale = Math.max(1, Math.min(3, g.getTransform().a));
+  const art = galaxyArt(R, scale);
+  g.save();
+  g.translate(x, y);
+  g.rotate(GALAXY.lean);
+  g.scale(1, GALAXY.squash);
+  g.save();
+  g.rotate(t * GALAXY.arms);
+  g.drawImage(art.arms, -R, -R, R * 2, R * 2);
+  g.restore();
+  const CS = R * 0.7;
+  g.rotate(t * GALAXY.core);
+  g.drawImage(art.core, -CS / 2, -CS / 2, CS, CS);
+  g.restore();
+  // the heart breathes, and a soft cross of light turns slowly over it
+  const b = 0.5 + 0.5 * Math.sin((t / GALAXY.breathe) * Math.PI * 2);
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  glow(g, x, y, R * (0.16 + 0.04 * b), [[0, `rgba(255,255,245,${(0.55 + 0.3 * b).toFixed(3)})`], [0.4, 'rgba(255,230,180,0.2)'], [1, 'rgba(255,210,150,0)']]);
+  g.translate(x, y);
+  g.rotate(t * 0.05);
+  for (let k = 0; k < 4; k++) {
+    g.rotate(Math.PI / 4);
+    const len = R * (k % 2 ? 0.28 : 0.42) * (0.85 + 0.15 * b);
+    const lg = g.createLinearGradient(-len, 0, len, 0);
+    lg.addColorStop(0, 'rgba(255,240,210,0)');
+    lg.addColorStop(0.5, `rgba(255,245,225,${(0.28 + 0.18 * b).toFixed(3)})`);
+    lg.addColorStop(1, 'rgba(255,240,210,0)');
+    g.fillStyle = lg;
+    g.fillRect(-len, -R * 0.006, len * 2, R * 0.012);
+  }
+  g.restore();
+}
 
 export function regionArt(i: number): RegionArt {
   return REGION_ART[i] ?? REGION_ART[0];
