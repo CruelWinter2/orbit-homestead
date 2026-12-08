@@ -859,7 +859,7 @@ export class ColonyScene {
     g.fill();
     g.stroke();
     handcart(g, sw * 2.53, py + 64);
-    mine(g, sw * 2.835, py + 92, MINE_SCALE * Math.min(1, sw / 402));
+    mine(g, sw * MINE_AT.x, py + MINE_AT.drop, MINE_SCALE * Math.min(1, sw / 402));
   }
 
   // ------------------------------------------------------------ frame
@@ -898,11 +898,19 @@ export class ColonyScene {
     this.drawLanterns();
     this.drawBeacon();
     this.drawDock(dt);
+    this.drawMine();
     this.drawOndra();
     this.drawResidents(dt);
     this.drawDroid(dt);
     this.drawPuffs(dt);
     c.restore();
+  }
+
+  // The mine's cart and miner droids, placed where mine() painted the rest of it.
+  private drawMine() {
+    const mx = this.w * MINE_AT.x;
+    if (!this.visible(mx, 120)) return;
+    mineLive(this.c, mx, this.pathY() + MINE_AT.drop, MINE_SCALE * Math.min(1, this.w / 402), this.time, this.reduceMotion);
   }
 
   private drawDroid(dt: number) {
@@ -3051,12 +3059,17 @@ function handcart(g: Ctx, x: number, y: number) {
 // How much bigger than its drawing the Eon Mine is painted on a 402 px wide screen; narrower
 // screens shrink it in step so it keeps its place beside the cart.
 const MINE_SCALE = 1.45;
+// Where the mine stands: its centre as a share of the screen width into the world (the Trade
+// District spans 2 to 3), and how far below the path its foot sits.
+const MINE_AT = { x: 2.79, drop: 92 };
+// The ore cart's round trip on the rails, in seconds: rolling out of the tunnel, waiting at the
+// buffer, rolling back in and waiting inside. Reduced motion takes it at half speed.
+const MINE_CART = { out: 3, wait: 3, back: 3, inside: 1.5 };
 
 // A small Eon Crystal mine, bottom centre at (x, y), drawn k times its base size: a rocky
-// mound with crystals growing out of it, a timber-framed tunnel mouth with a lantern, rails
-// running out to a little ore cart, and two tracked miner droids: one with a drill arm on
-// watch by the tunnel, one parked beside the rails with its pickaxe leaning on it and its
-// lamp off, taking a break.
+// mound with crystals growing out of it, a timber-framed tunnel mouth with a lantern, and rails
+// running out of the dark tunnel to a wooden buffer stop. The ore cart and the two miner droids
+// move, so they are drawn every frame by mineLive.
 function mine(g: Ctx, x0: number, y0: number, k: number) {
   g.save();
   g.translate(x0, y0);
@@ -3097,35 +3110,7 @@ function mine(g: Ctx, x0: number, y0: number, k: number) {
   g.quadraticCurveTo(x - 14, y - 43, x + 4, y - 42);
   g.stroke();
   // crystals growing out of the rock
-  const shard = (sx: number, sy: number, h: number, lean: number) => {
-    g.save();
-    g.translate(sx, sy);
-    g.rotate(lean);
-    g.fillStyle = 'rgba(127,227,255,0.3)';
-    g.beginPath();
-    g.ellipse(0, -h * 0.5, h * 0.55, h * 0.75, 0, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#7fe3ff';
-    g.beginPath();
-    g.moveTo(0, -h);
-    g.lineTo(h * 0.3, -h * 0.55);
-    g.lineTo(h * 0.22, 0);
-    g.lineTo(-h * 0.22, 0);
-    g.lineTo(-h * 0.3, -h * 0.55);
-    g.closePath();
-    g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 1.3;
-    g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.75)';
-    g.beginPath();
-    g.moveTo(-h * 0.06, -h * 0.85);
-    g.lineTo(-h * 0.17, -h * 0.5);
-    g.lineTo(-h * 0.08, -h * 0.15);
-    g.closePath();
-    g.fill();
-    g.restore();
-  };
+  const shard = mineShard(g);
   shard(x - 24, y - 37, 12, -0.4);
   shard(x - 18, y - 39, 8, 0.1);
   shard(x + 30, y - 31, 11, 0.55);
@@ -3168,8 +3153,8 @@ function mine(g: Ctx, x0: number, y0: number, k: number) {
   g.strokeStyle = INK;
   g.lineWidth = 1;
   g.stroke();
-  // rails out of the tunnel, angled down to the left towards the path
-  const rail = (t: number) => ({ x: mx - t * 34, y: y + t * 9 });
+  // rails out of the tunnel, angled down to the left towards the path, ending at a buffer stop
+  const rail = mineRail;
   g.strokeStyle = '#6b3e20';
   g.lineWidth = 2;
   for (let k = 0; k <= 4; k++) {
@@ -3181,14 +3166,79 @@ function mine(g: Ctx, x0: number, y0: number, k: number) {
   }
   for (const off of [-6, 6]) {
     inkLine(g, 1.6, '#c8ced8', () => {
-      const a = rail(0);
-      const b = rail(1);
+      const a = rail(-0.08);
+      const b = rail(1.02);
       g.moveTo(a.x + off, a.y - 1);
       g.lineTo(b.x + off, b.y - 1);
     });
   }
-  // a little ore cart on the rails just outside
-  const cp = rail(0.55);
+  // the buffer stop: a timber beam across the rail ends on two short posts, with a red plate
+  const end = rail(1);
+  woodPlank(g, end.x - 4, end.y - 10, 3.5, 10, '#9a6538', '#6b3e20', false);
+  woodPlank(g, end.x + 5, end.y - 10, 3.5, 10, '#9a6538', '#6b3e20', false);
+  woodPlank(g, end.x - 11, end.y - 13, 22, 5, '#b77b46', '#8a5530');
+  g.fillStyle = '#e84a5f';
+  g.beginPath();
+  g.roundRect(end.x - 3, end.y - 12.5, 6, 4, 1);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1;
+  g.stroke();
+  g.restore();
+}
+
+// A glowing crystal growing out of the mine's rock (or riding in its cart), drawn on g.
+const mineShard = (g: Ctx) => (sx: number, sy: number, h: number, lean: number) => {
+  g.save();
+  g.translate(sx, sy);
+  g.rotate(lean);
+  g.fillStyle = 'rgba(127,227,255,0.3)';
+  g.beginPath();
+  g.ellipse(0, -h * 0.5, h * 0.55, h * 0.75, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#7fe3ff';
+  g.beginPath();
+  g.moveTo(0, -h);
+  g.lineTo(h * 0.3, -h * 0.55);
+  g.lineTo(h * 0.22, 0);
+  g.lineTo(-h * 0.22, 0);
+  g.lineTo(-h * 0.3, -h * 0.55);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.3;
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.75)';
+  g.beginPath();
+  g.moveTo(-h * 0.06, -h * 0.85);
+  g.lineTo(-h * 0.17, -h * 0.5);
+  g.lineTo(-h * 0.08, -h * 0.15);
+  g.closePath();
+  g.fill();
+  g.restore();
+};
+
+// The mine's rails, from the tunnel mouth (0) to the buffer stop (1), in the mine's own units.
+const mineRail = (t: number) => ({ x: -2 - t * 34, y: t * 9 });
+
+// The mine's moving parts at `t` seconds, placed like mine(): the ore cart rolling out of the
+// tunnel to the buffer stop and back, a droid drilling at the rock face, and one on its break.
+function mineLive(g: Ctx, x0: number, y0: number, k: number, t: number, calm: boolean) {
+  g.save();
+  g.translate(x0, y0);
+  g.scale(k, k);
+  const x = 0;
+  const y = 0;
+  const shard = mineShard(g);
+  // where the cart is on its trip (0.06 in the tunnel mouth, 0.7 against the buffer) and its wheels' turn
+  const C = MINE_CART;
+  const loop = C.out + C.wait + C.back + C.inside;
+  const ct = ((calm ? t * 0.5 : t) % loop + loop) % loop;
+  const ease = (u: number) => u * u * (3 - 2 * u);
+  const along = ct < C.out ? ease(ct / C.out) : ct < C.out + C.wait ? 1 : ct < C.out + C.wait + C.back ? 1 - ease((ct - C.out - C.wait) / C.back) : 0;
+  const pos = 0.06 + along * 0.64;
+  const cp = mineRail(pos);
+  const spin = pos * 34 / 3;
   for (const wx of [cp.x - 6, cp.x + 6]) {
     g.fillStyle = '#3a3550';
     g.beginPath();
@@ -3197,6 +3247,11 @@ function mine(g: Ctx, x0: number, y0: number, k: number) {
     g.strokeStyle = INK;
     g.lineWidth = 1.2;
     g.stroke();
+    // a spoke, so the wheels are seen turning
+    inkLine(g, 0.8, '#8d97a8', () => {
+      g.moveTo(wx - Math.cos(spin) * 2.2, cp.y - 2 - Math.sin(spin) * 2.2);
+      g.lineTo(wx + Math.cos(spin) * 2.2, cp.y - 2 + Math.sin(spin) * 2.2);
+    });
   }
   for (const [ox, oy, r] of [[-4, -13, 4], [3, -14, 4.5]]) {
     g.fillStyle = '#857b8c';
@@ -3221,16 +3276,21 @@ function mine(g: Ctx, x0: number, y0: number, k: number) {
   g.stroke();
   // droid on watch: yellow body with hazard stripes, a headlamp, tracks and a drill arm
   minerDroid(g, x + 15, y + 6, 1, false);
-  // droid on a break, parked by the end of the rails
-  minerDroid(g, x - 52, y + 9, 1, true);
+  minerDroid(g, x + 15, y + 6, 1, false, t, calm);
+  // droid on a break, parked past the buffer stop
+  minerDroid(g, x - 56, y + 9, 1, true, t, calm);
   g.restore();
 }
 
-// A small miner droid on tracks, base at (x, y), facing `dir` (1 right, -1 left): at work with
-// its drill arm out and headlamp on, or resting with its lamp off and a pickaxe leaning on it.
-function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean) {
+// A small miner droid on tracks, base at (x, y), facing `dir` (1 right, -1 left), at `t`
+// seconds. At work it trundles to and fro at the rock, its drill spinning and thrusting with
+// sparks flying and its headlamp flickering; resting, it breathes, looks about, blinks, and
+// lets a little "z" drift up, its lamp off and a pickaxe leaning on it. `calm` (reduced motion)
+// keeps it to slow, small moves.
+function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean, t = 0, calm = false) {
   g.save();
-  g.translate(x, y);
+  const roll = resting || calm ? 0 : Math.sin(t * 0.9) * 2.5;
+  g.translate(x + roll, y);
   g.scale(dir, 1);
   g.lineJoin = 'round';
   shadow(g, 0, 1, 10, 2.5);
@@ -3242,12 +3302,21 @@ function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean)
   g.strokeStyle = INK;
   g.lineWidth = 1.5;
   g.stroke();
-  g.fillStyle = '#8d97a8';
+  // track wheels, with a notch that turns as it rolls
   for (const wx of [-4.5, 0, 4.5]) {
+    g.fillStyle = '#8d97a8';
     g.beginPath();
     g.arc(wx, -2, 1.3, 0, Math.PI * 2);
     g.fill();
+    const a = roll / 1.3;
+    g.fillStyle = '#3a3550';
+    g.beginPath();
+    g.arc(wx + Math.cos(a) * 0.8, -2 + Math.sin(a) * 0.8, 0.45, 0, Math.PI * 2);
+    g.fill();
   }
+  // resting: a slow breath; drilling: a fast judder
+  const lift = resting ? (Math.sin(t * 1.6) - 1) * 0.5 : calm ? 0 : Math.sin(t * 43) * 0.35;
+  g.translate(0, lift);
   const by = -5;
   // body with hazard stripes
   g.fillStyle = '#ffc93c';
@@ -3284,17 +3353,22 @@ function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean)
   g.closePath();
   g.fill();
   g.stroke();
+  // the visor's eye looks about while resting (blinking now and then), and ahead while working
+  const look = resting ? Math.sin(t * 0.7) * 1.6 : 0;
   g.fillStyle = '#2a2340';
   g.beginPath();
-  g.roundRect(-1, hy - 1.5, 6, 3, 1.5);
+  g.roundRect(-3 + look, hy - 1.5, 6, 3, 1.5);
   g.fill();
-  g.fillStyle = '#7fe3ff';
-  g.beginPath();
-  g.arc(2.8, hy, 1, 0, Math.PI * 2);
-  g.fill();
-  // headlamp on top, and its beam while at work
+  const blink = (t % 3.7) < 0.14;
+  if (!blink) {
+    g.fillStyle = '#7fe3ff';
+    g.beginPath();
+    g.arc(0.8 + look * 1.25, hy, 1, 0, Math.PI * 2);
+    g.fill();
+  }
+  // headlamp on top, and its flickering beam while at work
   if (!resting) {
-    g.fillStyle = 'rgba(255,240,170,0.28)';
+    g.fillStyle = `rgba(255,240,170,${(0.24 + (calm ? 0 : 0.08 * Math.sin(t * 17) * Math.sin(t * 5.3))).toFixed(3)})`;
     g.beginPath();
     g.moveTo(2, hy - 6);
     g.lineTo(16, hy - 10);
@@ -3310,9 +3384,12 @@ function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean)
   g.lineWidth = 1;
   g.stroke();
   if (!resting) {
-    // drill arm held forward
+    // drill arm thrusting forward and back
+    const reach = calm ? 0.8 : 1.6 + 1.6 * Math.sin(t * 3.2);
+    g.save();
+    g.translate(reach, 0);
     inkLine(g, 2, '#8d97a8', () => {
-      g.moveTo(6, by - 7);
+      g.moveTo(6 - reach, by - 7);
       g.lineTo(10, by - 6);
     });
     g.fillStyle = '#c8ced8';
@@ -3325,14 +3402,39 @@ function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean)
     g.strokeStyle = INK;
     g.lineWidth = 1.2;
     g.stroke();
+    // the drill bit's grooves slide along as it spins
+    g.save();
+    g.beginPath();
+    g.moveTo(10, by - 8.5);
+    g.lineTo(17, by - 6);
+    g.lineTo(10, by - 3.5);
+    g.closePath();
+    g.clip();
     g.strokeStyle = 'rgba(29,20,51,0.5)';
     g.lineWidth = 0.7;
+    const turn = ((calm ? t * 3 : t * 14) % 2.4 + 2.4) % 2.4;
     g.beginPath();
-    g.moveTo(12, by - 7.6);
-    g.lineTo(12.6, by - 4.4);
-    g.moveTo(14.4, by - 6.8);
-    g.lineTo(14.8, by - 5.2);
+    for (let gx = 9 + turn; gx < 18; gx += 2.4) {
+      g.moveTo(gx, by - 8.5);
+      g.lineTo(gx + 0.8, by - 3.5);
+    }
     g.stroke();
+    g.restore();
+    // sparks and crystal chips flying back off the rock at the drill's tip
+    if (!calm) {
+      for (let i = 0; i < 4; i++) {
+        const u = (t * 2.2 + i / 4) % 1;
+        const a = -2.2 - i * 0.5;
+        const d = 2 + u * 9;
+        g.globalAlpha = 1 - u;
+        g.fillStyle = i % 2 ? '#7fe3ff' : '#ffe58a';
+        g.beginPath();
+        g.arc(17 + Math.cos(a) * d, by - 6 + Math.sin(a) * d + u * u * 6, 0.9, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+    }
+    g.restore();
   } else {
     // a pickaxe leaning against its side, head up
     inkLine(g, 1.4, '#7e4a24', () => {
@@ -3343,6 +3445,19 @@ function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean)
       g.moveTo(-11, by - 14);
       g.quadraticCurveTo(-6, by - 17, -1, by - 13);
     });
+    // a little "z" drifting up from its head and fading, every few seconds
+    const u = (t % 3.2) / 3.2;
+    if (u < 0.75) {
+      const z = u / 0.75;
+      g.globalAlpha = Math.sin(z * Math.PI);
+      g.fillStyle = '#ffffff';
+      g.strokeStyle = INK;
+      g.lineWidth = 1.6;
+      g.font = `bold ${4 + z * 2}px sans-serif`;
+      g.strokeText('z', 4 + z * 4, by - 23 - z * 9);
+      g.fillText('z', 4 + z * 4, by - 23 - z * 9);
+      g.globalAlpha = 1;
+    }
   }
   g.restore();
 }
