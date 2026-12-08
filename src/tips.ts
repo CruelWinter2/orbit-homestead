@@ -53,14 +53,14 @@ export const TIPS: Record<TipId, Tip> = {
     lines: ['Bring residents the crops they ask for. Cook meals to boost your fleet.'],
   },
   docks: {
-    title: 'The Docks',
-    icon: 'i-colony',
+    title: 'Regions',
+    icon: 'i-regions',
     lines: ['Reaching certain sectors opens new regions of space. Travel to them here for more coins and luck (more and better parts).'],
   },
   'region-open': {
     title: 'New Region Open',
     icon: 'i-crystal',
-    lines: ['Travel to it from Regions in the menu, or the Docks in the colony.', 'Each region further out gives more coins and luck.'],
+    lines: ['Travel to it from Regions in the menu.', 'Each region further out gives more coins and luck.'],
   },
 };
 

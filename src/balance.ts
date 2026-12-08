@@ -535,7 +535,7 @@ export const COMETS = {
 // ---------------------------------------------------------------- regions
 
 // Reaching a region's sector in REGION_UNLOCK (same order as REGIONS) opens it. The fleet flies
-// in whichever open region the player picks at the Docks; each region further out adds
+// in whichever open region the player picks in Regions; each region further out adds
 // REGION_STEP.credits to all credits and REGION_STEP.luck to parts luck. The sectors carry on
 // the same in every region.
 export const REGION_UNLOCK = [0, 50, 100, 200, 300, 400, 500];

@@ -760,7 +760,7 @@ game.on((e: GameEvent) => {
       const reg = REGION_UNLOCK.indexOf(e.sector);
       if (reg > 0 && reg < REGIONS.length && game.s.maxSector === e.sector) {
         toast(`New region open: ${REGIONS[reg].name}`);
-        announcer.say(`A new region of space is open: ${REGIONS[reg].name}. Travel there from Regions in the menu, or the Docks in the colony.`);
+        announcer.say(`A new region of space is open: ${REGIONS[reg].name}. Travel there from Regions in the menu.`);
         tips.show('region-open');
         if (inOrbit()) sfx.sfxCollect();
       }
@@ -1020,7 +1020,6 @@ const colony = initColony({
   game,
   openStation: (which, section) => {
     sfx.unlockAudio();
-    $('docks-title').textContent = 'Docks';
     stations.open(which, section);
     tips.show(which);
   },
@@ -1053,7 +1052,7 @@ const colony = initColony({
     log.event('leave-colony');
   },
 });
-// Regions: the same region picker as the colony's Docks, reachable straight from the belt.
+// Regions: the list of regions of space to travel to.
 $('open-regions').addEventListener('click', () => {
   sfx.unlockAudio();
   if (game.s.maxSector < REGION_UNLOCK[1]) {
@@ -1062,7 +1061,6 @@ $('open-regions').addEventListener('click', () => {
     toast(`Reach sector ${REGION_UNLOCK[1]} to travel to other regions`);
     return;
   }
-  $('docks-title').textContent = 'Regions';
   stations.open('docks');
   tips.show('docks');
 });

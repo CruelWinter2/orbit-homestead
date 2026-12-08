@@ -25,18 +25,27 @@ export interface RegionArt {
   live?: (g: Ctx, w: number, h: number, t: number) => void;
 }
 
-// The sun's rays in the Solaris Supercluster start inside the sun's face and reach out past it,
-// each one growing and shrinking on its own slow beat so the star seems to radiate.
+// The sun's rays in the Solaris Supercluster start inside the sun's face and reach out past it.
+// They are spaced, sized and started unevenly, the whole crown turns slowly, each ray sways a
+// little to and fro, and each grows and shrinks on its own slow beat, so the star radiates.
 // alpha: brightness at the base (fading to nothing at the tip); from: where the rays start, as a
-// share of the sun's radius; swell: how far each ray's length swings (share of it); period:
-// seconds for one beat, [min, max] across the rays; width: half the angle of a ray at its base.
-const SUN_RAYS = { count: 14, alpha: 0.5, from: 0.45, swell: 0.18, period: [4, 9] as [number, number], width: 0.06 };
+// share of the sun's radius [min, max]; swell: how far each ray's length swings (share of it);
+// period: seconds for one beat [min, max]; width: half the angle of a ray at its base [min, max];
+// turn: radians a second the crown turns; sway: how far (radians) each ray rocks.
+const SUN_RAYS = {
+  count: 15, alpha: 0.5, from: [0.3, 0.65] as [number, number], swell: 0.2, period: [4, 9] as [number, number],
+  width: [0.035, 0.085] as [number, number], turn: 0.05, sway: 0.06,
+};
 const sunRays = (() => {
   const r = rng(4242);
+  const between = (m: [number, number]) => m[0] + r() * (m[1] - m[0]);
   return Array.from({ length: SUN_RAYS.count }, (_, i) => ({
-    a: (i / SUN_RAYS.count) * Math.PI * 2 + r() * 0.1,
-    len: 4 + r() * 3,
-    speed: (Math.PI * 2) / (SUN_RAYS.period[0] + r() * (SUN_RAYS.period[1] - SUN_RAYS.period[0])),
+    a: (i / SUN_RAYS.count) * Math.PI * 2 + (r() - 0.5) * 0.32,
+    len: 3.2 + r() * 4.3,
+    from: between(SUN_RAYS.from),
+    width: between(SUN_RAYS.width),
+    speed: (Math.PI * 2) / between(SUN_RAYS.period),
+    sway: (Math.PI * 2) / between([6, 13]),
     phase: r() * Math.PI * 2,
   }));
 })();
@@ -192,18 +201,19 @@ export const REGION_ART: RegionArt[] = [
       g.globalCompositeOperation = 'lighter';
       // one gradient for every ray: bright at the sun, fading out towards the tips
       const far = R * 7.5;
-      const fade = g.createRadialGradient(x, y, R * SUN_RAYS.from, x, y, far);
+      const fade = g.createRadialGradient(x, y, R * SUN_RAYS.from[0], x, y, far);
       fade.addColorStop(0, `rgba(255,245,200,${SUN_RAYS.alpha})`);
       fade.addColorStop(0.25, `rgba(255,220,130,${SUN_RAYS.alpha * 0.45})`);
       fade.addColorStop(1, 'rgba(255,190,90,0)');
       g.fillStyle = fade;
       g.beginPath();
-      const r0 = R * SUN_RAYS.from;
       for (const ray of sunRays) {
         const len = R * ray.len * (1 + SUN_RAYS.swell * Math.sin(t * ray.speed + ray.phase));
-        g.moveTo(x + Math.cos(ray.a - SUN_RAYS.width) * r0, y + Math.sin(ray.a - SUN_RAYS.width) * r0);
-        g.lineTo(x + Math.cos(ray.a) * len, y + Math.sin(ray.a) * len);
-        g.lineTo(x + Math.cos(ray.a + SUN_RAYS.width) * r0, y + Math.sin(ray.a + SUN_RAYS.width) * r0);
+        const a = ray.a + t * SUN_RAYS.turn + SUN_RAYS.sway * Math.sin(t * ray.sway + ray.phase * 1.7);
+        const r0 = R * ray.from;
+        g.moveTo(x + Math.cos(a - ray.width) * r0, y + Math.sin(a - ray.width) * r0);
+        g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+        g.lineTo(x + Math.cos(a + ray.width) * r0, y + Math.sin(a + ray.width) * r0);
         g.closePath();
       }
       g.fill();
@@ -353,7 +363,7 @@ export function drawLive(g: Ctx, w: number, h: number, i: number, t: number) {
   g.restore();
 }
 
-// A small picture of a region for the Docks: its sky and landmark, a couple of its nebula
+// A small picture of a region for the Regions list: its sky and landmark, a couple of its nebula
 // clouds, twinkling stars and one of its planets.
 export function regionPreview(i: number, w: number, h: number, dpr: number): HTMLCanvasElement {
   const { c, g } = offscreen(w, h, dpr);

@@ -1,4 +1,4 @@
-// Reminders on the phone while the game is closed: crops ripe, Ondra's shipment in, Kip
+// Reminders on the phone while the game is closed: crops ripe, Ondra's shuttle landed, Kip
 // back with a part, offline storage full, and daily supplies. They are scheduled on the device
 // when the game goes into the background and cleared when it comes back, so nothing needs a
 // server. Only the phone apps send them; the browser version never asks.
@@ -48,7 +48,7 @@ export function initNotify(game: Game, home: Homestead) {
     }
     if (game.colonyOpen()) {
       const r = game.rationReadyIn(now);
-      if (r > 0) add(IDS.shuttle, now + r, 'Shipment In', `Ondra has a package on her counter with ${COLONY.rationCrystals} Eon Crystals.`);
+      if (r > 0) add(IDS.shuttle, now + r, 'Shipment Landed', `Ondra's supply shuttle is at the docks with ${COLONY.rationCrystals} Eon Crystals.`);
       const k = game.scoutReadyIn(now);
       if (k > 0) add(IDS.scout, now + k, 'Kip Is Back', 'Kip found a crafting part for you at the Supply Depot.');
     }

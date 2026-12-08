@@ -1,5 +1,5 @@
 // The station screens in the colony: Greenhouse, Supply Depot (trading post and rewards),
-// Cantina (residents and kitchen) and the Docks (regions of space). Each is a sheet like the Hangar. Screens
+// Cantina (residents and kitchen) and Regions (regions of space, opened from the side menu). Each is a sheet like the Hangar. Screens
 // rebuild only when something changes state; countdowns tick in place so a screen reader's
 // focus is never thrown around.
 import type { ToastPart } from './toastPart';
@@ -28,7 +28,7 @@ export interface StationDeps {
   log: (k: string, data?: Record<string, unknown>) => void;
   // Called after anything that changes credits, crystals or the colony.
   changed: () => void;
-  // Called after the player picks a new region at the Docks.
+  // Called after the player picks a new region in Regions.
   travelled: (region: number) => void;
 }
 
