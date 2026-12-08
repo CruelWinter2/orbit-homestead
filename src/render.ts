@@ -1,4 +1,5 @@
 import { BALANCE, LANDMARKS, RARITY, SHIP_SKINS, TIERS, WEAK_SPOT } from './balance';
+import { SHUTTLE_SIZE, paintShuttle } from './shuttleArt';
 import { DroneSprite, ShipSprite, HALO_FRONT_ALPHA, HALO_TILT, drawHalo, makeDrone, makeShip, orbitRing } from './art';
 import { fmt, money } from './format';
 import type { Game } from './game';
@@ -843,6 +844,53 @@ export class Renderer {
     b.weak = weak;
   }
 
+  // ---- Ondra's shuttle in the distance
+  // Now and then her supply shuttle crosses the sky far behind the asteroid, small and a little
+  // faded, nose first with a flickering engine. Every FLYBY.every[0] to [1] seconds; never with
+  // reduced motion.
+  private flyby: { x: number; y: number; dir: number; t: number } | null = null;
+  private flybyIn = FLYBY.first;
+  private shuttleArt: HTMLCanvasElement | null = null;
+  private drawFlyby(dt: number) {
+    if (this.reduceMotion) return;
+    if (!this.flyby) {
+      this.flybyIn -= dt;
+      if (this.flybyIn > 0) return;
+      this.flybyIn = FLYBY.every[0] + Math.random() * (FLYBY.every[1] - FLYBY.every[0]);
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      this.flyby = { x: dir > 0 ? -60 : this.w + 60, y: this.h * (0.14 + Math.random() * 0.2), dir, t: 0 };
+    }
+    const f = this.flyby;
+    f.t += dt;
+    f.x += f.dir * (this.w + 120) / FLYBY.seconds * dt;
+    // a gentle drift up and down as it goes
+    const y = f.y + Math.sin(f.t * 1.6) * 6;
+    if (!this.shuttleArt) {
+      const { c: art, g } = offscreen(SHUTTLE_SIZE.w * FLYBY.scale, SHUTTLE_SIZE.h * FLYBY.scale, this.dpr);
+      g.scale(FLYBY.scale, FLYBY.scale);
+      g.translate(SHUTTLE_SIZE.w / 2, SHUTTLE_SIZE.h / 2);
+      g.lineCap = 'round';
+      paintShuttle(g);
+      this.shuttleArt = art;
+    }
+    const w = SHUTTLE_SIZE.w * FLYBY.scale, h = SHUTTLE_SIZE.h * FLYBY.scale;
+    const c = this.c;
+    c.save();
+    c.translate(f.x, y);
+    c.scale(f.dir, 1);
+    c.rotate(-0.08);
+    c.globalAlpha = FLYBY.alpha;
+    // engine glow trailing behind
+    const fl = 0.75 + 0.25 * Math.sin(f.t * 30);
+    c.fillStyle = 'rgba(255,190,90,0.55)';
+    c.beginPath();
+    c.ellipse(-w * 0.48 - 6 * fl, h * 0.02, 7 * fl, 2.6, 0, 0, Math.PI * 2);
+    c.fill();
+    c.drawImage(this.shuttleArt, -w / 2, -h / 2, w, h);
+    c.restore();
+    if (f.x < -80 || f.x > this.w + 80) this.flyby = null;
+  }
+
   // ---- gem comets
   // A small comet with an Eon Crystal for a head crosses the upper part of the field. It is
   // caught by tapping it (cometAt / catchComet); onCometGone fires when it leaves or is caught.
@@ -1149,6 +1197,7 @@ export class Renderer {
       c.drawImage(p.img, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
     }
     prune(this.planets, (p) => p.y - p.size / 2 < this.h);
+    this.drawFlyby(dt);
     // stars are drawn in one batch per brightness, never over a black hole
     const hole = regionArt(this.region).hole;
     const hx = hole ? hole[0] * this.w : 0, hy = hole ? hole[1] * this.h : 0, hr = hole ? hole[2] * this.w * 1.15 : 0;
@@ -1758,11 +1807,12 @@ export class Renderer {
         // each ray reaches out and draws back on its own slow beat, like sunlight flaring
         const beat = this.reduceMotion ? 0 : Math.sin(t * RAY_SPEED[i] + i * 2.39);
         const len = r * ((i % 2 ? 1.25 : 1.45) + 0.16 * beat);
+        // a rounded inner end, so each ray grows out of the ring instead of starting on a point
         c.beginPath();
         c.moveTo(Math.cos(a - 0.07) * r * 0.9, -2 + Math.sin(a - 0.07) * r * 0.9);
         c.lineTo(Math.cos(a) * len, -2 + Math.sin(a) * len);
         c.lineTo(Math.cos(a + 0.07) * r * 0.9, -2 + Math.sin(a + 0.07) * r * 0.9);
-        c.closePath();
+        c.quadraticCurveTo(Math.cos(a) * r * 0.78, -2 + Math.sin(a) * r * 0.78, Math.cos(a - 0.07) * r * 0.9, -2 + Math.sin(a - 0.07) * r * 0.9);
         c.fill();
       }
       c.strokeStyle = hexA('#ffe9a8', 0.3 + 0.55 * p);
@@ -2282,6 +2332,10 @@ export class Renderer {
 
 // Drops finished effects in place, so the arrays aren't rebuilt every frame.
 // Which legendary ships carry an aura, and of what sort.
+// Ondra's shuttle flying past in the sky: seconds until the first pass, seconds between passes
+// [min, max], seconds to cross, drawn size (share of its colony size) and opacity.
+const FLYBY = { first: 45, every: [100, 200] as [number, number], seconds: 9, scale: 0.55, alpha: 0.85 };
+
 // Solar Crown's rays: how fast each one pulses in and out (radians a second).
 const RAY_SPEED = [0.9, 1.4, 0.7, 1.15, 1.6, 0.8, 1.25, 0.65, 1.5, 1.0, 0.75, 1.35];
 const AURAS: Record<string, 'solar' | 'void' | 'celestine'> = { solar: 'solar', void: 'void', celestine: 'celestine' };

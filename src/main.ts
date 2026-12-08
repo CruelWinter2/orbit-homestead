@@ -289,13 +289,41 @@ function fitCard(b: HTMLElement) {
 new ResizeObserver(() => upgradeButtons.forEach(fitCard)).observe($('upgrade-list'));
 // the side menu starts below the top bar, music player included
 const hud = document.querySelector<HTMLElement>('.hud')!;
-new ResizeObserver(() => $('app').style.setProperty('--hud-bottom', `${Math.ceil(hud.getBoundingClientRect().bottom)}px`)).observe(hud);
+// The menu tab sits level with the x1 / x10 / Max row and the menu opens above it; its buttons
+// and the gaps between them shrink (down to SIDE_MIN_H and 6px) when the room between the top
+// bar and the tab runs short.
+const SIDE_MAX_H = 68;
+const SIDE_MIN_H = 48;
+const SIDE_GAP = 10;
+const TAB_H = 60;
+function placeSide() {
+  const app = $('app').getBoundingClientRect();
+  const row = document.querySelector<HTMLElement>('.buy-amount')!.getBoundingClientRect();
+  const hudBottom = Math.ceil(hud.getBoundingClientRect().bottom);
+  $('app').style.setProperty('--hud-bottom', `${hudBottom}px`);
+  if (!row.height) return;
+  const bottom = Math.round(app.bottom - (row.top + row.bottom) / 2 - TAB_H / 2);
+  const n = document.querySelectorAll('.side-btn').length;
+  // from the top bar down to the gap above the tab
+  const room = app.bottom - bottom - TAB_H - (hudBottom + 8);
+  const gap = room >= n * SIDE_MAX_H + n * SIDE_GAP ? SIDE_GAP : 6;
+  const h = Math.max(SIDE_MIN_H, Math.min(SIDE_MAX_H, Math.floor((room - n * gap) / n)));
+  $('app').style.setProperty('--side-bottom', `${bottom}px`);
+  $('app').style.setProperty('--side-gap', `${gap}px`);
+  $('app').style.setProperty('--side-btn-h', `${h}px`);
+}
+const sideWatch = new ResizeObserver(placeSide);
+sideWatch.observe(hud);
+sideWatch.observe($('app'));
+sideWatch.observe(document.querySelector<HTMLElement>('.upgrades')!);
 
 // A card whose upgrade has just been maxed: a short celebration on the spot, then it drops off
 // the bottom of the screen towards the middle and the other cards spring across into its room.
 // The card stays in the row (and out of reach of taps) until it has gone.
 const sendingOff = new Set<UpgradeId>();
 const CONFETTI = ['#ffd23c', '#ff7ac6', '#7ee0ff', '#a6f5dc', '#c49bff', '#ff9f43'];
+// how long (ms) the gold "Max Level!" card stays in the row after its bounce before it leaves
+const MAX_HOLD_MS = 3500;
 function sendOff(id: UpgradeId, b: HTMLButtonElement) {
   const finish = () => {
     const others = [...upgradeButtons.values()].filter((o) => o !== b && !o.hidden);
@@ -324,11 +352,12 @@ function sendOff(id: UpgradeId, b: HTMLButtonElement) {
       ], { duration: 560, easing: 'ease-out' }).onfinish = () => (o.style.transformOrigin = '');
     }
   };
+  b.classList.add('maxing');
   if (renderer.reduceMotion) {
-    finish();
+    // no bounce or flight: the gold card simply stays a while, then is put away
+    setTimeout(finish, MAX_HOLD_MS);
     return;
   }
-  b.classList.add('maxing');
   // celebration: a bounce, a "Max Level!" badge stamped over the price and a burst of confetti
   const party = document.createElement('span');
   party.className = 'max-party';
@@ -362,7 +391,7 @@ function sendOff(id: UpgradeId, b: HTMLButtonElement) {
     { transform: 'translateY(-4px) scale(1.03) rotate(-1deg)', offset: 0.72 },
     { transform: 'none' },
   ], { duration: 800, easing: 'ease-in-out' });
-  cheer.onfinish = () => {
+  cheer.onfinish = () => setTimeout(() => {
     // a little crouch, then down and away towards the middle of the bottom edge
     const r = b.getBoundingClientRect();
     const dx = window.innerWidth / 2 - (r.left + r.width / 2);
@@ -377,7 +406,7 @@ function sendOff(id: UpgradeId, b: HTMLButtonElement) {
       exit.cancel();
       finish();
     };
-  };
+  }, MAX_HOLD_MS);
 }
 
 const lastLabel = new Map<UpgradeId, string>();
@@ -542,6 +571,11 @@ function refreshHud() {
   );
   const fresh = open && !!gifts && readySince > game.s.colonySeenAt;
   colBtn.classList.toggle('ready', fresh);
+  const regBtn = $('open-regions');
+  const regOpen = game.s.maxSector >= REGION_UNLOCK[1];
+  regBtn.classList.toggle('locked', !regOpen);
+  setText(regBtn.querySelector<HTMLElement>('.side-req')!, `Sector ${REGION_UNLOCK[1]}`);
+  setAttr(regBtn, 'aria-label', regOpen ? 'Regions' : `Regions, opens at sector ${REGION_UNLOCK[1]}`);
   // the tab carries the dot too, so it shows while the menu is tucked away
   $('side-toggle').classList.toggle('ready', fresh);
   // Running meal boosts, with the time left.
@@ -726,7 +760,7 @@ game.on((e: GameEvent) => {
       const reg = REGION_UNLOCK.indexOf(e.sector);
       if (reg > 0 && reg < REGIONS.length && game.s.maxSector === e.sector) {
         toast(`New region open: ${REGIONS[reg].name}`);
-        announcer.say(`A new region of space is open: ${REGIONS[reg].name}. Travel there from the Docks in the colony.`);
+        announcer.say(`A new region of space is open: ${REGIONS[reg].name}. Travel there from Regions in the menu, or the Docks in the colony.`);
         tips.show('region-open');
         if (inOrbit()) sfx.sfxCollect();
       }
@@ -986,6 +1020,7 @@ const colony = initColony({
   game,
   openStation: (which, section) => {
     sfx.unlockAudio();
+    $('docks-title').textContent = 'Docks';
     stations.open(which, section);
     tips.show(which);
   },
@@ -1017,6 +1052,19 @@ const colony = initColony({
     jukebox.setOrbit(true);
     log.event('leave-colony');
   },
+});
+// Regions: the same region picker as the colony's Docks, reachable straight from the belt.
+$('open-regions').addEventListener('click', () => {
+  sfx.unlockAudio();
+  if (game.s.maxSector < REGION_UNLOCK[1]) {
+    sfx.sfxDenied();
+    announcer.say(`Regions open when you reach sector ${REGION_UNLOCK[1]}.`);
+    toast(`Reach sector ${REGION_UNLOCK[1]} to travel to other regions`);
+    return;
+  }
+  $('docks-title').textContent = 'Regions';
+  stations.open('docks');
+  tips.show('docks');
 });
 $('open-colony').addEventListener('click', () => {
   sfx.unlockAudio();

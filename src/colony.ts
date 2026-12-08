@@ -48,27 +48,27 @@ export function initColony(d: ColonyDeps) {
   };
 
   // Taps in the scene (a drag pans instead): each station opens its own screen.
-  // Ondra's shipment: tap the shuttle on the dock pad to collect the crystal ration.
-  const shuttleBtn = document.getElementById('colony-shuttle') as HTMLButtonElement;
+  // Ondra's shipment: tap the glowing package on her counter to collect the crystal ration.
+  const packageBtn = document.getElementById('colony-package') as HTMLButtonElement;
   function collectShipment() {
     const g = d.game;
     if (!g.claimRation()) {
       d.sound.no();
-      d.speak(`The next shipment docks in ${wait(g.rationReadyIn())}.`);
+      d.speak(`The next shipment arrives in ${wait(g.rationReadyIn())}.`);
       return;
     }
     d.sound.claim();
-    d.log('ration', { crystals: COLONY.rationCrystals, from: 'shuttle' });
+    d.log('ration', { crystals: COLONY.rationCrystals, from: 'package' });
     d.save();
-    d.speak(`Collected Ondra's shipment: ${COLONY.rationCrystals} Eon Crystals. The next one docks in ${COLONY.rationHours} hours.`);
+    d.speak(`Collected Ondra's shipment: ${COLONY.rationCrystals} Eon Crystals. The next one arrives in ${COLONY.rationHours} hours.`);
     d.toast(`+${COLONY.rationCrystals} Eon Crystals!`);
-    scene.onFeed(`You collected ${COLONY.rationCrystals} Eon Crystals from the supply shuttle.`);
+    scene.onFeed(`You collected ${COLONY.rationCrystals} Eon Crystals from Ondra's package.`);
     refresh();
   }
-  shuttleBtn.addEventListener('click', collectShipment);
+  packageBtn.addEventListener('click', collectShipment);
 
   scene.onTap = (hit) => {
-    if (hit === 'shuttle') collectShipment();
+    if (hit === 'package') collectShipment();
     else if (hit === 'ondra') d.openStation('depot', 'rewards');
     else if (hit === 'greenhouse' || hit === 'depot' || hit === 'cantina') d.openStation(hit);
     else if (hit === 'docks') d.openStation('docks');
@@ -113,7 +113,7 @@ export function initColony(d: ColonyDeps) {
     const g = d.game;
     const ready = g.rationReadyIn() === 0;
     scene.rationReady = ready;
-    if (shuttleBtn.hidden === ready) shuttleBtn.hidden = !ready;
+    if (packageBtn.hidden === ready) packageBtn.hidden = !ready;
     scene.setResidents(g.s.owned.pilot);
     const put = (id: string, text: string) => {
       const el = document.getElementById(id) as HTMLElement;

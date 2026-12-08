@@ -60,7 +60,7 @@ export const TIPS: Record<TipId, Tip> = {
   'region-open': {
     title: 'New Region Open',
     icon: 'i-crystal',
-    lines: ['Travel to it from the Docks in the colony.', 'Each region further out gives more coins and luck.'],
+    lines: ['Travel to it from Regions in the menu, or the Docks in the colony.', 'Each region further out gives more coins and luck.'],
   },
 };
 
