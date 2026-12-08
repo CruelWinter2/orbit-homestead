@@ -121,7 +121,8 @@ export function makeAsteroid(type: number, seed: number, radius: number, boss: b
   const r = rng(seed);
   const p = ASTEROID_PALETTES[type % ASTEROID_PALETTES.length];
   const R = radius;
-  const size = R * 3;
+  // room for the longest crystal tips (up to 1.65 radii out) and their outline
+  const size = R * 3.8;
   const { c, g } = offscreen(size, size, dpr);
   g.translate(size / 2, size / 2);
   g.lineJoin = 'round';

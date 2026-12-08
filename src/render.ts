@@ -27,21 +27,24 @@ const ROCK_GAP = 10;
 // A legendary asteroid's sparks: the chance each frame of a burst (one to four sparks), the
 // share that flies in front of the rock, and where the rest start, as a share of the rock's
 // radius, so they come out from behind its edge instead of hiding under it.
-const SPARKS = { chance: 0.315, front: 0.05, behindFrom: 0.92, behindSpread: 0.68 };
+// Each spark is a little four-pointed star with a soft glow that twinkles as it drifts off
+// (`size` its largest radius in px, `twinkle` how fast it flickers).
+const SPARKS = { chance: 0.42, front: 0.12, behindFrom: 0.92, behindSpread: 0.68, size: [2.5, 6] as [number, number], twinkle: [7, 16] as [number, number] };
 // Epic asteroids: a band of light sweeps across the rock every `every` seconds, taking `sweep`: a purple glow
 // `width` of the rock across at `glow` strength, with a white streak at `core` strength down its middle.
 const EPIC_SHEEN = { every: 3.2, sweep: 0.75, glow: 0.55, core: 0.85, width: 0.32, tint: '214,170,255' };
-// Rare asteroids get the same sweep in blue.
-const RARE_SHEEN = { ...EPIC_SHEEN, tint: '150,205,255' };
 // Legendary asteroids get the Epic sweep in gold and a gentler gold gleam, taking turns: the
 // gleam runs `shift` seconds after the sweep, half a cycle apart. Sparks come on top.
 const LEGEND_SWEEP = { ...EPIC_SHEEN, every: 4.2, tint: '255,214,130', shift: 0 };
 const LEGEND_SHEEN = { every: 4.2, sweep: 0.9, glow: 0.33, core: 0.5, width: 0.28, tint: '255,214,130', shift: 2.1 };
 type Sheen = typeof EPIC_SHEEN & { shift?: number };
-// Epic and Legendary asteroids: a four-pointed glint that slowly breathes on the rock's
-// upper edge, its glow in the rarity's colour (`glow` the halo, `edge` the outer points).
-const GLINT = { period: 2.6, size: 0.12 };
+// Rare, Epic and Legendary asteroids: a four-pointed glint that pops up somewhere new on the
+// rock's upper half every `period` seconds, spinning open to a flare and closing again over
+// `flash` seconds, with a smaller one half a cycle later. Its glow takes the rarity's colour
+// (`glow` the halo, `edge` the outer points). With reduced motion the glints don't spin.
+const GLINT = { period: 1.9, flash: 0.9, size: 0.13, second: 0.6 };
 const GLINT_TINTS: Record<number, { glow: string; edge: string }> = {
+  1: { glow: '190,240,255', edge: 'rgba(127,227,255,0.75)' },
   2: { glow: '232,205,255', edge: 'rgba(196,140,255,0.75)' },
   3: { glow: '255,238,175', edge: 'rgba(255,201,60,0.75)' },
 };
@@ -150,8 +153,8 @@ export class Renderer {
   private chips: Chip[] = [];
   private puffs: Puff[] = [];
   // a legendary asteroid's sparks; most fly behind the rock, a few in front of it
-  private sparks: (Puff & { front: boolean })[] = [];
-  private sparkDots: Record<string, HTMLCanvasElement> = {};
+  private sparks: (Puff & { front: boolean; tw: number; ph: number })[] = [];
+  private sparkStars: Record<string, HTMLCanvasElement> = {};
   private bursts: Burst[] = [];
   private floaters: Floater[] = [];
   private shards: Shard[] = [];
@@ -224,8 +227,8 @@ export class Renderer {
       // pre-drawn images are made for one pixel density
       for (const c of this.chipSheets.values()) freeCanvas(c);
       this.chipSheets.clear();
-      for (const c of Object.values(this.sparkDots)) freeCanvas(c);
-      this.sparkDots = {};
+      for (const c of Object.values(this.sparkStars)) freeCanvas(c);
+      this.sparkStars = {};
       this.clearNumbers();
       this.bolts3 = {};
     }
@@ -1186,8 +1189,8 @@ export class Renderer {
     } else if (this.sky) {
       c.drawImage(this.sky, 0, 0, this.w, this.h);
     }
-    // the landmark's moving part (the sun's rays): held still in Eco mode and with reduced motion
-    drawLive(c, this.w, this.h, this.region, this.eco || this.reduceMotion ? 0 : this.time);
+    // the landmark's moving part (the sun's rays): held still in Eco Mode, at half speed with reduced motion
+    drawLive(c, this.w, this.h, this.region, this.eco ? 0 : this.reduceMotion ? this.time * 0.5 : this.time);
     this.planetIn -= m;
     if (this.planetIn <= 0 && this.planets.length < 2) {
       this.addPlanet();
@@ -1301,9 +1304,8 @@ export class Renderer {
       c.lineWidth = 1.5;
       c.stroke();
     }
-    if (a.tier === 1 && !mark && !a.golden && !this.reduceMotion) this.drawSheen(sp.size, a.seed, RARE_SHEEN);
-    if (a.tier === 2 && !mark && !a.golden && !this.reduceMotion) this.drawSheen(sp.size, a.seed, EPIC_SHEEN);
-    if (a.tier === 3 && !mark && !this.reduceMotion) {
+    if (a.tier === 2 && !mark && !a.golden) this.drawSheen(sp.size, a.seed, EPIC_SHEEN);
+    if (a.tier === 3 && !mark) {
       this.drawSheen(sp.size, a.seed, LEGEND_SWEEP);
       this.drawSheen(sp.size, a.seed, LEGEND_SHEEN);
     }
@@ -1316,7 +1318,7 @@ export class Renderer {
     c.restore();
     // crystals in front of the rock stay clear of the flash and cracks
     if (sp.front) c.drawImage(sp.front, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
-    if (a.tier >= 2 && !mark && !a.golden) this.drawGlint(R, GLINT_TINTS[a.tier]);
+    if (a.tier >= 1 && !mark && !a.golden) this.drawGlints(R, a.seed, GLINT_TINTS[a.tier]);
     c.restore();
     this.hitFlash = Math.max(0, this.hitFlash - dt * 8);
     if (this.game.arriveLeft <= 0) this.drawWeakSpot(dt, R, this.weakAngle(a.weakAngle));
@@ -1387,29 +1389,32 @@ export class Renderer {
     } else c.drawImage(this.auraSprite(tier, col), this.ax - out, this.ay - out, out * 2, out * 2);
     // legendary sparks: uneven bursts at scattered distances, each drifting off its own way.
     // SPARKS.front of them fly in front of the rock; the rest start at its edge, behind it.
-    if (tier >= 3 && dt > 0 && !this.reduceMotion && !this.lessFx() && Math.random() < SPARKS.chance) {
+    // with reduced motion they still twinkle but drift off at half speed
+    if (tier >= 3 && dt > 0 && !this.lessFx() && Math.random() < SPARKS.chance) {
       const n = Math.random() < 0.2 ? 2 + Math.floor(Math.random() * 3) : 1;
       for (let i = 0; i < n; i++) {
         const ang = Math.random() * Math.PI * 2;
         const front = Math.random() < SPARKS.front;
         const spread = Math.random() * Math.random();
         const d = R * (front ? 0.7 + spread * 0.9 : SPARKS.behindFrom + spread * SPARKS.behindSpread);
-        const speed = 8 + Math.random() * 30;
-        const side = (Math.random() - 0.5) * 36;
+        const calm = this.reduceMotion ? 0.5 : 1;
+        const speed = (8 + Math.random() * 30) * calm;
+        const side = (Math.random() - 0.5) * 36 * calm;
         const life = 0.35 + Math.random() * 0.9;
         this.sparks.push({
           x: this.ax + Math.cos(ang) * d + (Math.random() - 0.5) * 10,
           y: this.ay + Math.sin(ang) * d + (Math.random() - 0.5) * 10,
-          r: 0.8 + Math.random() * 2.4, vr: 2 + Math.random() * 7, life, max: life,
+          r: SPARKS.size[0] + Math.random() * (SPARKS.size[1] - SPARKS.size[0]), vr: 0, life, max: life,
+          tw: SPARKS.twinkle[0] + Math.random() * (SPARKS.twinkle[1] - SPARKS.twinkle[0]), ph: Math.random() * 6.3,
           vx: Math.cos(ang) * speed - Math.sin(ang) * side, vy: Math.sin(ang) * speed + Math.cos(ang) * side,
-          color: Math.random() < 0.5 ? col : '#fff3b0',
+          color: Math.random() < 0.55 ? col : '#ffffff',
           front,
         });
       }
     }
   }
 
-  // Rare, Epic and Legendary: every few seconds a soft diagonal band of light sweeps across the rock (already
+  // Epic and Legendary: every few seconds a soft diagonal band of light sweeps across the rock (already
   // clipped to its outline). Each asteroid starts at its own point in the cycle.
   private drawSheen(size: number, seed: number, sh: Sheen) {
     const t = (((this.time - (sh.shift ?? 0) + (seed % 1000) / 1000 * sh.every) % sh.every) + sh.every) % sh.every;
@@ -1439,45 +1444,72 @@ export class Renderer {
     c.restore();
   }
 
-  // Epic and Legendary: a little four-pointed glint on the rock's upper-left edge that slowly breathes.
-  private drawGlint(R: number, tint: { glow: string; edge: string }) {
+  // The rarity glints: one pops up at a new spot on the upper half every GLINT.period seconds
+  // and a smaller one half a cycle later (see GLINT).
+  private drawGlints(R: number, seed: number, tint: { glow: string; edge: string }) {
+    for (const [shift, scale] of [[0, 1], [0.5, GLINT.second]]) {
+      const cyc = this.time / GLINT.period + shift + (seed % 97) / 97;
+      const n = Math.floor(cyc);
+      const k = (cyc - n) * GLINT.period / GLINT.flash;
+      if (k >= 1) continue;
+      // a spot on the rock's upper half, just inside its edge, different every cycle
+      const h = Math.sin(n * 12.9898 + seed * 0.731 + shift * 78.2) * 43758.5453;
+      const f = h - Math.floor(h);
+      const ang = -Math.PI * (0.12 + f * 0.76);
+      const d = R * (0.55 + 0.25 * ((f * 7.3) % 1));
+      const p = Math.sin(k * Math.PI);
+      this.drawGlint(Math.cos(ang) * d, Math.sin(ang) * d, R * GLINT.size * scale * (0.25 + p * 0.95), p, this.reduceMotion ? 0 : (k - 0.5) * 1.6, tint);
+    }
+  }
+
+  // One glint: a halo, long thin flare rays, and a four-pointed star (`p` its brightness, 0 to 1).
+  private drawGlint(x: number, y: number, s: number, p: number, spin: number, tint: { glow: string; edge: string }) {
     const c = this.c;
-    const p = this.reduceMotion ? 0.75 : 0.5 + 0.5 * Math.sin((this.time / GLINT.period) * Math.PI * 2);
-    const s = R * GLINT.size * (0.7 + p * 0.5);
-    const x = -R * 0.42, y = -R * 0.5;
     c.save();
-    const glow = c.createRadialGradient(x, y, 0, x, y, s * 3.2);
-    glow.addColorStop(0, `rgba(${tint.glow},${(0.35 + p * 0.4).toFixed(3)})`);
+    c.translate(x, y);
+    const glow = c.createRadialGradient(0, 0, 0, 0, 0, s * 3.2);
+    glow.addColorStop(0, `rgba(${tint.glow},${(0.25 + p * 0.5).toFixed(3)})`);
     glow.addColorStop(1, `rgba(${tint.glow},0)`);
     c.fillStyle = glow;
     c.beginPath();
-    c.arc(x, y, s * 3.2, 0, Math.PI * 2);
+    c.arc(0, 0, s * 3.2, 0, Math.PI * 2);
     c.fill();
-    c.globalAlpha = 0.6 + p * 0.4;
-    sparkle(c, x, y, s * 1.4, tint.edge);
-    sparkle(c, x, y, s, '#ffffff');
-    c.globalAlpha = 1;
+    c.rotate(spin);
+    c.globalAlpha = 0.35 + p * 0.65;
+    // thin flare rays reaching past the star at full brightness
+    c.fillStyle = 'rgba(255,255,255,0.75)';
+    for (const r of [0, Math.PI / 2]) {
+      c.save();
+      c.rotate(r);
+      c.beginPath();
+      c.ellipse(0, 0, s * (1.6 + p * 2.2), s * 0.09, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+    sparkle(c, 0, 0, s * 1.4, tint.edge);
+    sparkle(c, 0, 0, s, '#ffffff');
     c.restore();
   }
 
-  // Sparks are stamped from small pre-drawn dots (an outlined circle per colour and size step)
-  // rather than drawing and outlining a circle for each one, every frame.
-  private sparkDot(color: string, r: number) {
-    const step = Math.max(1, Math.min(10, Math.round(r * 2)));
-    const key = `${color}|${step}`;
-    const hit = this.sparkDots[key];
-    if (hit) return { img: hit, step };
-    const rr = step / 2;
-    const half = rr + 2;
-    const { c: img, g } = offscreen(half * 2, half * 2, this.dpr);
-    g.fillStyle = color;
-    g.strokeStyle = INK;
-    g.lineWidth = 3;
-    g.beginPath();
-    g.arc(half, half, rr, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-    return { img: (this.sparkDots[key] = img), step };
+  // A spark's look, drawn once per colour: a soft glow, a four-pointed star in the colour and a
+  // white one inside it, filling a square three spark radii across each way.
+  private sparkStar(color: string) {
+    const hit = this.sparkStars[color];
+    if (hit) return hit;
+    const S = 48;
+    const { c: img, g } = offscreen(S, S, this.dpr);
+    const m = S / 2;
+    const glow = g.createRadialGradient(m, m, 0, m, m, m);
+    glow.addColorStop(0, 'rgba(255,255,255,0.9)');
+    glow.addColorStop(0.18, color);
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    g.globalAlpha = 0.55;
+    g.fillStyle = glow;
+    g.fillRect(0, 0, S, S);
+    g.globalAlpha = 1;
+    sparkle(g, m, m, S * 0.22, color);
+    sparkle(g, m, m, S * 0.12, '#ffffff');
+    return (this.sparkStars[color] = img);
   }
 
   // Moves the sparks once a frame (on the pass behind the asteroid) and draws one layer.
@@ -1493,12 +1525,16 @@ export class Renderer {
         p.life -= dt;
       }
       if (p.front !== front || p.life <= 0) continue;
-      const { img, step } = this.sparkDot(p.color, p.r);
-      const half = step / 2 + 2;
-      c.globalAlpha = Math.max(0, p.life / p.max) * 0.9;
-      c.drawImage(img, p.x - half, p.y - half, half * 2, half * 2);
+      // grows in, twinkles, and shrinks away at the end of its life
+      const k = p.life / p.max;
+      const tw = 0.55 + 0.45 * Math.sin(this.time * p.tw + p.ph);
+      const half = p.r * 3 * Math.min(1, (1 - k) * 6) * Math.min(1, k * 2.5) * (0.7 + 0.5 * tw);
+      if (half < 0.5) continue;
+      c.globalAlpha = Math.min(1, 0.6 + 0.4 * tw);
+      c.drawImage(this.sparkStar(p.color), p.x - half, p.y - half, half * 2, half * 2);
     }
     c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
     if (dt) prune(this.sparks, lives);
   }
 

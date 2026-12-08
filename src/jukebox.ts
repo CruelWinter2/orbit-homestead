@@ -312,7 +312,7 @@ export class Jukebox {
     window.clearTimeout(this.cardTimer);
     if (asked && this.root.classList.contains('open')) {
       // already showing: keep the card still, give the disc one more turn and restart the wait
-      if (!this.reduceMotion) this.disc.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 650, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      this.spinDisc(true, this.reduceMotion ? 900 : 650, 'cubic-bezier(0.22, 1, 0.36, 1)');
     } else this.roll(true);
     this.cardTimer = window.setTimeout(() => this.roll(false), CARD_MS);
   }
@@ -327,6 +327,7 @@ export class Jukebox {
     this.root.classList.toggle('closing', !open && !this.reduceMotion);
     if (this.reduceMotion) {
       this.info.style.width = `${to}px`;
+      this.spinDisc(open, 900, 'ease-in-out');
       return;
     }
     const ease = open ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.55, 0, 0.75, 0.3)';
@@ -335,9 +336,14 @@ export class Jukebox {
     this.info.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: ms, easing: ease });
     this.info.style.width = `${to}px`;
     // the disc rolls along as the card unrolls, and back the other way as it rolls up
-    this.disc.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${open ? 360 : -360}deg)` }], { duration: ms, easing: ease });
+    this.spinDisc(open, ms, ease);
     // the words slide in as it opens and fade out over the whole roll back, never cut short
     text.animate(open ? [{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-10px)' }], { duration: ms, easing: open ? ease : 'ease-in', fill: 'forwards' });
+  }
+
+  // One full turn of the disc, forwards or back (reduced motion passes a slower, gentler turn).
+  private spinDisc(forward: boolean, ms: number, easing: string) {
+    this.disc.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${forward ? 360 : -360}deg)` }], { duration: ms, easing });
   }
 
   // Shows the player only where the songs play, and keeps its buttons in step.

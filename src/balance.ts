@@ -561,21 +561,22 @@ export const regionHasComets = (i: number) => i >= REGIONS.findIndex((r) => r.id
 
 // ---------------------------------------------------------------- daily supplies
 
-// A seven-day calendar: one reward a day, claimed in order. Only days 4 and 7 give crystals.
+// A seven-day calendar: one reward a day, claimed in order. Only days 5 and 7 give crystals.
+// Parts come `up` rarities above what supply crates hold (topping out at Legendary).
 // Missing a day never resets it; the next claim is simply the next day on the calendar.
 export type DailyReward =
   | { kind: 'credits'; pays: number }
   | { kind: 'crystals'; n: number }
-  | { kind: 'parts'; n: number; better: boolean }
+  | { kind: 'parts'; n: number; up: number }
   | { kind: 'boost'; boost: BoostKind; minutes: number }
   | { kind: 'crop'; crop: string; n: number };
 export const DAILY: DailyReward[] = [
   { kind: 'credits', pays: 50 },
-  { kind: 'parts', n: 3, better: false },
+  { kind: 'parts', n: 10, up: 0 },
   { kind: 'boost', boost: 'credits', minutes: 30 },
+  { kind: 'parts', n: 5, up: 1 },
   { kind: 'crystals', n: 10 },
-  { kind: 'parts', n: 3, better: true },
-  { kind: 'crop', crop: 'voidorchid', n: 3 },
+  { kind: 'parts', n: 3, up: 2 },
   { kind: 'crystals', n: 25 },
 ];
 

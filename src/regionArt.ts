@@ -33,8 +33,8 @@ export interface RegionArt {
 // period: seconds for one beat [min, max]; width: half the angle of a ray at its base [min, max];
 // turn: radians a second the crown turns; sway: how far (radians) each ray rocks.
 const SUN_RAYS = {
-  count: 15, alpha: 0.5, from: [0.3, 0.65] as [number, number], swell: 0.2, period: [4, 9] as [number, number],
-  width: [0.035, 0.085] as [number, number], turn: 0.05, sway: 0.06,
+  count: 15, alpha: 0.5, from: [0.3, 0.65] as [number, number], swell: 0.3, period: [2.5, 5.5] as [number, number],
+  width: [0.035, 0.085] as [number, number], turn: 0.14, sway: 0.025,
 };
 const sunRays = (() => {
   const r = rng(4242);

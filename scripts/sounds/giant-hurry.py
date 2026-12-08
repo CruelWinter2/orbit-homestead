@@ -12,6 +12,7 @@ STEP = 0.068                # seconds per arpeggio note
 ROOTS = (62, 64, 67)        # MIDI root of each pass (D4, E4, G4)
 ARP = [0, 7, 12, 16, 19, 16, 12, 7]   # semitones above the root, one per step
 PAD = (50, 57, 62)          # the pad's chord under it all
+PAD_LEVEL = 0.025           # how loud the pad sits under the arpeggio
 CUTOFF = 2600               # Hz: the notes' low-pass, to soften the bright square wave
 ECHO = (STEP * 2, 0.25, 3)  # delay (s), feedback, repeats
 TAIL = 0.45                 # seconds after the last note for the echoes and pad to die away
@@ -44,7 +45,7 @@ buf = np.zeros(int(SR * L))
 # the pad swells in, then eases out across the tail
 t = t_(L)
 pad = sum(sine(midi(n + det), L) + 0.3 * sine(midi(n + 12 + det), L) for n in PAD for det in (-0.12, 0.12))
-put(buf, 0.05 * pad * np.clip(t / 0.4, 0, 1) * np.clip((L - t) / TAIL, 0, 1), 0)
+put(buf, PAD_LEVEL * pad * np.clip(t / 0.4, 0, 1) * np.clip((L - t) / TAIL, 0, 1), 0)
 
 at = 0.0
 for root in ROOTS:

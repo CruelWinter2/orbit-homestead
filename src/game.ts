@@ -1411,7 +1411,7 @@ export class Game {
     if (r.kind === 'parts') {
       const order = Object.keys(RARITY) as Rarity[];
       const base = order.indexOf(this.partRarity());
-      return { part: order[Math.min(order.length - 1, base + (r.better ? 1 : 0))], n: r.n };
+      return { part: order[Math.min(order.length - 1, base + r.up)], n: r.n };
     }
     if (r.kind === 'crop') return { crop: r.crop, n: r.n };
     return {};

@@ -290,16 +290,27 @@ function fitCard(b: HTMLElement) {
 new ResizeObserver(() => upgradeButtons.forEach(fitCard)).observe($('upgrade-list'));
 // the side menu starts below the top bar, music player included
 const hud = document.querySelector<HTMLElement>('.hud')!;
-// The menu tab sits level with the x1 / x10 / Max row and the menu opens above it; its buttons
+// The menu tab's middle sits level with the Challenge Giant button's middle on the other side
+// (measured even while that button is hidden) and the menu opens above it; its buttons
 // and the gaps between them shrink (down to SIDE_MIN_H and 6px) when the room between the top
 // bar and the tab runs short.
 const SIDE_MAX_H = 68;
-const SIDE_MIN_H = 48;
+const SIDE_MIN_H = 40;
 const SIDE_GAP = 10;
 const TAB_H = 60;
 function placeSide() {
   const app = $('app').getBoundingClientRect();
-  const row = document.querySelector<HTMLElement>('.buy-amount')!.getBoundingClientRect();
+  const ch = $('challenge');
+  const hidden = ch.hidden;
+  if (hidden) {
+    ch.style.visibility = 'hidden';
+    ch.hidden = false;
+  }
+  const row = ch.getBoundingClientRect();
+  if (hidden) {
+    ch.hidden = true;
+    ch.style.visibility = '';
+  }
   const hudBottom = Math.ceil(hud.getBoundingClientRect().bottom);
   $('app').style.setProperty('--hud-bottom', `${hudBottom}px`);
   if (!row.height) return;
@@ -328,6 +339,7 @@ const sideWatch = new ResizeObserver(placeSide);
 sideWatch.observe(hud);
 sideWatch.observe($('app'));
 sideWatch.observe(document.querySelector<HTMLElement>('.upgrades')!);
+sideWatch.observe(document.querySelector<HTMLElement>('.right-actions')!);
 
 // A card whose upgrade has just been maxed: a short celebration on the spot, then it drops off
 // the bottom of the screen towards the middle and the other cards spring across into its room.
