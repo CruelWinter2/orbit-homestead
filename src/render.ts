@@ -2356,7 +2356,12 @@ export class Renderer {
     c.beginPath();
     c.arc(x, y + 1, r + 2.5, 0, Math.PI * 2);
     c.fill();
-    c.fillStyle = '#ffc93c';
+    // the face is lit from the top left, as on the coin icon in the menus
+    const face = c.createRadialGradient(x - r * 0.36, y - r * 0.46, 0, x - r * 0.36, y - r * 0.46, r * 1.75);
+    face.addColorStop(0, '#ffe48a');
+    face.addColorStop(0.5, '#ffc93c');
+    face.addColorStop(1, '#f0a41e');
+    c.fillStyle = face;
     c.beginPath();
     c.arc(x, y, r, 0, Math.PI * 2);
     c.fill();
@@ -2365,6 +2370,21 @@ export class Renderer {
     c.beginPath();
     c.arc(x, y, r * 0.6, 0, Math.PI * 2);
     c.stroke();
+    // a soft gloss near the top left
+    const gx = x - r * 0.35, gy = y - r * 0.38;
+    const gloss = c.createRadialGradient(gx, gy, 0, gx, gy, r * 0.42);
+    gloss.addColorStop(0, 'rgba(255,251,230,0.85)');
+    gloss.addColorStop(1, 'rgba(255,251,230,0)');
+    c.save();
+    c.translate(gx, gy);
+    c.rotate(-0.66);
+    c.scale(1, 0.58);
+    c.translate(-gx, -gy);
+    c.fillStyle = gloss;
+    c.beginPath();
+    c.arc(gx, gy, r * 0.42, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
   }
 
 }

@@ -27,10 +27,20 @@
     <defs>
       <symbol id="i-coin" viewBox="0 0 32 32">
         <circle cx="16" cy="17" r="13" fill="#c98a12" stroke="#1d1433" stroke-width="2.5"/>
-        <circle cx="16" cy="15" r="13" fill="#ffc93c" stroke="#1d1433" stroke-width="2.5"/>
+        <circle cx="16" cy="15" r="13" fill="url(#coin-face)" stroke="#1d1433" stroke-width="2.5"/>
         <circle cx="16" cy="15" r="8" fill="none" stroke="#e8a21a" stroke-width="2.5"/>
-        <path d="M11 9 q3-3 7-2" stroke="#fff6c9" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <ellipse cx="11.5" cy="10" rx="5.5" ry="3.2" transform="rotate(-38 11.5 10)" fill="url(#coin-shine)"/>
       </symbol>
+      <!-- the coin's face: lit from the top left, warmer towards the far edge, with a soft gloss -->
+      <radialGradient id="coin-face" cx="36%" cy="30%" r="78%">
+        <stop offset="0" stop-color="#ffe48a"/>
+        <stop offset=".5" stop-color="#ffc93c"/>
+        <stop offset="1" stop-color="#f0a41e"/>
+      </radialGradient>
+      <radialGradient id="coin-shine" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#fffbe6" stop-opacity=".85"/>
+        <stop offset="1" stop-color="#fffbe6" stop-opacity="0"/>
+      </radialGradient>
       <!-- Eon Crystal: a double-pointed star-core crystal with a glowing heart, a turning wisp of light,
            twinkles and a faint cross-shaped star flare behind it. -->
       <radialGradient id="eonx-glow" cx="50%" cy="50%" r="50%">
@@ -288,7 +298,7 @@
     <h2 id="welcome-title">Welcome Back!</h2>
     <p class="dlg-coin"><svg aria-hidden="true"><use href="#i-coin"/></svg></p>
     <p id="welcome-text"></p>
-    <button id="welcome-double" type="button" class="primary ad-btn" aria-label="Watch an ad to double your coins"><span class="ad-play" aria-hidden="true"><svg><use href="#i-play"/></svg></span><span class="ad-x" aria-hidden="true">2x</span><svg class="ad-coin" aria-hidden="true"><use href="#i-coin"/></svg></button>
+    <button id="welcome-double" type="button" class="primary ad-btn" aria-label="Watch an ad to double your coins"><span class="ad-play" aria-hidden="true"><svg><use href="#i-play"/></svg></span><span class="ad-coin" aria-hidden="true"><svg><use href="#i-coin"/></svg><b>x2</b></span></button>
     <button id="welcome-collect" type="button" class="mini">Collect</button>
   </dialog>
   <dialog id="net-note" class="net-note" role="alertdialog" aria-labelledby="net-title" aria-describedby="net-line">

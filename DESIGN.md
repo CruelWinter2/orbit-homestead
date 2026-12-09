@@ -231,7 +231,7 @@ A seven-day calendar of rewards, one claim a day (days start at local midnight).
 - Earns at the current rate for up to 12 hours while the app is closed (free). Longer storage is sold in the store (see Purchases).
 - The rate is what the fleet makes by itself on the current sector, with no taps, steering or meal boosts: ten asteroids, then the giant. If the fleet can't break the giant in time and giants are retried automatically, the lost timer counts against the rate, the same as in live play. The income shown on screen uses the same sum. Time away never moves the sector forward.
 - Under a minute away is paid quietly with no box. The welcome-back box adds up every time away since the last Collect and shows the total time it covers.
-- On return: "Welcome Back. Your fleet earned 1.2M (coin) in 6 hours." Every amount of coins on screen (this box, daily supplies, crop prices, what a resident pays, toasts like "+15K") is the number followed by a small coin, never the word "coins"; screen readers still hear "coins".
+- On return: "Welcome Back. Your fleet earned 1.2M (coin) in 6 hours." Every amount of coins on screen (this box, daily supplies, crop prices, what a resident pays, toasts like "+15K") is the number followed by a small coin, never the word "coins"; screen readers still hear "coins". Every coin, in menus and in play, is gold lit from the top left with a soft gloss near that edge.
 
 ## The Colony
 
@@ -422,7 +422,7 @@ Everything that needs the internet (rewarded ads, purchases, Restore Purchases, 
 - Going offline mid-game shows a "You're offline" toast (spoken with what still works), and "Back online" when it returns. Everything else in the game works offline.
 
 ### Rewarded ads (optional, the player chooses to watch)
-- **Double offline earnings** (built): the welcome-back box offers a gold button showing a video play badge, "2x" and a coin (read aloud as "Watch an ad to double your coins") above Collect. Watching to the end collects twice what the fleet earned; an ad that doesn't finish doubles nothing and Collect still works (see Without a connection for the pop-ups). The ad network isn't connected yet (`src/ads.ts`): test builds show a 3-second "Test Ad" in its place.
+- **Double offline earnings** (built): the welcome-back box offers a gold button showing a video play badge and a coin wearing a tilted red "x2" sticker (read aloud as "Watch an ad to double your coins") above Collect. Watching to the end collects twice what the fleet earned; an ad that doesn't finish doubles nothing and Collect still works (see Without a connection for the pop-ups). The ad network isn't connected yet (`src/ads.ts`): test builds show a 3-second "Test Ad" in its place.
 
 ### Purchases
 The **Shop** (Shop button on the Belt) sells, for real money:
