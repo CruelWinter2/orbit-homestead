@@ -902,6 +902,9 @@ dialog.sheet[open] { display: flex; }
 .st-depot .sheet-head { background: linear-gradient(#9ff0ff, #4ecdc4); }
 .st-cantina .sheet-head { background: linear-gradient(#ffc8a8, #ff8a5a); }
 .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* the greenhouse's Water All and Harvest All: two equal halves of the full width */
+.bulk-actions { display: grid; grid-template-columns: 1fr 1fr; }
+.bulk-actions > button { width: 100%; min-width: 0; white-space: normal; text-wrap: balance; }
 .plots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .plot {
   display: grid; justify-items: center; align-content: start; gap: 3px; padding: 6px 4px 8px; text-align: center;

@@ -214,18 +214,18 @@ export function initStations(d: StationDeps) {
     const plots = game.s.home.plots;
     body.append(facts([
       { icon: 'i-leaf', tone: 'green', title: 'Plant', text: 'Pick a seed' },
-      { icon: 'i-drop', tone: 'blue', title: 'Water', text: 'Faster, plus a crop' },
-      { icon: 'i-coin', tone: 'gold', title: 'Harvest', text: 'Grows while you’re away' },
+      { icon: 'i-drop', tone: 'blue', title: 'Water', text: 'Grows faster, gives more' },
+      { icon: 'i-coin', tone: 'gold', title: 'Harvest', text: 'Sell crops at the Depot' },
     ], { steps: true, label: 'How to grow' }));
     const thirsty = plots.filter((p) => home.phase(p, now) === 'thirsty').length;
     const ready = plots.filter((p) => home.phase(p, now) === 'ready').length;
-    body.append(el('div', { cls: 'row-actions' },
-      button('water-all', `Water all (${thirsty})`, thirsty ? `Water all ${thirsty} thirsty plants` : 'No plants are thirsty right now.', thirsty > 0, () => {
+    body.append(el('div', { cls: 'row-actions bulk-actions' },
+      button('water-all', `Water All (${thirsty})`, thirsty ? `Water all ${thirsty} thirsty plants` : 'No plants are thirsty right now.', thirsty > 0, () => {
         let n = 0;
         plots.forEach((_, i) => { if (home.water(i)) n++; });
         after(`Watered ${n} plant${n === 1 ? '' : 's'}.`);
       }),
-      button('harvest-all', `Harvest all (${ready})`, ready ? `Harvest all ${ready} ripe plants` : 'Nothing is ripe yet.', ready > 0, () => {
+      button('harvest-all', `Harvest All (${ready})`, ready ? `Harvest all ${ready} ripe plants` : 'Nothing is ripe yet.', ready > 0, () => {
         const got: string[] = [];
         const stamps: string[] = [];
         plots.forEach((_, i) => {

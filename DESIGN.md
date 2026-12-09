@@ -298,7 +298,7 @@ Built now: every resident has a five-chapter story, one chapter per friendship s
 Built now:
 - 3 pots to start, up to 15 in sets of three, so the three-across grid always fills whole rows. Seeds cost coins (priced in "asteroid pays": what one ordinary asteroid in your best sector pays, so crops are worth growing at every stage).
 - Crops: Starbloom (10 minutes, from sector 10), Ember Fern (30 minutes, sector 10), Moonmelon (1 hour, sector 20), Glowcap (3 hours, sector 35), Void Orchid (6 hours, sector 50).
-- A plant is thirsty when planted and again halfway. Each watering takes 10% off its growing time and adds a crop: 2 crops unwatered, up to 4. Neglect never kills it. "Water all" and "Harvest all".
+- A plant is thirsty when planted and again halfway. Each watering takes 10% off its growing time and adds a crop: 2 crops unwatered, up to 4. Neglect never kills it. "Water All" and "Harvest All".
 - Plants grow in real time, including while the app is closed.
 
 Supply Depot trading post: every crop sells for coins at a price that swings between x0.7 and x1.4 every 4 hours (marked good, usual or low). Two special offers per 4 hours, each once: some crops for 1 to 3 Eon Crystals, and some crops for 3 crafting parts one rarity better than a supply crate's usual (Epic at most).
@@ -320,7 +320,7 @@ Planned:
 - Plants sometimes want water, mist or light. Care speeds growth and improves the harvest. Neglect never kills a plant; it just grows slower.
 - Harvests give coins, the odd Eon Crystal, or a short fleet boost. Examples: Ember Fern (+25% fire rate for 30 minutes), Starbloom (coins), Void Orchid (rare, small chance of a weapon crate).
 - Seeds come from crates, side modes and rare asteroid drops.
-- "Water all" and "Harvest all" buttons.
+- "Water All" and "Harvest All" buttons.
 - Decorations: lights, pots, furniture.
 
 ### Colony button dot
@@ -353,7 +353,7 @@ Pop-ups wait for the welcome-back box and daily supplies, and daily supplies wai
 Menus explain themselves with a row of colourful fact tiles instead of a paragraph: each tile has a round icon badge in its own colour, a bold keyword and a few words (facts.ts). On a narrow screen with big text they stack as full-width rows, badge on the left. Screen readers hear them as a labelled list.
 - **Pilots:** Coins (earn more from every rock), Luck (more parts, and rarer ones), Colony (the rest live there).
 - **Drones:** Wingman (fires beside your ship), +100% Damage (with a weapon as good as the ship's).
-- **Greenhouse:** numbered steps: 1 Plant, 2 Water (faster, plus a crop), 3 Harvest (grows while you're away). The Collection Book shows its stamps as Bronze, Silver and Gold tiles.
+- **Greenhouse:** numbered steps: 1 Plant (pick a seed), 2 Water (grows faster, gives more), 3 Harvest (sell crops at the Depot). Under them, Water All and Harvest All sit side by side, each half the width. The Collection Book shows its stamps as Bronze, Silver and Gold tiles.
 - **Cantina:** Bring Crops, Get Paid, Make Friends (5 stars: +5 crystals).
 - **Regions:** Unlock (reach the sector shown), Further Out (more coins and luck), Any Time (your sector stays the same).
 - **New Journey:** a red Starts Over tile beside a green You Keep tile.
