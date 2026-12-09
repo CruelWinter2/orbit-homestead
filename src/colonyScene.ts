@@ -3117,6 +3117,11 @@ const MINE_SCALE = 1.45;
 // Where the mine stands: its centre as a share of the screen width into the world (the Trade
 // District spans 2 to 3), and how far below the path its foot sits.
 const MINE_AT = { x: 2.79, drop: 92 };
+// The working miner's loop in seconds: roll up to the rock, drill, roll back the same time,
+// then pause for the rest; `travel` is how far it rolls.
+const MINER_WORK = { loop: 5.4, roll: 0.9, drill: 2.6, travel: 5 };
+// The resting miner nods off over `sink` seconds, then wakes and looks about for the rest.
+const MINER_NAP = { loop: 8, sink: 5 };
 // The ore cart's round trip on the rails, in seconds: rolling out of the tunnel, waiting at the
 // buffer, rolling back in and waiting inside. Reduced motion takes it at half speed.
 const MINE_CART = { out: 3, wait: 3, back: 3, inside: 1.5 };
@@ -3330,7 +3335,6 @@ function mineLive(g: Ctx, x0: number, y0: number, k: number, t: number, calm: bo
   g.lineWidth = 1.6;
   g.stroke();
   // droid on watch: yellow body with hazard stripes, a headlamp, tracks and a drill arm
-  minerDroid(g, x + 15, y + 6, 1, false);
   minerDroid(g, x + 15, y + 6, 1, false, t, calm);
   // droid on a break, parked past the buffer stop
   minerDroid(g, x - 56, y + 9, 1, true, t, calm);
@@ -3338,13 +3342,60 @@ function mineLive(g: Ctx, x0: number, y0: number, k: number, t: number, calm: bo
 }
 
 // A small miner droid on tracks, base at (x, y), facing `dir` (1 right, -1 left), at `t`
-// seconds. At work it trundles to and fro at the rock, its drill spinning and thrusting with
-// sparks flying and its headlamp flickering; resting, it breathes, looks about, blinks, and
-// lets a little "z" drift up, its lamp off and a pickaxe leaning on it. `calm` (reduced motion)
-// keeps it to slow, small moves.
+// seconds. At work it runs a loop (`MINER_WORK`): rolls up to the rock, leans in and drills
+// in bursts with the body juddering and sparks flying only while the bit bites, backs off, and
+// glances back at the cart before going again. Resting, it breathes and slowly nods off with
+// a "z" drifting up, jerks awake, looks about and settles again (`MINER_NAP`), its lamp off and
+// a pickaxe leaning on it. `calm` (reduced motion) keeps it to slow, small moves.
 function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean, t = 0, calm = false) {
   g.save();
-  const roll = resting || calm ? 0 : Math.sin(t * 0.9) * 2.5;
+  const ease = (u: number) => u * u * (3 - 2 * u);
+  // work loop: where it sits, how far the drill reaches, whether the bit is biting, and its gaze
+  let roll = 0;
+  let reach = 0.8;
+  let bite = false;
+  let look = 0;
+  let lean = 0;
+  if (!resting && !calm) {
+    const W = MINER_WORK;
+    const wt = ((t % W.loop) + W.loop) % W.loop;
+    const back = -W.travel / 2;
+    if (wt < W.roll) {
+      roll = back + W.travel * ease(wt / W.roll);
+      reach = 0;
+    } else if (wt < W.roll + W.drill) {
+      const d = (wt - W.roll) / W.drill;
+      roll = -back;
+      // three pushes into the rock, easing in at the start and out at the end
+      reach = (1.4 + 1.8 * Math.abs(Math.sin(d * Math.PI * 3))) * Math.min(1, d * 8, (1 - d) * 8);
+      bite = reach > 1.6;
+      lean = 0.08 * Math.min(1, d * 6, (1 - d) * 6);
+    } else if (wt < W.roll * 2 + W.drill) {
+      roll = -back - W.travel * ease((wt - W.roll - W.drill) / W.roll);
+      reach = 0;
+    } else {
+      roll = back;
+      reach = 0;
+      // glances back towards the cart, then ahead again
+      const u = (wt - W.roll * 2 - W.drill) / (W.loop - W.roll * 2 - W.drill);
+      look = -1.6 * Math.sin(u * Math.PI);
+    }
+  }
+  // nap loop: the head sinks as it nods off, jerks up awake, then it looks about
+  let nod = 0;
+  let dozing = false;
+  if (resting) {
+    const N = MINER_NAP;
+    const nt = ((t % N.loop) + N.loop) % N.loop;
+    if (nt < N.sink) {
+      nod = (calm ? 0.6 : 1.6) * ease(nt / N.sink);
+      dozing = nt > N.sink * 0.35;
+    } else if (nt < N.sink + 0.18) {
+      nod = calm ? 0 : -0.8 * Math.sin(((nt - N.sink) / 0.18) * Math.PI);
+    } else {
+      look = Math.sin(((nt - N.sink - 0.18) / (N.loop - N.sink - 0.18)) * Math.PI * 2) * 1.6;
+    }
+  }
   g.translate(x + roll, y);
   g.scale(dir, 1);
   g.lineJoin = 'round';
@@ -3369,9 +3420,13 @@ function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean,
     g.arc(wx + Math.cos(a) * 0.8, -2 + Math.sin(a) * 0.8, 0.45, 0, Math.PI * 2);
     g.fill();
   }
-  // resting: a slow breath; drilling: a fast judder
-  const lift = resting ? (Math.sin(t * 1.6) - 1) * 0.5 : calm ? 0 : Math.sin(t * 43) * 0.35;
+  // resting: a slow breath; drilling: a hard judder while the bit bites, a light hum otherwise
+  const lift = resting ? (Math.sin(t * 1.6) - 1) * 0.5 : calm ? 0 : Math.sin(t * 43) * (bite ? 0.5 : 0.12);
   g.translate(0, lift);
+  // leaning into the drill, pivoting on the front of the tracks
+  g.translate(7, -5);
+  g.rotate(lean);
+  g.translate(-7, 5);
   const by = -5;
   // body with hazard stripes
   g.fillStyle = '#ffc93c';
@@ -3398,8 +3453,8 @@ function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean,
   g.beginPath();
   g.roundRect(-7, by - 12, 14, 12, 3);
   g.stroke();
-  // head: a dome with a headlamp and a visor
-  const hy = by - 16;
+  // head: a dome with a headlamp and a visor (it sinks when the resting droid nods off)
+  const hy = by - 16 + nod;
   g.fillStyle = '#e6ebf2';
   g.beginPath();
   g.arc(0, hy, 5.5, Math.PI, 0);
@@ -3408,14 +3463,18 @@ function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean,
   g.closePath();
   g.fill();
   g.stroke();
-  // the visor's eye looks about while resting (blinking now and then), and ahead while working
-  const look = resting ? Math.sin(t * 0.7) * 1.6 : 0;
+  // the visor's eye: it blinks now and then, and shuts to a line while dozing
   g.fillStyle = '#2a2340';
   g.beginPath();
   g.roundRect(-3 + look, hy - 1.5, 6, 3, 1.5);
   g.fill();
   const blink = (t % 3.7) < 0.14;
-  if (!blink) {
+  if (dozing) {
+    inkLine(g, 0.8, '#7fe3ff', () => {
+      g.moveTo(-0.4 + look * 1.25, hy + 0.3);
+      g.lineTo(2 + look * 1.25, hy + 0.3);
+    });
+  } else if (!blink) {
     g.fillStyle = '#7fe3ff';
     g.beginPath();
     g.arc(0.8 + look * 1.25, hy, 1, 0, Math.PI * 2);
@@ -3439,8 +3498,7 @@ function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean,
   g.lineWidth = 1;
   g.stroke();
   if (!resting) {
-    // drill arm thrusting forward and back
-    const reach = calm ? 0.8 : 1.6 + 1.6 * Math.sin(t * 3.2);
+    // drill arm, pushed forward by the work loop
     g.save();
     g.translate(reach, 0);
     inkLine(g, 2, '#8d97a8', () => {
@@ -3467,7 +3525,8 @@ function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean,
     g.clip();
     g.strokeStyle = 'rgba(29,20,51,0.5)';
     g.lineWidth = 0.7;
-    const turn = ((calm ? t * 3 : t * 14) % 2.4 + 2.4) % 2.4;
+    // fast while biting, idling slowly otherwise
+    const turn = ((calm ? t * 3 : t * (bite ? 16 : 3)) % 2.4 + 2.4) % 2.4;
     g.beginPath();
     for (let gx = 9 + turn; gx < 18; gx += 2.4) {
       g.moveTo(gx, by - 8.5);
@@ -3475,8 +3534,8 @@ function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean,
     }
     g.stroke();
     g.restore();
-    // sparks and crystal chips flying back off the rock at the drill's tip
-    if (!calm) {
+    // sparks and crystal chips flying back off the rock while the bit bites
+    if (bite) {
       for (let i = 0; i < 4; i++) {
         const u = (t * 2.2 + i / 4) % 1;
         const a = -2.2 - i * 0.5;
@@ -3500,10 +3559,10 @@ function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean,
       g.moveTo(-11, by - 14);
       g.quadraticCurveTo(-6, by - 17, -1, by - 13);
     });
-    // a little "z" drifting up from its head and fading, every few seconds
-    const u = (t % 3.2) / 3.2;
-    if (u < 0.75) {
-      const z = u / 0.75;
+    // a little "z" drifting up from its head and fading while it dozes
+    const u = (t % 1.6) / 1.6;
+    if (dozing && u < 0.85) {
+      const z = u / 0.85;
       g.globalAlpha = Math.sin(z * Math.PI);
       g.fillStyle = '#ffffff';
       g.strokeStyle = INK;

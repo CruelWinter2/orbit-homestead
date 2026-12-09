@@ -1195,8 +1195,8 @@ export class Renderer {
     } else if (this.sky) {
       c.drawImage(this.sky, 0, 0, this.w, this.h);
     }
-    // the landmark's moving part (the sun's rays): held still in Eco Mode, at half speed with reduced motion
-    drawLive(c, this.w, this.h, this.region, this.eco ? 0 : this.reduceMotion ? this.time * 0.5 : this.time, this.reduceMotion ? this.time * 0.75 : this.time);
+    // the landmark's moving part (auroras, the sun's rays): half speed in Eco Mode and with reduced motion
+    drawLive(c, this.w, this.h, this.region, this.eco || this.reduceMotion ? this.time * 0.5 : this.time, this.reduceMotion ? this.time * 0.75 : this.time);
     this.planetIn -= m;
     if (this.planetIn <= 0 && this.planets.length < 2) {
       this.addPlanet();

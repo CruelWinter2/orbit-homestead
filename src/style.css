@@ -319,7 +319,7 @@ dialog p { line-height: 1.45; text-align: center; font-size: 1.1rem; }
 .ad-btn .ad-play svg { width: 16px; height: 16px; fill: #fff; color: #fff; }
 /* the sticker sits inside the coin's box, on its top right, so nothing pokes out of the button */
 .ad-btn .ad-coin { position: relative; width: 50px; height: 38px; flex: none; }
-.ad-btn .ad-coin svg { position: absolute; left: 0; bottom: 0; width: 32px; height: 32px; }
+.ad-btn .ad-coin svg { position: absolute; left: 0; bottom: 3px; width: 32px; height: 32px; }
 .ad-btn .ad-coin b { position: absolute; right: 3px; top: 3px; padding: 0 5px; border: 2.5px solid var(--ink); border-radius: 999px; background: #ff5a6e; color: #fff; font: 400 0.9rem var(--display); line-height: 1.1; transform: rotate(10deg); }
 .net-note .net-line { margin: 0 0 4px; }
 .net-btns { display: grid; gap: 10px; }
@@ -1413,3 +1413,6 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .tone-red { --tone: #ff9a8a; --tint: #ffe6e1; }
 .tone-bronze { --tone: #e0a066; --tint: #fbeadb; }
 .tone-silver { --tone: #d2d9e4; --tint: #f0f3f8; }
+
+/* the version line at the foot of Settings */
+.hint.app-version { margin: 6px 0 0; text-align: center; font-size: 0.85rem; }

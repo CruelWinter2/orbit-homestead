@@ -81,13 +81,13 @@ const EON_RIBBONS: LiveRibbon[] = [
   { y: 0.78, amp: 0.06, width: 0.1, col: '#ffd27a', k: [0, 0] },
 ];
 const RIBBON_FLOW: RibbonFlow = { ripple: 0.3, sway: 0.45, light: 0.035 };
-// Verdant Drift's auroras: a gentler drift than the Eon Core's
+// Verdant Drift's auroras: they sway further and quicker than the Eon Core's filaments
 const VERDANT_RIBBONS: LiveRibbon[] = [
   { y: 0.12, amp: 0.06, width: 0.12, col: '#6dffb0', k: [0, 0] },
   { y: 0.22, amp: 0.05, width: 0.08, col: '#4fd8ff', k: [0, 0] },
   { y: 0.3, amp: 0.04, width: 0.05, col: '#b6ff7a', k: [0, 0] },
 ];
-const AURORA_FLOW: RibbonFlow = { ripple: 0.22, sway: 0.3, light: 0.025 };
+const AURORA_FLOW: RibbonFlow = { ripple: 0.55, sway: 0.7, light: 0.05 };
 
 function flowingRibbon(g: Ctx, w: number, h: number, rb: LiveRibbon, i: number, t: number, flow: RibbonFlow) {
   const y = h * rb.y, amp = h * rb.amp, ph = i * 2.1;

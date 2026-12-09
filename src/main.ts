@@ -57,6 +57,7 @@ function caption(text: string) {
   captionTimer = window.setTimeout(() => (c.hidden = true), CAPTION_MS);
 }
 const SAVE_KEY = 'orbit-homestead-save';
+declare const __APP_VERSION__: string;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 // ---------- saving
@@ -1419,6 +1420,9 @@ const dev = initDevPanel({
 });
 // only the browser version offers the app download
 if (!Capacitor.isNativePlatform()) $('get-app').hidden = false;
+
+// the game's version at the foot of Settings
+$('app-version').textContent = `Version ${__APP_VERSION__}`;
 
 $('open-dev').addEventListener('click', () => {
   settingsDlg.close();
