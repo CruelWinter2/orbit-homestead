@@ -6,6 +6,7 @@ import { HIDDEN_SKINS,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
   LANDMARKS, GOLDEN, BLITZ, JOURNEY, journeyStars, landmarkAt,
   REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, PART_WORTH, UNLOCK_SHARE, ECO,
+  MULTIPLIERS, MULTIPLIER_MAX_HOURS,
 } from './balance';
 
 export interface Settings {
@@ -115,6 +116,8 @@ export interface SaveData {
   offlineHours: number;
   // Shop purchases made, by product id, with how many times each was bought.
   purchases: Record<string, number>;
+  // Multipliers bought with Eon Crystals: when each kind's runs out.
+  mults: Record<BoostKind, number>;
   lastSeen: number;
   // One-time pop-ups already shown (see tips.ts), and when the colony was last visited (for the
   // Colony button's dot).
@@ -198,6 +201,7 @@ export type GameEvent =
   | { kind: 'weapon'; tier: number; source: 'crate' | 'drop' | 'craft' | 'shop' }
   | { kind: 'part'; id: string; n: number; source: PartSource }
   | { kind: 'wupgrade'; tier: number; price: number; parts: number }
+  | { kind: 'multiplier'; boost: BoostKind; crystals: number }
   | { kind: 'loadout' }
   // a whole different save is now in play (a new game, or one loaded in)
   | { kind: 'newSave' };
@@ -240,6 +244,7 @@ export function freshSave(): SaveData {
     scout: { claimedAt: 0, day: 0, streak: 0 },
     offlineHours: 0,
     purchases: {},
+    mults: { rate: 0, damage: 0, credits: 0 },
     seen: [],
     colonySeenAt: 0,
     lastSeen: Date.now(),
@@ -356,6 +361,7 @@ function normalizeSaveData(raw: Partial<SaveData>): SaveData {
     droneSkin: data.droneSkin ?? bestOf(_old) ?? base.droneSkin,
     droneNames: [data.droneNames?.[0] ?? '', data.droneNames?.[1] ?? ''],
     home: normalizeHome(data.home),
+    mults: { ...base.mults, ...data.mults },
     parts: generalParts(data.parts),
     scout: { ...base.scout, ...data.scout },
     // nothing lies past the final sector
@@ -501,9 +507,39 @@ export class Game {
     return DRONE_SKINS.find((k) => k.id === this.s.droneSkin) ?? DRONE_SKINS[0];
   }
 
-  // A meal boost's multiplier right now (1 when none is running).
+  // The boost of a kind right now: the stronger of a meal boost and a Shop multiplier (they
+  // never stack), or 1 when neither is running.
   boost(kind: BoostKind, now = Date.now()): number {
-    return this.s.home.boosts[kind] > now ? 1 + BOOSTS[kind].bonus : 1;
+    const meal = this.s.home.boosts[kind] > now ? 1 + BOOSTS[kind].bonus : 1;
+    const shop = this.s.mults[kind] > now ? MULTIPLIERS[kind].mult : 1;
+    return Math.max(meal, shop);
+  }
+
+  // Time left on a Shop multiplier, in milliseconds.
+  multLeft(kind: BoostKind, now = Date.now()): number {
+    return Math.max(0, this.s.mults[kind] - now);
+  }
+
+  // Whether another lot of a multiplier fits under MULTIPLIER_MAX_HOURS.
+  multRoom(kind: BoostKind, now = Date.now()): boolean {
+    return this.multEnd(kind, now) + MULTIPLIERS[kind].minutes * 60e3 - now <= MULTIPLIER_MAX_HOURS * 3600e3;
+  }
+
+  // Where newly bought time would start: after what's banked, and after an equal or stronger
+  // meal boost of the same kind (see MULTIPLIERS).
+  private multEnd(kind: BoostKind, now: number): number {
+    const meal = 1 + BOOSTS[kind].bonus >= MULTIPLIERS[kind].mult ? this.s.home.boosts[kind] : 0;
+    return Math.max(now, this.s.mults[kind], meal);
+  }
+
+  // Buys one lot of a multiplier with Eon Crystals. Returns false when short or full.
+  buyMultiplier(kind: BoostKind, now = Date.now()): boolean {
+    const m = MULTIPLIERS[kind];
+    if (this.s.crystals < m.crystals || !this.multRoom(kind, now)) return false;
+    this.s.crystals -= m.crystals;
+    this.s.mults[kind] = this.multEnd(kind, now) + m.minutes * 60e3;
+    this.emit({ kind: 'multiplier', boost: kind, crystals: m.crystals });
+    return true;
   }
 
   // Journey Stars: damage and credits multiply by JOURNEY.perStar for each one.

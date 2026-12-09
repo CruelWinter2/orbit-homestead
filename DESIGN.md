@@ -425,12 +425,28 @@ Everything that needs the internet (rewarded ads, purchases, Restore Purchases, 
 - **Double offline earnings** (built): the welcome-back box offers a gold button showing a video play badge and a coin wearing a tilted red "x2" sticker (read aloud as "Watch an ad to double your coins") above Collect. Watching to the end collects twice what the fleet earned; an ad that doesn't finish doubles nothing and Collect still works (see Without a connection for the pop-ups). The ad network isn't connected yet (`src/ads.ts`): test builds show a 3-second "Test Ad" in its place.
 
 ### Purchases
-The **Shop** (Shop button on the Belt) sells, for real money:
+The **Shop** (Shop button on the Belt) runs, top to bottom: Starter Pack (while it's on offer), Multipliers, Parts, Storage and Ads, Eon Crystals, then Restore Purchases.
+
+**Multipliers** are bought with Eon Crystals, not money, as a steady way to spend them (`MULTIPLIERS` in balance.ts):
+
+| Multiplier | Price | Each buy |
+|---|---|---|
+| 2x Coins | 30 Eon Crystals | 30 minutes |
+| 2x Damage | 40 Eon Crystals | 30 minutes |
+| 1.5x Fire Rate | 50 Eon Crystals | 30 minutes |
+
+- Time adds up with each buy, up to 6 hours banked per multiplier (`MULTIPLIER_MAX_HOURS`); at the limit the button reads Full.
+- A multiplier and a meal boost of the same kind never stack: whichever is stronger counts (so fire rate never passes 1.5x). Time bought while an equal or stronger boost of the same kind is running, like the daily reward's 2x Coins, starts when that one ends, so none is wasted.
+- The timers run in real time, like meal boosts, and offline earnings leave boosts out.
+- Each card shows the upgrade's icon on a round badge with the multiplier on a tilted red sticker (inside the picture's own box), what it does, "Running: 25m left" in green while it runs (ticking while the Shop is open) or "Adds 30 minutes", and the crystal price (crystal and number centred on the button). Buying takes a confirming second tap; with too few crystals it says how many more are needed. The section's heading box says how many crystals you have.
+- The top bar's boost line shows, for each kind, the one that counts and its time left (for example "2x Coins 40m").
+
+Sold for real money:
 - **No Ads:** $1.99, one-time. Removes the banner ad for good (the banner isn't in the game yet). Ads the player chooses to watch, like doubling offline earnings, stay available.
 - **Starter Pack** ($3.99, once): 500 Eon Crystals, 2.5 million coins, 25 Epic Parts, and three weapons at Mk I: the Rare Cryo Lance, Heavy Blaster and Ion Beam (tiles in order of rarity: gold, gold, purple on top, then the Rare weapon first below) (a weapon already owned comes as the parts that build it). It sits at the top of the Shop with a live countdown, on offer for 3 days from the first time the game was opened; its loot is shown as tiles, crystals and coins on gold, the parts on purple, the weapons in their rarity colours (`firstOpenAt` in the save, set for older saves the first time they load), and is gone once bought or when the week ends.
 - Eon Crystals: 100 for $0.99, 500 for $4.99, 1,000 for $7.49, 5,000 for $29.99, 10,000 for $49.99.
-- Crafting parts: 250 Rare Parts for $1.99, 100 Epic Parts for $4.99, 50 Legendary Parts for $9.99.
-- **Longer offline storage** (permanent upgrades): 1 day for $0.99, 3 days for $2.49, 7 days for $4.99. The free limit is 12 hours. Temporary items come later.
+- Parts: 250 Rare Parts for $1.99, 100 Epic Parts for $4.99, 50 Legendary Parts for $9.99.
+- **Longer offline storage** (permanent upgrades): 1 day for $0.99, 3 days for $2.49, 7 days for $4.99. The free limit is 12 hours.
 
 Each purchase takes a second tap to confirm. A Restore Purchases button at the bottom of the Shop brings back one-time purchases (No Ads and offline storage) after a reinstall or on a new phone; until billing is connected it only re-applies what the save already has. The stores' billing is not connected yet: in test builds purchases complete without a charge and the Shop says so.
 

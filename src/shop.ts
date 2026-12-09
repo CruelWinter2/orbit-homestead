@@ -1,7 +1,9 @@
-// The Shop: a one-time Starter Pack, Eon Crystal packs, crafting parts, then the permanent perks (longer offline storage and No Ads), bought with
-// real money through billing.ts. A purchase takes a second tap to confirm. Restore Purchases at
-// the bottom brings back one-time purchases after a reinstall or on a new phone.
-import { RARITY, SHOP_CRYSTALS, SHOP_NO_ADS, SHOP_PARTS, SHOP_STARTER, SHOP_STORAGE, WEAPON_TYPES, rarityStart, wCode, type ShopItem } from './balance';
+// The Shop, top to bottom: a one-time Starter Pack, Multipliers (bought with Eon Crystals),
+// crafting parts, the permanent perks (longer offline storage and No Ads), then Eon Crystal
+// packs. Everything but the multipliers is bought with real money through billing.ts. A purchase
+// takes a second tap to confirm. Restore Purchases at the bottom brings back one-time purchases
+// after a reinstall or on a new phone.
+import { MULTIPLIERS, MULTIPLIER_MAX_HOURS, RARITY, SHOP_CRYSTALS, type BoostKind, SHOP_NO_ADS, SHOP_PARTS, SHOP_STARTER, SHOP_STORAGE, WEAPON_TYPES, rarityStart, wCode, type ShopItem } from './balance';
 import { LIVE, buy, restore } from './billing';
 import { isOnline, netNote } from './net';
 import { makeWeaponIcon } from './weaponArt';
@@ -35,6 +37,16 @@ function left(ms: number) {
   const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), min = m % 60;
   return d ? `${d}d ${h}h` : h ? `${h}h ${min}m` : `${min}m`;
 }
+
+// time left on a multiplier, written and spoken
+function runLeft(ms: number) {
+  const m = Math.ceil(ms / 60e3), h = Math.floor(m / 60), min = m % 60;
+  const spoken = [h ? `${h} hour${h === 1 ? '' : 's'}` : '', min ? `${min} minute${min === 1 ? '' : 's'}` : ''].filter(Boolean).join(' ');
+  return { short: h ? `${h}h ${min}m` : `${min}m`, spoken };
+}
+
+// each multiplier's icon: the same pictures as the upgrade it speeds up
+const MULT_ICON: Record<BoostKind, string> = { credits: 'i-coin', damage: 'i-bolt', rate: 'i-hangar' };
 
 const days = (h: number) => (h % 24 === 0 ? `${h / 24} day${h === 24 ? '' : 's'}` : `${h} hours`);
 
@@ -128,6 +140,74 @@ export function initShop(d: ShopDeps) {
     return c;
   }
 
+  // One multiplier: what it does, time left while it runs, and a crystal price. Bought on the
+  // spot with Eon Crystals, after a confirming second tap like everything else here.
+  function multCard(kind: BoostKind) {
+    const m = MULTIPLIERS[kind];
+    const id = `mult_${kind}`;
+    const c = el('div', { cls: `shop-card mult-card mult-${kind}` });
+    const badge = el('span', { cls: 'mult-badge' });
+    badge.innerHTML = `<svg aria-hidden="true"><use href="#${MULT_ICON[kind]}"/></svg>`;
+    const pic = el('span', { cls: 'mult-pic' }, badge, el('b', {}, `${m.mult}x`));
+    const runs = game.multLeft(kind);
+    const status = el('small', { cls: 'mult-left' + (runs > 0 ? ' on' : '') }, runs > 0 ? `Running: ${runLeft(runs).short} left` : `Adds ${m.minutes} minutes`);
+    status.dataset.kind = kind;
+    const room = game.multRoom(kind);
+    const short = game.s.crystals < m.crystals;
+    const isArmed = armed?.id === id && armed.until > Date.now();
+    const b = el('button', { type: 'button', cls: 'mini mult-buy ' + (!room ? '' : isArmed ? 'hot confirming' : short ? '' : 'buy') });
+    b.dataset.key = id;
+    if (!room) b.append('Full');
+    else if (isArmed) b.append('Tap to confirm');
+    else b.append(crystalIcon(18), money(m.crystals));
+    const running = runs > 0 ? ` Running, ${runLeft(runs).spoken} left.` : '';
+    b.setAttribute('aria-label', !room
+      ? `${m.name}. ${running} Full: up to ${MULTIPLIER_MAX_HOURS} hours can be banked.`
+      : isArmed
+        ? `Confirm: buy ${m.minutes} minutes of ${m.name} for ${m.crystals} Eon Crystals.`
+        : `${m.name}, ${m.minutes} minutes for ${m.crystals} Eon Crystals. ${m.about}${running}${short ? ' Not enough Eon Crystals.' : ''}`);
+    if (!room || short) b.setAttribute('aria-disabled', 'true');
+    b.onclick = () => {
+      if (!room) {
+        d.sound.no();
+        d.speak(`${m.name} is full. Up to ${MULTIPLIER_MAX_HOURS} hours can be banked.`);
+        return;
+      }
+      if (game.s.crystals < m.crystals) {
+        d.sound.no();
+        d.speak(`You need ${money(m.crystals - game.s.crystals)} more Eon Crystals.`);
+        return;
+      }
+      if (!(armed?.id === id && armed.until > Date.now())) {
+        armed = { id, until: Date.now() + 4000 };
+        d.speak(`Tap again to buy ${m.minutes} minutes of ${m.name} for ${m.crystals} Eon Crystals.`);
+        render();
+        setTimeout(() => {
+          if (armed?.id === id && armed.until <= Date.now()) {
+            armed = null;
+            if (dlg.open) render();
+          }
+        }, 4100);
+        return;
+      }
+      armed = null;
+      if (!game.buyMultiplier(kind)) {
+        d.sound.no();
+        render();
+        return;
+      }
+      const t = runLeft(game.multLeft(kind));
+      d.sound.claim();
+      d.speak(`${m.name} on, ${t.spoken} left.`);
+      d.toast(`${m.name}: ${t.short} left`);
+      d.save();
+      d.changed();
+      render();
+    };
+    c.append(pic, el('span', { cls: 'shop-text' }, el('b', {}, m.name), el('small', {}, m.about), status), b);
+    return c;
+  }
+
   function render() {
     const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.key;
     const scroll = body.scrollTop;
@@ -190,17 +270,14 @@ export function initShop(d: ShopDeps) {
           buyBtn)));
     }
 
-    body.append(el('h3', {}, 'Eon Crystals'));
-    const cr = el('div', { cls: 'shop-list' });
-    for (const it of SHOP_CRYSTALS) {
-      cr.append(card(it, crystalIcon(36), () => {
-        game.s.crystals += it.crystals;
-        return `+${money(it.crystals)} Eon Crystals`;
-      }, false, RARITY.rare.color));
-    }
-    body.append(cr);
+    body.append(el('div', { cls: 'shop-perks-head' },
+      el('h3', {}, 'Multipliers'),
+      el('p', {}, `Bought with Eon Crystals (you have ${money(game.s.crystals)}). Each buy adds ${MULTIPLIERS.credits.minutes} minutes, up to ${MULTIPLIER_MAX_HOURS} hours. A meal boost of the same kind doesn't add on top.`)));
+    const mu = el('div', { cls: 'shop-list' });
+    for (const k of ['credits', 'damage', 'rate'] as BoostKind[]) mu.append(multCard(k));
+    body.append(mu);
 
-    body.append(el('h3', {}, 'Crafting Parts'));
+    body.append(el('h3', {}, 'Parts'));
     const pt = el('div', { cls: 'shop-list' });
     for (const it of SHOP_PARTS) {
       pt.append(card(it, partIcon(it.part, 36), () => {
@@ -212,7 +289,7 @@ export function initShop(d: ShopDeps) {
 
     // the permanent perks: offline storage, then No Ads, under one padded header
     body.append(el('div', { cls: 'shop-perks-head' },
-      el('h3', {}, 'Offline Storage and No Ads'),
+      el('h3', {}, 'Storage and Ads'),
       el('p', {}, `Earn while the app is closed: ${days(game.offlineHours())} now, 12 hours free. Both are yours for good.`)));
     const st = el('div', { cls: 'shop-list' });
     for (const it of SHOP_STORAGE) {
@@ -224,6 +301,16 @@ export function initShop(d: ShopDeps) {
     }
     st.append(card(SHOP_NO_ADS, el('span', { cls: 'shop-clock no-ads', textContent: 'AD' }), () => 'Ads are gone for good.', game.noAds(), RARITY.epic.color));
     body.append(st);
+
+    body.append(el('h3', {}, 'Eon Crystals'));
+    const cr = el('div', { cls: 'shop-list' });
+    for (const it of SHOP_CRYSTALS) {
+      cr.append(card(it, crystalIcon(36), () => {
+        game.s.crystals += it.crystals;
+        return `+${money(it.crystals)} Eon Crystals`;
+      }, false, RARITY.rare.color));
+    }
+    body.append(cr);
 
     const rb = el('button', { type: 'button', cls: 'mini restore-btn' }, 'Restore Purchases');
     rb.dataset.key = 'restore';
@@ -276,6 +363,12 @@ export function initShop(d: ShopDeps) {
       window.clearInterval(tick);
       tick = window.setInterval(() => {
         if (!dlg.open) return window.clearInterval(tick);
+        for (const ml of body.querySelectorAll<HTMLElement>('.mult-left')) {
+          const k = ml.dataset.kind as BoostKind;
+          const ms = game.multLeft(k);
+          ml.textContent = ms > 0 ? `Running: ${runLeft(ms).short} left` : `Adds ${MULTIPLIERS[k].minutes} minutes`;
+          ml.classList.toggle('on', ms > 0);
+        }
         const t = body.querySelector<HTMLElement>('.starter-timer');
         if (!t) return;
         const ms = Number(t.dataset.ends) - Date.now();

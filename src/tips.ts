@@ -22,7 +22,7 @@ export const TIPS: Record<TipId, Tip> = {
   shop: {
     title: 'The Shop',
     icon: 'i-shop',
-    lines: ['Eon Crystals, parts and longer offline storage. All optional.'],
+    lines: ['Multipliers for your Eon Crystals, plus parts, offline storage and crystal packs. All optional.'],
   },
   'colony-open': {
     title: 'The Colony Is Open!',

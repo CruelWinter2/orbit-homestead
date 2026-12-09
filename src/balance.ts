@@ -445,6 +445,18 @@ export const BOOSTS: Record<BoostKind, { name: string; bonus: number; label: str
   credits: { name: 'Coins', bonus: 1, label: '+100% coins' },
 };
 
+// Multipliers bought in the Shop with Eon Crystals: each purchase adds `minutes` to that kind's
+// timer, for `crystals`, up to `maxHours` banked. `mult` is the whole multiplier (2 = double).
+// A meal boost of the same kind doesn't stack with it: whichever is stronger counts, so fire
+// rate never goes past 1.5x. Time bought while an equal or stronger boost of the same kind runs
+// (the daily reward's 2x coins) starts when that one ends, so none of it is wasted.
+export const MULTIPLIERS: Record<BoostKind, { name: string; mult: number; crystals: number; minutes: number; about: string }> = {
+  credits: { name: '2x Coins', mult: 2, crystals: 30, minutes: 30, about: 'Every asteroid pays double.' },
+  damage: { name: '2x Damage', mult: 2, crystals: 40, minutes: 30, about: 'Every shot hits twice as hard.' },
+  rate: { name: '1.5x Fire Rate', mult: 1.5, crystals: 50, minutes: 30, about: 'The whole fleet fires half again as fast.' },
+};
+export const MULTIPLIER_MAX_HOURS = 6;
+
 export interface MealDef { id: string; name: string; needs: Record<string, number>; boost: BoostKind; minutes: number; about: string }
 export const MEALS: MealDef[] = [
   { id: 'emberstew', name: 'Ember Stew', needs: { emberfern: 3, starbloom: 2 }, boost: 'rate', minutes: 30, about: 'Spicy. The crews fire faster.' },

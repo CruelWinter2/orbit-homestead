@@ -6,7 +6,7 @@ import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
 import './fonts.css';
-import { ASTEROID_TYPES, BALANCE, JOURNEY, PILOTS, VILLAGERS, GOLDEN, LANDMARKS, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
+import { ASTEROID_TYPES, BALANCE, JOURNEY, PILOTS, VILLAGERS, GOLDEN, LANDMARKS, BOOSTS, BoostKind, MULTIPLIERS, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
 import { runSoon } from './canvasCache';
 import { startLaunchShow } from './launchShow';
 import { weaponWarmups } from './weaponArt';
@@ -607,11 +607,16 @@ function refreshHud() {
   setAttr(regBtn, 'aria-label', regOpen ? 'Regions' : `Regions, opens at sector ${REGION_UNLOCK[1]}`);
   // the tab carries the dot too, so it shows while the menu is tucked away
   $('side-toggle').classList.toggle('ready', fresh);
-  // Running meal boosts, with the time left.
+  // Running boosts, with the time left: for each kind the one that counts now (a Shop multiplier
+  // or a meal) and how long that one has left.
   const now = Date.now();
-  const on = (Object.keys(BOOSTS) as BoostKind[]).filter((k) => game.s.home.boosts[k] > now);
+  const on = (Object.keys(BOOSTS) as BoostKind[]).filter((k) => game.boost(k, now) > 1);
   boostsEl.hidden = !on.length;
-  setText(boostsEl, on.map((k) => `${BOOSTS[k].label} ${Math.ceil((game.s.home.boosts[k] - now) / 60000)}m`).join(' · '));
+  setText(boostsEl, on.map((k) => {
+    const shop = game.s.mults[k] > now && MULTIPLIERS[k].mult >= 1 + BOOSTS[k].bonus;
+    const ends = shop ? game.s.mults[k] : game.s.home.boosts[k];
+    return `${shop ? MULTIPLIERS[k].name : BOOSTS[k].label} ${Math.ceil((ends - now) / 60000)}m`;
+  }).join(' · '));
 }
 
 // ---------- events
@@ -657,6 +662,9 @@ game.on((e: GameEvent) => {
       break;
     case 'part':
       log.event('part', { id: e.id, n: e.n, source: e.source });
+      break;
+    case 'multiplier':
+      log.event('multiplier', { boost: e.boost, crystals: e.crystals });
       break;
     case 'wupgrade':
       log.event('weapon-upgrade', { weapon: weaponName(e.tier), price: Math.round(e.price), parts: e.parts });
