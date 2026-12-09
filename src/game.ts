@@ -181,7 +181,7 @@ export interface Asteroid {
   golden?: boolean;
 }
 
-export type PartSource = 'crate' | 'drop' | 'scout' | 'trade' | 'shop' | 'daily' | 'landmark' | 'golden';
+export type PartSource = 'crate' | 'drop' | 'scout' | 'trade' | 'friend' | 'shop' | 'daily' | 'landmark' | 'golden';
 
 export type GameEvent =
   | { kind: 'shot'; shooter: number; tap: boolean; damage: number; bolts: number; weak: boolean }

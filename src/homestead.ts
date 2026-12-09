@@ -265,19 +265,15 @@ export class Homestead {
       q = { crop: c.id, n: 3 + Math.floor(r() * 4), readyAt: 0 };
       this.h.requests[id] = q;
     }
-    return { ...q, reward: this.requestReward(q.crop, q.n), waitMs: Math.max(0, q.readyAt - now) };
+    return { ...q, part: this.game.partRarity(), parts: HOMESTEAD.requestGiftParts, waitMs: Math.max(0, q.readyAt - now) };
   }
 
-  requestReward(id: string, n: number): number {
-    return Math.ceil(crop(id).sellPays * n * HOMESTEAD.requestPayMult * this.pay());
-  }
-
-  // Fills a request: pays credits, raises friendship (a crystal gift at full friendship) and
-  // the resident thinks of something new after a short while.
-  fill(id: string, now = Date.now()): { credits: number; level: number; gift: number; story: Chapter | null } | null {
+  // Fills a request: the resident gives crafting parts, friendship goes up (a crystal gift at
+  // full friendship) and they think of something new after a short while.
+  fill(id: string, now = Date.now()): { part: Rarity; parts: number; level: number; gift: number; story: Chapter | null } | null {
     const q = this.request(id, now);
     if (q.waitMs > 0 || !this.take({ [q.crop]: q.n })) return null;
-    this.game.addCredits(q.reward);
+    this.game.addPart(q.part, q.parts, 'friend');
     const before = this.friendship(id);
     const level = Math.min(HOMESTEAD.friendshipMax, before + 1);
     this.h.friends[id] = level;
@@ -288,7 +284,7 @@ export class Homestead {
     this.h.requests[id] = { crop: can[Math.floor(r() * can.length)].id, n: 3 + Math.floor(r() * 4), readyAt: now + HOMESTEAD.requestCooldownMinutes * 60e3 };
     // each new friendship star tells the next chapter of the resident's story
     const story = level > before ? chapters(id)[level - 1] ?? null : null;
-    return { credits: q.reward, level, gift, story };
+    return { part: q.part, parts: q.parts, level, gift, story };
   }
 
   // Story chapters a resident has told (one per friendship star), and how many of them are still unread.

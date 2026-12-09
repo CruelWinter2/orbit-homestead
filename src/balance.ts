@@ -433,8 +433,8 @@ export const HOMESTEAD = {
   priceSwing: [0.7, 1.4] as [number, number],
   // A resident asks again this long after a request is filled.
   requestCooldownMinutes: 30,
-  // Requests pay this many times the trading post's base price.
-  requestPayMult: 2.5,
+  // A filled request is thanked with this many crafting parts of your crates' usual rarity.
+  requestGiftParts: 2,
   friendshipMax: 5,
   // A one-time gift of Eon Crystals when a resident reaches full friendship.
   friendGiftCrystals: 5,

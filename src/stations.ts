@@ -657,7 +657,7 @@ export function initStations(d: StationDeps) {
     body.append(el('h3', {}, 'Residents'));
     body.append(facts([
       { icon: 'i-leaf', tone: 'green', title: 'Bring Crops', text: 'What each one asks for' },
-      { icon: 'i-coin', tone: 'gold', title: 'Get Paid', text: 'Big coin rewards' },
+      { icon: 'i-hangar', tone: 'gold', title: 'Get Gifts', text: 'Crafting parts and stories' },
       { icon: 'i-star', tone: 'pink', title: 'Make Friends', text: `${HOMESTEAD.friendshipMax} stars: +${HOMESTEAD.friendGiftCrystals} crystals` },
     ], { label: 'How the Cantina works' }));
     const list = el('div', { cls: 'residents' });
@@ -674,11 +674,9 @@ export function initStations(d: StationDeps) {
       stars.setAttribute('aria-label', `Friendship ${f} of ${HOMESTEAD.friendshipMax} stars`);
       stars.setAttribute('role', 'img');
       const ask = el('small', { cls: 'ask' });
-      const askText = () => (home.request(id).waitMs > 0 ? `Back with a new request in ${wait(home.request(id).waitMs).short}` : `Wants ${q.n} ${plural(q.crop, q.n)}\nPays ${money(q.reward)}`);
-      if (q.waitMs > 0) {
-        ask.textContent = askText();
-        timers.push({ node: ask, text: askText });
-      } else ask.append(`Wants ${q.n} ${plural(q.crop, q.n)}\nPays `, ...withCoin(money(q.reward)));
+      const askText = () => (home.request(id).waitMs > 0 ? `Back with a new request in ${wait(home.request(id).waitMs).short}` : `Wants ${q.n} ${plural(q.crop, q.n)}\nGives ${q.parts} ${partName(q.part, q.parts)}`);
+      ask.textContent = askText();
+      if (q.waitMs > 0) timers.push({ node: ask, text: askText });
       card.append(portrait, el('span', { cls: 'seed-text' }, el('b', {}, pd.name), stars, ask));
       const told = home.storiesTold(id);
       if (told.length) {
@@ -699,14 +697,15 @@ export function initStations(d: StationDeps) {
       if (q.waitMs === 0) {
         const have = home.have(q.crop);
         card.append(button(`give-${id}`, [icon(q.crop, 22), `Give ${q.n}`],
-          `${pd.name} wants ${q.n} ${plural(q.crop, q.n)} and pays ${sayMoney(q.reward)} coins. You have ${have}.`,
+          `${pd.name} wants ${q.n} ${plural(q.crop, q.n)} and gives ${q.parts} ${partName(q.part, q.parts)} in thanks. You have ${have}.`,
           have >= q.n, () => {
             const r = home.fill(id)!;
             d.log('request', { resident: id, level: r.level });
             if (r.gift) d.sound.claim();
             const story = r.story ? ` ${pd.name} has a new story for you: ${r.story.title}. Open Stories to read it.` : '';
-            after(`${pd.name} is happy! Plus ${sayMoney(r.credits)} coins. Friendship ${r.level} of ${HOMESTEAD.friendshipMax}.${r.gift ? ` A gift of ${r.gift} Eon Crystals!` : ''}${story}`,
-              r.gift ? `${pd.name}: +${r.gift} Eon Crystals!` : r.story ? `${pd.name} has a new story!` : { coin: `+${money(r.credits)}` });
+            const gave = `${r.parts} ${partName(r.part, r.parts)}`;
+            after(`${pd.name} is happy and gives you ${gave}. Friendship ${r.level} of ${HOMESTEAD.friendshipMax}.${r.gift ? ` A gift of ${r.gift} Eon Crystals!` : ''}${story}`,
+              r.gift ? `${pd.name}: +${r.gift} Eon Crystals!` : r.story ? `${pd.name} has a new story!` : `+${gave}`);
           }));
       }
       list.append(card);
