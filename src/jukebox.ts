@@ -324,21 +324,20 @@ export class Jukebox {
     this.root.classList.toggle('open', open);
     // a title on two lines makes the open card taller; it folds back down once rolled up
     window.clearTimeout(this.foldTimer);
-    this.root.classList.toggle('closing', !open && !this.reduceMotion);
-    if (this.reduceMotion) {
-      this.info.style.width = `${to}px`;
-      this.spinDisc(open, 900, 'ease-in-out');
-      return;
-    }
-    const ease = open ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.55, 0, 0.75, 0.3)';
-    const ms = open ? 650 : 500;
+    this.root.classList.toggle('closing', !open);
+    // with reduced motion the card still rolls, only slower and evened out, and the words fade in
+    // place instead of sliding
+    const calm = this.reduceMotion;
+    const ease = calm ? 'ease-in-out' : open ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.55, 0, 0.75, 0.3)';
+    const ms = calm ? (open ? 900 : 750) : open ? 650 : 500;
     if (!open) this.foldTimer = window.setTimeout(() => this.root.classList.remove('closing'), ms);
     this.info.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: ms, easing: ease });
     this.info.style.width = `${to}px`;
     // the disc rolls along as the card unrolls, and back the other way as it rolls up
-    this.spinDisc(open, ms, ease);
+    this.spinDisc(open, calm ? 900 : ms, ease);
     // the words slide in as it opens and fade out over the whole roll back, never cut short
-    text.animate(open ? [{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-10px)' }], { duration: ms, easing: open ? ease : 'ease-in', fill: 'forwards' });
+    const shift = calm ? ['none', 'none'] : open ? ['translateX(-14px)', 'none'] : ['none', 'translateX(-10px)'];
+    text.animate([{ opacity: open ? 0 : 1, transform: shift[0] }, { opacity: open ? 1 : 0, transform: shift[1] }], { duration: ms, easing: open ? ease : 'ease-in', fill: 'forwards' });
   }
 
   // One full turn of the disc, forwards or back (reduced motion passes a slower, gentler turn).

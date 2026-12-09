@@ -39,10 +39,16 @@ const LEGEND_SWEEP = { ...EPIC_SHEEN, every: 4.2, tint: '255,214,130', shift: 0 
 const LEGEND_SHEEN = { every: 4.2, sweep: 0.9, glow: 0.33, core: 0.5, width: 0.28, tint: '255,214,130', shift: 2.1 };
 type Sheen = typeof EPIC_SHEEN & { shift?: number };
 // Rare, Epic and Legendary asteroids: a four-pointed glint that pops up somewhere new on the
-// rock's upper half every `period` seconds, spinning open to a flare and closing again over
-// `flash` seconds, with a smaller one half a cycle later. Its glow takes the rarity's colour
-// (`glow` the halo, `edge` the outer points). With reduced motion the glints don't spin.
-const GLINT = { period: 1.9, flash: 0.9, size: 0.13, second: 0.6 };
+// rock's upper half, spinning open to a flare and closing again over `flash` seconds. Its glow
+// takes the rarity's colour (`glow` the halo, `edge` the outer points). GLINT_EVERY sets the
+// seconds between glints for each rarity; Legendary also gets a smaller one (`second` its size)
+// half a cycle later. With reduced motion the glints don't spin.
+const GLINT = { flash: 0.9, size: 0.13, second: 0.6 };
+const GLINT_EVERY: Record<number, { period: number; second: boolean }> = {
+  1: { period: 3, second: false },
+  2: { period: 1.5, second: false },
+  3: { period: 1.9, second: true },
+};
 const GLINT_TINTS: Record<number, { glow: string; edge: string }> = {
   1: { glow: '190,240,255', edge: 'rgba(127,227,255,0.75)' },
   2: { glow: '232,205,255', edge: 'rgba(196,140,255,0.75)' },
@@ -1318,7 +1324,7 @@ export class Renderer {
     c.restore();
     // crystals in front of the rock stay clear of the flash and cracks
     if (sp.front) c.drawImage(sp.front, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
-    if (a.tier >= 1 && !mark && !a.golden) this.drawGlints(R, a.seed, GLINT_TINTS[a.tier]);
+    if (a.tier >= 1 && !mark && !a.golden) this.drawGlints(R, a.seed, GLINT_TINTS[a.tier], GLINT_EVERY[a.tier]);
     c.restore();
     this.hitFlash = Math.max(0, this.hitFlash - dt * 8);
     if (this.game.arriveLeft <= 0) this.drawWeakSpot(dt, R, this.weakAngle(a.weakAngle));
@@ -1444,13 +1450,13 @@ export class Renderer {
     c.restore();
   }
 
-  // The rarity glints: one pops up at a new spot on the upper half every GLINT.period seconds
-  // and a smaller one half a cycle later (see GLINT).
-  private drawGlints(R: number, seed: number, tint: { glow: string; edge: string }) {
-    for (const [shift, scale] of [[0, 1], [0.5, GLINT.second]]) {
-      const cyc = this.time / GLINT.period + shift + (seed % 97) / 97;
+  // The rarity glints: one pops up at a new spot on the upper half every `period` seconds, and
+  // for Legendary a smaller one half a cycle later (see GLINT).
+  private drawGlints(R: number, seed: number, tint: { glow: string; edge: string }, every: { period: number; second: boolean }) {
+    for (const [shift, scale] of every.second ? [[0, 1], [0.5, GLINT.second]] : [[0, 1]]) {
+      const cyc = this.time / every.period + shift + (seed % 97) / 97;
       const n = Math.floor(cyc);
-      const k = (cyc - n) * GLINT.period / GLINT.flash;
+      const k = (cyc - n) * every.period / GLINT.flash;
       if (k >= 1) continue;
       // a spot on the rock's upper half, just inside its edge, different every cycle
       const h = Math.sin(n * 12.9898 + seed * 0.731 + shift * 78.2) * 43758.5453;
