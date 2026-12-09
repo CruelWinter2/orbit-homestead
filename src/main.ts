@@ -330,22 +330,49 @@ function placeSide() {
   $('app').style.setProperty('--side-gap', `${gap}px`);
   $('app').style.setProperty('--side-btn-h', `${h}px`);
 }
-// the Sector block stays centred between two equal side columns as wide as the wider side
-// (each pill's coin or crystal icon hangs PILL_ICON_OUT px past its left edge). The Eco switch
-// sits beside the gear when that still leaves the Sector block STAGE_MIN px, and under it when
-// not. The boost lines sit below the Sector block, so they don't count.
+// The Sector block sits between the gear column and the wallet, clear of both by STAGE_CLEAR px
+// (each pill's coin or crystal icon hangs PILL_ICON_OUT px past its left edge). It stays centred
+// between two equal side columns when its label fits there; when not, the columns take their own
+// widths and it fills the gap between them. The Eco switch sits beside the gear only when that
+// still leaves the label room, and under it when not. A label still too wide goes onto two lines,
+// and only then shrinks. The boost lines sit below the Sector block, so they don't count.
 const PILL_ICON_OUT = 10;
 const STAGE_MIN = 120;
+const STAGE_MAX = 230;
+const STAGE_CLEAR = 6;
 function placeHud() {
-  const wallet = [...hud.querySelectorAll<HTMLElement>('.wallet > :not(.boosts)')].map((e) => e.offsetWidth + (e.classList.contains('pill') ? PILL_ICON_OUT : 0));
+  const wallet = Math.max(...[...hud.querySelectorAll<HTMLElement>('.wallet > :not(.boosts)')].map((e) => e.offsetWidth + (e.classList.contains('pill') ? PILL_ICON_OUT : 0)));
   const left = $('open-settings').closest<HTMLElement>('.hud-left')!;
+  const stage = hud.querySelector<HTMLElement>('.stage')!, label = stage.querySelector<HTMLElement>('.stage-pill')!;
   const gear = $('open-settings').offsetWidth, eco = $('eco-btn').offsetWidth;
   const css = getComputedStyle(hud);
   const inner = hud.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - 2 * parseFloat(css.columnGap);
-  const beside = 2 * Math.max(gear + 6 + eco, ...wallet) + STAGE_MIN <= inner;
+  label.style.fontSize = '';
+  label.classList.remove('two-line');
+  // sized for the sector's longest label (its giant's), so nothing moves when the giant comes
+  const probe = stage.querySelector<HTMLElement>('.stage-probe') ?? stage.appendChild(Object.assign(document.createElement('p'), { className: 'stage-pill stage-probe' }));
+  probe.setAttribute('aria-hidden', 'true');
+  probe.textContent = `Sector ${game.s.sector} Giant!`;
+  const widest = () => Math.max(label.scrollWidth, probe.scrollWidth);
+  const need = Math.max(STAGE_MIN, widest()) + 2 * STAGE_CLEAR;
+  const beside = 2 * Math.max(gear + 6 + eco, wallet) + need <= inner;
   left.classList.toggle('beside', beside);
-  const side = Math.max(beside ? gear + 6 + eco : Math.max(gear, eco), ...wallet);
+  const leftW = beside ? gear + 6 + eco : Math.max(gear, eco);
+  const even = 2 * Math.max(leftW, wallet) + need <= inner;
+  hud.classList.toggle('lopsided', !even);
+  hud.style.setProperty('--hud-l', `${leftW}px`);
+  hud.style.setProperty('--hud-r', `${wallet}px`);
+  const side = Math.max(leftW, wallet);
   hud.style.setProperty('--hud-side', `${side}px`);
+  const room = Math.max(0, Math.min(STAGE_MAX, (even ? inner - 2 * side : inner - leftW - wallet) - 2 * STAGE_CLEAR));
+  stage.style.width = `${room}px`;
+  probe.style.width = `${room}px`;
+  if (widest() > room) {
+    label.classList.add('two-line');
+    probe.classList.add('two-line');
+    const base = parseFloat(getComputedStyle(label).fontSize);
+    if (widest() > room) label.style.fontSize = `${Math.floor(base * room / widest() * 10) / 10}px`;
+  } else probe.classList.remove('two-line');
   placeMusic(left);
 }
 
@@ -398,6 +425,7 @@ hud.querySelectorAll<HTMLElement>('.wallet > *').forEach((e) => hudWatch.observe
 hudWatch.observe($('open-settings').closest<HTMLElement>('.hud-left')!);
 hudWatch.observe($('eco-btn'));
 hudWatch.observe(hud);
+hudWatch.observe(hud.querySelector<HTMLElement>('.stage-pill')!);
 hudWatch.observe($('np'));
 hudWatch.observe($('np').querySelector<HTMLElement>('.np-text')!);
 const sideWatch = new ResizeObserver(placeSide);

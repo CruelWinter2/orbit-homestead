@@ -74,6 +74,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 10px;
   pointer-events: none; container-type: inline-size;
 }
+/* when the label won't fit between equal columns, each side takes its own width (set from
+   main.ts) and the Sector block centres in the gap between them */
+.hud.lopsided { grid-template-columns: var(--hud-l) 1fr var(--hud-r); }
+.hud.lopsided .stage { justify-self: center; }
 .hud-left { justify-self: start; }
 .hud .wallet { justify-self: end; }
 .hud > * { pointer-events: auto; }
@@ -110,6 +114,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 /* on narrow phones the label shrinks a little to stay on one line in the middle */
 @container (max-width: 350px) { .stage-pill { font-size: min(1.35rem, 5.6cqw); } }
+/* an unseen copy of the label holding the sector's giant text, measured by main.ts */
+.stage-probe { position: absolute; visibility: hidden; pointer-events: none; top: 0; left: 0; }
+/* a label too wide for its room splits over two lines ("Sector 217" over "Giant!") */
+.stage-pill.two-line { white-space: normal; text-align: center; text-wrap: balance; line-height: 1.05; }
 
 .wallet { display: grid; gap: 6px; justify-items: end; }
 .pill {
