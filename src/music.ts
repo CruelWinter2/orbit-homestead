@@ -14,7 +14,7 @@ const midi = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 interface Song { bpm: number; bars: { pad: number[]; bass: number }[]; scale: number[]; level: number }
 const COLONY_SONG: Song = {
   bpm: 78,
-  level: 0.42,
+  level: 0.83,
   bars: [
     { pad: [53, 57, 60], bass: 41 }, // F
     { pad: [57, 60, 64], bass: 45 }, // Am

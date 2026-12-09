@@ -354,7 +354,7 @@ export function sfxBossStart() {
 // The giant's "10 seconds left" jingle is a recorded file (made by scripts/sounds/giant-hurry.py),
 // loaded the first time sound starts. HURRY_LEVEL sets its loudness against the other sounds.
 const HURRY_URL = 'sfx/giant-hurry.m4a';
-const HURRY_LEVEL = 0.3;
+const HURRY_LEVEL = 0.13;
 let hurry: AudioBuffer | null = null;
 let hurryLoading = false;
 function loadHurry() {
@@ -438,7 +438,7 @@ export function sfxCloseFail() {
 
 export function sfxUpgrade() {
   if (!groups.ui) return;
-  tone('triangle', 660, 990, 0.1, 0.12);
+  tone('triangle', 660, 990, 0.2, 0.12);
 }
 
 // An upgrade reaching its top level: a quick rising fanfare that ends on a held chord.
@@ -450,7 +450,7 @@ export function sfxMaxed() {
 
 export function sfxDenied() {
   if (!groups.ui) return;
-  tone('square', 160, 140, 0.06, 0.12);
+  tone('square', 160, 140, 0.11, 0.12);
 }
 
 export function sfxCollect() {

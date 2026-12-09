@@ -8,7 +8,7 @@ import { audioRunning, graph } from './audio';
 import { SONGS_AT_START, TRACKS, Track, trackUrl } from './tracks';
 
 // loudness of the songs against the game's sounds at full Music volume
-const LEVEL = 0.3;
+const LEVEL = 0.38;
 // between songs, in seconds: the end of a song fades over its last END_FADE, then GAP of quiet,
 // then the next fades in over its own fadeIn (tracks.ts). Skipping fades out over SKIP_FADE with a SKIP_GAP.
 const END_FADE = 3;

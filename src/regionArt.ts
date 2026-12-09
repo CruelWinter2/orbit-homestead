@@ -86,6 +86,80 @@ function ribbon(g: Ctx, w: number, y: number, amp: number, width: number, col: s
   g.restore();
 }
 
+// The Eon Core's three filaments, drawn live so they ripple and carry light: where each runs
+// (shares of the sky: height, ripple size, thickness), its colour, and its bend (set from the
+// region's random numbers when the sky is painted). RIBBON_FLOW sets how fast they ripple
+// (radians a second) and how fast the light travels along them (skies a second).
+const EON_RIBBONS: { y: number; amp: number; width: number; col: string; k: number[] }[] = [
+  { y: 0.12, amp: 0.05, width: 0.12, col: '#8ef0ff', k: [0, 0] },
+  { y: 0.55, amp: 0.08, width: 0.16, col: '#c49bff', k: [0, 0] },
+  { y: 0.78, amp: 0.06, width: 0.1, col: '#ffd27a', k: [0, 0] },
+];
+const RIBBON_FLOW = { ripple: 0.3, light: 0.035 };
+
+function flowingRibbon(g: Ctx, w: number, h: number, i: number, t: number) {
+  const rb = EON_RIBBONS[i];
+  const y = h * rb.y, amp = h * rb.amp, ph = i * 2.1;
+  const sway = (f: number, o: number) => amp * 0.45 * Math.sin(t * RIBBON_FLOW.ripple * f + ph + o);
+  // a soft band of brighter light sweeping along it, left to right
+  const at = (((t * RIBBON_FLOW.light + i * 0.45) % 1.6) + 1.6) % 1.6 - 0.3;
+  const lg = g.createLinearGradient(-w * 0.1, 0, w * 1.1, 0);
+  lg.addColorStop(0, 'rgba(255,255,255,0)');
+  for (const [o, a] of [[-0.18, 0], [0, 1], [0.18, 0]] as [number, number][]) {
+    const pos = at + o;
+    if (pos > 0 && pos < 1) lg.addColorStop(pos, `rgba(255,255,255,${a})`);
+  }
+  lg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  g.lineCap = 'round';
+  for (const [pass, lw, a] of [[0, w * rb.width, 0.12], [1, w * rb.width * 0.4, 0.2]] as [number, number, number][]) {
+    const k = rb.k[pass];
+    g.beginPath();
+    g.moveTo(-w * 0.1, y + sway(0.7, 0));
+    g.bezierCurveTo(w * 0.3, y - amp * (1 + k * 0.3) + sway(1, 1), w * 0.6, y + amp + sway(1.3, 2.4), w * 1.1, y - amp * 0.4 + sway(0.8, 4));
+    g.strokeStyle = rb.col;
+    g.globalAlpha = a;
+    g.lineWidth = lw;
+    g.stroke();
+    // the travelling light rides the brighter inner line
+    if (pass === 1) {
+      g.strokeStyle = lg;
+      g.globalAlpha = 0.16;
+      g.stroke();
+    }
+  }
+  g.restore();
+}
+
+// The Eon Core's bright stars with crossed spikes, gleaming live: each swells and fades on its own
+// beat (FLARE.beat seconds, give or take), its spikes stretching as it brightens. Placed from the
+// region's random numbers when the sky is painted.
+const EON_FLARES: { x: number; y: number; s: number; col: string }[] = [];
+const FLARE = { beat: 4.5 };
+
+function gleamingFlares(g: Ctx, w: number, h: number, t: number) {
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  EON_FLARES.forEach((f, i) => {
+    const x = f.x * w, y = f.y * h, s = f.s * w;
+    const period = FLARE.beat * (0.75 + ((i * 0.37) % 0.5));
+    const b = 0.5 + 0.5 * Math.sin((t / period) * Math.PI * 2 + i * 1.9);
+    const gleam = b * b; // sharper peaks: mostly calm, then a bright glint
+    glow(g, x, y, s * (2 + 1.2 * gleam), [[0, `rgba(${f.col},${(0.35 + 0.5 * gleam).toFixed(3)})`], [1, `rgba(${f.col},0)`]]);
+    const len = s * (2.4 + 1.6 * gleam);
+    g.strokeStyle = `rgba(${f.col},${(0.4 + 0.5 * gleam).toFixed(3)})`;
+    g.lineWidth = 0.8;
+    g.beginPath();
+    g.moveTo(x - len, y);
+    g.lineTo(x + len, y);
+    g.moveTo(x, y - len);
+    g.lineTo(x, y + len);
+    g.stroke();
+  });
+  g.restore();
+}
+
 export const REGION_ART: RegionArt[] = [
   // The Belt
   {
@@ -317,10 +391,8 @@ export const REGION_ART: RegionArt[] = [
       glow(g, w * 0.95, h * 0.42, w * 0.7, [[0, 'rgba(220,80,200,0.18)'], [0.6, 'rgba(120,40,160,0.07)'], [1, 'rgba(60,20,90,0)']]);
       glow(g, w * 0.3, h * 0.82, w * 0.8, [[0, 'rgba(255,190,90,0.12)'], [0.6, 'rgba(200,110,60,0.05)'], [1, 'rgba(80,40,40,0)']]);
       glow(g, gx, gy, w * 0.95, [[0, 'rgba(255,240,200,0.32)'], [0.25, 'rgba(180,140,255,0.16)'], [1, 'rgba(80,60,180,0)']]);
-      // a web of faint filaments
-      ribbon(g, w, h * 0.12, h * 0.05, w * 0.12, '#8ef0ff', r);
-      ribbon(g, w, h * 0.55, h * 0.08, w * 0.16, '#c49bff', r);
-      ribbon(g, w, h * 0.78, h * 0.06, w * 0.1, '#ffd27a', r);
+      // a web of faint filaments, drawn live (flowingRibbon); their bends come from here
+      for (const rb of EON_RIBBONS) rb.k = [r() * 2, r() * 2];
       // prismatic beams of light fanning out from the galaxy's heart
       g.save();
       g.globalCompositeOperation = 'lighter';
@@ -359,22 +431,14 @@ export const REGION_ART: RegionArt[] = [
         g.arc(r() * w, r() * h, 0.3 + r() * r() * 1.3, 0, Math.PI * 2);
         g.fill();
       }
-      for (let k = 0; k < 9; k++) {
-        const x = r() * w, y = r() * h, s = w * (0.012 + r() * 0.014);
-        const col = tints[k % tints.length];
-        glow(g, x, y, s * 2.4, [[0, `rgba(${col},0.55)`], [1, `rgba(${col},0)`]]);
-        g.strokeStyle = `rgba(${col},0.55)`;
-        g.lineWidth = 0.8;
-        g.beginPath();
-        g.moveTo(x - s * 3, y);
-        g.lineTo(x + s * 3, y);
-        g.moveTo(x, y - s * 3);
-        g.lineTo(x, y + s * 3);
-        g.stroke();
-      }
+      // the bright stars with spikes are drawn live (gleamingFlares); they are placed here
+      EON_FLARES.length = 0;
+      for (let k = 0; k < 9; k++) EON_FLARES.push({ x: r(), y: r(), s: 0.012 + r() * 0.014, col: tints[k % tints.length] });
       g.restore();
     },
     live: (g, w, h, t, spin) => {
+      for (let i = 0; i < EON_RIBBONS.length; i++) flowingRibbon(g, w, h, i, t);
+      gleamingFlares(g, w, h, t);
       drawGalaxy(g, w, h, t, spin);
       drawSupernova(g, w, h, t);
     },
@@ -386,7 +450,7 @@ export const REGION_ART: RegionArt[] = [
 // inner core turn; the core turns faster, so the arms seem to wind. The core breathes on a
 // `breathe`-second beat and a soft cross of light turns over it. `stars` sets how many stars make
 // up the arms (painted once into a picture, then turned every frame).
-const GALAXY = { x: 0.5, y: 0.3, r: 0.72, squash: 0.52, lean: -0.4, arms: 0.06, core: 0.12, breathe: 6, stars: 4200 };
+const GALAXY = { x: 0.5, y: 0.3, r: 0.72, squash: 0.52, lean: -0.4, arms: 0.045, core: 0.09, breathe: 8, stars: 4200 };
 
 const galaxyAt = (w: number, h: number) => ({ x: w * GALAXY.x, y: h * GALAXY.y, R: w * GALAXY.r });
 
@@ -593,7 +657,7 @@ function drawGalaxy(g: Ctx, w: number, h: number, t: number, spin: number) {
   g.globalCompositeOperation = 'lighter';
   glow(g, x, y, R * (0.16 + 0.04 * b), [[0, `rgba(255,255,245,${(0.55 + 0.3 * b).toFixed(3)})`], [0.4, 'rgba(255,230,180,0.2)'], [1, 'rgba(255,210,150,0)']]);
   g.translate(x, y);
-  g.rotate(t * 0.05);
+  g.rotate(t * 0.0375);
   for (let k = 0; k < 4; k++) {
     g.rotate(Math.PI / 4);
     const len = R * (k % 2 ? 0.28 : 0.42) * (0.85 + 0.15 * b);
