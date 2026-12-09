@@ -1023,8 +1023,8 @@ export class Game {
       this.s.kills = 0;
       this.s.bossFailed = false;
     }
-    const drop = this.rollDrop(perks.parts * (1 + this.partLuck() / 100));
-    if (drop) this.addPart(this.luckyUp(drop), 1, 'drop');
+    const drop = this.dropFor(t.id, perks.parts);
+    if (drop) this.addPart(t.id, drop, 'drop');
   }
 
   // ---- upgrades
@@ -1187,12 +1187,15 @@ export class Game {
     return i < order.length - 1 && this.canFind(order[i + 1]) && Math.random() * 100 < this.partLuck() ? order[i + 1] : r;
   }
 
-  // What a broken asteroid drops: at most one part, rarest checked first (1 in N each).
-  rollDrop(chance = 1): Rarity | null {
-    for (const r of ['legendary', 'epic', 'rare', 'common'] as Rarity[]) {
-      if (this.canFind(r) && Math.random() * PARTS.dropOneIn[r] < chance) return r;
-    }
-    return null;
+  // How many parts a broken asteroid drops, always of its own rarity. Rare, Epic and Legendary
+  // asteroids drop one every time, with luck as the chance of a second; Common ones drop one 1 in
+  // PARTS.commonDropOneIn, luck making that more likely. Part perks (Salvage Ray) multiply the count.
+  dropFor(r: Rarity, perk = 1): number {
+    const luck = this.partLuck() / 100;
+    const n = r === 'common'
+      ? (Math.random() * PARTS.commonDropOneIn < 1 + luck ? 1 : 0)
+      : 1 + (Math.random() < luck ? 1 : 0);
+    return n * perk;
   }
 
   addPart(id: string, n: number, source: PartSource) {

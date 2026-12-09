@@ -346,8 +346,9 @@ export const DRONE_SKINS: DroneSkinDef[] = [
   { id: 'farlight', name: 'Farlight', rarity: 'legendary', price: { finish: true }, damage: 250, rate: 50, method: 'laser' },
 ];
 
-// Parts luck by pilot rarity, in percent: asteroids drop parts that much more often, and each
-// part from a drop or a supply crate has that chance to come one rarity better.
+// Parts luck by pilot rarity, in percent: Common asteroids drop parts that much more often, rarer
+// asteroids have that chance to drop a second part, and each part from a supply crate has that
+// chance to come one rarity better.
 export const PILOT_PART_LUCK: Record<Rarity, number> = { common: 3, rare: 8, epic: 15, legendary: 25 };
 export const pilotLuck = (p: { rarity: Rarity; luck?: number }) => p.luck ?? PILOT_PART_LUCK[p.rarity];
 
@@ -515,11 +516,12 @@ export const PARTS = {
   streakMaxDays: 7,
   // The trading post's parts offer: this many parts for some crops.
   tradeCount: 3,
-  // The furthest sector you must have reached before a rarity can turn up by chance (asteroid
-  // drops, crates, the scout, parts luck). Bought, traded and daily-reward parts aren't limited.
+  // The furthest sector you must have reached before a rarity can turn up by chance (crates, the
+  // scout, parts luck). Asteroid drops, bought, traded and daily-reward parts aren't limited.
   findFrom: { common: 1, rare: 10, epic: 25, legendary: 50 } as Record<Rarity, number>,
-  // Each broken asteroid may drop one part: chance (1 in N) per rarity, rarest checked first.
-  dropOneIn: { legendary: 500, epic: 250, rare: 100, common: 20 } as Record<Rarity, number>,
+  // A Common asteroid drops a Common Part 1 in this many times. Rare, Epic and Legendary asteroids
+  // always drop a part of their own rarity.
+  commonDropOneIn: 20,
 };
 
 // What one part is worth in coins, counted in asteroids of your best sector: a supply crate's

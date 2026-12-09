@@ -163,7 +163,7 @@ The pilot sits in the cockpit, visible on screen, and reacts to the game (cheers
 | Vex, a hotshot ace | 2,500 | +60% | +15% |
 | The Navigator, an ancient being | 5,000 | +100% | +15% |
 
-Luck (parts luck, shown to players as just "Luck") rises with the pilot's rarity. Asteroids drop parts that much more often, and every part from an asteroid drop or a supply crate has that chance to come one rarity better. Kip's scout odds and the daily supplies are not affected.
+Luck (parts luck, shown to players as just "Luck") rises with the pilot's rarity. Common asteroids drop parts that much more often, Rare and rarer asteroids have that chance to drop a second part, and every part from a supply crate has that chance to come one rarity better. Kip's scout odds and the daily supplies are not affected.
 
 Every skin and pilot is reachable with free Eon Crystals from side modes and daily logins; buying Eon Crystals only gets there sooner.
 
@@ -265,8 +265,8 @@ Weapons, ships and drones are crafted from **parts** instead of being found outr
 - A weapon is built at Mk I, once its rarity is unlocked. Building one you already own isn't possible; a copy from anywhere else keeps the higher mark and gives back the parts that build it.
 - Ships and drones can be crafted from parts in the Hangar, or bought with crystals as before.
 - Parts come from supply crates (2 to 3 parts of the rarity your progress has reached, sometimes one or two rarities better), asteroid drops, the trading post's parts offer (3 parts one rarity better than crates, Epic at most), Kip the scout and the Shop.
-- Each broken asteroid may drop one part: 1 in 20 a Common Part, 1 in 100 Rare, 1 in 250 Epic, 1 in 500 Legendary.
-- Rarer parts only turn up by chance once you've gone far enough: Rare Parts from sector 10, Epic from 25, Legendary from 50 (the furthest sector reached; `PARTS.findFrom`). This covers asteroid drops, supply crates, Kip's scout and luck; a rarer roll before then comes out as the best rarity already open. Parts bought, traded for or given as daily supplies aren't limited.
+- Each broken asteroid drops parts of its own rarity: Rare, Epic and Legendary asteroids always drop one (a Legendary asteroid always a Legendary Part, and so on), Common asteroids a Common Part 1 in 20. Luck is the chance of a second part from a rarer asteroid and makes Common drops more likely; the Salvage Ray doubles whatever drops.
+- Rarer parts only turn up by chance once you've gone far enough: Rare Parts from sector 10, Epic from 25, Legendary from 50 (the furthest sector reached; `PARTS.findFrom`). This covers supply crates, Kip's scout and luck (asteroid drops follow the asteroid's own rarity instead); a rarer roll before then comes out as the best rarity already open. Parts bought, traded for or given as daily supplies aren't limited.
 - **Kip, The Parts Scout** (Supply Depot, Rewards; a young aviator in a leather flight cap and goggles) finds one part every 8 hours; the part is picked when he gets back ("Kip found a Rare Part!") and waits for you to claim it. Base odds: Common 60%, Rare 28%, Epic 10%, Legendary 2%. Each day in a row you claim moves them towards the rarer parts (Common -4, Rare +2, Epic +1.5, Legendary +0.5 points a day), up to a 7-day streak: Common 36%, Rare 40%, Epic 19%, Legendary 5%. Missing a day starts the streak again. The Colony button's dot covers Kip too.
 
 ### Feel
