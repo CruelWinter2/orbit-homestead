@@ -317,10 +317,10 @@ dialog p { line-height: 1.45; text-align: center; font-size: 1.1rem; }
 /* a video play badge, then a coin wearing a tilted x2 sticker */
 .ad-btn .ad-play { display: grid; place-items: center; width: 34px; height: 26px; border-radius: 8px; background: var(--ink); flex: none; }
 .ad-btn .ad-play svg { width: 16px; height: 16px; fill: #fff; color: #fff; }
-/* the sticker sits inside the coin's box, on its top right, so nothing pokes out of the button */
-.ad-btn .ad-coin { position: relative; width: 50px; height: 38px; flex: none; }
+/* the play badge and coin are what get centred; the sticker hangs off the coin's top right */
+.ad-btn .ad-coin { position: relative; width: 32px; height: 38px; flex: none; }
 .ad-btn .ad-coin svg { position: absolute; left: 0; bottom: 3px; width: 32px; height: 32px; }
-.ad-btn .ad-coin b { position: absolute; right: 3px; top: 3px; padding: 0 5px; border: 2.5px solid var(--ink); border-radius: 999px; background: #ff5a6e; color: #fff; font: 400 0.9rem var(--display); line-height: 1.1; transform: rotate(10deg); }
+.ad-btn .ad-coin b { position: absolute; right: -15px; top: 3px; padding: 0 5px; border: 2.5px solid var(--ink); border-radius: 999px; background: #ff5a6e; color: #fff; font: 400 0.9rem var(--display); line-height: 1.1; transform: rotate(10deg); }
 .net-note .net-line { margin: 0 0 4px; }
 .net-btns { display: grid; gap: 10px; }
 .net-btns button { width: 100%; }
