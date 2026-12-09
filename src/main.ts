@@ -7,7 +7,7 @@ import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
 import './fonts.css';
 import { ASTEROID_TYPES, BALANCE, JOURNEY, PILOTS, VILLAGERS, GOLDEN, LANDMARKS, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
-import { whenIdle } from './canvasCache';
+import { runSoon } from './canvasCache';
 import { weaponWarmups } from './weaponArt';
 import { makePilotPortrait, portraitWarmups } from './pilotPortrait';
 import { regionPreview } from './regionArt';
@@ -898,18 +898,32 @@ document.addEventListener(
 // a screen reader's double tap and the keyboard arrive as clicks and keys, not touches
 for (const type of ['click', 'keydown']) document.addEventListener(type, () => jukebox.prime(), { capture: true });
 
-// The opening picture (index.html) stays up for LAUNCH_MS from the start, so it is seen rather
-// than flashed, then fades away over the game.
-const LAUNCH_MS = 1500;
-{
-  const launch = document.getElementById('launch');
-  if (launch) {
-    setTimeout(() => {
-      launch.classList.add('gone');
-      setTimeout(() => launch.remove(), 600);
-    }, Math.max(0, LAUNCH_MS - performance.now()));
-  }
+// The opening picture (index.html) stays up while the game warms up behind it (see the warm-up
+// near the end of this file): at least LAUNCH.min milliseconds from the start, at most LAUNCH.max,
+// then lifts away into the game (the CSS beside it in index.html, LAUNCH.lift milliseconds). Pop-ups
+// due at the start wait for it: afterLaunch runs them once the picture is gone.
+const LAUNCH = { min: 2500, max: 3000, lift: 900 };
+let launching = !!document.getElementById('launch');
+let launchEnding = false;
+const launchWaiters: (() => void)[] = [];
+function afterLaunch(fn: () => void) {
+  if (launching) launchWaiters.push(fn);
+  else fn();
 }
+function endLaunch() {
+  if (!launching || launchEnding) return;
+  launchEnding = true;
+  const launch = document.getElementById('launch')!;
+  setTimeout(() => {
+    launch.classList.add('gone');
+    setTimeout(() => {
+      launch.remove();
+      launching = false;
+      launchWaiters.splice(0).forEach((fn) => fn());
+    }, LAUNCH.lift + 50);
+  }, Math.max(0, LAUNCH.min - performance.now()));
+}
+setTimeout(endLaunch, Math.max(0, LAUNCH.max - performance.now()));
 
 // Start screen: shown on open while sound is on but not yet allowed by the browser.
 const startScreen = $<HTMLButtonElement>('start-screen');
@@ -1461,7 +1475,7 @@ const tips = initTips({
     log.event('tip', { id });
     save();
   },
-  busy: () => welcome.open || dailyDlg.open,
+  busy: () => welcome.open || dailyDlg.open || launching,
   closed: () => setTimeout(offerDaily, 400),
 });
 welcome.addEventListener('close', () => {
@@ -1479,7 +1493,7 @@ const tutorial = initTutorial({
     save();
   },
   say: (t) => announcer.now(t),
-  busy: () => !!document.querySelector('dialog[open]') || colony.isActive() || !startScreen.hidden,
+  busy: () => !!document.querySelector('dialog[open]') || colony.isActive() || !startScreen.hidden || launching,
   canBuy: () => UPGRADES.some((u) => { const q = game.quote(u.id, 1); return q.count > 0 && q.total <= game.s.credits; }),
   aligned: () => game.weakAligned,
   points: () => renderer.tutorialPoints(),
@@ -1712,16 +1726,20 @@ function watchForFrames() {
   });
 }
 
-applyAway(awayAtStart);
-setTimeout(offerDaily, 800);
-// slow first-time work done in quiet moments: the colony painted, weapons and faces measured
-setTimeout(() => whenIdle([
+afterLaunch(() => {
+  applyAway(awayAtStart);
+  setTimeout(offerDaily, 800);
+  tips.pump();
+});
+// slow first-time work done behind the opening picture (what doesn't fit carries on in quiet
+// moments): the colony painted, weapons and faces measured
+void runSoon([
   () => (game.colonyOpen() ? colony.prewarm() : []),
   ...weaponWarmups(),
   ...portraitWarmups([...PILOTS.map((p) => p.id), ...VILLAGERS.map((v) => v.id)]),
   ...['ondra', 'kip', ...VILLAGERS.map((v) => v.id), ...game.s.owned.pilot].map((id) => () => void makePilotPortrait(id, PIC.face, Math.min(window.devicePixelRatio || 1, 2))),
   ...REGIONS.map((_, i) => () => void regionPreview(i, PIC.region.w, PIC.region.h, Math.min(window.devicePixelRatio || 1, 2))),
-]), 2500);
+], LAUNCH.max - 100).then(endLaunch);
 refreshHud();
 refreshUpgrades(true);
 requestAnimationFrame(frame);

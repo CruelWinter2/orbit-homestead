@@ -16,8 +16,11 @@
   <link rel="preload" as="image" href="launch.webp">
   <style>
     /* the opening picture covers the screen from the first frame, residents kept at the bottom */
-    #launch { position: fixed; inset: 0; z-index: 10000; pointer-events: none; background: #324a85 url(launch.webp) center bottom / cover no-repeat; transition: opacity 0.5s ease; }
-    #launch.gone { opacity: 0; }
+    #launch { position: fixed; inset: 0; z-index: 10000; pointer-events: none; background: #324a85 url(launch.webp) center bottom / cover no-repeat; transform-origin: 50% 100%; }
+    /* lifting off into orbit: the colony sinks away below and grows a little as it fades out */
+    #launch.gone { opacity: 0; transform: translateY(18%) scale(1.12); transition: opacity 0.9s ease-in, transform 0.9s cubic-bezier(0.55, 0, 0.8, 0.4); }
+    /* with reduced motion (the game's setting, which can follow the phone's) it only fades */
+    .reduce-motion #launch.gone { transform: none; transition: opacity 0.9s ease; }
   </style>
 </head>
 <body>
