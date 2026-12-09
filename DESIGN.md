@@ -353,7 +353,7 @@ Pop-ups wait for the welcome-back box and daily supplies, and daily supplies wai
 Menus explain themselves with a row of colourful fact tiles instead of a paragraph: each tile has a round icon badge in its own colour, a bold keyword and a few words (facts.ts). On a narrow screen with big text they stack as full-width rows, badge on the left. Screen readers hear them as a labelled list.
 - **Pilots:** Coins (earn more from every rock), Luck (more parts, and rarer ones), Colony (the rest live there).
 - **Drones:** Wingman (fires beside your ship), +100% Damage (with a weapon as good as the ship's).
-- **Greenhouse:** numbered steps: 1 Plant (pick a seed), 2 Water (grows faster, gives more), 3 Harvest (sell crops at the Depot). Under them, Water All and Harvest All sit side by side, each half the width. The Collection Book shows its stamps as Bronze, Silver and Gold tiles.
+- **Greenhouse:** numbered steps: 1 Plant (pick a seed), 2 Water (grows faster, gives more), 3 Harvest (sell crops at the Depot). Under them, Water All and Harvest All sit side by side, each half the width, their labels on one line. The Collection Book shows its stamps as Bronze, Silver and Gold tiles.
 - **Cantina:** Bring Crops, Get Paid, Make Friends (5 stars: +5 crystals).
 - **Regions:** Unlock (reach the sector shown), Further Out (more coins and luck), Any Time (your sector stays the same).
 - **New Journey:** a red Starts Over tile beside a green You Keep tile.
