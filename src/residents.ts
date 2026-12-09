@@ -439,8 +439,8 @@ const LOOKS: Record<string, Look> = {
       scarf(c, '#d63a3a', -1);
     },
   },
-  // Juno the gardener: green bib overalls over a cream shirt, a trowel in the bib pocket.
-  juno: {
+  // Ela the gardener: green bib overalls over a cream shirt, a trowel in the bib pocket.
+  ela: {
     legs: '#3f8f4e', boots: '#7a4a2a', sole: '#3a2418', sleeve: '#f4ead2', hands: '#f0b892',
     body: (c) => {
       fillPath(c, () => torsoPath(c, 0.5, 0), hgrad(c, '#f4ead2', -11, 11));
@@ -891,7 +891,7 @@ const SPECIES: Record<string, { hand: HandKind; skin: string | null; feet: FootK
   lumi: { hand: 'glow', skin: '#fff6c4', feet: 'boot' },
   vex: { hand: 'mitten', skin: null, feet: 'boot' },
   navigator: { hand: 'glow', skin: '#c9faff', feet: 'boot' },
-  juno: { hand: 'mitten', skin: '#f0b892', feet: 'boot' },
+  ela: { hand: 'mitten', skin: '#f0b892', feet: 'boot' },
   wallace: { hand: 'mitten', skin: '#e0a07c', feet: 'boot' },
   nim: { hand: 'claw3', skin: '#c9a6ff', feet: 'boot' },
 };
@@ -928,7 +928,7 @@ const SHAPES: Record<string, Shape> = {
   lumi: { leg: 16, torso: 21, half: 9.6, waist: 0.7, hip: 0.84, chest: 1, limb: 0.8, foot: 0.85, hand: 0.9 },
   vex: { leg: 19, torso: 26, half: 12.3, waist: 0.62, hip: 0.72, chest: 1.07, limb: 1, head: 0.9 },
   navigator: { leg: 19, torso: 27, half: 11.5, waist: 0.75, hip: 0.8, chest: 1, limb: 1 },
-  juno: { leg: 16, torso: 23, half: 10.5, waist: 0.8, hip: 0.9, chest: 1, limb: 0.9, foot: 0.95 },
+  ela: { leg: 16, torso: 23, half: 10.5, waist: 0.8, hip: 0.9, chest: 1, limb: 0.9, foot: 0.95 },
   wallace: { leg: 14, torso: 26, half: 13, waist: 1.08, hip: 0.95, chest: 1.05, limb: 1.1, foot: 1.1, hand: 1.05 },
   nim: { leg: 11, torso: 20, half: 10, waist: 0.9, hip: 0.9, chest: 1, limb: 0.85, foot: 0.85, head: 1.05 },
 };

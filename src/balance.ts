@@ -337,7 +337,7 @@ export const pilotLuck = (p: { rarity: Rarity; luck?: number }) => p.luck ?? PIL
 // Villagers live in the colony from the start, so there is always someone in the Cantina asking
 // for crops; owned pilots (except the one flying the ship) join them.
 export const VILLAGERS = [
-  { id: 'juno', name: 'Juno', about: 'the colony gardener' },
+  { id: 'ela', name: 'Ela', about: 'the colony gardener' },
   { id: 'wallace', name: 'Wallace', about: 'the colony mechanic' },
   { id: 'nim', name: 'Nim', about: 'a travelling trader' },
 ];

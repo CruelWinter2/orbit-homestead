@@ -3,12 +3,12 @@
 export interface Chapter { title: string; text: string }
 
 export const STORIES: Record<string, Chapter[]> = {
-  juno: [
-    { title: 'Green Thumbs', text: 'Juno planted the colony\'s first seed in a cracked coffee mug. "Everyone said nothing grows on a rock in space," she says. "So I gave it a mug. Mugs are cosy."' },
+  ela: [
+    { title: 'Green Thumbs', text: 'Ela planted the colony\'s first seed in a cracked coffee mug. "Everyone said nothing grows on a rock in space," she says. "So I gave it a mug. Mugs are cosy."' },
     { title: 'The Hat', text: 'The straw hat came from her grandmother, who farmed on a planet with two suns. "It never did much against two suns. Out here there\'s no sun at all. I wear it anyway. It knows what it\'s for."' },
-    { title: 'Talking to Plants', text: 'You catch Juno whispering to a row of Starblooms. She doesn\'t look embarrassed. "They grow faster if you tell them what\'s happening. Today I told them about you."' },
-    { title: 'A Bad Season', text: 'Once, a cold snap killed every plant in the greenhouse overnight. "I sat in the dirt and cried for an hour," Juno says. "Then I planted again. That\'s the whole secret of gardening, really."' },
-    { title: 'Roots', text: '"I used to think I\'d leave one day," Juno says, brushing soil off her hands. "But I\'ve got roots here now. Real ones. You helped them grow." She tucks a sprig into your pocket.' },
+    { title: 'Talking to Plants', text: 'You catch Ela whispering to a row of Starblooms. She doesn\'t look embarrassed. "They grow faster if you tell them what\'s happening. Today I told them about you."' },
+    { title: 'A Bad Season', text: 'Once, a cold snap killed every plant in the greenhouse overnight. "I sat in the dirt and cried for an hour," Ela says. "Then I planted again. That\'s the whole secret of gardening, really."' },
+    { title: 'Roots', text: '"I used to think I\'d leave one day," Ela says, brushing soil off her hands. "But I\'ve got roots here now. Real ones. You helped them grow." She tucks a sprig into your pocket.' },
   ],
   wallace: [
     { title: 'Forty Years of Grease', text: 'Wallace has been fixing ships for forty years. "Started when I was younger than your fleet," he says. "Hands remember more than heads do. My hands could rebuild an engine in my sleep. Have done, once."' },
@@ -20,7 +20,7 @@ export const STORIES: Record<string, Chapter[]> = {
   nim: [
     { title: 'Far, Far Away', text: 'Nim comes from a world so far out that its sun is just one star among many. "Very far," Nim says happily. "So far that coming here took three lifetimes. Not mine. My ship\'s."' },
     { title: 'Why Crops', text: 'You ask why Nim only trades for crops. Nim\'s antennae wiggle. "Coins, everyone has. Crystals, everyone wants. But a fresh Moonmelon from a little colony? That is a rare thing in the universe."' },
-    { title: 'The Satchel', text: 'Nim\'s satchel holds a seed from every world Nim has visited. "Two hundred and twelve," Nim says, patting it. "Soon two hundred and thirteen, if Juno shares. She always shares. That is why I stay."' },
+    { title: 'The Satchel', text: 'Nim\'s satchel holds a seed from every world Nim has visited. "Two hundred and twelve," Nim says, patting it. "Soon two hundred and thirteen, if Ela shares. She always shares. That is why I stay."' },
     { title: 'Staying Put', text: '"Traders do not stay," Nim says quietly. "We arrive, we trade, we go. But this colony keeps making me want one more trade. Then one more. Perhaps I am a villager now. Is that allowed?"' },
     { title: 'The Best Trade', text: 'Nim presses something small into your hand: a seed that glows faintly blue. "From my home world. I was saving it for the best trade of my life," Nim says. "I think this is it. You gave me a home."' },
   ],

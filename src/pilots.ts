@@ -1294,9 +1294,9 @@ const FACES: Record<string, (g: Ctx) => void> = {
 
   // Ondra: the quartermaster. Warm brown skin, a crown of tight curls with a bun on top, a
   // headset with a padded earcup and a boom mic, a hoop earring, lashes and an easy smile.
-  // Juno: the colony's gardener (a villager, not a pilot). A wide straw sun hat with a green
+  // Ela: the colony's gardener (a villager, not a pilot). A wide straw sun hat with a green
   // ribbon over an auburn braid, freckles, rosy cheeks and a big open smile.
-  juno(g) {
+  ela(g) {
     // the braid hanging behind over one shoulder
     for (let i = 0; i < 4; i++) {
       g.beginPath();
