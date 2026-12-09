@@ -1119,12 +1119,13 @@ export class Game {
     return Math.ceil(pay * WEAPON_UPGRADE.asteroids[WEAPON_TYPES[wType(code)].rarity] * Math.pow(WEAPON_UPGRADE.markGrowth, mark));
   }
 
-  // The same upgrade paid in parts of the weapon's rarity, at the coin price's worth (PART_WORTH).
+  // The same upgrade paid in parts of the weapon's rarity, at the coin price's worth (PART_WORTH),
+  // rounded up to a multiple of 5.
   weaponUpgradeParts(code: number): { id: Rarity; n: number } | null {
     const mark = wTier(code) % MARKS;
     if (mark >= MARKS - 1) return null;
     const id = WEAPON_TYPES[wType(code)].rarity;
-    return { id, n: Math.ceil((WEAPON_UPGRADE.asteroids[id] * Math.pow(WEAPON_UPGRADE.markGrowth, mark)) / PART_WORTH) };
+    return { id, n: Math.ceil((WEAPON_UPGRADE.asteroids[id] * Math.pow(WEAPON_UPGRADE.markGrowth, mark)) / PART_WORTH / 5) * 5 };
   }
 
   // Raises one ship's weapon (stored or equipped) one mark, paid in coins or in parts. Returns the
