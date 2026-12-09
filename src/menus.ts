@@ -188,12 +188,9 @@ export function initMenus(d: MenuDeps) {
     return weaponsOpen ? [btn, armory(slot, targetName)] : [btn];
   }
 
-  // Where a weapon you own is: equipped somewhere, or in storage.
-  function whereIs(code: number): string {
-    const slot = game.s.slots.indexOf(code);
-    if (slot === 0) return 'On the ship';
-    if (slot > 0) return `On ${game.droneName(slot)}`;
-    return 'In storage';
+  // Where one of a ship's weapons is: on it, or in its storage.
+  function whereIs(code: number, hull: number): string {
+    return game.s.slots[hull] === code ? `On the ${hull === 0 ? 'ship' : game.droneName(hull)}` : 'In storage';
   }
 
   function armory(target: number, targetName: string) {
@@ -248,13 +245,13 @@ export function initMenus(d: MenuDeps) {
     const current = s.slots[target];
     const shown = WEAPON_ORDER.filter((f) => !shownRarities.size || shownRarities.has(WEAPON_TYPES[f].rarity));
     if (picked === null || !shown.includes(picked)) {
-      const eqType = current !== null ? shown.find((f) => game.ownedOf(f) === current) : undefined;
+      const eqType = current !== null ? shown.find((f) => game.ownedOf(f, target) === current) : undefined;
       picked = eqType ?? shown[0] ?? 0;
     }
     const picks = el('div', { cls: 'picks' });
     for (const f of shown) {
       const wt = WEAPON_TYPES[f];
-      const code = game.ownedOf(f);
+      const code = game.ownedOf(f, target);
       const open = game.rarityOpen(wt.rarity);
       const isOn = code !== null && code === current;
       const t = el('button', { type: 'button', cls: 'pick' + (f === picked ? ' sel' : '') + (code === null ? ' unbuilt' : '') + (open ? '' : ' locked') });
@@ -330,7 +327,7 @@ export function initMenus(d: MenuDeps) {
   function weaponDetail(f: number, target: number, targetName: string, current: number | null) {
     const s = game.s;
     const wt = WEAPON_TYPES[f];
-    const code = game.ownedOf(f);
+    const code = game.ownedOf(f, target);
     const open = game.rarityOpen(wt.rarity);
     const card = el('div', { cls: 'wdetail' });
     tint(card, wt.rarity);
@@ -348,7 +345,6 @@ export function initMenus(d: MenuDeps) {
       return a;
     };
     card.append(el('div', { cls: 'wd-traits' }, el('span', { cls: 'perk' }, arrow('▲ '), wt.perk), el('span', { cls: 'drawback' }, arrow('▼ '), wt.drawback)));
-    if (code !== null && code !== current && game.s.slots.includes(code)) card.append(el('small', { cls: 'wd-where' }, whereIs(code)));
     const btns = el('div', { cls: 'wd-btns' });
     if (!open) {
       const order = Object.keys(RARITY) as Rarity[];
@@ -361,7 +357,7 @@ export function initMenus(d: MenuDeps) {
     }
     if (code === null) {
       const rec = game.weaponRecipe(f);
-      const make = game.craftTier(f)!;
+      const make = game.craftTier(f, target)!;
       const n = game.parts(rec.id);
       const ok = n >= rec.n;
       const b = el('button', { type: 'button', cls: 'mini craft-btn' + (ok ? ' hot' : '') }, 'Build', partIcon(rec.id, 20), `${n}/${rec.n}`);
@@ -369,7 +365,7 @@ export function initMenus(d: MenuDeps) {
       b.setAttribute('aria-label', `Build ${wt.name}, ${RARITY[wt.rarity].name}, from ${rec.n} ${partName(rec.id, rec.n)}. You have ${n}. ${traitsSaid(f)}. It starts at Mk I, ${say(shotDamage(make))} damage.`);
       if (!ok) b.setAttribute('aria-disabled', 'true');
       b.onclick = () => {
-        const t = game.craftWeapon(f);
+        const t = game.craftWeapon(f, target);
         if (t === null) {
           d.sound.no();
           d.speak(`You need ${rec.n - n} more ${partName(rec.id, rec.n - n)}.`);
@@ -386,7 +382,7 @@ export function initMenus(d: MenuDeps) {
       card.append(btns);
       return card;
     }
-    const where = whereIs(code);
+    const where = whereIs(code, target);
     if (code !== current) {
       const better = current === null || wTier(code) > wTier(current);
       const eq = el('button', { type: 'button', cls: 'mini' + (better ? ' buy' : '') }, better ? 'Equip ▲' : 'Equip');
@@ -425,7 +421,7 @@ export function initMenus(d: MenuDeps) {
         render();
       };
       up.onclick = () => {
-        const t = game.upgradeWeapon(code);
+        const t = game.upgradeWeapon(code, target);
         if (t === null) {
           d.sound.no();
           d.speak(`You need ${sayMoney(price - s.credits)} more coins.`);
@@ -443,7 +439,7 @@ export function initMenus(d: MenuDeps) {
       pu.setAttribute('aria-label', `Upgrade ${wt.name} to ${markName(code + 1)}, ${say(shotDamage(code + 1))} damage, for ${say(cost.n)} ${partName(cost.id, cost.n)}. You have ${say(have)}.${ok ? '' : ' Not enough parts.'}`);
       if (!ok) pu.setAttribute('aria-disabled', 'true');
       pu.onclick = () => {
-        const t = game.upgradeWeapon(code, 'parts');
+        const t = game.upgradeWeapon(code, target, 'parts');
         if (t === null) {
           d.sound.no();
           d.speak(`You need ${say(cost.n - game.parts(cost.id))} more ${partName(cost.id, cost.n - game.parts(cost.id))}.`);

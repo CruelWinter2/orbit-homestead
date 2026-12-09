@@ -418,10 +418,10 @@ function quasarDriver(g: G) {
   box(g, -36, -14, 30, 28, 8, PAINT.black);
   g.fillStyle = PAINT.gold.m; g.fillRect(-35, -13, 28, 3); g.fillRect(-35, 8, 28, 3);
   const rings: [number, number, number, string][] = [[9, 5.5, 17, '#ffe48a'], [19, 5, 14, '#fff6c9']];
-  for (const [x, rx, ry, c] of rings) ringBack(g, x, 0, rx, ry, c, 3.8, 0.22);
+  for (const [x, rx, ry, c] of rings) ringBack(g, x, 0, rx, ry, c, 3.8);
   tube(g, -6, 30, 0, 7.5, PAINT.black);
   ring(g, 0, 0, 7.5, 4, PAINT.gold.m); ring(g, 27, 0, 7.5, 4, PAINT.gold.m);
-  for (const [x, rx, ry, c] of rings) ringFront(g, x, 0, rx, ry, c, 3.8, 0.22);
+  for (const [x, rx, ry, c] of rings) ringFront(g, x, 0, rx, ry, c, 3.8);
   // sparks riding the rings
   for (const [x, y] of [[12, -15], [21, 11]]) flare(g, x, y, 1.6, '#ffe48a');
   muzzle(g, 31, 0, 8.5, PAINT.gold.m, '#fff3c0');

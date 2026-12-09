@@ -376,8 +376,7 @@ export function initLeaderboard(o: {
     const s = game.s;
     const sec = el('section', 'p-sec');
     sec.append(el('h3', 'p-title', 'Your Stats'));
-    const best = [...Object.entries(s.weapons).filter(([, n]) => n > 0).map(([c]) => Number(c)), ...s.slots.filter((c): c is number => c !== null)]
-      .sort((a, b) => wTier(b) - wTier(a))[0];
+    const best = game.ownedWeapons().sort((a, b) => wTier(b) - wTier(a))[0];
     const power = game.fleetDamage().total;
     const rows: [string, string, string][] = [
       ['Playtime', played(s.playSeconds), sayDuration(s.playSeconds)],

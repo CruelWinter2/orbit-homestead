@@ -255,9 +255,12 @@ export function typesOf(r: Rarity): number[] {
 export function weaponName(code: number): string {
   return `${wDef(code).name} ${markName(code)}`;
 }
-// Each mark is 1.6x the one below; Pulse Laser Mk I matches the ship's starting damage. Each
-// rarity's ten marks sit above the last one's, so a Rare Mk I beats any Common.
-export const WEAPON_STEP = 1.6;
+// Pulse Laser Mk I matches the ship's starting damage and Starbreaker Mk X hits for TOP_DAMAGE;
+// each mark between is the same step up (about 1.62x). Each rarity's ten marks sit above the
+// last one's, so a Rare Mk I beats any Common.
+export const TOP_DAMAGE = 1e9;
+const TOP_WEAPON = WEAPON_TYPES.find((w) => w.name === 'Starbreaker')!;
+export const WEAPON_STEP = Math.pow(TOP_DAMAGE / (BALANCE.shipBaseDamage * TOP_WEAPON.power * (TOP_WEAPON.fx.dmg ?? 1)), 1 / MAX_WEAPON_TIER);
 export function weaponDamage(code: number): number {
   return BALANCE.shipBaseDamage * Math.pow(WEAPON_STEP, wTier(code)) * (WEAPON_TYPES[wType(code)]?.power ?? 1);
 }
@@ -486,11 +489,11 @@ export const MEALS: MealDef[] = [
 // every credit bonus), times markGrowth for each mark it already has. It can be paid in parts of
 // the weapon's rarity instead, at the same worth (PART_WORTH).
 export const WEAPON_UPGRADE = {
-  asteroids: { common: 40, rare: 150, epic: 500, legendary: 1500 } as Record<Rarity, number>,
-  markGrowth: 1.55,
+  asteroids: { common: 25, rare: 80, epic: 250, legendary: 700 } as Record<Rarity, number>,
+  markGrowth: 1.35,
 };
 // Building any weapon of a rarity needs at least this share of the rarity below built (3 of 5
-// Common, 2 of 4 Rare, 2 of 3 Epic).
+// Common, 3 of 5 Rare, 2 of 3 Epic).
 export const UNLOCK_SHARE = 0.5;
 
 export const WEAPON_PART_COST: Record<Rarity, number> = { common: 10, rare: 50, epic: 100, legendary: 200 };

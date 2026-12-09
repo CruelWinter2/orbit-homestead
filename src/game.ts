@@ -87,8 +87,11 @@ export interface SaveData {
   stars: number;
   finishes: number;
   levels: Record<UpgradeId, number>;
-  // Weapons in storage: weapon code (type * 64 + rank, see balance.ts) -> how many.
-  weapons: Record<number, number>;
+  // Each ship's own weapons in storage (the ship, then Drone 1 and Drone 2): weapon code
+  // (type * 64 + rank, see balance.ts) -> how many.
+  stored: [Record<number, number>, Record<number, number>, Record<number, number>];
+  // Storage shared by the whole fleet, from saves before each ship kept its own (read once, then dropped).
+  weapons?: Record<number, number>;
   // Weapon code equipped on the ship and each drone (null = empty).
   slots: [number | null, number | null, number | null];
   // 2 once weapons are stored as codes; older saves held bare ranks.
@@ -229,9 +232,9 @@ export function freshSave(): SaveData {
     stars: 0,
     finishes: 0,
     levels: { power: 0, rate: 0, cargo: 0 },
-    weapons: {},
+    stored: [{}, {}, {}],
     slots: [0, null, null],
-    wv: 3,
+    wv: 4,
     rv: 2,
     drones: 0,
     cratesBought: 0,
@@ -279,6 +282,9 @@ export function normalizeSave(data: Partial<SaveData>): SaveData {
   const out = normalizeSaveData(data);
   if (!(out.firstOpenAt > 0)) out.firstOpenAt = Date.now();
   if ((data.wv ?? 1) < 3) oneOfEach(out);
+  // fleet-wide storage goes to the ship; each drone keeps the weapon it has on
+  if ((data.wv ?? 1) < 4) out.stored = [{ ...(out.weapons ?? {}) }, {}, {}];
+  delete out.weapons;
   return out;
 }
 
@@ -286,7 +292,7 @@ export function normalizeSave(data: Partial<SaveData>): SaveData {
 // copy (equipped where it was), and every other copy comes back as the parts that build it.
 function oneOfEach(s: SaveData) {
   const all: { code: number; slot: number }[] = [];
-  for (const [c, n] of Object.entries(s.weapons)) for (let k = 0; k < n; k++) all.push({ code: Number(c), slot: -1 });
+  for (const [c, n] of Object.entries(s.weapons ?? {})) for (let k = 0; k < n; k++) all.push({ code: Number(c), slot: -1 });
   s.slots.forEach((c, i) => { if (c !== null) all.push({ code: c, slot: i }); });
   all.sort((a, b) => wTier(b.code) - wTier(a.code) || b.slot - a.slot);
   const kept = new Set<number>();
@@ -359,7 +365,8 @@ function normalizeSaveData(raw: Partial<SaveData>): SaveData {
     // A retired ship skin falls back to the free starter ship.
     shipSkin: SHIP_SKINS.some((k) => k.id === data.shipSkin) ? data.shipSkin! : base.shipSkin,
     slots: ((data.slots ?? base.slots).slice(0, 3) as SaveData['slots']).map((t) => (t !== null && (data.wv ?? 1) < 2 ? oldCode(t) : t)) as SaveData['slots'],
-    wv: 3,
+    stored: [0, 1, 2].map((h) => ({ ...(data.stored?.[h] ?? {}) })) as SaveData['stored'],
+    wv: 4,
     droneSkin: data.droneSkin ?? bestOf(_old) ?? base.droneSkin,
     droneNames: [data.droneNames?.[0] ?? '', data.droneNames?.[1] ?? ''],
     home: normalizeHome(data.home),
@@ -1048,12 +1055,9 @@ export class Game {
     return Math.ceil(base * Math.pow(CRATES.priceGrowth, this.s.cratesBought));
   }
 
-  // The best weapon owned, in storage or equipped (-1 when there are none).
+  // The best weapon owned on any ship, in storage or equipped (-1 when there are none).
   bestWeaponTier(): number {
-    let best = -1;
-    for (const [c, n] of Object.entries(this.s.weapons)) if (n > 0) best = Math.max(best, wTier(Number(c)));
-    for (const c of this.s.slots) if (c !== null) best = Math.max(best, wTier(c));
-    return best;
+    return Math.max(-1, ...this.ownedWeapons().map(wTier));
   }
 
   // ---- parts and crafting
@@ -1066,22 +1070,33 @@ export class Game {
     return order[Math.min(bySector, open)];
   }
 
-  // Every weapon owned, in storage or equipped.
-  ownedWeapons(): number[] {
-    const out = Object.entries(this.s.weapons).filter(([, n]) => n > 0).map(([c]) => Number(c));
-    for (const c of this.s.slots) if (c !== null) out.push(c);
+  // One ship's weapons (0 the ship, 1 and 2 the drones): its storage and what it has on.
+  hullWeapons(hull: number): number[] {
+    const out = Object.entries(this.s.stored[hull] ?? {}).filter(([, n]) => n > 0).map(([c]) => Number(c));
+    const on = this.s.slots[hull];
+    if (on !== null && on !== undefined) out.push(on);
     return out;
   }
 
-  // The weapon of this type you own (its code), or null.
-  ownedOf(type: number): number | null {
-    return this.ownedWeapons().find((c) => wType(c) === type) ?? null;
+  // Every weapon owned on every ship, in storage or equipped.
+  ownedWeapons(): number[] {
+    return [0, 1, 2].flatMap((h) => this.hullWeapons(h));
   }
 
-  // How many of a rarity's weapons you've built, and how many unlock the next rarity.
+  // The weapon of this type a ship owns (its code), or null. Each ship builds and upgrades its own.
+  ownedOf(type: number, hull: number): number | null {
+    return this.hullWeapons(hull).find((c) => wType(c) === type) ?? null;
+  }
+
+  // Whether any ship in the fleet has built this weapon.
+  builtAnywhere(type: number): boolean {
+    return this.ownedWeapons().some((c) => wType(c) === type);
+  }
+
+  // How many of a rarity's weapons the fleet has built, and how many unlock the next rarity.
   rarityProgress(r: Rarity): { have: number; need: number; of: number } {
     const types = typesOf(r);
-    const have = types.filter((t) => this.ownedOf(t) !== null).length;
+    const have = types.filter((t) => this.builtAnywhere(t)).length;
     return { have, need: Math.ceil(types.length * UNLOCK_SHARE), of: types.length };
   }
 
@@ -1090,7 +1105,7 @@ export class Game {
     const order = Object.keys(RARITY) as Rarity[];
     const i = order.indexOf(r);
     if (i <= 0) return true;
-    if (typesOf(r).some((t) => this.ownedOf(t) !== null)) return true;
+    if (typesOf(r).some((t) => this.builtAnywhere(t))) return true;
     const p = this.rarityProgress(order[i - 1]);
     return p.have >= p.need;
   }
@@ -1112,21 +1127,21 @@ export class Game {
     return { id, n: Math.ceil((WEAPON_UPGRADE.asteroids[id] * Math.pow(WEAPON_UPGRADE.markGrowth, mark)) / PART_WORTH) };
   }
 
-  // Raises a weapon you own (stored or equipped) one mark, paid in coins or in parts. Returns the
+  // Raises one ship's weapon (stored or equipped) one mark, paid in coins or in parts. Returns the
   // new code.
-  upgradeWeapon(code: number, pay: 'coins' | 'parts' = 'coins'): number | null {
+  upgradeWeapon(code: number, hull: number, pay: 'coins' | 'parts' = 'coins'): number | null {
     const price = this.weaponUpgradePrice(code);
     const parts = this.weaponUpgradeParts(code);
     if (price === null || parts === null) return null;
     if (pay === 'coins' ? this.s.credits < price : (this.s.parts[parts.id] ?? 0) < parts.n) return null;
-    const slot = this.s.slots.indexOf(code);
-    if (slot < 0 && (this.s.weapons[code] ?? 0) < 1) return null;
+    const on = this.s.slots[hull] === code;
+    if (!on && (this.s.stored[hull][code] ?? 0) < 1) return null;
     if (pay === 'coins') this.s.credits -= price;
     else this.s.parts[parts.id] -= parts.n;
-    if (slot >= 0) this.s.slots[slot] = code + 1;
+    if (on) this.s.slots[hull] = code + 1;
     else {
-      this.take(code, 1);
-      this.s.weapons[code + 1] = 1;
+      this.take(hull, code, 1);
+      this.s.stored[hull][code + 1] = 1;
     }
     this.emit({ kind: 'wupgrade', tier: code + 1, price: pay === 'coins' ? price : 0, parts: pay === 'parts' ? parts.n : 0 });
     this.emit({ kind: 'loadout' });
@@ -1198,19 +1213,20 @@ export class Game {
     return { id: rarity, n: (kind === 'ship' ? SHIP_PART_COST : DRONE_PART_COST)[rarity] };
   }
 
-  // A crafted weapon comes out at Mk I. Null when you own it already or its rarity is locked.
-  craftTier(type: number): number | null {
+  // A crafted weapon comes out at Mk I, for the ship it's built on. Null when that ship has it
+  // already, the ship isn't unlocked, or its rarity is locked.
+  craftTier(type: number, hull: number): number | null {
     const r = WEAPON_TYPES[type].rarity;
-    if (this.ownedOf(type) !== null || !this.rarityOpen(r)) return null;
+    if (hull > this.s.drones || this.ownedOf(type, hull) !== null || !this.rarityOpen(r)) return null;
     return wCode(type, rarityStart(r));
   }
 
-  craftWeapon(type: number): number | null {
-    const code = this.craftTier(type);
+  craftWeapon(type: number, hull: number): number | null {
+    const code = this.craftTier(type, hull);
     const r = this.weaponRecipe(type);
     if (code === null || this.parts(r.id) < r.n) return null;
     this.s.parts[r.id] -= r.n;
-    this.addWeapon(code, 'craft');
+    this.addWeapon(code, 'craft', hull);
     return code;
   }
 
@@ -1289,23 +1305,28 @@ export class Game {
     return [...got].map(([id, k]) => ({ id, n: k }));
   }
 
-  // You own each weapon once. A weapon you already have keeps the higher mark of the two, and the
-  // other copy comes back as the parts that build it.
-  addWeapon(tier: number, source: 'crate' | 'drop' | 'craft' | 'shop') {
-    const have = this.ownedOf(wType(tier));
+  // Each ship owns each weapon once. A weapon that isn't built for a particular ship goes to the
+  // first unlocked one without it (the ship, then the drones), or else to the one whose copy is
+  // the lowest mark. A ship that has it already keeps the higher mark of the two, and the other
+  // copy comes back as the parts that build it.
+  addWeapon(tier: number, source: 'crate' | 'drop' | 'craft' | 'shop', hull?: number) {
+    const type = wType(tier);
+    const ships = [0, 1, 2].filter((h) => h <= this.s.drones);
+    const h = hull ?? ships.find((x) => this.ownedOf(type, x) === null)
+      ?? ships.reduce((a, b) => (wTier(this.ownedOf(type, b)!) < wTier(this.ownedOf(type, a)!) ? b : a));
+    const have = this.ownedOf(type, h);
     if (have !== null) {
       const keep = Math.max(have, tier);
       if (keep !== have) {
-        const slot = this.s.slots.indexOf(have);
-        if (slot >= 0) this.s.slots[slot] = keep;
+        if (this.s.slots[h] === have) this.s.slots[h] = keep;
         else {
-          this.take(have, 1);
-          this.s.weapons[keep] = 1;
+          this.take(h, have, 1);
+          this.s.stored[h][keep] = 1;
         }
       }
-      const r = this.weaponRecipe(wType(tier));
+      const r = this.weaponRecipe(type);
       this.s.parts[r.id] = (this.s.parts[r.id] ?? 0) + r.n;
-    } else this.s.weapons[tier] = 1;
+    } else this.s.stored[h][tier] = 1;
     this.emit({ kind: 'weapon', tier, source });
     this.tidy();
   }
@@ -1317,49 +1338,35 @@ export class Game {
   }
 
   storageCount(): number {
-    return Object.values(this.s.weapons).reduce((a, b) => a + b, 0);
+    return this.s.stored.reduce((sum, st) => sum + Object.values(st).reduce((a, b) => a + b, 0), 0);
   }
 
-  private take(tier: number, n: number) {
-    this.s.weapons[tier] -= n;
-    if (this.s.weapons[tier] <= 0) delete this.s.weapons[tier];
+  private take(hull: number, tier: number, n: number) {
+    const st = this.s.stored[hull];
+    st[tier] -= n;
+    if (st[tier] <= 0) delete st[tier];
   }
 
-  // Puts a weapon into a slot; whatever was there goes back to storage. A weapon on another
-  // ship swaps places with it.
+  // Puts one of a ship's own weapons on it; whatever was there goes back to its storage.
   equip(slot: number, tier: number | null): boolean {
     if (slot > this.s.drones) return false;
-    const other = tier === null ? -1 : this.s.slots.indexOf(tier);
-    if (other >= 0 && other !== slot) {
-      this.s.slots[other] = this.s.slots[slot];
-      this.s.slots[slot] = tier;
-      this.emit({ kind: 'loadout' });
-      return true;
-    }
-    if (tier !== null && (this.s.weapons[tier] ?? 0) < 1) return false;
+    const st = this.s.stored[slot];
+    if (tier !== null && (st[tier] ?? 0) < 1) return false;
     const old = this.s.slots[slot];
-    if (old !== null) this.s.weapons[old] = (this.s.weapons[old] ?? 0) + 1;
-    if (tier !== null) this.take(tier, 1);
+    if (old !== null) st[old] = (st[old] ?? 0) + 1;
+    if (tier !== null) this.take(slot, tier, 1);
     this.s.slots[slot] = tier;
     this.emit({ kind: 'loadout' });
     return true;
   }
 
-  // Best weapon on the ship, next best on the drones.
+  // Each ship puts on the strongest of its own weapons; among equals, what it has on stays.
   equipBest(quiet = false) {
-    const pool: number[] = [];
     for (let i = 0; i <= this.s.drones; i++) {
-      const w = this.s.slots[i];
-      if (w !== null) pool.push(w);
-      this.s.slots[i] = null;
+      const on = this.s.slots[i];
+      const best = this.bestInStorage(i);
+      if (best !== null && (on === null || wTier(best) > wTier(on))) this.equip(i, best);
     }
-    for (const [t, n] of Object.entries(this.s.weapons)) for (let k = 0; k < n; k++) pool.push(Number(t));
-    // strongest rank first; among equals, whatever was equipped keeps its place
-    const was = this.s.slots.slice();
-    pool.sort((a, b) => wTier(b) - wTier(a) || Number(was.includes(b)) - Number(was.includes(a)));
-    this.s.weapons = {};
-    for (let i = 0; i <= this.s.drones; i++) this.s.slots[i] = pool.length ? pool.shift()! : null;
-    for (const t of pool) this.s.weapons[t] = (this.s.weapons[t] ?? 0) + 1;
     if (!quiet) this.emit({ kind: 'loadout' });
   }
 
@@ -1373,16 +1380,16 @@ export class Game {
     if (cost === null || this.s.credits < cost) return false;
     this.s.credits -= cost;
     this.s.drones++;
-    // Every new drone arrives with a starter weapon so it helps straight away.
-    this.s.weapons[wCode(0, 0)] = (this.s.weapons[wCode(0, 0)] ?? 0) + 1;
-    if (this.s.settings.autoEquip) this.equipBest(true);
-    else this.equip(this.s.drones, this.bestInStorage());
+    // Every new drone arrives with a starter weapon of its own so it helps straight away.
+    const st = this.s.stored[this.s.drones];
+    st[wCode(0, 0)] = Math.max(1, st[wCode(0, 0)] ?? 0);
+    if (this.s.slots[this.s.drones] === null) this.equip(this.s.drones, this.bestInStorage(this.s.drones));
     this.emit({ kind: 'loadout' });
     return true;
   }
 
-  bestInStorage(): number | null {
-    const codes = Object.keys(this.s.weapons).map(Number).sort((a, b) => wTier(b) - wTier(a));
+  bestInStorage(hull: number): number | null {
+    const codes = Object.keys(this.s.stored[hull]).map(Number).sort((a, b) => wTier(b) - wTier(a));
     return codes.length ? codes[0] : null;
   }
 

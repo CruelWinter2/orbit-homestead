@@ -1,6 +1,6 @@
 // Developer panel (prototype only): everything needed to try any part of the game quickly.
 // Opened from Settings. Remove before store release.
-import { BALANCE, SHOP_STARTER, CROPS, DRONE_SKINS, MAX_WEAPON_TIER, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName, typesOf, tierRarity, wCode } from './balance';
+import { BALANCE, SHOP_STARTER, CROPS, DRONE_SKINS, MAX_WEAPON_TIER, WEAPON_TYPES, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName, typesOf, tierRarity, wCode } from './balance';
 import { fmt, say } from './format';
 import type { Game } from './game';
 import { normalizeSave } from './game';
@@ -153,10 +153,10 @@ export function initDevPanel(d: DevDeps) {
     body.append(section('Weapons and Drones',
       el('div', { cls: 'dev-field' }, el('label', { htmlFor: pickId }, 'Weapon'), pick,
         btn('Give 1', () => { g().addWeapon(Number(pick.value), 'crate'); done('weapon', `Gave ${weaponName(Number(pick.value))}.`); }),
-        btn('Give 2', () => { const t = Number(pick.value); g().s.weapons[t] = (g().s.weapons[t] ?? 0) + 2; g().tidy(); done('weapon', `Gave two ${weaponName(t)}.`); })),
+        btn('Give to Every Ship', () => { const t = Number(pick.value); for (let h = 0; h <= s.drones; h++) g().addWeapon(t, 'crate', h); done('weapon', `Gave every ship ${weaponName(t)}.`); })),
       row(
         btn('10 free crates', () => { const c = s.credits; for (let i = 0; i < 10; i++) { s.credits = Infinity; g().buyCrate(); } s.credits = c; done('crates', 'Opened 10 free crates.'); }),
-        btn('Empty storage', () => { s.weapons = {}; done('storage', 'Storage emptied.'); }),
+        btn('Empty storage', () => { s.stored = [{}, {}, {}]; done('storage', 'Storage emptied.'); }),
       ),
       row(
         ...[0, 1, 2].map((n) => btn(`${n} drone${n === 1 ? '' : 's'}`, () => {
@@ -199,9 +199,11 @@ export function initDevPanel(d: DevDeps) {
         }),
         btn('Build Every Weapon', () => {
           for (let pass = 0; pass < 4; pass++) {
-            for (let f = 0; f < 14; f++) {
-              const c = g().craftTier(f);
-              if (c !== null) g().addWeapon(c, 'craft');
+            for (let f = 0; f < WEAPON_TYPES.length; f++) {
+              for (let h = 0; h <= s.drones; h++) {
+                const c = g().craftTier(f, h);
+                if (c !== null) g().addWeapon(c, 'craft', h);
+              }
             }
           }
           done('weapons', 'Every weapon built, at Mk I.');
