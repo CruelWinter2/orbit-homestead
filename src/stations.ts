@@ -11,6 +11,7 @@ import type { Game } from './game';
 import { Homestead, crop } from './homestead';
 import { makePilotPortrait } from './art';
 import { closePopup } from './popups';
+import { facts } from './facts';
 import { regionPreview } from './regionArt';
 
 // A chunky five-pointed star for the friendship rows.
@@ -211,7 +212,11 @@ export function initStations(d: StationDeps) {
   function greenhouse(body: HTMLElement) {
     const now = Date.now();
     const plots = game.s.home.plots;
-    body.append(el('p', { cls: 'hint' }, 'Plant a seed, water it when it’s thirsty (each watering speeds it up and adds a crop), then harvest. Plants keep growing while you’re away.'));
+    body.append(facts([
+      { icon: 'i-leaf', tone: 'green', title: 'Plant', text: 'Pick a seed' },
+      { icon: 'i-drop', tone: 'blue', title: 'Water', text: 'Faster, plus a crop' },
+      { icon: 'i-coin', tone: 'gold', title: 'Harvest', text: 'Grows while you’re away' },
+    ], { steps: true, label: 'How to grow' }));
     const thirsty = plots.filter((p) => home.phase(p, now) === 'thirsty').length;
     const ready = plots.filter((p) => home.phase(p, now) === 'ready').length;
     body.append(el('div', { cls: 'row-actions' },
@@ -356,8 +361,8 @@ export function initStations(d: StationDeps) {
   function book() {
     const wrap = el('section', { cls: 'book' });
     wrap.append(el('h3', {}, 'Collection Book'));
-    const marks = GREENHOUSE.stamps.map((st) => `${st.name} at ${st.grown} grown (+${st.crystals} crystals)`).join(', ');
-    wrap.append(el('p', { cls: 'hint' }, `Stamps: ${marks}.`));
+    const tones = ['bronze', 'silver', 'gold'] as const;
+    wrap.append(facts(GREENHOUSE.stamps.map((st, i) => ({ icon: 'i-trophy', tone: tones[i] ?? 'gold', title: st.name, text: `${st.grown} grown: +${st.crystals} crystals` })), { label: 'Stamps for each crop' }));
     const list = el('div', { cls: 'book-list' });
     for (const c of CROPS) {
       const grown = game.s.home.grown[c.id] ?? 0;
@@ -599,7 +604,11 @@ export function initStations(d: StationDeps) {
   // regions say how far to go.
   function docks(body: HTMLElement) {
     const here = game.s.region;
-    body.append(el('p', { cls: 'hint' }, `Reaching certain sectors opens new regions of space. Fly in any region you've opened: the further out, the more coins and luck it gives (luck brings more parts, and better ones). Sectors carry on the same wherever you fly.`));
+    body.append(facts([
+      { icon: 'i-lock', tone: 'purple', title: 'Unlock', text: 'Reach the sector shown' },
+      { icon: 'i-coin', tone: 'gold', title: 'Further Out', text: 'More coins and luck' },
+      { icon: 'i-regions', tone: 'blue', title: 'Any Time', text: 'Your sector stays the same' },
+    ], { label: 'How regions work' }));
     const list = el('div', { cls: 'regions' });
     REGIONS.forEach((r, i) => {
       const open = game.regionOpen(i);
@@ -642,7 +651,11 @@ export function initStations(d: StationDeps) {
   function cantina(body: HTMLElement) {
     const now = Date.now();
     body.append(el('h3', {}, 'Residents'));
-    body.append(el('p', { cls: 'hint' }, `Bring residents what they ask for. They pay well, and they become friends: at ${HOMESTEAD.friendshipMax} stars they give you ${HOMESTEAD.friendGiftCrystals} Eon Crystals.`));
+    body.append(facts([
+      { icon: 'i-leaf', tone: 'green', title: 'Bring Crops', text: 'What each one asks for' },
+      { icon: 'i-coin', tone: 'gold', title: 'Get Paid', text: 'Big coin rewards' },
+      { icon: 'i-star', tone: 'pink', title: 'Make Friends', text: `${HOMESTEAD.friendshipMax} stars: +${HOMESTEAD.friendGiftCrystals} crystals` },
+    ], { label: 'How the Cantina works' }));
     const list = el('div', { cls: 'residents' });
     for (const id of home.residents()) {
       const pd = PILOTS.find((p) => p.id === id) ?? VILLAGERS.find((v) => v.id === id)!;

@@ -78,14 +78,14 @@ export function initTutorial(h: Hooks) {
   const OPENING: Step[] = [
     {
       id: 'tut-welcome',
-      text: 'Welcome to the belt, Commander! Out here among the drifting rocks and far-off stars, miners like you make a living one asteroid at a time. It’s quiet, honest work, and the view never gets old. We’re glad you’re here.',
+      text: 'Welcome to the belt, Commander! Out here, miners like you make a living one asteroid at a time. Glad to have you.',
       at: () => null,
       button: 'Glad to Be Here',
       opening: true,
     },
     {
       id: 'tut-fleet',
-      text: 'Here’s how it works. Your fleet mines asteroids for coins all on its own, even while you’re away. You lend a hand, and spend what you earn to grow.',
+      text: 'Your fleet mines asteroids for coins on its own, even while you’re away. Lend a hand, then spend coins to grow.',
       at: () => null,
       button: 'Let’s Go',
       opening: true,
@@ -135,7 +135,7 @@ export function initTutorial(h: Hooks) {
     },
     {
       id: 'tut-done',
-      text: 'That’s everything, Commander. The belt is yours now: break asteroids, push to new sectors, and keep that fleet growing. Every upgrade counts. Good luck out there!',
+      text: 'That’s everything, Commander! Break asteroids, reach new sectors and grow your fleet. Good luck out there!',
       at: () => null,
       button: 'Let’s Mine',
       lasts: 12,

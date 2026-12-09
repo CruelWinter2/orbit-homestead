@@ -3,6 +3,7 @@
 import { BALANCE, JOURNEY } from './balance';
 import type { Game } from './game';
 import { fmt, say } from './format';
+import { facts } from './facts';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') {
   const e = document.createElement(tag);
@@ -34,14 +35,18 @@ export function journeyBox(game: Game, o: { done: () => void; speak: (t: string)
 
   const now = game.journeyStarsNow();
   if (now <= 0) {
-    box.append(el('p', 'hint', `Reach sector ${JOURNEY.minSector} to start a New Journey: back to sector 1 with Journey Stars that multiply your damage and coins by ${JOURNEY.perStar} each. This journey's furthest: sector ${s.bestSector}.`));
+    box.append(el('p', 'hint', `Reach sector ${JOURNEY.minSector} to start a New Journey (furthest so far: ${s.bestSector}). Each Journey Star multiplies damage and coins by ${JOURNEY.perStar}.`));
     return box;
   }
   const after = s.stars + now;
   box.append(
     el('p', 'journey-line big', `A New Journey now earns ${now} Journey Star${now === 1 ? '' : 's'}: damage and coins ${multText(after)} in all.`),
-    el('p', 'hint', `One star for every ${JOURNEY.starSectors} sectors of this journey's furthest (sector ${s.bestSector})${s.finished ? `, plus ${JOURNEY.finishStars} for breaking the final giant` : `, plus ${JOURNEY.finishStars} more for breaking the giant in sector ${BALANCE.finalSector}`}.`),
-    el('p', 'hint', 'Starts over: coins, Laser Power, Fire Rate and Cargo levels, sectors and crate prices. Stays: Eon Crystals, weapons, parts, drones, skins, pilots, regions, songs and the colony. Landmark giants pay out again.'),
+    el('p', 'hint', `1 star per ${JOURNEY.starSectors} sectors reached${s.finished ? `, +${JOURNEY.finishStars} for the final giant` : `, +${JOURNEY.finishStars} for the sector ${BALANCE.finalSector} giant`}.`),
+    facts([
+      { icon: 'i-coin', tone: 'red', title: 'Starts Over', text: 'Coins, upgrades, sectors, crate prices' },
+      { icon: 'i-crystal', tone: 'green', title: 'You Keep', text: 'Crystals, weapons, parts, drones, skins, pilots, regions, songs, colony' },
+    ], { label: 'What a New Journey resets' }),
+    el('p', 'hint', 'Landmark giants pay out again.'),
   );
   const btn = el('button', 'primary journey-go', 'Start a New Journey');
   btn.type = 'button';

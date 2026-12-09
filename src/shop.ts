@@ -213,7 +213,7 @@ export function initShop(d: ShopDeps) {
     // the permanent perks: offline storage, then No Ads, under one padded header
     body.append(el('div', { cls: 'shop-perks-head' },
       el('h3', {}, 'Offline Storage and No Ads'),
-      el('p', {}, `Your fleet keeps earning while the app is closed: ${days(game.offlineHours())} right now (12 hours free). No Ads removes the game's ads. Both are yours for good.`)));
+      el('p', {}, `Earn while the app is closed: ${days(game.offlineHours())} now, 12 hours free. Both are yours for good.`)));
     const st = el('div', { cls: 'shop-list' });
     for (const it of SHOP_STORAGE) {
       const owned = game.s.offlineHours >= it.hours;

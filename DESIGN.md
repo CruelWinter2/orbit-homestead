@@ -349,6 +349,17 @@ The fleet's sounds and vibrations (shots, breaks, giants, part drops) stay quiet
 
 Pop-ups wait for the welcome-back box and daily supplies, and daily supplies wait for them. A pop-up about a menu shows over that menu.
 
+## Menu explainers
+Menus explain themselves with a row of colourful fact tiles instead of a paragraph: each tile has a round icon badge in its own colour, a bold keyword and a few words (facts.ts). On a narrow screen with big text they stack as full-width rows, badge on the left. Screen readers hear them as a labelled list.
+- **Pilots:** Coins (earn more from every rock), Luck (more parts, and rarer ones), Colony (the rest live there).
+- **Drones:** Wingman (fires beside your ship), +100% Damage (with a weapon as good as the ship's).
+- **Greenhouse:** numbered steps: 1 Plant, 2 Water (faster, plus a crop), 3 Harvest (grows while you're away). The Collection Book shows its stamps as Bronze, Silver and Gold tiles.
+- **Cantina:** Bring Crops, Get Paid, Make Friends (5 stars: +5 crystals).
+- **Regions:** Unlock (reach the sector shown), Further Out (more coins and luck), Any Time (your sector stays the same).
+- **New Journey:** a red Starts Over tile beside a green You Keep tile.
+
+Other explainer text stays to one short sentence; the settings descriptions are a single short line each.
+
 ## Regions of space
 
 - Reaching a region's sector (the furthest ever counts) opens it, seven in all: The Belt (from the start), Ember Reach (sector 50), Frostveil Expanse (100), Verdant Drift (200), Solaris Supercluster (300), Void Rift (400) and Eon Core (500). The sectors live in `REGION_UNLOCK` in balance.ts. Reaching each one pops a toast and says it out loud; the first also shows a tip pointing to Regions in the menu.

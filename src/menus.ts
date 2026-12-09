@@ -15,6 +15,7 @@ import { fmt, say, money, sayMoney } from './format';
 import { drawPart, partName, partRarity } from './partArt';
 import type { Game, SkinKind } from './game';
 import { closePopup } from './popups';
+import { facts } from './facts';
 
 export interface MenuDeps {
   game: Game;
@@ -713,7 +714,10 @@ export function initMenus(d: MenuDeps) {
     }
     // the fleet total only means something once a drone is firing beside the ship
     if (game.fleetDamage().parts.length > 1) out.push(fleetPanel());
-    out.push(section('Drones', el('p', { cls: 'hint' }, 'Each drone fires beside your ship with its own weapon: about +100% damage with a weapon as strong as the ship\'s.'), slots));
+    out.push(section('Drones', facts([
+      { icon: 'i-bolt', tone: 'gold', title: 'Wingman', text: 'Fires beside your ship' },
+      { icon: 'i-hangar', tone: 'purple', title: '+100% Damage', text: 'With a weapon as good as the ship\'s' },
+    ], { label: 'What drones do' }), slots));
     if (s.drones > 0) {
       if (droneSlot > s.drones) droneSlot = 1;
       const skins = droneSkinsOpen ? [el('p', { cls: 'hint' }, 'One skin for all your drones, including any you unlock later.'), skinGrid('drone')] : [];
@@ -764,7 +768,11 @@ export function initMenus(d: MenuDeps) {
       ...(p.credits || pilotLuck(p) ? [el('p', {}, p.credits ? `+${p.credits}% coins` : 'No coin bonus'), el('p', { cls: 'luck' }, pilotLuck(p) ? `+${pilotLuck(p)}% luck` : 'No luck bonus')] : [el('p', {}, 'No bonus')]), el('small', {}, p.about)));
     hero.setAttribute('role', 'group');
     hero.setAttribute('aria-label', `Your pilot: ${p.name}, ${p.about}. ${p.credits ? `Plus ${p.credits} percent coins.` : 'No coin bonus.'} ${pilotLuck(p) ? `Plus ${pilotLuck(p)} percent luck.` : 'No luck bonus.'}`);
-    return [hero, section('Pilots', el('p', { cls: 'hint' }, 'Your pilot sits in the cockpit and boosts the coins you earn. Luck is your luck with parts. Higher on rarer pilots, it makes asteroids drop parts more often and gives each part from drops and crates a chance to come one rarity better. Every pilot you own lives in the colony.'), skinGrid('pilot'))];
+    return [hero, section('Pilots', facts([
+      { icon: 'i-coin', tone: 'gold', title: 'Coins', text: 'Earn more from every rock' },
+      { icon: 'i-clover', tone: 'green', title: 'Luck', text: 'More parts, and rarer ones' },
+      { icon: 'i-colony', tone: 'blue', title: 'Colony', text: 'The rest live there' },
+    ], { label: 'What pilots do' }), skinGrid('pilot'))];
   }
 
   function render() {

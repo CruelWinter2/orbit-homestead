@@ -1348,3 +1348,40 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .with-coin { white-space: nowrap; }
 .coin-mark { display: inline-block; width: 1em; height: 1em; margin-left: 0.15em; vertical-align: -0.14em; }
 .coin-mark svg { display: block; width: 100%; height: 100%; }
+
+/* Fact tiles: a menu's explainer as colourful tiles, a few words each (facts.ts). */
+.facts { list-style: none; margin: 2px 0 4px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; container-type: inline-size; }
+.facts > .fact { flex: 1 1 6.4rem; }
+.fact {
+  --tone: #ffd166; --tint: #fff6d6;
+  position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0;
+  padding: 10px 6px 9px; text-align: center;
+  background: var(--tint); border: 2.5px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink);
+}
+.fact-badge {
+  position: relative; display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 2px;
+  background: var(--tone); border: 2.5px solid var(--ink); border-radius: 50%;
+  box-shadow: inset 0 -4px 0 rgba(0,0,0,0.12), inset 0 3px 0 rgba(255,255,255,0.45);
+}
+.fact-badge svg { width: 24px; height: 24px; }
+.fact-n {
+  position: absolute; top: 6px; left: 6px; display: grid; place-items: center; min-width: 1.5rem; height: 1.5rem; padding: 0 4px;
+  background: var(--ink); color: #fff; border-radius: 999px; font-family: var(--display); font-size: 0.85rem; line-height: 1;
+}
+.fact b { font-family: var(--display); font-weight: 400; font-size: 1rem; line-height: 1.15; color: var(--ink); overflow-wrap: anywhere; }
+.fact-text { font-size: 0.85rem; line-height: 1.25; color: #4a3f66; overflow-wrap: break-word; }
+/* too narrow for a row of tiles: full-width rows, badge on the left */
+@container (max-width: 21rem) {
+  .facts > .fact { flex-basis: 100%; grid-template-columns: auto minmax(0, 1fr); justify-items: start; column-gap: 10px; row-gap: 0; padding: 8px 10px; text-align: left; }
+  .fact .fact-badge { grid-row: span 2; align-self: center; margin: 0; }
+  .facts.steps > .fact { padding-left: 2.2rem; }
+  .fact .fact-n { top: 50%; transform: translateY(-50%); }
+}
+.tone-gold { --tone: #ffd166; --tint: #fff4cf; }
+.tone-green { --tone: #7ee8a0; --tint: #e3f9e8; }
+.tone-blue { --tone: #8fd3ff; --tint: #e3f3ff; }
+.tone-purple { --tone: #c3a8ff; --tint: #efe7ff; }
+.tone-pink { --tone: #ffa8c5; --tint: #ffe8f0; }
+.tone-red { --tone: #ff9a8a; --tint: #ffe6e1; }
+.tone-bronze { --tone: #e0a066; --tint: #fbeadb; }
+.tone-silver { --tone: #d2d9e4; --tint: #f0f3f8; }
