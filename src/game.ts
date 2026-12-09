@@ -5,7 +5,7 @@ import { HIDDEN_SKINS,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, GREENHOUSE, HOMESTEAD, BOOSTS, BoostKind,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
   LANDMARKS, GOLDEN, BLITZ, JOURNEY, journeyStars, landmarkAt,
-  REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, PART_WORTH, UNLOCK_SHARE, ECO,
+  REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, PART_WORTH, roundParts, UNLOCK_SHARE, ECO,
   MULTIPLIERS, MULTIPLIER_MAX_HOURS,
 } from './balance';
 
@@ -1120,12 +1120,12 @@ export class Game {
   }
 
   // The same upgrade paid in parts of the weapon's rarity, at the coin price's worth (PART_WORTH),
-  // rounded up to a multiple of 5.
+  // rounded to a tidy number (roundParts).
   weaponUpgradeParts(code: number): { id: Rarity; n: number } | null {
     const mark = wTier(code) % MARKS;
     if (mark >= MARKS - 1) return null;
     const id = WEAPON_TYPES[wType(code)].rarity;
-    return { id, n: Math.ceil((WEAPON_UPGRADE.asteroids[id] * Math.pow(WEAPON_UPGRADE.markGrowth, mark)) / PART_WORTH / 5) * 5 };
+    return { id, n: roundParts((WEAPON_UPGRADE.asteroids[id] * Math.pow(WEAPON_UPGRADE.markGrowth, mark)) / PART_WORTH) };
   }
 
   // Raises one ship's weapon (stored or equipped) one mark, paid in coins or in parts. Returns the

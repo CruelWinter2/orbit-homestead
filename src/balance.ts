@@ -526,6 +526,12 @@ export const PARTS = {
 // price over the parts it holds on average. A weapon upgrade paid in parts of the weapon's rarity
 // costs its coin price at this rate (WEAPON_UPGRADE.asteroids / PART_WORTH parts, before marks).
 export const PART_WORTH = CRATES.rewardsPerCrate / ((PARTS.perCrate[0] + PARTS.perCrate[1]) / 2);
+// A parts cost rounded to the nearest tidy number: steps of 5 under 50, 10 under 75, 25 under 500,
+// then 50 (so 88 becomes 100 and 966 becomes 950). Never under 5.
+export function roundParts(n: number): number {
+  const step = n < 50 ? 5 : n < 75 ? 10 : n < 500 ? 25 : 50;
+  return Math.max(5, Math.round(n / step) * step);
+}
 
 // ---------------------------------------------------------------- premium shop (real money)
 
