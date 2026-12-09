@@ -58,6 +58,8 @@ function caption(text: string) {
 }
 const SAVE_KEY = 'orbit-homestead-save';
 declare const __APP_VERSION__: string;
+// true in the builds that go to the stores (vite --mode store)
+declare const __STORE__: boolean;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 // ---------- saving
@@ -1452,7 +1454,9 @@ if (!Capacitor.isNativePlatform()) $('get-app').hidden = false;
 // the game's version at the foot of Settings
 $('app-version').textContent = `Version ${__APP_VERSION__}`;
 
-$('open-dev').addEventListener('click', () => {
+// store builds leave the Developer Panel out
+if (__STORE__) $('open-dev').remove();
+else $('open-dev').addEventListener('click', () => {
   settingsDlg.close();
   dev.open();
 });

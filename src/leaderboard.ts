@@ -363,7 +363,44 @@ export function initLeaderboard(o: {
           return said(r.data.error, r.status);
         }));
     }
+    sec.append(deleteAccount());
     return sec;
+  }
+
+  // Deleting the account: a second tap within a few seconds confirms. The name, password, email
+  // and every leaderboard score go from the server for good; the game on this phone is kept.
+  let deleteArmed = 0;
+  function deleteAccount() {
+    const wrap = el('div', 'p-delete');
+    const armed = Date.now() - deleteArmed < 5000;
+    const btn = el('button', 'lb-link danger', armed ? 'Tap Again to Delete Your Account' : 'Delete Account');
+    btn.type = 'button';
+    btn.dataset.fk = 'pf-delete';
+    const status = el('p', 'lb-error');
+    status.setAttribute('role', 'alert');
+    btn.onclick = async () => {
+      const b = game.s.board;
+      if (Date.now() - deleteArmed >= 5000) {
+        deleteArmed = Date.now();
+        o.speak(`Tap again to delete ${b.name} for good: its password, email and leaderboard scores. Your game on this phone stays. This can't be undone.`);
+        render();
+        body.querySelector<HTMLElement>('[data-fk="pf-delete"]')?.focus();
+        setTimeout(() => { if (deleteArmed && Date.now() - deleteArmed >= 5000) { deleteArmed = 0; render(); } }, 5100);
+        return;
+      }
+      deleteArmed = 0;
+      const r = await call('delete', { body: { token: b.token } }).catch(() => ({ status: 0, data: {} as Record<string, string> }));
+      if (r.status === 200 || r.status === 401) {
+        signedOut();
+        o.speak('Account deleted.');
+        render();
+        body.querySelector<HTMLElement>('[data-fk="pf-name"]')?.focus();
+        return;
+      }
+      status.textContent = said(r.data?.error ?? '', r.status);
+    };
+    wrap.append(btn, el('small', 'hint', 'Removes your name, password, email and scores from the leaderboards. Your game on this phone stays.'), status);
+    return wrap;
   }
 
   // Playtime as hours and minutes.

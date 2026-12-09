@@ -360,6 +360,18 @@ try {
         out(200, ['ok' => true]);
     }
 
+    // deletes the signed-in account: its name, password, email, sign-ins and scores
+    if ($a === 'delete' && $post) {
+        $p = player($pdo, body()['token'] ?? null);
+        if (!$p) out(401, ['error' => 'unknown_player']);
+        $pdo->beginTransaction();
+        foreach (['DELETE FROM scores WHERE player = ?', 'DELETE FROM tokens WHERE player = ?', 'DELETE FROM players WHERE id = ?'] as $sql) {
+            $pdo->prepare($sql)->execute([$p['id']]);
+        }
+        $pdo->commit();
+        out(200, ['ok' => true]);
+    }
+
     if ($a === 'me') {
         $p = player($pdo, $_GET['token'] ?? null);
         if (!$p) out(401, ['error' => 'unknown_player']);
