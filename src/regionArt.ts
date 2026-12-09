@@ -1,3 +1,4 @@
+import { cachedCanvas } from './canvasCache';
 // The look of each region of space (REGIONS in balance.ts, same order): the sky's colours,
 // the nebula clouds that drift down it, the planets that pass, the colour of the twinkling stars
 // and one landmark painted into the sky itself.
@@ -640,6 +641,10 @@ export function drawLive(g: Ctx, w: number, h: number, i: number, t: number) {
 // A small picture of a region for the Regions list: its sky and landmark, a couple of its nebula
 // clouds, twinkling stars and one of its planets.
 export function regionPreview(i: number, w: number, h: number, dpr: number): HTMLCanvasElement {
+  return cachedCanvas(`region|${i}|${w}|${h}|${dpr}`, () => paintRegionPreview(i, w, h, dpr));
+}
+
+function paintRegionPreview(i: number, w: number, h: number, dpr: number): HTMLCanvasElement {
   const { c, g } = offscreen(w, h, dpr);
   const art = regionArt(i);
   // landmarks are laid out for a phone-shaped sky, so paint a tall one and show its top

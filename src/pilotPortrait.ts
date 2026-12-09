@@ -1,3 +1,4 @@
+import { cachedCanvas } from './canvasCache';
 // Pilot portraits for the Hangar and the store: the pilot's head in a round sky-blue frame.
 // Each pilot has its own framing, so one can be nudged without moving the others.
 import { INK, offscreen } from './sprites';
@@ -43,6 +44,15 @@ function bounds(id: string) {
 const measured = new Map<string, ReturnType<typeof bounds>>();
 
 export function makePilotPortrait(id: string, size: number, dpr: number): HTMLCanvasElement {
+  return cachedCanvas(`pilot|${id}|${size}|${dpr}`, () => paintPortrait(id, size, dpr));
+}
+
+// Measures each face ahead of time, one job per face (see whenIdle).
+export const portraitWarmups = (ids: string[]) => ids.map((id) => () => {
+  if (!measured.has(id)) measured.set(id, bounds(id));
+});
+
+function paintPortrait(id: string, size: number, dpr: number): HTMLCanvasElement {
   const fit = { dx: 0, dy: 0, fill: FILL, ...PORTRAIT_FIT[id] };
   if (!measured.has(id)) measured.set(id, bounds(id));
   const m = measured.get(id)!;

@@ -6,7 +6,11 @@ import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
 import './fonts.css';
-import { ASTEROID_TYPES, BALANCE, JOURNEY, GOLDEN, LANDMARKS, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
+import { ASTEROID_TYPES, BALANCE, JOURNEY, PILOTS, VILLAGERS, GOLDEN, LANDMARKS, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
+import { whenIdle } from './canvasCache';
+import { weaponWarmups } from './weaponArt';
+import { makePilotPortrait, portraitWarmups } from './pilotPortrait';
+import { regionPreview } from './regionArt';
 import { fmt, say, sayDuration, money, sayMoney, setExactMoney } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
@@ -17,7 +21,7 @@ import { initNet, needsNet, netNote } from './net';
 import { initLeaderboard } from './leaderboard';
 import { initColony } from './colony';
 import { Homestead } from './homestead';
-import { dailyText, dayCell, initStations, withCoin } from './stations';
+import { PIC, dailyText, dayCell, initStations, withCoin } from './stations';
 import type { ToastPart } from './toastPart';
 import { warp } from './warp';
 import { watchForUpdates } from './update';
@@ -1522,8 +1526,11 @@ let fpsCount = 0;
 // one moves everything on by the full time since the last, so motion keeps its speed.
 const ECO_FRAME_MS = 1000 / 30;
 
+// While a menu or pop-up is open, the scene behind it is mostly covered and dimmed, so it is
+// drawn at 30 frames a second too; the menu itself is unaffected.
 function step(now: number) {
-  if (game.s.settings.eco && now - last < ECO_FRAME_MS - 4) return;
+  const capped = game.s.settings.eco || !!document.querySelector('dialog[open]');
+  if (capped && now - last < ECO_FRAME_MS - 4) return;
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   // Developer speed-up runs the game in small steps so nothing is skipped.
@@ -1694,6 +1701,14 @@ function watchForFrames() {
 
 applyAway(awayAtStart);
 setTimeout(offerDaily, 800);
+// slow first-time work done in quiet moments: the colony painted, weapons and faces measured
+setTimeout(() => whenIdle([
+  () => (game.colonyOpen() ? colony.prewarm() : []),
+  ...weaponWarmups(),
+  ...portraitWarmups([...PILOTS.map((p) => p.id), ...VILLAGERS.map((v) => v.id)]),
+  ...['ondra', 'kip', ...VILLAGERS.map((v) => v.id), ...game.s.owned.pilot].map((id) => () => void makePilotPortrait(id, PIC.face, Math.min(window.devicePixelRatio || 1, 2))),
+  ...REGIONS.map((_, i) => () => void regionPreview(i, PIC.region.w, PIC.region.h, Math.min(window.devicePixelRatio || 1, 2))),
+]), 2500);
 refreshHud();
 refreshUpgrades(true);
 requestAnimationFrame(frame);

@@ -83,6 +83,10 @@ export function dailyText(game: Game, r: DailyReward): { short: string; spoken: 
   return { short: '', spoken: '' };
 }
 
+// Picture sizes in the colony's buildings: faces on the Depot and Cantina cards, region pictures
+// in Regions. main.ts paints them ahead of time at these sizes.
+export const PIC = { face: 56, region: { w: 96, h: 60 } };
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { cls?: string } = {}, ...kids: (Node | string)[]) {
   const e = document.createElement(tag);
   const { cls, ...rest } = props;
@@ -475,7 +479,7 @@ export function initStations(d: StationDeps) {
     rewards.append(el('h3', {}, 'Rewards'));
     rewards.append(dailyCard());
     const ondra = el('div', { cls: 'reward' });
-    const portrait = makePilotPortrait('ondra', 56, dpr);
+    const portrait = makePilotPortrait('ondra', PIC.face, dpr);
     portrait.setAttribute('aria-hidden', 'true');
     const left = game.rationReadyIn(now);
     const status = el('small', {});
@@ -495,7 +499,7 @@ export function initStations(d: StationDeps) {
     // Kip the scout finds a crafting part every few hours. Claiming on days in a row makes rarer
     // parts likelier. The card reads top to bottom: who and when, the streak, then the odds.
     const scout = el('div', { cls: 'reward scout-card' });
-    const cog = makePilotPortrait('kip', 56, dpr);
+    const cog = makePilotPortrait('kip', PIC.face, dpr);
     cog.setAttribute('aria-hidden', 'true');
     const sLeft = game.scoutReadyIn(now);
     const streak = game.nextStreak(now);
@@ -613,7 +617,7 @@ export function initStations(d: StationDeps) {
     REGIONS.forEach((r, i) => {
       const open = game.regionOpen(i);
       const card = el('div', { cls: `region${i === here ? ' here' : ''}${open ? '' : ' locked'}` });
-      const pic = regionPreview(i, 96, 60, Math.min(window.devicePixelRatio || 1, 2));
+      const pic = regionPreview(i, PIC.region.w, PIC.region.h, Math.min(window.devicePixelRatio || 1, 2));
       pic.className = 'region-pic';
       pic.setAttribute('aria-hidden', 'true');
       const perks = (i ? `+${Math.round(regionCredits(i) * 100)}% coins, +${regionLuck(i)}% luck` : 'No bonus') + (regionHasComets(i) ? ', gem comets' : '');
@@ -662,7 +666,7 @@ export function initStations(d: StationDeps) {
       const q = home.request(id, now);
       const f = home.friendship(id);
       const card = el('div', { cls: 'resident' });
-      const portrait = makePilotPortrait(id, 56, dpr);
+      const portrait = makePilotPortrait(id, PIC.face, dpr);
       portrait.setAttribute('aria-hidden', 'true');
       const stars = el('span', { cls: 'friend-stars' });
       // gold for each friendship star earned, pale for the rest

@@ -1,3 +1,4 @@
+import { cachedCanvas } from './canvasCache';
 // Ship weapon art. Each weapon is a gun on the same swivel mount, drawn in its own frame
 // (barrel along +x, up is -y) and tilted to aim at the upper right of its tile. The mount's
 // accent strip takes the rarity colour. makeWeaponIcon caches nothing; callers keep the canvas.
@@ -493,7 +494,7 @@ function compose(g: G, w: Weapon, acc: string) {
 const bounds: Record<string, { x: number; y: number; w: number; h: number }> = {};
 function measure(name: string) {
   if (bounds[name]) return bounds[name];
-  const S = 4, R = 120;
+  const S = 2, R = 120;
   const c = document.createElement('canvas'); c.width = c.height = R * 2 * S;
   const g = c.getContext('2d')!; g.translate(R * S, R * S); g.scale(S, S); compose(g, WEAPONS[name], '#888');
   const d = g.getImageData(0, 0, c.width, c.height).data;
@@ -514,6 +515,13 @@ function drawWeapon(g: G, name: string, size: number, acc: string, margin = 0.1)
 
 // A size x size icon (in CSS pixels) for the named weapon, at the given pixel density.
 export function makeWeaponIcon(name: string, size: number, dpr: number, accent: string): HTMLCanvasElement {
+  return cachedCanvas(`weapon|${name}|${size}|${dpr}|${accent}`, () => paintWeaponIcon(name, size, dpr, accent));
+}
+
+// Measures every weapon's outline ahead of time, one job per weapon (see whenIdle).
+export const weaponWarmups = () => Object.keys(WEAPONS).map((n) => () => void measure(n));
+
+function paintWeaponIcon(name: string, size: number, dpr: number, accent: string): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = Math.round(size * dpr);
   const g = c.getContext('2d')!;

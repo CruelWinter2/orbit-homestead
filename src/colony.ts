@@ -130,8 +130,8 @@ export function initColony(d: ColonyDeps) {
     active = true;
     screen.hidden = false;
     d.onEnter();
-    scene.resize();
     refresh();
+    scene.resize();
     d.sound.open();
     d.log('open-colony');
     d.speak(`You're home at the colony. Your fleet keeps mining while you're here.${d.game.rationReadyIn() === 0 ? ' Ondra has a crystal ration for you.' : ''}`);
@@ -155,6 +155,20 @@ export function initColony(d: ColonyDeps) {
       if (active) scene.resize();
     },
     enter,
+    // The steps that paint the colony out of sight ahead of a visit, so going home doesn't
+    // pause (run them with whenIdle). The screen is shown invisibly just to measure it.
+    prewarm() {
+      if (active) return [];
+      screen.style.visibility = 'hidden';
+      screen.hidden = false;
+      try {
+        refresh();
+        return scene.paintSteps();
+      } finally {
+        screen.hidden = true;
+        screen.style.visibility = '';
+      }
+    },
     leave,
     isActive: () => active,
     draw: (dt: number) => {

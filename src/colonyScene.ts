@@ -182,25 +182,64 @@ export class ColonyScene {
     return { x: this.spots.ondra.x - this.cam, y: this.spots.ondra.y };
   }
 
+  // The painted scenery depends only on the screen's size, pixel density and ground band, so
+  // coming back to an unchanged screen reuses it instead of painting it all again.
+  private paintedFor = '';
+  // bumped by every new paint, so steps left over from an older one do nothing
+  private paintGen = 0;
   resize() {
-    this.dpr = Math.min(window.devicePixelRatio || 1, this.eco ? 1.5 : 2);
+    const steps = this.paintSteps();
+    // a step can hand back the steps that follow it (the world is painted in parts)
+    while (steps.length) {
+      const more = steps.shift()!();
+      if (more) steps.unshift(...more);
+    }
+  }
+
+  // The work of a resize as small steps, so it can also be spread over quiet moments (whenIdle)
+  // without one long pause. Empty when the painted scene still fits the screen.
+  paintSteps(): (() => (() => void)[] | void)[] {
+    const dpr = Math.min(window.devicePixelRatio || 1, this.eco ? 1.5 : 2);
     const r = this.canvas.getBoundingClientRect();
-    if (!r.width || !r.height) return;
-    this.band = null;
-    this.parts.clear();
+    if (!r.width || !r.height) return [];
+    const band = this.ground();
+    const key = `${r.width}x${r.height}@${dpr}|${band.top},${band.bottom}`;
     this.shuttle.seen = false;
-    const district = this.w ? this.district() : 1;
-    this.w = r.width;
-    this.h = r.height;
-    this.canvas.width = Math.round(r.width * this.dpr);
-    this.canvas.height = Math.round(r.height * this.dpr);
-    this.c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.cam = district * this.w;
-    this.layout();
-    this.sky = this.paintSky();
-    this.world = this.paintWorld();
-    this.shieldTex = this.paintShield();
-    for (const res of this.residents) this.spread(res, this.residents.indexOf(res));
+    if (key === this.paintedFor && this.world) {
+      for (const res of this.residents) this.spread(res, this.residents.indexOf(res));
+      return [];
+    }
+    const gen = ++this.paintGen;
+    const live = <T>(f: () => T) => () => (gen === this.paintGen ? f() : undefined);
+    let world: { cv: HTMLCanvasElement; steps: (() => void)[] } | null = null;
+    return [
+      live(() => {
+        this.paintedFor = '';
+        this.world = null;
+        this.dpr = dpr;
+        this.band = band;
+        this.parts.clear();
+        const district = this.w ? this.district() : 1;
+        this.w = r.width;
+        this.h = r.height;
+        this.canvas.width = Math.round(r.width * dpr);
+        this.canvas.height = Math.round(r.height * dpr);
+        this.c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        this.cam = district * this.w;
+        this.layout();
+        this.sky = this.paintSky();
+      }),
+      live(() => {
+        world = this.worldSteps();
+        return world.steps.map((st) => live(st));
+      }),
+      live(() => {
+        this.shieldTex = this.paintShield();
+        this.world = world!.cv;
+        for (const res of this.residents) this.spread(res, this.residents.indexOf(res));
+        this.paintedFor = key;
+      }),
+    ];
   }
 
   // The ground band, read from the page on resize (the scene is painted to match it then).
@@ -386,7 +425,9 @@ export class ColonyScene {
     return cv;
   }
 
-  private paintWorld(): HTMLCanvasElement {
+  // The colony's scenery on one wide canvas, painted in parts: the ground and path, each
+  // district, then the lamps and lantern strings.
+  private worldSteps(): { cv: HTMLCanvasElement; steps: (() => void)[] } {
     const w = this.worldW;
     const sw = this.w;
     const h = this.h;
@@ -396,171 +437,178 @@ export class ColonyScene {
     const r = rng(7);
     g.lineJoin = 'round';
     g.lineCap = 'round';
+    const steps: (() => void)[] = [];
+    steps.push(() => {
 
-    // rolling meadow
-    const gg = g.createLinearGradient(0, gy, 0, h);
-    gg.addColorStop(0, '#7ec97a');
-    gg.addColorStop(0.5, '#5aa86a');
-    gg.addColorStop(1, '#3f7f5a');
-    const meadow = () => {
-      g.beginPath();
-      g.moveTo(0, gy + 6);
-      for (let i = 0; i < DISTRICTS.length * 2; i++) {
-        const x0 = (i / (DISTRICTS.length * 2)) * w;
-        const x1 = ((i + 1) / (DISTRICTS.length * 2)) * w;
-        g.quadraticCurveTo((x0 + x1) / 2, gy - 10 - (i % 2) * 8, x1, gy + 6);
-      }
-      g.lineTo(w, h);
-      g.lineTo(0, h);
-      g.closePath();
-    };
-    g.fillStyle = gg;
-    meadow();
-    g.fill();
-    g.save();
-    g.clip();
-    // soft light and dark patches, then a carpet of short blades
-    for (let i = 0; i < w / 40; i++) {
-      const x = r() * w;
-      const y = gy + r() * (h - gy);
-      const rad = 30 + r() * 70;
-      const pg = g.createRadialGradient(x, y, 0, x, y, rad);
-      pg.addColorStop(0, i % 2 ? 'rgba(190,240,150,0.18)' : 'rgba(30,80,50,0.16)');
-      pg.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = pg;
-      g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-    }
-    g.lineWidth = 1;
-    const blades = ['rgba(40,100,55,0.45)', 'rgba(150,215,120,0.5)', 'rgba(70,140,80,0.5)'];
-    for (let i = 0; i < w * 3; i++) {
-      const x = r() * w;
-      const y = gy + 6 + r() * (h - gy);
-      const len = 3 + r() * 4;
-      g.strokeStyle = blades[i % 3];
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + (r() - 0.5) * 3, y - len);
-      g.stroke();
-    }
-    g.restore();
-    g.strokeStyle = INK;
-    g.lineWidth = 3;
-    meadow();
-    g.stroke();
-
-    // the winding path that runs the whole colony
-    g.fillStyle = '#e8d3a8';
-    const trail = () => {
-      g.beginPath();
-      g.moveTo(0, py - 14);
-      for (let i = 0; i < DISTRICTS.length * 2; i++) {
-        const x0 = (i / (DISTRICTS.length * 2)) * w;
-        const x1 = ((i + 1) / (DISTRICTS.length * 2)) * w;
-        g.quadraticCurveTo((x0 + x1) / 2, py - 14 + (i % 2 ? 12 : -12), x1, py - 14);
-      }
-      g.lineTo(w, py + 16);
-      for (let i = DISTRICTS.length * 2; i > 0; i--) {
-        const x0 = (i / (DISTRICTS.length * 2)) * w;
-        const x1 = ((i - 1) / (DISTRICTS.length * 2)) * w;
-        g.quadraticCurveTo((x0 + x1) / 2, py + 16 + (i % 2 ? -12 : 12), x1, py + 16);
-      }
-      g.closePath();
-    };
-    trail();
-    g.fill();
-    g.save();
-    g.clip();
-    const pathTop = py - 26;
-    speckle(g, 0, pathTop, w, 54, w * 1.2, ['rgba(140,105,70,0.35)', 'rgba(255,250,235,0.6)', 'rgba(170,140,100,0.4)'], r, 1.8);
-    g.restore();
-    g.strokeStyle = 'rgba(29,20,51,0.45)';
-    g.lineWidth = 2;
-    trail();
-    g.stroke();
-    // loose stones by the path
-    // (their shapes and tints come from a second generator, so the scenery after them stays put)
-    const er = rng(31);
-    const pebble = (x: number, y: number, rx: number, ry: number, tone: number, rot: number) => {
-      g.fillStyle = 'rgba(29,20,51,0.18)';
-      g.beginPath();
-      g.ellipse(x + 0.6, y + ry * 0.7, rx, ry * 0.5, 0, 0, Math.PI * 2);
-      g.fill();
-      const eg = g.createLinearGradient(0, y - ry, 0, y + ry);
-      eg.addColorStop(0, `rgb(${236 + tone},${230 + tone},${218 + tone})`);
-      eg.addColorStop(1, `rgb(${150 + tone},${144 + tone},${132 + tone})`);
-      g.fillStyle = eg;
-      g.beginPath();
-      g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = 'rgba(29,20,51,0.5)';
-      g.lineWidth = 1;
-      g.stroke();
-      g.fillStyle = 'rgba(255,255,255,0.55)';
-      g.beginPath();
-      g.ellipse(x - rx * 0.3, y - ry * 0.35, rx * 0.35, ry * 0.25, rot, 0, Math.PI * 2);
-      g.fill();
-    };
-    // keep the main generator's sequence for the scenery drawn after the stones
-    for (let x = 6; x < w; x += 14 + r() * 10) r();
-    // a few loose stones scattered along the lower verge, some with a smaller one beside them
-    const loose = 6;
-    for (let i = 0; i < loose; i++) {
-      const cx = (i + 0.1 + er() * 0.8) * (w / loose);
-      const t = (cx / w) * DISTRICTS.length * 2;
-      const k = t - Math.floor(t);
-      const bump = (Math.floor(t) % 2 ? -12 : 12) * 4 * k * (1 - k) * 0.5;
-      const ey = py + 17 + bump + er() * 8;
-      const rx = 3 + er() * 3;
-      const tone = Math.round((er() - 0.5) * 24);
-      pebble(cx, ey, rx, rx * (0.5 + er() * 0.2), tone, (er() - 0.5) * 0.8);
-      if (er() < 0.45) {
-        const side = er() < 0.5 ? -1 : 1;
-        pebble(cx + side * (rx + 2 + er() * 3), ey + 1 + er() * 3, 1.6 + er() * 1.2, 1.2 + er() * 0.5, tone - 10, (er() - 0.5) * 0.8);
-      }
-    }
-
-    // grass tufts and flowers
-    for (let i = 0; i < 220; i++) {
-      const x = r() * w;
-      const y = gy + 16 + r() * (h - gy - 20);
-      if (Math.abs(y - py) < 24) continue;
-      g.strokeStyle = 'rgba(40,90,50,0.6)';
-      g.lineWidth = 1.5;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x - 2, y - 6);
-      g.moveTo(x, y);
-      g.lineTo(x + 2, y - 6);
-      g.stroke();
-      if (r() < 0.3) {
-        g.fillStyle = ['#ffd166', '#ff7ac6', '#ffffff', '#c49bff'][Math.floor(r() * 4)];
+      // rolling meadow
+      const gg = g.createLinearGradient(0, gy, 0, h);
+      gg.addColorStop(0, '#7ec97a');
+      gg.addColorStop(0.5, '#5aa86a');
+      gg.addColorStop(1, '#3f7f5a');
+      const meadow = () => {
         g.beginPath();
-        g.arc(x, y - 7, 2, 0, Math.PI * 2);
-        g.fill();
+        g.moveTo(0, gy + 6);
+        for (let i = 0; i < DISTRICTS.length * 2; i++) {
+          const x0 = (i / (DISTRICTS.length * 2)) * w;
+          const x1 = ((i + 1) / (DISTRICTS.length * 2)) * w;
+          g.quadraticCurveTo((x0 + x1) / 2, gy - 10 - (i % 2) * 8, x1, gy + 6);
+        }
+        g.lineTo(w, h);
+        g.lineTo(0, h);
+        g.closePath();
+      };
+      g.fillStyle = gg;
+      meadow();
+      g.fill();
+      g.save();
+      g.clip();
+      // soft light and dark patches, then a carpet of short blades
+      for (let i = 0; i < w / 40; i++) {
+        const x = r() * w;
+        const y = gy + r() * (h - gy);
+        const rad = 30 + r() * 70;
+        const pg = g.createRadialGradient(x, y, 0, x, y, rad);
+        pg.addColorStop(0, i % 2 ? 'rgba(190,240,150,0.18)' : 'rgba(30,80,50,0.16)');
+        pg.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = pg;
+        g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
       }
-    }
-
-    windows = [];
-    this.paintGarden(g, sw, gy, py, r);
-    this.paintCentre(g, sw, gy, py);
-    this.paintLeisure(g, sw, gy, py);
-    for (const x of this.posts) lampPost(g, x, py - LAMP_LIFT);
-    // lantern strings between the lamps
-    g.strokeStyle = 'rgba(29,20,51,0.7)';
-    g.lineWidth = 1.3;
-    for (let i = 0; i + 1 < this.posts.length; i++) {
-      const x0 = this.posts[i];
-      const x1 = this.posts[i + 1];
-      g.beginPath();
-      g.moveTo(ropeX(x0, x1, 0), ropeY(py, 0));
-      g.quadraticCurveTo((x0 + x1) / 2, ropeY(py, 0) + ROPE_SAG * 2, ropeX(x0, x1, 1), ropeY(py, 1));
+      g.lineWidth = 1;
+      const blades = ['rgba(40,100,55,0.45)', 'rgba(150,215,120,0.5)', 'rgba(70,140,80,0.5)'];
+      for (let i = 0; i < w * 3; i++) {
+        const x = r() * w;
+        const y = gy + 6 + r() * (h - gy);
+        const len = 3 + r() * 4;
+        g.strokeStyle = blades[i % 3];
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + (r() - 0.5) * 3, y - len);
+        g.stroke();
+      }
+      g.restore();
+      g.strokeStyle = INK;
+      g.lineWidth = 3;
+      meadow();
       g.stroke();
-    }
-    this.windows = windows.slice();
-    return cv;
+
+      // the winding path that runs the whole colony
+      g.fillStyle = '#e8d3a8';
+      const trail = () => {
+        g.beginPath();
+        g.moveTo(0, py - 14);
+        for (let i = 0; i < DISTRICTS.length * 2; i++) {
+          const x0 = (i / (DISTRICTS.length * 2)) * w;
+          const x1 = ((i + 1) / (DISTRICTS.length * 2)) * w;
+          g.quadraticCurveTo((x0 + x1) / 2, py - 14 + (i % 2 ? 12 : -12), x1, py - 14);
+        }
+        g.lineTo(w, py + 16);
+        for (let i = DISTRICTS.length * 2; i > 0; i--) {
+          const x0 = (i / (DISTRICTS.length * 2)) * w;
+          const x1 = ((i - 1) / (DISTRICTS.length * 2)) * w;
+          g.quadraticCurveTo((x0 + x1) / 2, py + 16 + (i % 2 ? -12 : 12), x1, py + 16);
+        }
+        g.closePath();
+      };
+      trail();
+      g.fill();
+      g.save();
+      g.clip();
+      const pathTop = py - 26;
+      speckle(g, 0, pathTop, w, 54, w * 1.2, ['rgba(140,105,70,0.35)', 'rgba(255,250,235,0.6)', 'rgba(170,140,100,0.4)'], r, 1.8);
+      g.restore();
+      g.strokeStyle = 'rgba(29,20,51,0.45)';
+      g.lineWidth = 2;
+      trail();
+      g.stroke();
+      // loose stones by the path
+      // (their shapes and tints come from a second generator, so the scenery after them stays put)
+      const er = rng(31);
+      const pebble = (x: number, y: number, rx: number, ry: number, tone: number, rot: number) => {
+        g.fillStyle = 'rgba(29,20,51,0.18)';
+        g.beginPath();
+        g.ellipse(x + 0.6, y + ry * 0.7, rx, ry * 0.5, 0, 0, Math.PI * 2);
+        g.fill();
+        const eg = g.createLinearGradient(0, y - ry, 0, y + ry);
+        eg.addColorStop(0, `rgb(${236 + tone},${230 + tone},${218 + tone})`);
+        eg.addColorStop(1, `rgb(${150 + tone},${144 + tone},${132 + tone})`);
+        g.fillStyle = eg;
+        g.beginPath();
+        g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = 'rgba(29,20,51,0.5)';
+        g.lineWidth = 1;
+        g.stroke();
+        g.fillStyle = 'rgba(255,255,255,0.55)';
+        g.beginPath();
+        g.ellipse(x - rx * 0.3, y - ry * 0.35, rx * 0.35, ry * 0.25, rot, 0, Math.PI * 2);
+        g.fill();
+      };
+      // keep the main generator's sequence for the scenery drawn after the stones
+      for (let x = 6; x < w; x += 14 + r() * 10) r();
+      // a few loose stones scattered along the lower verge, some with a smaller one beside them
+      const loose = 6;
+      for (let i = 0; i < loose; i++) {
+        const cx = (i + 0.1 + er() * 0.8) * (w / loose);
+        const t = (cx / w) * DISTRICTS.length * 2;
+        const k = t - Math.floor(t);
+        const bump = (Math.floor(t) % 2 ? -12 : 12) * 4 * k * (1 - k) * 0.5;
+        const ey = py + 17 + bump + er() * 8;
+        const rx = 3 + er() * 3;
+        const tone = Math.round((er() - 0.5) * 24);
+        pebble(cx, ey, rx, rx * (0.5 + er() * 0.2), tone, (er() - 0.5) * 0.8);
+        if (er() < 0.45) {
+          const side = er() < 0.5 ? -1 : 1;
+          pebble(cx + side * (rx + 2 + er() * 3), ey + 1 + er() * 3, 1.6 + er() * 1.2, 1.2 + er() * 0.5, tone - 10, (er() - 0.5) * 0.8);
+        }
+      }
+
+      // grass tufts and flowers
+      for (let i = 0; i < 220; i++) {
+        const x = r() * w;
+        const y = gy + 16 + r() * (h - gy - 20);
+        if (Math.abs(y - py) < 24) continue;
+        g.strokeStyle = 'rgba(40,90,50,0.6)';
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x - 2, y - 6);
+        g.moveTo(x, y);
+        g.lineTo(x + 2, y - 6);
+        g.stroke();
+        if (r() < 0.3) {
+          g.fillStyle = ['#ffd166', '#ff7ac6', '#ffffff', '#c49bff'][Math.floor(r() * 4)];
+          g.beginPath();
+          g.arc(x, y - 7, 2, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+
+    });
+    steps.push(() => {
+      windows = [];
+      this.paintGarden(g, sw, gy, r);
+    });
+    steps.push(() => this.paintCentre(g, sw, gy));
+    steps.push(() => this.paintLeisure(g, sw, gy));
+    steps.push(() => {
+      for (const x of this.posts) lampPost(g, x, py - LAMP_LIFT);
+      // lantern strings between the lamps
+      g.strokeStyle = 'rgba(29,20,51,0.7)';
+      g.lineWidth = 1.3;
+      for (let i = 0; i + 1 < this.posts.length; i++) {
+        const x0 = this.posts[i];
+        const x1 = this.posts[i + 1];
+        g.beginPath();
+        g.moveTo(ropeX(x0, x1, 0), ropeY(py, 0));
+        g.quadraticCurveTo((x0 + x1) / 2, ropeY(py, 0) + ROPE_SAG * 2, ropeX(x0, x1, 1), ropeY(py, 1));
+        g.stroke();
+      }
+      this.windows = windows.slice();
+    });
+    return { cv, steps };
   }
 
-  private paintGarden(g: Ctx, sw: number, gy: number, py: number, r: () => number) {
+  private paintGarden(g: Ctx, sw: number, gy: number, r: () => number) {
     const gh = this.spots.greenhouse;
     // the greenhouse dome: big glass with plants inside
     g.fillStyle = '#9aa1b5';
@@ -721,11 +769,11 @@ export class ColonyScene {
     house(g, sw * 1.84, gy + 2, sw * 0.13, '#c98a4a', '#e0c09a', false, (x) => meadowY(x, sw * DISTRICTS.length, gy));
     ({ water: this.pondWater, pads: this.pondPads } = paintPond(g, this.spots.pond));
     // raised flower beds
-    plantBed(g, sw * 1.575, py + 48, 48, 14, 5);
-    plantBed(g, sw * 1.725, py + 48, 48, 14, 9);
+    plantBed(g, sw * 1.575, this.pathY() + 48, 48, 14, 5);
+    plantBed(g, sw * 1.725, this.pathY() + 48, 48, 14, 9);
   }
 
-  private paintCentre(g: Ctx, sw: number, gy: number, py: number) {
+  private paintCentre(g: Ctx, sw: number, gy: number) {
     // Ondra's Supply Depot
     const dx = sw * DEPOT.x;
     const dw = sw * DEPOT.w;
@@ -813,13 +861,13 @@ export class ColonyScene {
     g.fill();
     g.stroke();
     // benches and the depot's porter droid
-    bench(g, sw * 0.24, py + 62);
+    bench(g, sw * 0.24, this.pathY() + 62);
     // the porter droid is drawn live (see drawDroid); this is where it roams from
     this.droid.homeX = sw * 2.3;
-    this.droid.homeY = py + 70;
+    this.droid.homeY = this.pathY() + 70;
   }
 
-  private paintLeisure(g: Ctx, sw: number, gy: number, py: number) {
+  private paintLeisure(g: Ctx, sw: number, gy: number) {
     // Cantina, with a striped awning over each window and tables out front
     const cx = sw * CANTINA.x;
     const cw = sw * CANTINA.w;
@@ -862,8 +910,8 @@ export class ColonyScene {
     g.fillStyle = '#5f6878';
     g.fill();
     g.stroke();
-    handcart(g, sw * 2.53, py + 64);
-    mine(g, sw * MINE_AT.x, py + MINE_AT.drop, MINE_SCALE * Math.min(1, sw / 402));
+    handcart(g, sw * 2.53, this.pathY() + 64);
+    mine(g, sw * MINE_AT.x, this.pathY() + MINE_AT.drop, MINE_SCALE * Math.min(1, sw / 402));
   }
 
   // ------------------------------------------------------------ frame
@@ -2653,7 +2701,7 @@ function house(g: Ctx, cx: number, base: number, w: number, roof: string, wall: 
 }
 
 // The meadow's top edge at x, for a world w wide with its ground line at gy (matches the
-// curve paintWorld draws).
+// curve worldSteps draws).
 function meadowY(x: number, w: number, gy: number) {
   const segs = DISTRICTS.length * 2;
   const seg = w / segs;
