@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appId: 'com.pavelcastro.orbithomestead',
   appName: 'Orbit Homestead',
   webDir: 'dist',
-  backgroundColor: '#324a85',
+  backgroundColor: '#5a44c8',
   android: { allowMixedContent: false },
   plugins: {
     LocalNotifications: { smallIcon: 'ic_stat_orbit', iconColor: '#ffc93c' },

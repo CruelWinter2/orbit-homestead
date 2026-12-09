@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Makes the launch screens from scripts/splash/launch.png (see render.mjs):
+"""Not in use (the game opens with the ship show); kept for the colony picture. Running it
+replaces the app's launch images. Makes the launch screens from scripts/splash/launch.png (see render.mjs):
 public/launch.webp for the game's own opening picture, the iPhone launch image, and Android's
 splash.png in each density (cropped to that shape, keeping the residents at the bottom)."""
 from pathlib import Path

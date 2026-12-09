@@ -1,4 +1,5 @@
-// Paints the launch-screen picture with the game's own art: the colony's Greenhouse District
+// Not in use: the game opens with the ship show (src/launchShow.ts). Kept to paint this picture
+// again if it is wanted later. Paints a launch-screen picture with the game's own art: the colony's Greenhouse District
 // under its hex shield, with residents up front facing you and waving hello.
 //
 // Needs the built game served (npx vite preview --port 4317) and playwright-core with a Chromium

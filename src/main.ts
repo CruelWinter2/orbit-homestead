@@ -8,6 +8,7 @@ import '@fontsource/fredoka/latin-700.css';
 import './fonts.css';
 import { ASTEROID_TYPES, BALANCE, JOURNEY, PILOTS, VILLAGERS, GOLDEN, LANDMARKS, BOOSTS, BoostKind, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
 import { runSoon } from './canvasCache';
+import { startLaunchShow } from './launchShow';
 import { weaponWarmups } from './weaponArt';
 import { makePilotPortrait, portraitWarmups } from './pilotPortrait';
 import { regionPreview } from './regionArt';
@@ -898,29 +899,38 @@ document.addEventListener(
 // a screen reader's double tap and the keyboard arrive as clicks and keys, not touches
 for (const type of ['click', 'keydown']) document.addEventListener(type, () => jukebox.prime(), { capture: true });
 
-// The opening picture (index.html) stays up while the game warms up behind it (see the warm-up
-// near the end of this file): at least LAUNCH.min milliseconds from the start, at most LAUNCH.max,
-// then lifts away into the game (the CSS beside it in index.html, LAUNCH.lift milliseconds). Pop-ups
-// due at the start wait for it: afterLaunch runs them once the picture is gone.
-const LAUNCH = { min: 2500, max: 3000, lift: 900 };
-let launching = !!document.getElementById('launch');
+// Reduced motion: the game's Motion setting, or the phone's own when it is set to follow it.
+function reduceMotionNow(): boolean {
+  const m = game.s.settings.motion;
+  return m === 'reduce' || (m === 'device' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+// The opening show (launchShow.ts, over #launch in index.html) plays while the game warms up
+// behind it (see the warm-up near the end of this file). The ship leaves once the warm-up is
+// done, but not before LAUNCH.min milliseconds from the start, and by LAUNCH.max at the latest.
+// While it covers the screen the game behind draws only every LAUNCH.coveredFrameMs. Pop-ups due
+// at the start wait for it: afterLaunch runs them once it has gone.
+const LAUNCH = { min: 2500, max: 3000, coveredFrameMs: 100 };
+const launchRoot = document.getElementById('launch');
+let launching = !!launchRoot;
+let launchCovering = launching;
 let launchEnding = false;
 const launchWaiters: (() => void)[] = [];
+const launchShow = launchRoot ? startLaunchShow(launchRoot, game.s.shipSkin, game.s.pilot, reduceMotionNow()) : null;
 function afterLaunch(fn: () => void) {
   if (launching) launchWaiters.push(fn);
   else fn();
 }
 function endLaunch() {
-  if (!launching || launchEnding) return;
+  if (!launching || launchEnding || !launchShow) return;
   launchEnding = true;
-  const launch = document.getElementById('launch')!;
   setTimeout(() => {
-    launch.classList.add('gone');
-    setTimeout(() => {
-      launch.remove();
+    launchCovering = false;
+    void launchShow.leave().then(() => {
+      launchRoot!.remove();
       launching = false;
       launchWaiters.splice(0).forEach((fn) => fn());
-    }, LAUNCH.lift + 50);
+    });
   }, Math.max(0, LAUNCH.min - performance.now()));
 }
 setTimeout(endLaunch, Math.max(0, LAUNCH.max - performance.now()));
@@ -1161,7 +1171,7 @@ function applySettings() {
   jukebox.setVolume(s.musicVolume / 100);
   music.setMusicVolume(s.musicVolume / 100);
   music.setAmbience(s.ambience);
-  const reduce = s.motion === 'reduce' || (s.motion === 'device' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const reduce = reduceMotionNow();
   renderer.reduceMotion = reduce;
   renderer.opts.shake = s.shake && !reduce;
   renderer.opts.numbers = s.damageNumbers;
@@ -1556,6 +1566,7 @@ const ECO_FRAME_MS = 1000 / 30;
 // While a menu or pop-up is open, the scene behind it is mostly covered and dimmed, so it is
 // drawn at 30 frames a second too; the menu itself is unaffected.
 function step(now: number) {
+  if (launchCovering && now - last < LAUNCH.coveredFrameMs) return;
   const capped = game.s.settings.eco || !!document.querySelector('dialog[open]');
   if (capped && now - last < ECO_FRAME_MS - 4) return;
   const dt = Math.min(0.1, (now - last) / 1000);

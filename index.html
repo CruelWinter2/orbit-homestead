@@ -13,19 +13,18 @@
   <meta name="apple-mobile-web-app-title" content="Orbit Homestead">
   <title>Orbit Homestead</title>
   <link rel="stylesheet" href="./src/style.css">
-  <link rel="preload" as="image" href="launch.webp">
   <style>
-    /* the opening picture covers the screen from the first frame, residents kept at the bottom */
-    #launch { position: fixed; inset: 0; z-index: 10000; pointer-events: none; background: #324a85 url(launch.webp) center bottom / cover no-repeat; transform-origin: 50% 100%; }
-    /* lifting off into orbit: the colony sinks away below and grows a little as it fades out */
-    #launch.gone { opacity: 0; transform: translateY(18%) scale(1.12); transition: opacity 0.9s ease-in, transform 0.9s cubic-bezier(0.55, 0, 0.8, 0.4); }
-    /* with reduced motion (the game's setting, which can follow the phone's) it only fades */
-    .reduce-motion #launch.gone { transform: none; transition: opacity 0.9s ease; }
+    /* the opening show (launchShow.ts) on the purple of the app's own splash, from the first frame */
+    #launch { position: fixed; inset: 0; z-index: 10000; pointer-events: none; overflow: hidden; background: radial-gradient(circle at 50% 45%, #6a54d8, #5a44c8 70%); }
+    .launch-smoke { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .launch-flight { position: absolute; inset: 0; display: grid; place-items: center; transform: translateY(150vh); }
+    .launch-title { position: absolute; left: 0; right: 0; bottom: calc(50% + 150px); display: grid; justify-items: center; gap: 2px; }
+    .launch-title span { opacity: 0; font-family: var(--display); font-size: min(3rem, 12vw); line-height: 1; color: #ffd166; -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; }
   </style>
 </head>
 <body>
-  <!-- the opening picture, shown over the game while it starts (main.ts fades it away) -->
-  <div id="launch" aria-hidden="true"></div>
+  <!-- the opening show over the game while it starts (launchShow.ts, ended by main.ts) -->
+  <div id="launch" aria-hidden="true"><div class="launch-title"><span>Orbit</span><span>Homestead</span></div></div>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
       <symbol id="i-coin" viewBox="0 0 32 32">
