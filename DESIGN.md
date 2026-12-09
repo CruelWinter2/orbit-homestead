@@ -3,7 +3,7 @@
 Idle space mining game with a colony to look after. iPhone and Android, one codebase.
 Store subtitle: "Idle Space Miner".
 
-Status: design for the owner to approve. Nothing built yet.
+Status: playable on Android, iPhone and the web; getting ready for the stores (see Store requirements).
 
 ## The two halves
 
@@ -503,7 +503,9 @@ A painted colony welcome picture (the Greenhouse District under its shield with 
 
 - **Apple:** existing developer account. The game is fully bundled and works offline with native features, so it isn't a thin web wrapper.
 - **Google Play:** $25 one-time account if needed. New personal accounts need a closed test with at least 12 testers for 14 days before going public.
-- Both stores need a privacy policy, data-collection answers (ads use device identifiers) and an age rating. iPhone shows Apple's tracking prompt before personalised ads.
+- Both stores need a privacy policy, data-collection answers (ads use device identifiers) and an age rating. iPhone shows Apple's tracking prompt before personalised ads. Drafts of the privacy policy and store listing (descriptions, keywords, age rating and data-safety answers, screenshot list) are in `store/`.
+- App id `com.cruelwinter.orbithomestead` on both stores. iPhone-only on the App Store (iPads run it in iPhone mode).
+- Android release signing: the upload key and its passwords are kept outside the repo in `~/.config/orbit-homestead/` (copy on the backup drive); `android/app/build.gradle` reads them for release builds. A Play-ready bundle: `npm run build:store`, `npx cap sync android`, then `./gradlew bundleRelease` in `android/` (out: `app/build/outputs/bundle/release/app-release.aab`).
 
 ## Build order
 
@@ -574,7 +576,7 @@ The Settings sheet has four sections, plus a fifth in the browser version only. 
 
 ## Building the apps
 
-The game is wrapped with Capacitor (`capacitor.config.ts`, app id `com.pavelcastro.orbithomestead`). Fonts are bundled, so the app works offline.
+The game is wrapped with Capacitor (`capacitor.config.ts`, app id `com.cruelwinter.orbithomestead`). Fonts are bundled, so the app works offline.
 - **Android:** `npx vite build && npx cap sync android`, then in `android/` run `./gradlew assembleDebug` with `JAVA_HOME` set to a Java 21 JDK and `ANDROID_HOME` to the Android SDK. The APK lands in `android/app/build/outputs/apk/debug/`. Updates must be signed with the same key (`~/.android/debug.keystore`) or Android refuses to install them over the old copy. Phones whose system WebView is older than Chrome 99 have no canvas `roundRect`, which nearly every drawing uses; `src/polyfills.ts` supplies one there (loaded first in `main.ts`), so the game draws on those phones too. Test with `roundRect` deleted from `CanvasRenderingContext2D` and `Path2D` to see the game as such a phone does.
 - **Web version updates itself:** every build writes `version.json` next to the game with its build id (`vite.config.ts`). The web page checks it when it opens, every 5 minutes, and whenever the tab comes back into view or is restored. If a newer build is up, a page opened in the last few seconds reloads straight away; one that's been running says "A new version of the game is out. Updating in 3 seconds." (on screen and to screen readers), saves, and reloads at an address with `?v=<build id>`, so the browser can't hand back an old copy. It reloads once per build, never in a loop. The phone apps skip this and update through their installs. The code is `src/update.ts`.
 - **Download page:** https://cruelwinter.org/orbit-app/ is styled like the game (its own display font and Fredoka, starry sky, cream panels with ink outlines): the app icon and a one-line pitch, a Download for Android button with the version and size, a Play in your browser button, two screenshots (orbit and the colony) with a short feature list, and numbered steps for installing or updating. The screenshots are `server/orbit-app/*.webp`; the fonts are copied in at publish. `scripts/deploy-app.sh` publishes `release/orbit-homestead.apk` there, and `scripts/deploy-web.sh` runs it after the web game. The page source is `server/orbit-app/index.html`.

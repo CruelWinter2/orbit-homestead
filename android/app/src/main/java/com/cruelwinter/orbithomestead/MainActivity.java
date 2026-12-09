@@ -1,4 +1,4 @@
-package com.pavelcastro.orbithomestead;
+package com.cruelwinter.orbithomestead;
 
 import com.getcapacitor.BridgeActivity;
 

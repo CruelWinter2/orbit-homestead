@@ -1,10 +1,17 @@
 apply plugin: 'com.android.application'
 
+// Release signing: the upload key and its passwords live outside the repo, in
+// ~/.config/orbit-homestead/keystore.properties (storeFile, storePassword, keyAlias, keyPassword).
+// Without that file, release builds come out unsigned.
+def signingProps = new Properties()
+def signingFile = new File(System.getProperty('user.home'), '.config/orbit-homestead/keystore.properties')
+if (signingFile.exists()) signingFile.withInputStream { signingProps.load(it) }
+
 android {
-    namespace "com.pavelcastro.orbithomestead"
+    namespace "com.cruelwinter.orbithomestead"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.pavelcastro.orbithomestead"
+        applicationId "com.cruelwinter.orbithomestead"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 79
@@ -16,8 +23,19 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (signingFile.exists()) {
+            upload {
+                storeFile file(signingProps['storeFile'])
+                storePassword signingProps['storePassword']
+                keyAlias signingProps['keyAlias']
+                keyPassword signingProps['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
+            if (signingFile.exists()) signingConfig signingConfigs.upload
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

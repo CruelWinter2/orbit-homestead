@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 // App packaging for Android and iOS. Build the web game into dist/, then run `npx cap sync`.
 const config: CapacitorConfig = {
-  appId: 'com.pavelcastro.orbithomestead',
+  appId: 'com.cruelwinter.orbithomestead',
   appName: 'Orbit Homestead',
   webDir: 'dist',
   backgroundColor: '#5a44c8',
