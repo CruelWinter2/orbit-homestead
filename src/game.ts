@@ -5,7 +5,7 @@ import { HIDDEN_SKINS,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, GREENHOUSE, HOMESTEAD, BOOSTS, BoostKind,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
   LANDMARKS, GOLDEN, BLITZ, JOURNEY, journeyStars, landmarkAt,
-  REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, UNLOCK_SHARE, ECO,
+  REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, PART_WORTH, UNLOCK_SHARE, ECO,
 } from './balance';
 
 export interface Settings {
@@ -197,7 +197,7 @@ export type GameEvent =
   | { kind: 'upgrade'; id: UpgradeId; count: number; level: number }
   | { kind: 'weapon'; tier: number; source: 'crate' | 'drop' | 'craft' | 'shop' }
   | { kind: 'part'; id: string; n: number; source: PartSource }
-  | { kind: 'wupgrade'; tier: number; price: number }
+  | { kind: 'wupgrade'; tier: number; price: number; parts: number }
   | { kind: 'loadout' }
   // a whole different save is now in play (a new game, or one loaded in)
   | { kind: 'newSave' };
@@ -1045,19 +1045,31 @@ export class Game {
     return Math.ceil(pay * WEAPON_UPGRADE.asteroids[WEAPON_TYPES[wType(code)].rarity] * Math.pow(WEAPON_UPGRADE.markGrowth, mark));
   }
 
-  // Raises a weapon you own (stored or equipped) one mark. Returns the new code.
-  upgradeWeapon(code: number): number | null {
+  // The same upgrade paid in parts of the weapon's rarity, at the coin price's worth (PART_WORTH).
+  weaponUpgradeParts(code: number): { id: Rarity; n: number } | null {
+    const mark = wTier(code) % MARKS;
+    if (mark >= MARKS - 1) return null;
+    const id = WEAPON_TYPES[wType(code)].rarity;
+    return { id, n: Math.ceil((WEAPON_UPGRADE.asteroids[id] * Math.pow(WEAPON_UPGRADE.markGrowth, mark)) / PART_WORTH) };
+  }
+
+  // Raises a weapon you own (stored or equipped) one mark, paid in coins or in parts. Returns the
+  // new code.
+  upgradeWeapon(code: number, pay: 'coins' | 'parts' = 'coins'): number | null {
     const price = this.weaponUpgradePrice(code);
-    if (price === null || this.s.credits < price) return null;
+    const parts = this.weaponUpgradeParts(code);
+    if (price === null || parts === null) return null;
+    if (pay === 'coins' ? this.s.credits < price : (this.s.parts[parts.id] ?? 0) < parts.n) return null;
     const slot = this.s.slots.indexOf(code);
     if (slot < 0 && (this.s.weapons[code] ?? 0) < 1) return null;
-    this.s.credits -= price;
+    if (pay === 'coins') this.s.credits -= price;
+    else this.s.parts[parts.id] -= parts.n;
     if (slot >= 0) this.s.slots[slot] = code + 1;
     else {
       this.take(code, 1);
       this.s.weapons[code + 1] = 1;
     }
-    this.emit({ kind: 'wupgrade', tier: code + 1, price });
+    this.emit({ kind: 'wupgrade', tier: code + 1, price: pay === 'coins' ? price : 0, parts: pay === 'parts' ? parts.n : 0 });
     this.emit({ kind: 'loadout' });
     return code + 1;
   }

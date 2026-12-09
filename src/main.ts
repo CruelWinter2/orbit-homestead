@@ -658,7 +658,7 @@ game.on((e: GameEvent) => {
       log.event('part', { id: e.id, n: e.n, source: e.source });
       break;
     case 'wupgrade':
-      log.event('weapon-upgrade', { weapon: weaponName(e.tier), price: Math.round(e.price) });
+      log.event('weapon-upgrade', { weapon: weaponName(e.tier), price: Math.round(e.price), parts: e.parts });
       break;
   }
 });
@@ -897,6 +897,19 @@ document.addEventListener(
 );
 // a screen reader's double tap and the keyboard arrive as clicks and keys, not touches
 for (const type of ['click', 'keydown']) document.addEventListener(type, () => jukebox.prime(), { capture: true });
+
+// The opening picture (index.html) stays up for LAUNCH_MS from the start, so it is seen rather
+// than flashed, then fades away over the game.
+const LAUNCH_MS = 1500;
+{
+  const launch = document.getElementById('launch');
+  if (launch) {
+    setTimeout(() => {
+      launch.classList.add('gone');
+      setTimeout(() => launch.remove(), 600);
+    }, Math.max(0, LAUNCH_MS - performance.now()));
+  }
+}
 
 // Start screen: shown on open while sound is on but not yet allowed by the browser.
 const startScreen = $<HTMLButtonElement>('start-screen');

@@ -56,20 +56,25 @@ const HULL = (g: Ctx) => {
 // half after it. k sizes it, glow brightens the light around it (1 is the resting look).
 // time makes the gems wander in small loops around their places on the ring. spin turns the
 // ring (radians the gems have travelled round it) and tilt leans it; HALO_TILT is the resting lean.
+// ball (-1 to 1) swells and shrinks the soft glow behind the ship. Gems near the ring's two
+// joints are drawn with the front half, so the front ring never crosses over one.
 export const HALO_FRONT_ALPHA = 0.8;
+const GEM_FRONT_FROM = -0.35;
 export const HALO_TILT = -0.12;
-export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow = 1, half: 'back' | 'front' = 'back', time = 0, spin = 0, tilt = HALO_TILT) {
+export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow = 1, half: 'back' | 'front' = 'back', time = 0, spin = 0, tilt = HALO_TILT, ball = 0) {
   const outline = (lw = 3.5) => { g.strokeStyle = INK; g.lineWidth = lw; g.stroke(); };
   const front = half === 'front';
   g.save();
+  const baseAlpha = g.globalAlpha;
   if (front) g.globalAlpha *= HALO_FRONT_ALPHA;
   else {
-    const soft = g.createRadialGradient(0, 4, 20 * k, 0, 4, 62 * k);
+    const bk = k * (1 + 0.07 * ball);
+    const soft = g.createRadialGradient(0, 4, 20 * bk, 0, 4, 62 * bk);
     soft.addColorStop(0, 'rgba(0,0,0,0)');
-    soft.addColorStop(0.75, hexAlpha(color, Math.min(1, 0.25 * glow)));
+    soft.addColorStop(0.75, hexAlpha(color, Math.min(1, 0.25 * glow * (1 + 0.18 * ball))));
     soft.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = soft;
-    g.fillRect(-64 * k, 4 - 64 * k, 128 * k, 128 * k);
+    g.fillRect(-64 * bk, 4 - 64 * bk, 128 * bk, 128 * bk);
   }
   // the far half runs over the top of the ellipse, the near half along the bottom
   const [from, to] = front ? [0, Math.PI] : [Math.PI, Math.PI * 2];
@@ -83,9 +88,11 @@ export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow
   if (spin) ringShimmer(g, 0, 4, 54 * k, 17 * k, tilt, from, to, spin, '#ffffff');
   const cos = Math.cos(tilt);
   const sin = Math.sin(tilt);
+  // the gems are solid, so they ignore the front ring's softness
+  g.globalAlpha = baseAlpha;
   [0.4, 2.2, 3.6, 5.2].forEach((t0, i) => {
     const t = (((t0 + spin) % TAU) + TAU) % TAU;
-    if ((t < Math.PI) !== front) return;
+    if ((Math.sin(t) > GEM_FRONT_FROM) !== front) return;
     const ex = Math.cos(t) * 54 * k;
     const ey = Math.sin(t) * 17 * k;
     const x = ex * cos - ey * sin + Math.sin(time * (1.3 + i * 0.17) + i * 2.1) * 3 * k;

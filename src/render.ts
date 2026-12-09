@@ -1190,7 +1190,7 @@ export class Renderer {
       c.drawImage(this.sky, 0, 0, this.w, this.h);
     }
     // the landmark's moving part (the sun's rays): held still in Eco Mode, at half speed with reduced motion
-    drawLive(c, this.w, this.h, this.region, this.eco ? 0 : this.reduceMotion ? this.time * 0.5 : this.time);
+    drawLive(c, this.w, this.h, this.region, this.eco ? 0 : this.reduceMotion ? this.time * 0.5 : this.time, this.reduceMotion ? this.time * 0.75 : this.time);
     this.planetIn -= m;
     if (this.planetIn <= 0 && this.planets.length < 2) {
       this.addPlanet();
@@ -1818,7 +1818,9 @@ export class Renderer {
       // Celestine's ring circles the hull: its far half behind the ship, its near half in front.
       // It turns slowly and rocks from its resting lean to the same lean the other way and back.
       const tilt = HALO_TILT * Math.cos(t * 0.9);
-      drawHalo(c, '#ffd27a', k, 0.5 + 1.8 * p, half, t, t * 0.45, tilt);
+      // the glow behind it swells and shrinks a little on its own slow loop, in every mode
+      const ball = Math.sin(t * (this.reduceMotion ? 1.2 : 1.8));
+      drawHalo(c, '#ffd27a', k, 0.5 + 1.8 * p, half, t, t * 0.45, tilt, ball);
       c.globalCompositeOperation = 'lighter';
       c.strokeStyle = hexA('#ffd27a', (0.12 + 0.4 * p) * (half === 'front' ? HALO_FRONT_ALPHA : 1));
       c.lineWidth = 7 + 5 * p;

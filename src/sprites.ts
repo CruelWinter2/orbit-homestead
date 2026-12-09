@@ -610,7 +610,6 @@ export function makePlanet(R: number, style: [string, string, string, boolean, s
 
 function planet(g: Ctx, x: number, y: number, R: number, base: string, dark: string, light: string, rings: boolean, ring: string) {
   g.save();
-  g.globalAlpha = 0.85;
   if (rings) {
     g.beginPath();
     g.ellipse(x, y, R * 1.9, R * 0.45, -0.35, Math.PI, Math.PI * 2);

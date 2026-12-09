@@ -13,8 +13,16 @@
   <meta name="apple-mobile-web-app-title" content="Orbit Homestead">
   <title>Orbit Homestead</title>
   <link rel="stylesheet" href="./src/style.css">
+  <link rel="preload" as="image" href="launch.webp">
+  <style>
+    /* the opening picture covers the screen from the first frame, residents kept at the bottom */
+    #launch { position: fixed; inset: 0; z-index: 10000; pointer-events: none; background: #324a85 url(launch.webp) center bottom / cover no-repeat; transition: opacity 0.5s ease; }
+    #launch.gone { opacity: 0; }
+  </style>
 </head>
 <body>
+  <!-- the opening picture, shown over the game while it starts (main.ts fades it away) -->
+  <div id="launch" aria-hidden="true"></div>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
       <symbol id="i-coin" viewBox="0 0 32 32">

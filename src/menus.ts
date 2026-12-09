@@ -416,6 +416,14 @@ export function initMenus(d: MenuDeps) {
       up.innerHTML = `<span>Upgrade</span><svg aria-hidden="true"><use href="#i-coin"/></svg>${money(price)}`;
       up.setAttribute('aria-label', `Upgrade ${wt.name} to ${markName(code + 1)}, ${say(shotDamage(code + 1))} damage, for ${sayMoney(price)} coins.${s.credits < price ? ' Not enough coins.' : ''}`);
       if (s.credits < price) up.setAttribute('aria-disabled', 'true');
+      const upgraded = (t: number, paid: Record<string, unknown>) => {
+        d.sound.merge();
+        d.log('weapon-upgrade', { weapon: weaponName(t), ...paid });
+        d.speak(`${weaponName(t)}, ${say(shotDamage(t))} damage.`);
+        d.toast(['Upgraded to ', { text: weaponName(t), color: RARITY[wt.rarity].color }, '!']);
+        d.save();
+        render();
+      };
       up.onclick = () => {
         const t = game.upgradeWeapon(code);
         if (t === null) {
@@ -423,14 +431,27 @@ export function initMenus(d: MenuDeps) {
           d.speak(`You need ${sayMoney(price - s.credits)} more coins.`);
           return;
         }
-        d.sound.merge();
-        d.log('weapon-upgrade', { weapon: weaponName(t), price });
-        d.speak(`${weaponName(t)}, ${say(shotDamage(t))} damage.`);
-        d.toast(['Upgraded to ', { text: weaponName(t), color: RARITY[wt.rarity].color }, '!']);
-        d.save();
-        render();
+        upgraded(t, { price });
       };
       btns.append(up);
+      // the same upgrade paid in parts of the weapon's rarity
+      const cost = game.weaponUpgradeParts(code)!;
+      const have = game.parts(cost.id);
+      const ok = have >= cost.n;
+      const pu = el('button', { type: 'button', cls: 'mini wup craft-btn' + (ok ? ' hot' : '') }, el('span', {}, 'Upgrade'), partIcon(cost.id, 20), `${money(have)}/${money(cost.n)}`);
+      pu.dataset.fk = 'wd-up-parts';
+      pu.setAttribute('aria-label', `Upgrade ${wt.name} to ${markName(code + 1)}, ${say(shotDamage(code + 1))} damage, for ${say(cost.n)} ${partName(cost.id, cost.n)}. You have ${say(have)}.${ok ? '' : ' Not enough parts.'}`);
+      if (!ok) pu.setAttribute('aria-disabled', 'true');
+      pu.onclick = () => {
+        const t = game.upgradeWeapon(code, 'parts');
+        if (t === null) {
+          d.sound.no();
+          d.speak(`You need ${say(cost.n - game.parts(cost.id))} more ${partName(cost.id, cost.n - game.parts(cost.id))}.`);
+          return;
+        }
+        upgraded(t, { parts: cost.n });
+      };
+      btns.append(pu);
     }
     card.append(btns);
     return card;

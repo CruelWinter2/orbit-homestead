@@ -457,7 +457,8 @@ export const MEALS: MealDef[] = [
 // Items are crafted from parts of their rarity: Common, Rare, Epic or Legendary Parts.
 // A craft takes this many parts. (Nothing costs more than 7,500 Eon Crystals.)
 // Upgrading a weapon one mark costs what this many asteroids in your best sector pay you (with
-// every credit bonus), times markGrowth for each mark it already has.
+// every credit bonus), times markGrowth for each mark it already has. It can be paid in parts of
+// the weapon's rarity instead, at the same worth (PART_WORTH).
 export const WEAPON_UPGRADE = {
   asteroids: { common: 40, rare: 150, epic: 500, legendary: 1500 } as Record<Rarity, number>,
   markGrowth: 1.55,
@@ -491,6 +492,11 @@ export const PARTS = {
   // Each broken asteroid may drop one part: chance (1 in N) per rarity, rarest checked first.
   dropOneIn: { legendary: 500, epic: 250, rare: 100, common: 20 } as Record<Rarity, number>,
 };
+
+// What one part is worth in coins, counted in asteroids of your best sector: a supply crate's
+// price over the parts it holds on average. A weapon upgrade paid in parts of the weapon's rarity
+// costs its coin price at this rate (WEAPON_UPGRADE.asteroids / PART_WORTH parts, before marks).
+export const PART_WORTH = CRATES.rewardsPerCrate / ((PARTS.perCrate[0] + PARTS.perCrate[1]) / 2);
 
 // ---------------------------------------------------------------- premium shop (real money)
 
@@ -544,10 +550,12 @@ export const COMETS = {
 
 // Reaching a region's sector in REGION_UNLOCK (same order as REGIONS) opens it. The fleet flies
 // in whichever open region the player picks in Regions; each region further out adds
-// REGION_STEP.credits to all credits and REGION_STEP.luck to parts luck. The sectors carry on
-// the same in every region.
+// REGION_STEP.credits to all credits, and REGION_LUCK sets each region's parts luck. The sectors
+// carry on the same in every region.
 export const REGION_UNLOCK = [0, 50, 100, 200, 300, 400, 500];
-export const REGION_STEP = { credits: 0.25, luck: 2 };
+export const REGION_STEP = { credits: 0.25 };
+// Parts luck in each region, in percent (same order as REGIONS).
+export const REGION_LUCK = [0, 2.5, 5, 7.5, 10, 15, 25];
 // Regions whose credit bonus is set by hand instead of counted in steps (2.5 = +250%).
 export const REGION_CREDITS: Record<string, number> = { eon: 2.5 };
 export interface RegionDef { id: string; name: string; about: string }
@@ -563,7 +571,7 @@ export const REGIONS: RegionDef[] = [
 // The furthest sector needed to open a region, and what flying there adds.
 export const regionUnlockSector = (i: number) => REGION_UNLOCK[i] ?? Infinity;
 export const regionCredits = (i: number) => REGION_CREDITS[REGIONS[i]?.id] ?? i * REGION_STEP.credits;
-export const regionLuck = (i: number) => i * REGION_STEP.luck;
+export const regionLuck = (i: number) => REGION_LUCK[i] ?? 0;
 // whether gem comets fly in region i (COMETS.fromRegion and every region past it)
 export const regionHasComets = (i: number) => i >= REGIONS.findIndex((r) => r.id === COMETS.fromRegion);
 

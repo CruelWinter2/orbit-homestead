@@ -720,6 +720,9 @@ dialog.sheet[open] { display: flex; }
 .wd-traits .perk { background: #e3f8ec; color: #1f6f4a; }
 .wd-traits .drawback { background: #fdeaea; color: #9a3442; }
 .wd-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+/* Equip, then the coin and parts upgrades: Equip takes the top row, the two upgrades share the next */
+.wd-btns:has(> [data-fk="wd-up-parts"]) { grid-template-columns: 1fr 1fr; }
+.wd-btns:has(> [data-fk="wd-up-parts"]) > :first-child { grid-column: 1 / -1; }
 .wd-btns .mini { min-height: 46px; justify-content: center; }
 .mini.equipped { background: #e9e6ef; color: #6d6680; border-color: #7a7488; box-shadow: 0 2px 0 #7a7488; }
 .mini.wup { display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 8px; }

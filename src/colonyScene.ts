@@ -98,7 +98,7 @@ const SUITS = ['#ff9f43', '#4ecdc4', '#c49bff', '#ff7ac6', '#ffd166', '#7fd6ff',
 // pad's left edge so a landed shuttle never covers it.
 const MAST_IN = 0.125;
 // Ondra's cargo lander on the pad, as a share of its drawn size (see shuttleArt.ts)
-const LANDER_SCALE = 0.46;
+const LANDER_SCALE = 0.414;
 const MAST_DROP = 8;
 
 export class ColonyScene {
@@ -199,7 +199,7 @@ export class ColonyScene {
   // The work of a resize as small steps, so it can also be spread over quiet moments (whenIdle)
   // without one long pause. Empty when the painted scene still fits the screen.
   paintSteps(): (() => (() => void)[] | void)[] {
-    const dpr = Math.min(window.devicePixelRatio || 1, this.eco ? 1.5 : 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.eco ? 1.5 : ColonyScene.maxDpr);
     const r = this.canvas.getBoundingClientRect();
     if (!r.width || !r.height) return [];
     const band = this.ground();
@@ -1759,6 +1759,9 @@ export class ColonyScene {
 
   // Everyone in the colony (Ondra and the residents) is drawn at this share of their set size,
   // standing on the same spot. The marker, speech bubbles and Ondra's tap area above them shrink with it.
+  // The sharpest the scene is painted (pixels per CSS pixel). The launch-screen renderer
+  // (scripts/render-splash.mjs) raises it for a high-resolution picture.
+  static maxDpr = 2;
   private static readonly PERSON_SIZE = 0.9;
 
   // How big an outfitted resident is drawn relative to `size`: the fuller body stands a little taller.

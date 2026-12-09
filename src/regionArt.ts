@@ -23,7 +23,8 @@ export interface RegionArt {
   landmark?: (g: Ctx, w: number, h: number, r: () => number) => void;
   // the moving part of the landmark, drawn over the sky every frame at `t` seconds (or once,
   // at t = 0, into still pictures of the sky)
-  live?: (g: Ctx, w: number, h: number, t: number) => void;
+  // `t` stops in Eco Mode; `spin` keeps going there, for slow turns that should never stop
+  live?: (g: Ctx, w: number, h: number, t: number, spin: number) => void;
 }
 
 // The sun's rays in the Solaris Supercluster start inside the sun's face and reach out past it.
@@ -134,8 +135,8 @@ export const REGION_ART: RegionArt[] = [
       const x = -w * 0.08, y = h * 0.62, R = w * 0.42;
       glow(g, x, y, R * 1.7, [[0.5, 'rgba(200,235,255,0.25)'], [1, 'rgba(200,235,255,0)']]);
       const mg = g.createRadialGradient(x + R * 0.35, y - R * 0.3, R * 0.1, x, y, R);
-      mg.addColorStop(0, 'rgba(250,253,255,0.75)');
-      mg.addColorStop(1, 'rgba(150,190,225,0.6)');
+      mg.addColorStop(0, '#eef6fd');
+      mg.addColorStop(1, '#7b9fc2');
       g.fillStyle = mg;
       g.beginPath();
       g.arc(x, y, R, 0, Math.PI * 2);
@@ -373,8 +374,8 @@ export const REGION_ART: RegionArt[] = [
       }
       g.restore();
     },
-    live: (g, w, h, t) => {
-      drawGalaxy(g, w, h, t);
+    live: (g, w, h, t, spin) => {
+      drawGalaxy(g, w, h, t, spin);
       drawSupernova(g, w, h, t);
     },
   },
@@ -385,7 +386,7 @@ export const REGION_ART: RegionArt[] = [
 // inner core turn; the core turns faster, so the arms seem to wind. The core breathes on a
 // `breathe`-second beat and a soft cross of light turns over it. `stars` sets how many stars make
 // up the arms (painted once into a picture, then turned every frame).
-const GALAXY = { x: 0.5, y: 0.3, r: 0.72, squash: 0.52, lean: -0.4, arms: 0.035, core: 0.09, breathe: 6, stars: 4200 };
+const GALAXY = { x: 0.5, y: 0.3, r: 0.72, squash: 0.52, lean: -0.4, arms: 0.06, core: 0.12, breathe: 6, stars: 4200 };
 
 const galaxyAt = (w: number, h: number) => ({ x: w * GALAXY.x, y: h * GALAXY.y, R: w * GALAXY.r });
 
@@ -568,9 +569,9 @@ function drawSupernova(g: Ctx, w: number, h: number, t: number) {
   g.restore();
 }
 
-// The galaxy at `t` seconds: arms and core turning at their own speeds in the tilted disc, the
-// heart breathing, and a soft cross of light slowly turning over it.
-function drawGalaxy(g: Ctx, w: number, h: number, t: number) {
+// The galaxy at `t` seconds: arms and core turning at their own speeds in the tilted disc (by
+// `spin`, so the turn carries on in Eco Mode), the heart breathing, and a soft cross of light slowly turning over it.
+function drawGalaxy(g: Ctx, w: number, h: number, t: number, spin: number) {
   const { x, y, R } = galaxyAt(w, h);
   const scale = Math.max(1, Math.min(3, g.getTransform().a));
   const art = galaxyArt(R, scale);
@@ -579,11 +580,11 @@ function drawGalaxy(g: Ctx, w: number, h: number, t: number) {
   g.rotate(GALAXY.lean);
   g.scale(1, GALAXY.squash);
   g.save();
-  g.rotate(t * GALAXY.arms);
+  g.rotate(spin * GALAXY.arms);
   g.drawImage(art.arms, -R, -R, R * 2, R * 2);
   g.restore();
   const CS = R * 0.7;
-  g.rotate(t * GALAXY.core);
+  g.rotate(spin * GALAXY.core);
   g.drawImage(art.core, -CS / 2, -CS / 2, CS, CS);
   g.restore();
   // the heart breathes, and a soft cross of light turns slowly over it
@@ -630,11 +631,11 @@ export function paintRegionSky(g: Ctx, w: number, h: number, i: number, still = 
 }
 
 // The landmark's moving part at `t` seconds, for regions that have one.
-export function drawLive(g: Ctx, w: number, h: number, i: number, t: number) {
+export function drawLive(g: Ctx, w: number, h: number, i: number, t: number, spin = t) {
   const live = regionArt(i).live;
   if (!live) return;
   g.save();
-  live(g, w, h, t);
+  live(g, w, h, t, spin);
   g.restore();
 }
 
