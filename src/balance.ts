@@ -22,11 +22,11 @@ export const BALANCE = {
   // The last sector. Breaking its giant finishes the journey; the fleet keeps mining it after.
   finalSector: 2000,
   hpBase: 20,
-  // Matched to weapon growth: a weapon at the usual tier for its sector breaks asteroids as fast at every sector.
-  hpGrowth: 1.34,
-  // Past the sector where the top weapon (Legendary Mk X) is the usual tier, health grows only as
-  // fast as Laser Power and Cargo upgrades keep up with.
-  hpLateGrowth: 1.185,
+  // Health growth per sector, set so a smart spender with the best ships needs about 50 hours of
+  // play (offline earnings included) to reach sector 500, and one who buys less Cargo still gets there.
+  hpGrowth: 1.29,
+  // Past the sector where the top weapon (Legendary Mk X) is the usual tier.
+  hpLateGrowth: 1.131,
   rewardBase: 3.75,
   rewardGrowth: 1.18,
   respawnSeconds: 0.3,
@@ -57,7 +57,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'power', name: 'Laser Power', baseCost: 10, costGrowth: 1.3, effect: 1.15, maxLevel: 2500 },
   // Fire Rate stops at level 25, so each level costs far more and it keeps pace with the others
   { id: 'rate', name: 'Fire Rate', baseCost: 100, costGrowth: 2.2, effect: 1.1 },
-  { id: 'cargo', name: 'Cargo Value', baseCost: 12, costGrowth: 1.3, effect: 1.15 },
+  { id: 'cargo', name: 'Cargo Value', baseCost: 12, costGrowth: 1.6, effect: 1.15 },
 ];
 
 export interface AsteroidType {
@@ -117,7 +117,7 @@ export function asteroidReward(sector: number, boss: boolean): number {
 }
 
 // The highest level an upgrade can reach: its maxLevel, or else the last level whose price still
-// fits in a number (2695 for Cargo).
+// fits in a number (1504 for Cargo).
 export function priceLevelCap(def: UpgradeDef): number {
   const fits = Math.floor(Math.log(Number.MAX_VALUE / def.baseCost) / Math.log(def.costGrowth));
   return Math.min(def.maxLevel ?? Infinity, fits);
