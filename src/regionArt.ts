@@ -372,7 +372,10 @@ export const REGION_ART: RegionArt[] = [
       }
       g.restore();
     },
-    live: (g, w, h, t) => drawGalaxy(g, w, h, t),
+    live: (g, w, h, t) => {
+      drawGalaxy(g, w, h, t);
+      drawSupernova(g, w, h, t);
+    },
   },
 ];
 
@@ -508,6 +511,60 @@ function galaxyArt(R: number, scale: number) {
   }
   galaxyCache = { key, arms: A.c, core: C.c };
   return galaxyCache;
+}
+
+// Now and then a far-off star goes supernova in the Eon Core sky: once in every `every` seconds,
+// at a random moment in that stretch (never in the first `quiet` seconds of it) and a random spot
+// clear of the galaxy's heart. It flares over `rise` of its `seconds`, throws off a glowing shell
+// and leaves an afterglow that fades away. `size` is its largest reach, as a share of the sky's width.
+const SUPERNOVA = { every: 900, quiet: 60, seconds: 9, rise: 0.05, size: 0.14 };
+const hash = (n: number) => {
+  const v = Math.sin(n * 91.7 + 3.1) * 43758.5453;
+  return v - Math.floor(v);
+};
+function drawSupernova(g: Ctx, w: number, h: number, t: number) {
+  const n = Math.floor(t / SUPERNOVA.every);
+  const start = n * SUPERNOVA.every + SUPERNOVA.quiet + hash(n) * (SUPERNOVA.every - SUPERNOVA.quiet - SUPERNOVA.seconds);
+  const k = (t - start) / SUPERNOVA.seconds;
+  if (k < 0 || k >= 1) return;
+  // somewhere out in the sky, away from the galaxy's heart
+  const { x: gx, y: gy } = galaxyAt(w, h);
+  let x = 0, y = 0;
+  for (let i = 0; i < 6; i++) {
+    x = w * (0.08 + hash(n * 7 + i + 1) * 0.84);
+    y = h * (0.05 + hash(n * 13 + i + 2) * 0.4);
+    if (Math.hypot(x - gx, y - gy) > w * 0.3) break;
+  }
+  const S = w * SUPERNOVA.size;
+  const flash = k < SUPERNOVA.rise ? k / SUPERNOVA.rise : Math.exp(-(k - SUPERNOVA.rise) * 5);
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  // the afterglow: a soft cloud that spreads and fades
+  glow(g, x, y, S * (0.3 + 0.7 * k), [[0, `rgba(255,150,210,${(0.32 * (1 - k)).toFixed(3)})`], [0.6, `rgba(140,120,255,${(0.1 * (1 - k)).toFixed(3)})`], [1, 'rgba(80,60,200,0)']]);
+  // the shell racing outwards, cyan at its edge, fading as it goes
+  const ring = S * (0.08 + 0.92 * Math.pow(k, 0.6));
+  for (const [lw, a] of [[S * 0.12, 0.18], [S * 0.035, 0.5]] as [number, number][]) {
+    g.strokeStyle = `rgba(160,235,255,${(a * (1 - k) * Math.min(1, k * 12)).toFixed(3)})`;
+    g.lineWidth = lw * (1 - k * 0.5);
+    g.beginPath();
+    g.arc(x, y, ring, 0, Math.PI * 2);
+    g.stroke();
+  }
+  // the flare itself: a blinding core with long light spikes
+  glow(g, x, y, S * (0.12 + 0.4 * flash), [[0, `rgba(255,255,250,${(0.25 + 0.75 * flash).toFixed(3)})`], [0.3, `rgba(255,230,200,${(0.45 * flash).toFixed(3)})`], [1, 'rgba(255,200,180,0)']]);
+  g.translate(x, y);
+  for (const [a, len] of [[0, 1.6], [Math.PI / 2, 1.6], [Math.PI / 4, 0.8], [-Math.PI / 4, 0.8]]) {
+    const L = S * len * (0.3 + 0.7 * flash);
+    g.rotate(a);
+    const lg = g.createLinearGradient(-L, 0, L, 0);
+    lg.addColorStop(0, 'rgba(255,250,240,0)');
+    lg.addColorStop(0.5, `rgba(255,250,240,${(0.15 + 0.6 * flash).toFixed(3)})`);
+    lg.addColorStop(1, 'rgba(255,250,240,0)');
+    g.fillStyle = lg;
+    g.fillRect(-L, -S * 0.012, L * 2, S * 0.024);
+    g.rotate(-a);
+  }
+  g.restore();
 }
 
 // The galaxy at `t` seconds: arms and core turning at their own speeds in the tilted disc, the
