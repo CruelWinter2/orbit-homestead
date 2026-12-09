@@ -3,7 +3,7 @@
 // rebuild only when something changes state; countdowns tick in place so a screen reader's
 // focus is never thrown around.
 import type { ToastPart } from './toastPart';
-import { BOOSTS, COLONY, CROPS, DAILY, GREENHOUSE, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, REGIONS, regionCredits, regionHasComets, regionLuck, regionUnlockSector, type BoostKind, type DailyReward, type Rarity } from './balance';
+import { BOOSTS, VILLAGERS, COLONY, CROPS, DAILY, GREENHOUSE, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, REGIONS, regionCredits, regionHasComets, regionLuck, regionUnlockSector, type BoostKind, type DailyReward, type Rarity } from './balance';
 import { drawPart, partName } from './partArt';
 import { drawCropIcon, drawPlot } from './cropArt';
 import { money, sayMoney } from './format';
@@ -645,7 +645,7 @@ export function initStations(d: StationDeps) {
     body.append(el('p', { cls: 'hint' }, `Bring residents what they ask for. They pay well, and they become friends: at ${HOMESTEAD.friendshipMax} stars they give you ${HOMESTEAD.friendGiftCrystals} Eon Crystals.`));
     const list = el('div', { cls: 'residents' });
     for (const id of home.residents()) {
-      const pd = PILOTS.find((p) => p.id === id)!;
+      const pd = PILOTS.find((p) => p.id === id) ?? VILLAGERS.find((v) => v.id === id)!;
       const q = home.request(id, now);
       const f = home.friendship(id);
       const card = el('div', { cls: 'resident' });
@@ -694,8 +694,6 @@ export function initStations(d: StationDeps) {
       }
       list.append(card);
     }
-    // the pilot flying the ship isn't in the colony; with no one else, say how residents come
-    if (!home.residents().length) list.append(el('p', { cls: 'hint' }, 'Your pilot is out flying the ship. Pilots you own but aren\'t flying live here and ask for crops.'));
     body.append(list);
 
     body.append(el('h3', {}, 'Kitchen'));

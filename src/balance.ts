@@ -334,6 +334,14 @@ export const DRONE_SKINS: DroneSkinDef[] = [
 export const PILOT_PART_LUCK: Record<Rarity, number> = { common: 3, rare: 8, epic: 15, legendary: 25 };
 export const pilotLuck = (p: { rarity: Rarity; luck?: number }) => p.luck ?? PILOT_PART_LUCK[p.rarity];
 
+// Villagers live in the colony from the start, so there is always someone in the Cantina asking
+// for crops; owned pilots (except the one flying the ship) join them.
+export const VILLAGERS = [
+  { id: 'juno', name: 'Juno', about: 'the colony gardener' },
+  { id: 'wallace', name: 'Wallace', about: 'the colony mechanic' },
+  { id: 'nim', name: 'Nim', about: 'a travelling trader' },
+];
+
 export const PILOTS: PilotDef[] = [
   { id: 'zib', name: 'Zib', rarity: 'common', about: 'a cheerful green alien', price: {}, credits: 0, luck: 0 },
   { id: 'pip', name: 'Pip-9', rarity: 'common', about: 'a small repair robot', price: { credits: 1000000 }, credits: 5 },

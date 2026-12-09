@@ -29,6 +29,9 @@ interface Lantern { x: number; y: number; phase: number; speed: number; hue: str
 interface Puff { x: number; y: number; r: number; life: number; max: number; vy: number; vx: number; color: string }
 
 const LINES: Record<string, string[]> = {
+  juno: ['The glowcaps are thriving!', 'Mind the seedlings!', 'Dirt under my nails, joy in my heart.'],
+  wallace: ['Hand me that spanner?', 'They don\'t build them like this anymore.', 'Heh, she\'ll hold.'],
+  nim: ['Trades! Lovely trades!', 'From very far away, I am.', 'Everything has a price. Mostly crops.'],
   zib: ['What a view!', 'Hi pilot!', 'Have you seen my space slippers?'],
   pip: ['Beep. Systems nominal.', 'That dock needs oiling.', 'Calibrating... done!'],
   mason: ['Back in my day...', 'Fly safe out there.', 'Good haul today.'],
@@ -40,7 +43,7 @@ const LINES: Record<string, string[]> = {
   navigator: ['The void remembers.', 'Patience, pilot.', 'All paths return home.'],
 };
 const NAMES: Record<string, string> = {
-  zib: 'Zib', pip: 'Pip-9', mason: 'Mason', quill: 'Quill', grizz: 'Barry', fenn: 'Fenn', lumi: 'Lumi', vex: 'Vex', navigator: 'The Navigator',
+  juno: 'Juno', wallace: 'Wallace', nim: 'Nim', zib: 'Zib', pip: 'Pip-9', mason: 'Mason', quill: 'Quill', grizz: 'Barry', fenn: 'Fenn', lumi: 'Lumi', vex: 'Vex', navigator: 'The Navigator',
 };
 // Where the Cantina stands (in screen widths from the colony's left edge) and how wide it is.
 // drop: how far below the ground line the building's footing sits, so it settles into a dip.
@@ -303,8 +306,8 @@ export class ColonyScene {
   }
 
   // ------------------------------------------------------------ residents
-  // Residents are the pilots the player owns, except the one flying the ship; they wander the
-  // whole colony.
+  // Residents are the villagers and the pilots the player owns, except the one flying the ship;
+  // they wander the whole colony.
   setResidents(ids: string[]) {
     const have = new Set(this.residents.map((r) => r.id));
     const want = new Set(ids);

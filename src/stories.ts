@@ -3,6 +3,27 @@
 export interface Chapter { title: string; text: string }
 
 export const STORIES: Record<string, Chapter[]> = {
+  juno: [
+    { title: 'Green Thumbs', text: 'Juno planted the colony\'s first seed in a cracked coffee mug. "Everyone said nothing grows on a rock in space," she says. "So I gave it a mug. Mugs are cosy."' },
+    { title: 'The Hat', text: 'The straw hat came from her grandmother, who farmed on a planet with two suns. "It never did much against two suns. Out here there\'s no sun at all. I wear it anyway. It knows what it\'s for."' },
+    { title: 'Talking to Plants', text: 'You catch Juno whispering to a row of Starblooms. She doesn\'t look embarrassed. "They grow faster if you tell them what\'s happening. Today I told them about you."' },
+    { title: 'A Bad Season', text: 'Once, a cold snap killed every plant in the greenhouse overnight. "I sat in the dirt and cried for an hour," Juno says. "Then I planted again. That\'s the whole secret of gardening, really."' },
+    { title: 'Roots', text: '"I used to think I\'d leave one day," Juno says, brushing soil off her hands. "But I\'ve got roots here now. Real ones. You helped them grow." She tucks a sprig into your pocket.' },
+  ],
+  wallace: [
+    { title: 'Forty Years of Grease', text: 'Wallace has been fixing ships for forty years. "Started when I was younger than your fleet," he says. "Hands remember more than heads do. My hands could rebuild an engine in my sleep. Have done, once."' },
+    { title: 'The Goggles', text: 'His welding goggles have green lenses because the first pair he owned did. "Everything I\'ve ever built, I saw through green. Changing now would feel like looking at someone else\'s work."' },
+    { title: 'The One That Got Away', text: 'Wallace once rebuilt a freighter nobody else would touch. Its owner flew off without paying. "Best thing I ever made," he says, not angry at all. "Somewhere out there she\'s still flying. That\'s payment enough."' },
+    { title: 'Teaching Pip', text: 'Wallace taught half the colony to hold a spanner. "That little robot, Pip-9? I showed it how to tighten a bolt. Now it tells me I do it wrong." He chuckles into his moustache. "It\'s right, mostly."' },
+    { title: 'Built to Last', text: '"Things don\'t last because they\'re strong," Wallace says, patting the cantina wall. "They last because someone keeps looking after them. Same goes for colonies. Same goes for friends."' },
+  ],
+  nim: [
+    { title: 'Far, Far Away', text: 'Nim comes from a world so far out that its sun is just one star among many. "Very far," Nim says happily. "So far that coming here took three lifetimes. Not mine. My ship\'s."' },
+    { title: 'Why Crops', text: 'You ask why Nim only trades for crops. Nim\'s antennae wiggle. "Coins, everyone has. Crystals, everyone wants. But a fresh Moonmelon from a little colony? That is a rare thing in the universe."' },
+    { title: 'The Satchel', text: 'Nim\'s satchel holds a seed from every world Nim has visited. "Two hundred and twelve," Nim says, patting it. "Soon two hundred and thirteen, if Juno shares. She always shares. That is why I stay."' },
+    { title: 'Staying Put', text: '"Traders do not stay," Nim says quietly. "We arrive, we trade, we go. But this colony keeps making me want one more trade. Then one more. Perhaps I am a villager now. Is that allowed?"' },
+    { title: 'The Best Trade', text: 'Nim presses something small into your hand: a seed that glows faintly blue. "From my home world. I was saving it for the best trade of my life," Nim says. "I think this is it. You gave me a home."' },
+  ],
   zib: [
     { title: 'The First Hello', text: 'Zib was the first one to wave when your ship limped into orbit. "I saw your engine smoking from three asteroids away," Zib says. "I thought, that pilot needs a friend. Also a mechanic. Mostly a friend."' },
     { title: 'A Very Small Planet', text: 'Zib grew up on a moon so small you could walk around it before lunch. "We had one tree. Everybody named it. It had forty names by the time I left."' },

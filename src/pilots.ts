@@ -1294,6 +1294,283 @@ const FACES: Record<string, (g: Ctx) => void> = {
 
   // Ondra: the quartermaster. Warm brown skin, a crown of tight curls with a bun on top, a
   // headset with a padded earcup and a boom mic, a hoop earring, lashes and an easy smile.
+  // Juno: the colony's gardener (a villager, not a pilot). A wide straw sun hat with a green
+  // ribbon over an auburn braid, freckles, rosy cheeks and a big open smile.
+  juno(g) {
+    // the braid hanging behind over one shoulder
+    for (let i = 0; i < 4; i++) {
+      g.beginPath();
+      g.ellipse(7.2 + i * 0.5, 3 + i * 2.4, 1.9 - i * 0.15, 1.5, 0.4, 0, Math.PI * 2);
+      g.fillStyle = ball(g, '#d9733a', '#a8481e', '#6e2c10', 2, 7.2 + i * 0.5, 3 + i * 2.4);
+      g.fill();
+      stroke(g, 0.8);
+    }
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(s * 7.6, 1.2, 1.4, 2, s * 0.1, 0, Math.PI * 2);
+      g.fillStyle = '#f0b892';
+      g.fill();
+      stroke(g, 1.1);
+    }
+    const face = () => shape(g, sym([[0, -6.8], [5, -6.2], [7.4, -2.4], [7.3, 2.4], [5.6, 6], [2.8, 8], [0, 8.5]]));
+    face();
+    g.fillStyle = radial(g, '#ffe6d2', '#f5c4a0', '#cf8f68', 9);
+    g.fill();
+    g.save();
+    g.clip();
+    soft(g, 7, 2, 2.6, 6, '160,90,60', 0.3);
+    // fringe of auburn hair under the hat brim
+    g.beginPath();
+    g.moveTo(-8, -6);
+    g.quadraticCurveTo(-4, -2.4, -1, -4.6);
+    g.quadraticCurveTo(2, -2.2, 5, -4.4);
+    g.quadraticCurveTo(7, -3.4, 8, -6);
+    g.lineTo(8, -9);
+    g.lineTo(-8, -9);
+    g.closePath();
+    g.fillStyle = ball(g, '#e08a4e', '#b25424', '#7a3414', 8, 0, -6);
+    g.fill();
+    g.restore();
+    face();
+    stroke(g, 1.6);
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(s * 1.6, -2.7);
+      g.quadraticCurveTo(s * 3.2, -3.6, s * 4.8, -2.6);
+      stroke(g, 0.7, '#7a3414');
+    }
+    orb(g, -3, -0.5, 2, 2.2, '#5aa05a', true, 0.15);
+    orb(g, 3, -0.5, 2, 2.2, '#5aa05a', true, 0.15);
+    g.beginPath();
+    g.moveTo(-0.9, 1.8);
+    g.quadraticCurveTo(0, 2.8, 0.9, 1.8);
+    stroke(g, 0.6, 'rgba(150,80,50,0.85)');
+    // freckles across the nose and cheeks
+    g.fillStyle = 'rgba(170,90,50,0.6)';
+    for (const [fx, fy] of [[-4.6, 1.8], [-3.6, 2.5], [-2.4, 1.9], [-5.2, 2.8], [4.6, 1.8], [3.6, 2.5], [2.4, 1.9], [5.2, 2.8], [-1.2, 1.2], [1.2, 1.2]]) {
+      g.beginPath();
+      g.arc(fx, fy, 0.24, 0, Math.PI * 2);
+      g.fill();
+    }
+    blush(g, 4.8, 3.4, 'rgba(240,110,110,0.45)');
+    smile(g, 4.4, 2.6, true);
+    // the straw sun hat: crown, wide brim, green ribbon with a sprig tucked in
+    g.beginPath();
+    g.ellipse(0, -7, 13.5, 3.2, 0, 0, Math.PI * 2);
+    g.fillStyle = ball(g, '#fff0b8', '#f0cf72', '#c89a3a', 13, 0, -7);
+    g.fill();
+    stroke(g, 1.4);
+    shape(g, sym([[0, -15.5], [4.6, -15], [6.6, -12], [6.8, -8]]));
+    g.fillStyle = ball(g, '#fff0b8', '#f0cf72', '#c89a3a', 8, 0, -11);
+    g.fill();
+    stroke(g, 1.4);
+    g.save();
+    g.beginPath();
+    g.rect(-7, -10.4, 14, 2.4);
+    g.clip();
+    shape(g, sym([[0, -15.5], [4.6, -15], [6.6, -12], [6.8, -8]]));
+    g.fillStyle = '#4fae5a';
+    g.fill();
+    g.restore();
+    g.strokeStyle = 'rgba(160,110,40,0.45)';
+    g.lineWidth = 0.4;
+    for (const yy of [-13.6, -12, -6.6, -5.6]) {
+      g.beginPath();
+      g.moveTo(-6, yy);
+      g.lineTo(6, yy);
+      g.stroke();
+    }
+    for (const [lx, ly, la] of [[4.6, -11, -0.7], [5.6, -10.4, 0.2]]) {
+      g.beginPath();
+      g.ellipse(lx, ly, 1.8, 0.8, la, 0, Math.PI * 2);
+      g.fillStyle = '#8ee07a';
+      g.fill();
+      stroke(g, 0.6);
+    }
+    g.beginPath();
+    g.arc(6.4, -11.8, 0.9, 0, Math.PI * 2);
+    g.fillStyle = '#ff7ac6';
+    g.fill();
+    stroke(g, 0.5);
+  },
+
+  // Wallace: the colony's elderly mechanic (a villager). A bald crown with grey tufts over the ears,
+  // welding goggles pushed up on his forehead, bushy brows and a grand curled grey moustache.
+  wallace(g) {
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(s * 8.4, 1, 1.6, 2.4, s * 0.1, 0, Math.PI * 2);
+      g.fillStyle = '#e0a07c';
+      g.fill();
+      stroke(g, 1.2);
+    }
+    const face = () => shape(g, sym([[0, -9], [5.4, -8.4], [8.2, -4], [8.2, 1.8], [6.8, 6], [3.6, 8.6], [0, 9.2]]));
+    face();
+    g.fillStyle = radial(g, '#ffd9bd', '#e8aa84', '#b5714e', 10);
+    g.fill();
+    g.save();
+    g.clip();
+    soft(g, 7.6, 2, 2.6, 7, '140,70,40', 0.32);
+    soft(g, -2.4, -6.6, 3, 1.6, '255,255,255', 0.4);
+    g.restore();
+    face();
+    stroke(g, 1.6);
+    // grey tufts over the ears
+    for (const s of [-1, 1]) {
+      for (const [x, y, r] of [[8.6, -3.2, 1.8], [9.2, -1, 1.6], [8, -5, 1.5]]) {
+        g.beginPath();
+        g.arc(s * x, y, r, 0, Math.PI * 2);
+        g.fillStyle = ball(g, '#f4f1ea', '#c9c3bc', '#8f8780', r, s * x, y);
+        g.fill();
+        stroke(g, 0.8);
+      }
+    }
+    // forehead wrinkles
+    for (const yy of [-5.6, -4.4]) {
+      g.beginPath();
+      g.moveTo(-3, yy);
+      g.quadraticCurveTo(0, yy - 0.6, 3, yy);
+      stroke(g, 0.4, 'rgba(140,70,40,0.5)');
+    }
+    // welding goggles up on the forehead
+    g.beginPath();
+    g.moveTo(-8.4, -6.6);
+    g.quadraticCurveTo(0, -9.4, 8.4, -6.6);
+    cord(g, 1.6, '#3a3550');
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.arc(s * 3.2, -7.8, 2.6, 0, Math.PI * 2);
+      g.fillStyle = '#7e8798';
+      g.fill();
+      stroke(g, 1);
+      g.beginPath();
+      g.arc(s * 3.2, -7.8, 1.7, 0, Math.PI * 2);
+      g.fillStyle = ball(g, '#8ef0b0', '#2a9d6a', '#14563a', 1.7, s * 3.2, -7.8);
+      g.fill();
+      stroke(g, 0.5);
+    }
+    // bushy brows, kind eyes with smile lines
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(s * 3.3, -3.2, 2.4, 0.9, s * -0.15, 0, Math.PI * 2);
+      g.fillStyle = '#d8d2cb';
+      g.fill();
+      stroke(g, 0.7);
+      g.beginPath();
+      g.moveTo(s * 5.4, -0.2);
+      g.lineTo(s * 6.4, 0.4);
+      g.moveTo(s * 5.4, 0.6);
+      g.lineTo(s * 6.3, 1.4);
+      stroke(g, 0.4, 'rgba(140,70,40,0.6)');
+    }
+    eye(g, -3.1, -0.6, 1.5, 1.6, '#5a7aa0');
+    eye(g, 3.1, -0.6, 1.5, 1.6, '#5a7aa0');
+    // a round nose
+    g.beginPath();
+    g.arc(0, 2.2, 1.7, 0, Math.PI * 2);
+    g.fillStyle = ball(g, '#ffc9aa', '#e89a78', '#c06a4a', 1.7, 0, 2.2);
+    g.fill();
+    stroke(g, 0.8);
+    blush(g, 5, 2.8, 'rgba(230,100,90,0.4)');
+    // a small smile under a grand curled moustache
+    g.beginPath();
+    g.moveTo(-1.6, 6.4);
+    g.quadraticCurveTo(0, 7.4, 1.6, 6.4);
+    stroke(g, 0.7);
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(0, 3.6);
+      g.quadraticCurveTo(s * 3.6, 3.2, s * 5.6, 4.8);
+      g.quadraticCurveTo(s * 7.2, 6, s * 6.6, 3.8);
+      g.quadraticCurveTo(s * 7.6, 6.8, s * 5, 6.4);
+      g.quadraticCurveTo(s * 2.6, 6, 0, 5.4);
+      g.closePath();
+      g.fillStyle = ball(g, '#f4f1ea', '#cfc8c0', '#948c85', 4, s * 3, 4.6);
+      g.fill();
+      stroke(g, 0.9);
+    }
+  },
+
+  // Nim: a small travelling trader from far out (a villager). A round lilac face, two fluffy
+  // feathered antennae, huge glossy eyes, a tiny smile and a tasselled trader's cap.
+  nim(g) {
+    // feathered antennae
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(s * 2, -7);
+      g.quadraticCurveTo(s * 4, -13, s * 7.6, -14.6);
+      cord(g, 0.7, '#8a6ac0');
+      for (let k = 0; k < 5; k++) {
+        const u = 0.35 + k * 0.15;
+        const bx = s * (2 + 5.6 * u), by = -7 - 7.6 * u;
+        g.beginPath();
+        g.ellipse(bx + s * 1.2, by - 0.6, 1.6, 0.6, s * -0.7, 0, Math.PI * 2);
+        g.fillStyle = '#f0d8ff';
+        g.fill();
+        stroke(g, 0.45);
+      }
+    }
+    const face = () => shape(g, sym([[0, -8.4], [5.8, -7.6], [8.8, -3], [8.6, 2.6], [6.4, 6.8], [3, 8.6], [0, 9]]));
+    face();
+    g.fillStyle = radial(g, '#f6e8ff', '#c9a6ff', '#8a64c8', 10);
+    g.fill();
+    g.save();
+    g.clip();
+    soft(g, 7.6, 2.4, 3, 7, '70,40,120', 0.35);
+    // soft fuzz along the cheeks
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    for (let k = 0; k < 14; k++) {
+      const a = Math.PI * (0.15 + (k / 13) * 0.7);
+      g.beginPath();
+      g.arc(Math.cos(a) * 8, Math.sin(a) * 8, 0.5, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+    face();
+    stroke(g, 1.6);
+    // huge glossy eyes with a teal glow low in them
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(s * 3.6, 0, 2.8, 3.4, 0, 0, Math.PI * 2);
+      const eg = g.createRadialGradient(s * 3.6, 1.6, 0.2, s * 3.6, 0, 3.4);
+      eg.addColorStop(0, '#5ae0d0');
+      eg.addColorStop(0.45, '#2a3f6b');
+      eg.addColorStop(1, INK);
+      g.fillStyle = eg;
+      g.fill();
+      stroke(g, 0.8);
+      shine(g, s * 3.6 - 1, -1.4, 1.1, 0.9, -0.5, 0.95);
+      g.beginPath();
+      g.arc(s * 3.6 + 1, 1.4, 0.45, 0, Math.PI * 2);
+      g.fillStyle = '#ffffff';
+      g.fill();
+    }
+    blush(g, 6, 4, 'rgba(255,120,190,0.5)');
+    smile(g, 5.4, 1.4);
+    // a tasselled trader's cap
+    g.beginPath();
+    g.moveTo(-7.4, -5.6);
+    g.quadraticCurveTo(0, -14, 7.4, -5.6);
+    g.quadraticCurveTo(0, -7.4, -7.4, -5.6);
+    g.closePath();
+    g.fillStyle = ball(g, '#ffd08a', '#e08a2a', '#a8581a', 8, 0, -9);
+    g.fill();
+    stroke(g, 1.2);
+    g.beginPath();
+    g.moveTo(-7.2, -5.9);
+    g.quadraticCurveTo(0, -7.8, 7.2, -5.9);
+    cord(g, 0.9, '#4ecdc4');
+    g.beginPath();
+    g.moveTo(0, -10.2);
+    g.quadraticCurveTo(2.6, -10.6, 3.4, -8);
+    cord(g, 0.5, '#ffd166');
+    g.beginPath();
+    g.arc(3.5, -7.4, 0.9, 0, Math.PI * 2);
+    g.fillStyle = '#ffd166';
+    g.fill();
+    stroke(g, 0.5);
+  },
+
   ondra(g) {
     const curl = (x: number, y: number, r: number) => {
       g.beginPath();

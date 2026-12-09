@@ -2,7 +2,7 @@
 // Supply Depot's trading post (crops for credits, crystals or a weapon) and the Cantina
 // (residents' requests and meals that boost the fleet). All state lives in save.home.
 import {
-  BOOSTS, CROPS, GREENHOUSE, CRYSTAL_TRADES, CropDef, HOMESTEAD, MEALS, MealDef, PARTS, PILOTS, RARITY, Rarity, WEAPON_TRADES,
+  BOOSTS, VILLAGERS, CROPS, GREENHOUSE, CRYSTAL_TRADES, CropDef, HOMESTEAD, MEALS, MealDef, PARTS, PILOTS, RARITY, Rarity, WEAPON_TRADES,
   asteroidReward,
 } from './balance';
 import type { Game, Plot } from './game';
@@ -13,6 +13,12 @@ export type PlotPhase = 'empty' | 'thirsty' | 'growing' | 'ready';
 
 export function crop(id: string): CropDef {
   return CROPS.find((c) => c.id === id) ?? CROPS[0];
+}
+
+// Who lives in the colony and asks for crops: the villagers, then the pilots the player owns
+// except the one flying the ship right now.
+export function residentIds(game: Game): string[] {
+  return [...VILLAGERS.map((v) => v.id), ...game.s.owned.pilot.filter((id) => id !== game.s.pilot && PILOTS.some((p) => p.id === id))];
 }
 
 export class Homestead {
@@ -241,9 +247,8 @@ export class Homestead {
   }
 
   // ---------------------------------------------------------------- cantina: residents
-  // The pilots the player owns, except the one flying the ship right now: they live in the colony.
   residents(): string[] {
-    return this.game.s.owned.pilot.filter((id) => id !== this.game.s.pilot && PILOTS.some((p) => p.id === id));
+    return residentIds(this.game);
   }
 
   friendship(id: string): number {

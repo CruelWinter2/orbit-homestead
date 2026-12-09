@@ -439,6 +439,117 @@ const LOOKS: Record<string, Look> = {
       scarf(c, '#d63a3a', -1);
     },
   },
+  // Juno the gardener: green bib overalls over a cream shirt, a trowel in the bib pocket.
+  juno: {
+    legs: '#3f8f4e', boots: '#7a4a2a', sole: '#3a2418', sleeve: '#f4ead2', hands: '#f0b892',
+    body: (c) => {
+      fillPath(c, () => torsoPath(c, 0.5, 0), hgrad(c, '#f4ead2', -11, 11));
+      clipTo(c, () => torsoPath(c, 0.5, 0), () => {
+        // the bib and its straps
+        c.fillStyle = '#4fae5a';
+        c.fillRect(-6.5, -32, 13, 18);
+        c.fillRect(-14, -21, 28, 7);
+        for (const sd of [-1, 1]) {
+          c.save();
+          c.translate(sd * 5, -36);
+          c.rotate(sd * 0.12);
+          c.fillRect(-1.4, -4, 2.8, 8);
+          c.restore();
+        }
+        c.strokeStyle = INK;
+        c.lineWidth = 1;
+        c.strokeRect(-6.5, -32, 13, 12);
+        // bib pocket with a trowel poking out
+        fillPath(c, () => c.rect(-3.8, -29, 7.6, 5.6), '#3f8f4e', 0.9);
+        tube(c, 1.6, -29, 2.6, -33.4, 0.9, '#8a5530');
+        fillPath(c, () => {
+          c.moveTo(2.4, -33);
+          c.lineTo(4.4, -36.6);
+          c.lineTo(1.8, -35.8);
+          c.closePath();
+        }, '#c8ced8', 0.7);
+      });
+      for (const sd of [-1, 1]) dot(c, sd * 5.2, -31.6, 0.9, '#ffd166', 0.6);
+    },
+    collar: (c) => {
+      // the shirt's open collar
+      for (const sd of [-1, 1]) {
+        fillPath(c, () => {
+          c.moveTo(0, -38.6);
+          c.lineTo(sd * 4.6, -40.4);
+          c.lineTo(sd * 3.2, -35.8);
+          c.closePath();
+        }, '#fff8e6', 1);
+      }
+    },
+  },
+  // Wallace the mechanic: an orange work jumpsuit with a name patch, rolled sleeves and a tool belt.
+  wallace: {
+    legs: '#e0762e', boots: '#3a3550', sole: '#1e1a24', sleeve: '#e0762e', hands: '#e0a07c',
+    body: (c) => {
+      fillPath(c, () => torsoPath(c, 1, 1), hgrad(c, '#f08a3e', -11, 11));
+      clipTo(c, () => torsoPath(c, 1, 1), () => {
+        // the zip down the middle and a grease smudge
+        c.strokeStyle = 'rgba(60,30,10,0.55)';
+        c.lineWidth = 0.8;
+        c.beginPath();
+        c.moveTo(0, -39);
+        c.lineTo(0, -19);
+        c.stroke();
+        c.fillStyle = 'rgba(40,30,30,0.3)';
+        c.beginPath();
+        c.ellipse(6, -24, 2.2, 1.2, 0.4, 0, Math.PI * 2);
+        c.fill();
+      });
+      // name patch on the chest
+      fillPath(c, () => c.roundRect(-8.4, -34, 6.4, 3.6, 1), '#f4f1ea', 0.8);
+      c.fillStyle = '#e84a5f';
+      c.fillRect(-7.4, -32.8, 4.4, 1.2);
+      // tool belt with a hammer and a spanner
+      belt(c, -19, '#5a3a22', '#c7ced8', 11.6);
+      fillPath(c, () => c.rect(-9.6, -16.4, 4.6, 4), '#7a4a2a', 0.9);
+      tube(c, 7.2, -16, 7.6, -10, 1, '#8a5530');
+      fillPath(c, () => c.rect(5.6, -11.4, 4.4, 2), '#9aa3b0', 0.8);
+    },
+    collar: (c) => {
+      for (const sd of [-1, 1]) {
+        fillPath(c, () => {
+          c.moveTo(sd * 1, -39.4);
+          c.lineTo(sd * 6.2, -40.2);
+          c.lineTo(sd * 4.2, -36.2);
+          c.closePath();
+        }, '#d0682a', 1);
+      }
+    },
+  },
+  // Nim the trader: a woven teal poncho with a gold zigzag border and a satchel on a strap.
+  nim: {
+    legs: '#6a4aa0', boots: '#e08a2a', sole: '#7a3e10', sleeve: '#2a9d8f', hands: '#c9a6ff',
+    body: (c) => {
+      const poncho = () => gownPath(c, -14, 14);
+      fillPath(c, poncho, hgrad(c, '#36b5a6', -14, 14));
+      clipTo(c, poncho, () => {
+        c.fillStyle = '#ffd166';
+        c.fillRect(-16, -19.5, 32, 3);
+        c.strokeStyle = '#e84a5f';
+        c.lineWidth = 0.8;
+        c.beginPath();
+        for (let k = -16; k <= 16; k += 2) c.lineTo(k, k % 4 ? -19.2 : -17);
+        c.stroke();
+        c.fillStyle = 'rgba(255,255,255,0.25)';
+        for (const [x, y] of [[-6, -32], [4, -28], [-2, -24], [7, -34]]) {
+          c.beginPath();
+          c.arc(x, y, 0.8, 0, Math.PI * 2);
+          c.fill();
+        }
+      });
+      // the satchel strap across the chest and the satchel at the hip
+      tube(c, -8, -38, 8, -18, 1.2, '#8a5530');
+      fillPath(c, () => c.roundRect(5, -20, 7, 6, 1.5), '#b77b46', 1);
+      fillPath(c, () => c.roundRect(5, -20, 7, 2.6, 1), '#8a5530', 0.8);
+      dot(c, 8.5, -17.6, 0.7, '#ffd166', 0.5);
+    },
+  },
   navigator: {
     noLegs: true, boots: '#2a2148', sleeve: '#3a2460', hands: '#c9faff', armW: 7, shoulderX: 11.5,
     staff: true,
@@ -780,6 +891,9 @@ const SPECIES: Record<string, { hand: HandKind; skin: string | null; feet: FootK
   lumi: { hand: 'glow', skin: '#fff6c4', feet: 'boot' },
   vex: { hand: 'mitten', skin: null, feet: 'boot' },
   navigator: { hand: 'glow', skin: '#c9faff', feet: 'boot' },
+  juno: { hand: 'mitten', skin: '#f0b892', feet: 'boot' },
+  wallace: { hand: 'mitten', skin: '#e0a07c', feet: 'boot' },
+  nim: { hand: 'claw3', skin: '#c9a6ff', feet: 'boot' },
 };
 
 interface Build {
@@ -814,6 +928,9 @@ const SHAPES: Record<string, Shape> = {
   lumi: { leg: 16, torso: 21, half: 9.6, waist: 0.7, hip: 0.84, chest: 1, limb: 0.8, foot: 0.85, hand: 0.9 },
   vex: { leg: 19, torso: 26, half: 12.3, waist: 0.62, hip: 0.72, chest: 1.07, limb: 1, head: 0.9 },
   navigator: { leg: 19, torso: 27, half: 11.5, waist: 0.75, hip: 0.8, chest: 1, limb: 1 },
+  juno: { leg: 16, torso: 23, half: 10.5, waist: 0.8, hip: 0.9, chest: 1, limb: 0.9, foot: 0.95 },
+  wallace: { leg: 14, torso: 26, half: 13, waist: 1.08, hip: 0.95, chest: 1.05, limb: 1.1, foot: 1.1, hand: 1.05 },
+  nim: { leg: 11, torso: 20, half: 10, waist: 0.9, hip: 0.9, chest: 1, limb: 0.85, foot: 0.85, head: 1.05 },
 };
 
 function buildOf(id: string): Build {

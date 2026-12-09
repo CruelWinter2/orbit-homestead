@@ -3,6 +3,7 @@
 import { ColonyScene, DISTRICTS } from './colonyScene';
 import { say, money } from './format';
 import { COLONY } from './balance';
+import { residentIds } from './homestead';
 import type { Game } from './game';
 import type { Station } from './stations';
 import { warp } from './warp';
@@ -112,8 +113,8 @@ export function initColony(d: ColonyDeps) {
     const ready = g.rationReadyIn() === 0;
     scene.rationReady = ready;
     if (shuttleBtn.hidden === ready) shuttleBtn.hidden = !ready;
-    // the pilot flying the ship is away, so only the others are in the colony
-    scene.setResidents(g.s.owned.pilot.filter((id) => id !== g.s.pilot));
+    // the villagers, and every owned pilot but the one away flying the ship
+    scene.setResidents(residentIds(g));
     const put = (id: string, text: string) => {
       const el = document.getElementById(id) as HTMLElement;
       if (el.textContent !== text) el.textContent = text;
