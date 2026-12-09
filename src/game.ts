@@ -207,6 +207,8 @@ export type GameEvent =
   | { kind: 'newSave' };
 
 // starts with the time, so a later run always sorts after an earlier one
+// how far apart (seconds) the ship and the two drones fire their first shots
+const FIRE_STAGGER = [0, 0.15, 0.3];
 const newRun = () => Date.now().toString(36).padStart(9, '0') + Math.random().toString(36).slice(2, 8);
 
 export function freshSave(): SaveData {
@@ -380,8 +382,9 @@ function normalizeSaveData(raw: Partial<SaveData>): SaveData {
 
 // Saves from before the fourteen weapons held bare ranks: each keeps its rank (and damage) as
 // the first weapon of that rank's rarity.
+const FIRST_OF_RARITY = [0, 5, 9, 12];
 function oldCode(tier: number): number {
-  return wCode(typesOf(tierRarity(tier))[0], tier);
+  return wCode(FIRST_OF_RARITY[Math.min(3, Math.floor(tier / MARKS))], tier);
 }
 function oldWeapons(w?: Record<number, number>): Record<number, number> {
   const out: Record<number, number> = {};
@@ -454,9 +457,15 @@ export class Game {
   private overkill = 0;
   // Developer panel switches (prototype only, never saved).
   dev = { invincible: false, freezeGiant: false, alwaysWeak: false, nextTier: null as number | null, nextGolden: false };
-  private weakMoveIn = 0;
-  private fireIn = [0, 0, 0];
+  // the giant's health at which its weak spot moves next (-1: it doesn't move)
+  private weakMoveAt = -1;
+  // Seconds until each gun's next shot. They start a little apart so the fleet doesn't fire in
+  // unison, and carry over from one asteroid to the next.
+  private fireIn = [...FIRE_STAGGER];
   private beamIn = [0, 0, 0];
+  // When each gun last fired (a running count), so the one that waited longest goes first
+  private firedAt = [0, 0, 0];
+  private shotCount = 0;
   // Eco mode: damage each gun has earned since its last slow shot, frame by frame, with the
   // weak spot and bonuses as they were at that moment. The shot delivers exactly this.
   private ecoBank = [0, 0, 0];
@@ -705,14 +714,15 @@ export class Game {
       if (BALANCE.arriveSeconds - this.arriveLeft < BALANCE.openFireSeconds) return;
     }
 
-    this.weakMoveIn -= dt;
-    if (this.weakMoveIn <= 0) {
+    if (this.weakMoveAt > 0 && this.asteroid.hp <= this.weakMoveAt) {
       this.asteroid.weakAngle = randomWeakAngle(this.asteroid.weakAngle);
-      this.weakMoveIn = WEAK_SPOT.moveSeconds;
+      const step = this.asteroid.maxHp * WEAK_SPOT.moveEvery;
+      this.weakMoveAt = Math.floor((this.asteroid.hp - 1) / step) * step;
     }
     const weak = this.weakAligned || this.dev.alwaysWeak;
 
     if (this.laserPause > 0) this.laserPause -= dt;
+    const guns: Shooter[] = [];
     for (const sh of this.shooters()) {
       if (!this.asteroid) break;
       if (sh.method === 'laser') {
@@ -748,23 +758,37 @@ export class Game {
         // eco mode: the gun earns its damage every frame at its real rate and a slow, steady shot
         // delivers what it has earned, so the slow pace never hits harder or sooner
         this.ecoBank[i] += sh.boltDamage * sh.bolts * sh.rate * dt * this.hitMult(sh.fx, weak, true);
-        this.fireIn[i] -= dt;
-        if (this.fireIn[i] <= 0) {
-          this.fireIn[i] = Math.max(0, this.fireIn[i]) + 1 / Math.min(sh.rate, ECO.shotsPerSecond);
-          this.ecoShot(i, sh.bolts, weak);
-        }
+      }
+      this.fireIn[i] -= dt;
+      guns.push(sh);
+    }
+    // Shots due this frame go in the order they fell due; when guns are due together, the one
+    // that waited longest fires first, so a fleet that breaks asteroids in one shot takes turns
+    // and every gun is seen firing.
+    const eco = this.s.settings.eco;
+    for (;;) {
+      if (!this.asteroid) break;
+      let next: Shooter | null = null;
+      for (const sh of guns) {
+        const f = this.fireIn[sh.index];
+        if (f > 0) continue;
+        if (!next || f < this.fireIn[next.index] - 1e-6 || (Math.abs(f - this.fireIn[next.index]) <= 1e-6 && this.firedAt[sh.index] < this.firedAt[next.index])) next = sh;
+      }
+      if (!next) break;
+      const i = next.index;
+      this.firedAt[i] = ++this.shotCount;
+      if (eco) {
+        this.fireIn[i] = Math.max(0, this.fireIn[i]) + 1 / Math.min(next.rate, ECO.shotsPerSecond);
+        this.ecoShot(i, next.bolts, weak);
         continue;
       }
       // anything earned in eco mode rides on the next normal shot
-      this.fireIn[i] -= dt;
-      while (this.fireIn[i] <= 0 && this.asteroid) {
-        this.fireIn[i] += 1 / sh.rate;
-        const mult = this.hitMult(sh.fx, weak);
-        const total = sh.boltDamage * sh.bolts * mult + this.ecoBank[i];
-        this.ecoBank[i] = 0;
-        this.emit({ kind: 'shot', shooter: i, tap: false, damage: total / sh.bolts, bolts: sh.bolts, weak });
-        this.damageAsteroid(total);
-      }
+      this.fireIn[i] += 1 / next.rate;
+      const mult = this.hitMult(next.fx, weak);
+      const total = next.boltDamage * next.bolts * mult + this.ecoBank[i];
+      this.ecoBank[i] = 0;
+      this.emit({ kind: 'shot', shooter: i, tap: false, damage: total / next.bolts, bolts: next.bolts, weak });
+      this.damageAsteroid(total);
     }
     this.wasEco = this.s.settings.eco;
     if (!this.asteroid) {
@@ -918,9 +942,8 @@ export class Game {
       golden: golden || undefined,
     };
     this.blitz = this.dps({}, true, boss) * BLITZ.seconds >= maxHp;
-    this.weakMoveIn = boss ? WEAK_SPOT.moveSeconds : Infinity;
+    this.weakMoveAt = boss ? Math.floor((maxHp - carried - 1) / (maxHp * WEAK_SPOT.moveEvery)) * maxHp * WEAK_SPOT.moveEvery : -1;
     this.arriveLeft = BALANCE.arriveSeconds;
-    this.fireIn = [0, 0.15, 0.3];
     this.beamIn = [0, 0, 0];
     this.ecoBank = [0, 0, 0];
     if (boss) {
@@ -1502,7 +1525,7 @@ export class Game {
     this.asteroid = null;
     this.respawnIn = 0;
     this.bossLeft = 0;
-    this.fireIn = [0, 0, 0];
+    this.fireIn = [...FIRE_STAGGER];
     this.ecoBank = [0, 0, 0];
     this.beamIn = [0, 0, 0];
     this.emit({ kind: 'loadout' });

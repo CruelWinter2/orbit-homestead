@@ -620,10 +620,10 @@ export function initStations(d: StationDeps) {
       const pic = regionPreview(i, PIC.region.w, PIC.region.h, Math.min(window.devicePixelRatio || 1, 2));
       pic.className = 'region-pic';
       pic.setAttribute('aria-hidden', 'true');
-      const perks = (i ? `+${Math.round(regionCredits(i) * 100)}% coins, +${regionLuck(i)}% luck` : 'No bonus') + (regionHasComets(i) ? ', gem comets' : '');
+      const perks = (i ? `+${Math.round(regionCredits(i) * 100)}% coins, +${regionLuck(i)}% luck` : 'No bonus') + (regionHasComets(i) ? ', crystal comets' : '');
       const text = el('div', { cls: 'region-text' }, el('b', {}, r.name), el('small', {}, r.about), el('span', { cls: 'region-perks' }, perks));
       card.append(pic, text);
-      const perksSpoken = (i ? `Plus ${Math.round(regionCredits(i) * 100)} percent coins and ${regionLuck(i)} percent luck.` : 'No bonus.') + (regionHasComets(i) ? ' Gem comets with Eon Crystals fly past.' : '');
+      const perksSpoken = (i ? `Plus ${Math.round(regionCredits(i) * 100)} percent coins and ${regionLuck(i)} percent luck.` : 'No bonus.') + (regionHasComets(i) ? ' Crystal comets with Eon Crystals fly past.' : '');
       if (i === here) {
         card.append(el('span', { cls: 'region-state here-badge' }, 'You Are Here'));
         card.setAttribute('aria-label', `${r.name}, you are here. ${r.about} ${perksSpoken}`);

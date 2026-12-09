@@ -195,23 +195,27 @@ export interface WeaponEffects {
   offline?: number; // offline earnings
   overkill?: boolean; // damage past a break carries into the next asteroid
 }
-export interface WeaponType { name: string; rarity: Rarity; role: string; perk: string; drawback: string; fx: WeaponEffects }
+// `power` scales a weapon's damage against others of its rarity and mark. A weapon's place in
+// WEAPON_TYPES is its saved id, so new weapons go at the end; lists use WEAPON_ORDER.
+export interface WeaponType { name: string; power: number; rarity: Rarity; role: string; perk: string; drawback: string; fx: WeaponEffects }
 
 export const WEAPON_TYPES: WeaponType[] = [
-  { name: 'Pulse Laser', rarity: 'common', role: 'Steady starter', perk: '+15% fire rate', drawback: '−10% damage', fx: { rate: 1.15, dmg: 0.9 } },
-  { name: 'Ion Beam', rarity: 'common', role: 'Giant hunter', perk: '+30% damage to giants', drawback: '−15% damage to other asteroids', fx: { boss: 1.3, normal: 0.85 } },
-  { name: 'Heavy Blaster', rarity: 'common', role: 'Heavy hitter', perk: '+15% damage', drawback: '−10% fire rate', fx: { dmg: 1.15, rate: 0.9 } },
-  { name: 'Mining Drill', rarity: 'common', role: 'Coin farming', perk: '+20% coins per break', drawback: '−15% damage', fx: { credits: 1.2, dmg: 0.85 } },
-  { name: 'Plasma Cutter', rarity: 'common', role: 'For steering onto the weak spot', perk: 'Double weak-spot bonus', drawback: '−10% fire rate', fx: { weak: 2, rate: 0.9 } },
-  { name: 'Railgun', rarity: 'rare', role: 'Big hits and taps', perk: '+50% damage a shot', drawback: '−35% fire rate', fx: { dmg: 1.5, rate: 0.65 } },
-  { name: 'Arc Thrower', rarity: 'rare', role: 'Rare asteroid hunter', perk: '+25% damage to Rare and better asteroids', drawback: '−10% damage to Common asteroids', fx: { rare: 1.25, common: 0.9 } },
-  { name: 'Salvage Ray', rarity: 'rare', role: 'Parts farming', perk: 'Double part drops', drawback: '−15% damage', fx: { parts: 2, dmg: 0.85 } },
-  { name: 'Cryo Lance', rarity: 'rare', role: 'Slows the giant timer', perk: '5 extra seconds against giants', drawback: '−10% damage', fx: { bossTime: 5, dmg: 0.9 } },
-  { name: 'Graviton Lance', rarity: 'epic', role: 'Idle play', perk: '+30% offline earnings', drawback: '−10% damage', fx: { offline: 1.3, dmg: 0.9 } },
-  { name: 'Nova Cannon', rarity: 'epic', role: 'Fast clearing', perk: 'Overkill damage carries into the next asteroid', drawback: '−15% fire rate', fx: { overkill: true, rate: 0.85 } },
-  { name: 'Prism Splitter', rarity: 'epic', role: 'Burst damage', perk: '15% chance of a triple-damage hit', drawback: '−10% damage', fx: { crit: [0.15, 3], dmg: 0.9 } },
-  { name: 'Quasar Driver', rarity: 'legendary', role: 'Endgame giants', perk: '+40% damage to giants, 10 extra seconds against giants', drawback: '−20% fire rate', fx: { boss: 1.4, bossTime: 10, rate: 0.8 } },
-  { name: 'Starbreaker', rarity: 'legendary', role: 'Endgame farming', perk: '+25% damage, +20% coins', drawback: 'No weak-spot bonus', fx: { dmg: 1.25, credits: 1.2, weak: 0 } },
+  { name: 'Pulse Laser', power: 1, rarity: 'common', role: 'Steady starter', perk: '+15% fire rate', drawback: '−10% damage', fx: { rate: 1.15, dmg: 0.9 } },
+  { name: 'Ion Beam', power: 1.3, rarity: 'common', role: 'Giant hunter', perk: '+30% damage to giants', drawback: '−15% damage to other asteroids', fx: { boss: 1.3, normal: 0.85 } },
+  { name: 'Heavy Blaster', power: 1.2, rarity: 'common', role: 'Heavy hitter', perk: '+15% damage', drawback: '−10% fire rate', fx: { dmg: 1.15, rate: 0.9 } },
+  { name: 'Mining Drill', power: 1.35, rarity: 'common', role: 'Coin farming', perk: '+20% coins per break', drawback: '−15% damage', fx: { credits: 1.2, dmg: 0.85 } },
+  { name: 'Plasma Cutter', power: 1.2, rarity: 'common', role: 'For steering onto the weak spot', perk: 'Double weak-spot bonus', drawback: '−10% fire rate', fx: { weak: 2, rate: 0.9 } },
+  { name: 'Railgun', power: 1.1, rarity: 'rare', role: 'Big hits and taps', perk: '+50% damage a shot', drawback: '−35% fire rate', fx: { dmg: 1.5, rate: 0.65 } },
+  { name: 'Arc Thrower', power: 1.25, rarity: 'rare', role: 'Rare asteroid hunter', perk: '+25% damage to Rare and better asteroids', drawback: '−10% damage to Common asteroids', fx: { rare: 1.25, common: 0.9 } },
+  { name: 'Salvage Ray', power: 1.1, rarity: 'rare', role: 'Parts farming', perk: 'Double part drops', drawback: '−15% damage', fx: { parts: 2, dmg: 0.85 } },
+  { name: 'Cryo Lance', power: 1.1, rarity: 'rare', role: 'Slows the giant timer', perk: '5 extra seconds against giants', drawback: '−10% damage', fx: { bossTime: 5, dmg: 0.9 } },
+  { name: 'Graviton Lance', power: 1.05, rarity: 'epic', role: 'Idle play', perk: '+30% offline earnings', drawback: '−10% damage', fx: { offline: 1.3, dmg: 0.9 } },
+  { name: 'Nova Cannon', power: 1, rarity: 'epic', role: 'Fast clearing', perk: 'Overkill damage carries into the next asteroid', drawback: '−15% fire rate', fx: { overkill: true, rate: 0.85 } },
+  { name: 'Prism Splitter', power: 0.95, rarity: 'epic', role: 'Burst damage', perk: '15% chance of a triple-damage hit', drawback: '−10% damage', fx: { crit: [0.15, 3], dmg: 0.9 } },
+  { name: 'Quasar Driver', power: 1.1, rarity: 'legendary', role: 'Endgame giants', perk: '+40% damage to giants, 10 extra seconds against giants', drawback: '−20% fire rate', fx: { boss: 1.4, bossTime: 10, rate: 0.8 } },
+  { name: 'Starbreaker', power: 1, rarity: 'legendary', role: 'Endgame farming', perk: '+25% damage, +20% coins', drawback: 'No weak-spot bonus', fx: { dmg: 1.25, credits: 1.2, weak: 0 } },
+  // listed last so saved weapon ids stay put; WEAPON_ORDER puts it first among the Rares
+  { name: 'Needle Repeater', power: 1, rarity: 'rare', role: 'Rapid fire', perk: '+30% fire rate', drawback: '−35% damage', fx: { rate: 1.3, dmg: 0.65 } },
 ];
 export const MARKS = 10;
 export const MAX_WEAPON_TIER = 39;
@@ -235,8 +239,18 @@ export function rarityStart(r: Rarity): number {
 export function weaponRarity(code: number): Rarity {
   return tierRarity(wTier(code));
 }
+// How hard a weapon hits ordinary asteroids, all told: its power, its damage and fire rate
+// changes, the Common-asteroid drawback and the average crit.
+export function weaponStrength(type: number): number {
+  const { power, fx } = WEAPON_TYPES[type];
+  const crit = fx.crit ? 1 + fx.crit[0] * (fx.crit[1] - 1) : 1;
+  return power * (fx.dmg ?? 1) * (fx.rate ?? 1) * (fx.normal ?? 1) * (fx.common ?? 1) * crit;
+}
+// Every weapon in list order: by rarity, then weakest to strongest.
+export const WEAPON_ORDER: number[] = WEAPON_TYPES.map((_, i) => i)
+  .sort((a, b) => RARITY_ORDER.indexOf(WEAPON_TYPES[a].rarity) - RARITY_ORDER.indexOf(WEAPON_TYPES[b].rarity) || weaponStrength(a) - weaponStrength(b));
 export function typesOf(r: Rarity): number[] {
-  return WEAPON_TYPES.map((t, i) => (t.rarity === r ? i : -1)).filter((i) => i >= 0);
+  return WEAPON_ORDER.filter((i) => WEAPON_TYPES[i].rarity === r);
 }
 export function weaponName(code: number): string {
   return `${wDef(code).name} ${markName(code)}`;
@@ -245,7 +259,7 @@ export function weaponName(code: number): string {
 // rarity's ten marks sit above the last one's, so a Rare Mk I beats any Common.
 export const WEAPON_STEP = 1.6;
 export function weaponDamage(code: number): number {
-  return BALANCE.shipBaseDamage * Math.pow(WEAPON_STEP, wTier(code));
+  return BALANCE.shipBaseDamage * Math.pow(WEAPON_STEP, wTier(code)) * (WEAPON_TYPES[wType(code)]?.power ?? 1);
 }
 
 export const CRATES = {
@@ -370,8 +384,8 @@ export const WEAK_SPOT = {
   hitRadius: 0.2,
   // A new spot is placed at least this far (radians) from the old one.
   minShift: 0.2,
-  // The spot moves to a new place this often while an asteroid lasts.
-  moveSeconds: 8,
+  // On a giant the spot moves to a new place each time it loses this share of its health.
+  moveEvery: 1 / 3,
 };
 
 // ---------------------------------------------------------------- colony
@@ -542,14 +556,14 @@ export const SHOP_STORAGE: (ShopItem & { hours: number })[] = [
   { id: 'storage_7d', name: '7 days of offline storage', price: '$4.99', hours: 168, about: 'A whole week of earnings while you’re away.' },
 ];
 
-// ---------------------------------------------------------------- gem comets
+// ---------------------------------------------------------------- crystal comets
 
 // Small comets with an Eon Crystal head cross the sky now and then, from the region with the id
 // in `fromRegion` outwards; tapping one shatters it for a few crystals. They only come while
 // you're flying in one of those regions: the timer counts time watching them, at least
 // minMinutes apart (so 6 an hour at most), about 3 to 4 an hour on average.
 export const COMETS = {
-  fromRegion: 'verdant',
+  fromRegion: 'sunforge',
   minMinutes: 10,
   // average extra wait on top of the minimum (random, so arrivals stay unpredictable)
   extraMeanMinutes: 7,
@@ -584,7 +598,7 @@ export const REGIONS: RegionDef[] = [
 export const regionUnlockSector = (i: number) => REGION_UNLOCK[i] ?? Infinity;
 export const regionCredits = (i: number) => REGION_CREDITS[REGIONS[i]?.id] ?? i * REGION_STEP.credits;
 export const regionLuck = (i: number) => REGION_LUCK[i] ?? 0;
-// whether gem comets fly in region i (COMETS.fromRegion and every region past it)
+// whether crystal comets fly in region i (COMETS.fromRegion and every region past it)
 export const regionHasComets = (i: number) => i >= REGIONS.findIndex((r) => r.id === COMETS.fromRegion);
 
 // ---------------------------------------------------------------- daily supplies

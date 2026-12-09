@@ -148,7 +148,7 @@ const renderer = new Renderer($('space'), game, () => {
 // the sky of the region the save is in
 renderer.setRegion(game.s.region);
 const announcer = new Announcer($('announcer'));
-// the orbit soundtrack and its little player under the Eco button
+// the orbit soundtrack and its little player under the gear and Eco button
 const jukebox = new Jukebox({
   unlocked: () => songsUnlocked((i) => game.regionOpen(i)),
   state: () => game.s.settings,
@@ -330,16 +330,75 @@ function placeSide() {
   $('app').style.setProperty('--side-btn-h', `${h}px`);
 }
 // the Sector block stays centred between two equal side columns as wide as the wider side
-// (each pill's coin or crystal icon hangs PILL_ICON_OUT px past its left edge)
+// (each pill's coin or crystal icon hangs PILL_ICON_OUT px past its left edge). The Eco switch
+// sits beside the gear when that still leaves the Sector block STAGE_MIN px, and under it when
+// not. The boost lines sit below the Sector block, so they don't count.
 const PILL_ICON_OUT = 10;
+const STAGE_MIN = 120;
 function placeHud() {
-  const wallet = [...hud.querySelectorAll<HTMLElement>('.wallet > *')].map((e) => e.offsetWidth + (e.classList.contains('pill') ? PILL_ICON_OUT : 0));
-  const side = Math.max($('open-settings').closest<HTMLElement>('.hud-left')!.offsetWidth, ...wallet);
+  const wallet = [...hud.querySelectorAll<HTMLElement>('.wallet > :not(.boosts)')].map((e) => e.offsetWidth + (e.classList.contains('pill') ? PILL_ICON_OUT : 0));
+  const left = $('open-settings').closest<HTMLElement>('.hud-left')!;
+  const gear = $('open-settings').offsetWidth, eco = $('eco-btn').offsetWidth;
+  const css = getComputedStyle(hud);
+  const inner = hud.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - 2 * parseFloat(css.columnGap);
+  const beside = 2 * Math.max(gear + 6 + eco, ...wallet) + STAGE_MIN <= inner;
+  left.classList.toggle('beside', beside);
+  const side = Math.max(beside ? gear + 6 + eco : Math.max(gear, eco), ...wallet);
   hud.style.setProperty('--hud-side', `${side}px`);
+  placeMusic(left);
+}
+
+// The music player's song card rolls out to the right, so it must clear everything else in the
+// top bar by NP_CLEAR px: beside the gear it drops below the Sector pill, and its title is never
+// wider than the room left before whatever on the right shares its height (the pills, coins a
+// second, the boost lines). When even the narrowest card (the "Now playing" label beside the
+// title's longest word) wouldn't fit there, the player drops below those too.
+const NP_CLEAR = 8;
+function placeMusic(left: HTMLElement) {
+  const slot = left.querySelector<HTMLElement>('.np-slot')!;
+  const np = $('np'), info = np.querySelector<HTMLElement>('.np-info')!, text = info.firstElementChild as HTMLElement;
+  slot.style.marginTop = '0px';
+  const below = (y: number) => {
+    const top = slot.getBoundingClientRect().top;
+    slot.style.marginTop = `${Math.max(0, Math.ceil(y + NP_CLEAR - top) + parseFloat(slot.style.marginTop))}px`;
+  };
+  if (left.classList.contains('beside')) below(hud.querySelector<HTMLElement>('.stage-pill')!.getBoundingClientRect().bottom);
+  // the narrowest the title can get, and what the card takes besides it (disc, buttons, padding)
+  const keep = [text.style.width, text.style.maxWidth];
+  text.style.width = 'min-content';
+  text.style.maxWidth = 'none';
+  const narrowest = text.getBoundingClientRect().width;
+  [text.style.width, text.style.maxWidth] = keep;
+  const rest = np.hidden ? 100 : np.getBoundingClientRect().width - info.getBoundingClientRect().width;
+  const hudRight = hud.getBoundingClientRect().right - parseFloat(getComputedStyle(hud).paddingRight);
+  const blockers = [...hud.querySelectorAll<HTMLElement>('.wallet > *, .stage')].filter((e) => !e.hidden && e.offsetWidth);
+  let room = 0;
+  for (let tries = 0; tries <= blockers.length; tries++) {
+    const row = slot.getBoundingClientRect();
+    // how tall the open card gets: two lines of text, more with bigger text
+    const rowBottom = row.top + Math.max(row.height, text.getBoundingClientRect().height + 6, 56);
+    let edge = hudRight, hit: DOMRect | null = null;
+    for (const e of blockers) {
+      const b = e.getBoundingClientRect();
+      const l = b.left - (e.classList.contains('pill') ? PILL_ICON_OUT : 0);
+      if (b.bottom > row.top - NP_CLEAR && b.top < rowBottom + NP_CLEAR && l < edge) {
+        edge = l;
+        hit = b;
+      }
+    }
+    room = Math.floor(edge - NP_CLEAR - row.left - rest);
+    if (room >= narrowest || !hit) break;
+    below(hit.bottom);
+  }
+  slot.style.setProperty('--np-room', `${Math.max(Math.ceil(narrowest), room)}px`);
 }
 const hudWatch = new ResizeObserver(placeHud);
 hud.querySelectorAll<HTMLElement>('.wallet > *').forEach((e) => hudWatch.observe(e));
 hudWatch.observe($('open-settings').closest<HTMLElement>('.hud-left')!);
+hudWatch.observe($('eco-btn'));
+hudWatch.observe(hud);
+hudWatch.observe($('np'));
+hudWatch.observe($('np').querySelector<HTMLElement>('.np-text')!);
 const sideWatch = new ResizeObserver(placeSide);
 sideWatch.observe(hud);
 sideWatch.observe($('app'));
@@ -605,8 +664,6 @@ function refreshHud() {
   regBtn.classList.toggle('locked', !regOpen);
   setText(regBtn.querySelector<HTMLElement>('.side-req')!, `Sector ${REGION_UNLOCK[1]}`);
   setAttr(regBtn, 'aria-label', regOpen ? 'Regions' : `Regions, opens at sector ${REGION_UNLOCK[1]}`);
-  // the tab carries the dot too, so it shows while the menu is tucked away
-  $('side-toggle').classList.toggle('ready', fresh);
   // Running boosts, with the time left: for each kind the one that counts now (a Shop multiplier
   // or a meal) and how long that one has left.
   const now = Date.now();
@@ -616,7 +673,7 @@ function refreshHud() {
     const shop = game.s.mults[k] > now && MULTIPLIERS[k].mult >= 1 + BOOSTS[k].bonus;
     const ends = shop ? game.s.mults[k] : game.s.home.boosts[k];
     return `${shop ? MULTIPLIERS[k].name : BOOSTS[k].label} ${Math.ceil((ends - now) / 60000)}m`;
-  }).join(' · '));
+  }).join('\n'));
 }
 
 // ---------- events
@@ -838,7 +895,7 @@ const touching = new Set<number>();
 canvas.addEventListener('pointerdown', (ev) => {
   ev.preventDefault();
   sfx.unlockAudio();
-  // a tap on a passing gem comet catches it instead of firing or steering
+  // a tap on a passing crystal comet catches it instead of firing or steering
   if (renderer.cometAt(...local(ev))) {
     catchComet();
     return;
@@ -914,11 +971,10 @@ function reduceMotionNow(): boolean {
 }
 
 // The opening show (launchShow.ts, over #launch in index.html) plays while the game warms up
-// behind it (see the warm-up near the end of this file). The ship leaves once the warm-up is
-// done, but not before LAUNCH.min milliseconds from the start, and by LAUNCH.max at the latest.
-// While it covers the screen the game behind draws only every LAUNCH.coveredFrameMs. Pop-ups due
-// at the start wait for it: afterLaunch runs them once it has gone.
-const LAUNCH = { min: 2500, max: 3000, coveredFrameMs: 100 };
+// behind it (see the warm-up near the end of this file), until the show's own clock sends the
+// ship off. While it covers the screen the game behind draws only every LAUNCH.coveredFrameMs.
+// Pop-ups due at the start wait for it: afterLaunch runs them once it has gone.
+const LAUNCH = { coveredFrameMs: 100 };
 const launchRoot = document.getElementById('launch');
 let launching = !!launchRoot;
 let launchCovering = launching;
@@ -932,16 +988,14 @@ function afterLaunch(fn: () => void) {
 function endLaunch() {
   if (!launching || launchEnding || !launchShow) return;
   launchEnding = true;
-  setTimeout(() => {
-    launchCovering = false;
-    void launchShow.leave().then(() => {
-      launchRoot!.remove();
-      launching = false;
-      launchWaiters.splice(0).forEach((fn) => fn());
-    });
-  }, Math.max(0, LAUNCH.min - performance.now()));
+  void launchShow.leave().then(() => {
+    launchRoot!.remove();
+    launching = false;
+    launchWaiters.splice(0).forEach((fn) => fn());
+  });
+  // the game draws at full speed again as the ship blasts off
+  void launchShow.ready.then((at) => setTimeout(() => (launchCovering = false), Math.max(0, at - performance.now())));
 }
-setTimeout(endLaunch, Math.max(0, LAUNCH.max - performance.now()));
 
 // Start screen: shown on open while sound is on but not yet allowed by the browser.
 const startScreen = $<HTMLButtonElement>('start-screen');
@@ -1520,7 +1574,7 @@ const tutorial = initTutorial({
 // saves already past the first region boundary hear about regions once
 if (game.s.maxSector >= REGION_UNLOCK[1]) tips.show('region-open');
 
-// ---------- gem comets
+// ---------- crystal comets
 // Comets fly from the region named in COMETS.fromRegion outwards. The wait counts only time spent
 // watching those regions: at least COMETS.minMinutes, plus a random extra averaging
 // COMETS.extraMeanMinutes.
@@ -1532,8 +1586,8 @@ function sendComet() {
   if (!renderer.cometActive()) return;
   catchBtn.hidden = false;
   sfx.sfxCometAppear();
-  caption('Gem comet whoosh');
-  announcer.say('A gem comet is streaking past! Tap it, or use Catch the gem comet.');
+  caption('Crystal comet whoosh');
+  announcer.say('A crystal comet is streaking past! Tap it, or use Catch the crystal comet.');
   log.event('comet-seen');
 }
 function catchComet() {
@@ -1545,7 +1599,7 @@ function catchComet() {
   renderer.catchComet(n);
   sfx.sfxCometBreak();
   buzz([15, 30, 15]);
-  announcer.say(`Caught the gem comet! Plus ${n} Eon Crystal${n === 1 ? '' : 's'}.`);
+  announcer.say(`Caught the crystal comet! Plus ${n} Eon Crystal${n === 1 ? '' : 's'}.`);
   log.event('comet-caught', { crystals: n });
   save();
 }
@@ -1752,13 +1806,18 @@ afterLaunch(() => {
 });
 // slow first-time work done behind the opening picture (what doesn't fit carries on in quiet
 // moments): the colony painted, weapons and faces measured
-void runSoon([
+const warmups = [
   () => (game.colonyOpen() ? colony.prewarm() : []),
   ...weaponWarmups(),
   ...portraitWarmups([...PILOTS.map((p) => p.id), ...VILLAGERS.map((v) => v.id)]),
   ...['ondra', 'kip', ...VILLAGERS.map((v) => v.id), ...game.s.owned.pilot].map((id) => () => void makePilotPortrait(id, PIC.face, Math.min(window.devicePixelRatio || 1, 2))),
   ...REGIONS.map((_, i) => () => void regionPreview(i, PIC.region.w, PIC.region.h, Math.min(window.devicePixelRatio || 1, 2))),
-], LAUNCH.max - 100).then(endLaunch);
+];
+// the warm-up runs until just before the ship leaves; what's left finishes in quiet moments
+if (launchShow) {
+  endLaunch();
+  void launchShow.ready.then((at) => runSoon(warmups, at - 100));
+} else void runSoon(warmups, performance.now() + 500);
 refreshHud();
 refreshUpgrades(true);
 requestAnimationFrame(frame);

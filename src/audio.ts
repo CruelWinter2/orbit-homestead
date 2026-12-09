@@ -354,7 +354,7 @@ export function sfxBossStart() {
 // The giant's "10 seconds left" jingle is a recorded file (made by scripts/sounds/giant-hurry.py),
 // loaded the first time sound starts. HURRY_LEVEL sets its loudness against the other sounds.
 const HURRY_URL = 'sfx/giant-hurry.m4a';
-const HURRY_LEVEL = 0.13;
+const HURRY_LEVEL = 0.146;
 let hurry: AudioBuffer | null = null;
 let hurryLoading = false;
 function loadHurry() {
@@ -458,14 +458,14 @@ export function sfxCollect() {
   [784, 988, 1175, 1568].forEach((f, i) => tone('sine', f, f, 0.1, 0.25, i * 0.06));
 }
 
-// A gem comet streaking in: a soft rising shimmer.
+// A crystal comet streaking in: a soft rising shimmer.
 export function sfxCometAppear() {
   if (!groups.asteroid || beltMuted) return;
   burst('highpass', 5000, 0.7, 0.05, 0.5);
   [1319, 1568, 2093].forEach((f, i) => tone('sine', f, f * 1.02, 0.035, 0.35, i * 0.08));
 }
 
-// Catching a gem comet: a glassy shatter, a sparkling run and a bright chime.
+// Catching a crystal comet: a glassy shatter, a sparkling run and a bright chime.
 export function sfxCometBreak() {
   if (!groups.asteroid || beltMuted) return;
   burst('highpass', 3500, 0.8, 0.22, 0.25);

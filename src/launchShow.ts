@@ -2,14 +2,18 @@
 // bottom on full thrust, hovers in the middle while the title pops in above it, then blasts off
 // the top as the title's two words part to let it through, and the purple fades into the game.
 // The flight and the title move with CSS transforms, so they stay smooth while the game warms up
-// behind; only the engine flames are drawn frame by frame.
+// behind; only the engine flames are drawn frame by frame. Every time below counts from the
+// show's first painted frame, not from when the script ran, so a slow start never eats into it.
 import { makeShip } from './art';
 
 // Timings in milliseconds: `rise` from the bottom to the middle, the title popping in `titleAt`
 // after the start, then on leaving: `blast` off the top, the words parting `partAt` into it over
-// `part`, and the purple fading over `fade` once the ship is gone. `hold` is the least time
-// before the ship may leave. SHIP_SCALE sizes the ship against its size in play.
-const SHOW = { rise: 1000, titleAt: 900, hold: 1900, blast: 750, partAt: 0, part: 420, fade: 450 };
+// `part`, and the purple fading over `fade` once the ship is gone. `hold` is when the ship
+// leaves (the game warms up until then). SHIP_SCALE sizes the ship against its size in play.
+const SHOW = { rise: 1000, titleAt: 900, hold: 2300, blast: 750, partAt: 0, part: 420, fade: 450 };
+// The clock starts once the phone is drawing smoothly: `frames` frames in a row no more than
+// `gapMs` apart, or after `maxWaitMs` whatever happens. Until then only the purple shows.
+const SETTLE = { frames: 3, gapMs: 60, maxWaitMs: 1500 };
 const SHIP_SCALE = 1.15;
 // Exhaust smoke: puffs a second from each engine at full burn (fewer while hovering, a third as
 // many with reduced motion), how long each lasts (seconds), its radius growing from `r0` to `r1`
@@ -18,11 +22,15 @@ const SMOKE = { perSecond: 26, life: [1.1, 1.8] as [number, number], r0: 5, r1: 
 interface Puff { x: number; y: number; vx: number; vy: number; age: number; life: number; r1: number }
 
 export interface LaunchShow {
+  // resolves on the first painted frame with the time (performance.now) the ship will leave
+  ready: Promise<number>;
   leave(): Promise<void>;
 }
 
 export function startLaunchShow(root: HTMLElement, skin: string, pilot: string, calm: boolean): LaunchShow {
-  const start = performance.now();
+  let start = 0;
+  let shown!: (leaveAt: number) => void;
+  const ready = new Promise<number>((r) => (shown = r));
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   const sh = makeShip(skin, pilot, SHIP_SCALE, dpr);
   // the canvas holds the ship and room below it for the flames
@@ -50,7 +58,7 @@ export function startLaunchShow(root: HTMLElement, skin: string, pilot: string, 
   fit();
   const puffs: Puff[] = [];
   let due = 0;
-  let last = start;
+  let last = 0;
   const words = [...root.querySelectorAll<HTMLElement>('.launch-title span')];
   const g = cv.getContext('2d')!;
 
@@ -101,7 +109,21 @@ export function startLaunchShow(root: HTMLElement, skin: string, pilot: string, 
       sg.fill();
     }
   };
+  let firstFrame = 0;
+  let smooth = 0;
   const draw = (now: number) => {
+    if (!start) {
+      if (!firstFrame) firstFrame = now;
+      smooth = last && now - last <= SETTLE.gapMs ? smooth + 1 : 0;
+      last = now;
+      if (smooth < SETTLE.frames && now - firstFrame < SETTLE.maxWaitMs) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
+      start = last = now;
+      begin();
+      shown(start + SHOW.hold);
+    }
     const t = (now - start) / 1000;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
@@ -129,11 +151,17 @@ export function startLaunchShow(root: HTMLElement, skin: string, pilot: string, 
   raf = requestAnimationFrame(draw);
 
   const below = `calc(50vh + ${H}px)`;
+  // when the rise really ended on screen: a phone busy starting up can hold it back
+  let risen: Promise<number> = Promise.resolve(0);
+  // the ship starts out of sight until the first frame starts the clock
+  if (!calm) flight.style.transform = `translateY(${below})`;
+  const begin = () => {
   if (calm) {
     flight.style.transform = 'none';
     flight.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: 'forwards' });
   } else {
-    flight.animate([{ transform: `translateY(${below})` }, { transform: 'translateY(0)' }], { duration: SHOW.rise, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'forwards' });
+    const rise = flight.animate([{ transform: `translateY(${below})` }, { transform: 'translateY(0)' }], { duration: SHOW.rise, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'forwards' });
+    risen = rise.finished.then(() => performance.now());
     // a gentle bob while it hovers
     cv.animate([{ transform: 'translateY(-4px)' }, { transform: 'translateY(4px)' }], { duration: 1200, delay: SHOW.rise, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
   }
@@ -141,11 +169,13 @@ export function startLaunchShow(root: HTMLElement, skin: string, pilot: string, 
     const frames = calm ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'scale(0.5)' }, { opacity: 1, transform: 'scale(1.1)', offset: 0.65 }, { opacity: 1, transform: 'scale(1)' }];
     w.animate(frames, { duration: 450, delay: SHOW.titleAt + i * 110, easing: 'ease-out', fill: 'forwards' });
   });
+  };
 
   return {
+    ready,
     leave() {
-      return new Promise((done) => {
-        const wait = Math.max(0, start + SHOW.hold - performance.now());
+      // the ship always hovers its full time after the rise, however late the rise ran
+      return ready.then((leaveAt) => risen.then((up) => Math.max(leaveAt, up + SHOW.hold - SHOW.rise))).then((leaveAt) => new Promise<void>((done) => {
         setTimeout(() => {
           leaving = true;
           burn = 1.5;
@@ -166,8 +196,8 @@ export function startLaunchShow(root: HTMLElement, skin: string, pilot: string, 
             cancelAnimationFrame(raf);
             done();
           });
-        }, wait);
-      });
+        }, Math.max(0, leaveAt - performance.now()));
+      }));
     },
   };
 }

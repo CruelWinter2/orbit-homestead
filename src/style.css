@@ -550,13 +550,11 @@ dialog.sheet[open] { display: flex; }
   display: block; margin-top: 2px; font-family: var(--display); font-size: 0.68rem; line-height: 1.3;
   white-space: nowrap; color: #fff; background: var(--ink); border-radius: 999px; padding: 1px 8px;
 }
-.side-btn.ready::after, .side-toggle.ready::after {
+.side-btn.ready::after {
   content: ""; position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%;
   background: #5ae0ff; border: 3px solid var(--ink); box-shadow: 0 0 8px #5ae0ff;
 }
 /* the tab's dot is a small corner badge, and goes away once the menu (and its own dots) is out */
-.side-toggle.ready::after { top: -5px; right: -5px; width: 10px; height: 10px; border-width: 2px; }
-.side-toggle.ready[aria-expanded="true"]::after { display: none; }
 
 /* Menu side: Right mirrors the side menu and its tab onto the right edge, and the Challenge
    tab onto the left. */
@@ -569,8 +567,7 @@ dialog.sheet[open] { display: flex; }
 .menu-right .side-toggle::before { inset: -6px 0 -6px -8px; }
 .menu-right .side.shut .side-arrow { transform: scaleX(-1); }
 .menu-right .side:not(.shut) .side-arrow { transform: none; }
-.menu-right .side-btn.ready::after, .menu-right .side-toggle.ready::after { right: auto; left: -6px; }
-.menu-right .side-toggle.ready::after { left: -5px; }
+.menu-right .side-btn.ready::after { right: auto; left: -6px; }
 .menu-right .right-actions { right: auto; left: 12px; justify-items: start; }
 .menu-right .challenge { margin-right: 0; margin-left: -12px; padding: 9px 0 9px 4px; border-radius: 0 14px 14px 0; border-left: 0; border-right: 3px solid var(--ink); }
 
@@ -957,7 +954,7 @@ dialog.sheet[open] { display: flex; }
 .need { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; font-size: 0.85rem; }
 .need.short { color: #b0453a; }
 .boosts-on { color: #1f8a4a; font-weight: 700; }
-.boosts { margin: 0; font-family: var(--display); font-size: 0.8rem; color: #ffd166; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-align: right; }
+.boosts { margin: 0; font-family: var(--display); font-size: 0.8rem; line-height: 1.3; color: #ffd166; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-align: right; white-space: pre; }
 .seed.meal { grid-template-columns: minmax(0, 1fr) auto; }
 /* on a narrow sheet (small phone or big text) a row's button drops under its text, full width,
    so the words get the whole row instead of a thin column */
@@ -1077,8 +1074,12 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .mult-buy .shop-icon { width: 20px; height: 20px; }
 .mult-buy .shop-icon svg { width: 18px; height: 18px; }
 
-/* Eco mode switch under the settings gear */
+/* Settings gear and the Eco switch side by side, the music player under them both, matching
+   the two pills on the right (main.ts adds .beside when there's room; otherwise Eco sits under
+   the gear) */
 .hud-left { display: grid; gap: 8px; justify-items: center; }
+.hud-left.beside { grid-template-columns: auto auto; align-items: center; gap: 8px 6px; justify-items: start; }
+.hud-left.beside .np-slot { grid-column: 1 / -1; }
 .eco-btn {
   display: inline-flex; align-items: center; gap: 3px; padding: 2px 9px 2px 5px; min-height: 30px; border-radius: 999px;
   border: 2px solid rgba(127,227,255,0.55); background: rgba(20,16,58,0.85); color: #b6abe0;
@@ -1086,7 +1087,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 }
 .eco-btn svg { width: 18px; height: 18px; opacity: 0.55; filter: saturate(0.3); }
 
-/* ---------- music player: a disc and two buttons under the Eco button; the title card rolls
+/* ---------- music player: a disc and two buttons under the gear and Eco button; the title card rolls
    out between the disc and the buttons when a song starts */
 .np-slot { justify-self: start; position: relative; width: 100%; height: 36px; }
 .np {
@@ -1106,7 +1107,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 @keyframes np-spin { to { transform: rotate(360deg); } }
 .np-info { display: block; width: 0; overflow: hidden; flex: none; }
 .np:not(.open):not(.closing) .np-info { height: 0; }
-.np-text { display: grid; grid-template-areas: 'label title' 'artist artist'; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 2px 8px 2px 5px; line-height: 1.05; width: max-content; max-width: min(15rem, calc(var(--view-w, 100vw) - 130px)); }
+.np-text { display: grid; grid-template-areas: 'label title' 'artist artist'; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 2px 8px 2px 5px; line-height: 1.05; width: max-content; max-width: min(15rem, var(--np-room, calc(var(--view-w, 100vw) - 130px))); }
 .np-title { grid-area: title; font-family: var(--display); font-weight: 400; font-size: 0.9rem; color: #fff; overflow-wrap: anywhere; text-wrap: balance; }
 .np-artist { grid-area: artist; font-size: 0.72rem; font-weight: 700; color: #b6abe0; overflow-wrap: anywhere; }
 .np-label { display: none; }
@@ -1121,7 +1122,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .np-btn::before { content: ''; position: absolute; inset: -6px -2px; }
 .np-btn svg { width: 17px; height: 17px; }
 .np-btn:active { transform: scale(0.88); }
-@media (max-width: 380px) { .np-text { max-width: 170px; } }
+@media (max-width: 380px) { .np-text { max-width: min(170px, var(--np-room, 170px)); } }
 .eco-btn[aria-pressed="true"] { border-color: #7ee8a0; color: #c8ffd8; box-shadow: 0 0 10px rgba(126,232,160,0.5); }
 .eco-btn[aria-pressed="true"] svg { opacity: 1; filter: none; }
 .skin .buff { display: grid; justify-items: center; gap: 0; line-height: 1.25; }

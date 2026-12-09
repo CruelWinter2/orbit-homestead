@@ -901,7 +901,7 @@ export class Renderer {
     if (f.x < -80 || f.x > this.w + 80) this.flyby = null;
   }
 
-  // ---- gem comets
+  // ---- crystal comets
   // A small comet with an Eon Crystal for a head crosses the upper part of the field. It is
   // caught by tapping it (cometAt / catchComet); onCometGone fires when it leaves or is caught.
   private comet: { x: number; y: number; vx: number; vy: number; t: number; spin: number } | null = null;
@@ -991,7 +991,7 @@ export class Renderer {
   }
 
   // Legendary asteroids burst out Eon Crystals that then fly into the crystal counter.
-  // (x, y) defaults to the asteroid; a gem comet passes its own position.
+  // (x, y) defaults to the asteroid; a crystal comet passes its own position.
   crystalDrop(n: number, x = this.ax, y = this.ay, labelY = this.ay - this.ar * 0.2 + 44) {
     if (!this.shown) return;
     // a "+5" with a crystal icon just under the credits popup

@@ -1,7 +1,7 @@
 // The orbit soundtrack: the unlocked songs play one after another in orbit, and go quiet in the
 // colony (which has its own music) and while the app is away. Songs never overlap: one fades
 // out, a moment of quiet follows, then the next fades in.
-// A small player sits under the Eco button: a disc, a pause/play button and a skip button.
+// A small player sits under the gear and Eco button: a disc, a pause/play button and a skip button.
 // When a song starts, or the disc is tapped, a card with its title and artist rolls out of the
 // player and back.
 import { audioRunning, graph } from './audio';

@@ -3,7 +3,7 @@
 // its rarity colour so strength reads at a glance.
 import {
   BALANCE, DRONE_SKINS, FIRE_METHODS, MARKS, PILOTS, Price, RARITY, type Rarity,
-  SHIP_SKINS, HIDDEN_SKINS, WEAPON_TYPES, weaponDamage, weaponName, weaponRarity, PARTS, wDef, wTier, wType, markOf, markName, wCode, rarityStart,
+  SHIP_SKINS, HIDDEN_SKINS, WEAPON_TYPES, WEAPON_ORDER, weaponDamage, weaponName, weaponRarity, PARTS, wDef, wTier, wType, markOf, markName, wCode, rarityStart,
   pilotLuck,
 } from './balance';
 
@@ -246,7 +246,7 @@ export function initMenus(d: MenuDeps) {
 
     // one tile per weapon in the rarities shown
     const current = s.slots[target];
-    const shown = WEAPON_TYPES.map((_, f) => f).filter((f) => !shownRarities.size || shownRarities.has(WEAPON_TYPES[f].rarity));
+    const shown = WEAPON_ORDER.filter((f) => !shownRarities.size || shownRarities.has(WEAPON_TYPES[f].rarity));
     if (picked === null || !shown.includes(picked)) {
       const eqType = current !== null ? shown.find((f) => game.ownedOf(f) === current) : undefined;
       picked = eqType ?? shown[0] ?? 0;

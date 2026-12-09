@@ -68,41 +68,32 @@ function specks(g: Ctx, w: number, h: number, r: () => number, n: number, col: s
   }
 }
 
-// A soft band of light across the sky, for auroras, nebula filaments and light streaks.
-function ribbon(g: Ctx, w: number, y: number, amp: number, width: number, col: string, r: () => number) {
-  g.save();
-  g.globalCompositeOperation = 'lighter';
-  g.strokeStyle = col;
-  g.lineCap = 'round';
-  for (const [lw, a] of [[width, 0.12], [width * 0.4, 0.2]] as [number, number][]) {
-    g.globalAlpha = a;
-    g.lineWidth = lw;
-    g.beginPath();
-    g.moveTo(-w * 0.1, y);
-    const k = r() * 2;
-    g.bezierCurveTo(w * 0.3, y - amp * (1 + k * 0.3), w * 0.6, y + amp, w * 1.1, y - amp * 0.4);
-    g.stroke();
-  }
-  g.restore();
-}
-
-// The Eon Core's three filaments, drawn live so they ripple and carry light: where each runs
-// (shares of the sky: height, ripple size, thickness), its colour, and its bend (set from the
-// region's random numbers when the sky is painted). RIBBON_FLOW sets how fast they ripple
-// (radians a second) and how fast the light travels along them (skies a second).
-const EON_RIBBONS: { y: number; amp: number; width: number; col: string; k: number[] }[] = [
+// Bands of light drawn live so they ripple and carry light: where each runs (shares of the sky:
+// height, ripple size, thickness), its colour, and its bend (set from the region's random numbers
+// when the sky is painted). A flow sets how fast they ripple (radians a second), how far they sway
+// (share of the ripple size) and how fast the light travels along them (skies a second).
+type LiveRibbon = { y: number; amp: number; width: number; col: string; k: number[] };
+type RibbonFlow = { ripple: number; sway: number; light: number };
+// the Eon Core's three filaments
+const EON_RIBBONS: LiveRibbon[] = [
   { y: 0.12, amp: 0.05, width: 0.12, col: '#8ef0ff', k: [0, 0] },
   { y: 0.55, amp: 0.08, width: 0.16, col: '#c49bff', k: [0, 0] },
   { y: 0.78, amp: 0.06, width: 0.1, col: '#ffd27a', k: [0, 0] },
 ];
-const RIBBON_FLOW = { ripple: 0.3, light: 0.035 };
+const RIBBON_FLOW: RibbonFlow = { ripple: 0.3, sway: 0.45, light: 0.035 };
+// Verdant Drift's auroras: a gentler drift than the Eon Core's
+const VERDANT_RIBBONS: LiveRibbon[] = [
+  { y: 0.12, amp: 0.06, width: 0.12, col: '#6dffb0', k: [0, 0] },
+  { y: 0.22, amp: 0.05, width: 0.08, col: '#4fd8ff', k: [0, 0] },
+  { y: 0.3, amp: 0.04, width: 0.05, col: '#b6ff7a', k: [0, 0] },
+];
+const AURORA_FLOW: RibbonFlow = { ripple: 0.22, sway: 0.3, light: 0.025 };
 
-function flowingRibbon(g: Ctx, w: number, h: number, i: number, t: number) {
-  const rb = EON_RIBBONS[i];
+function flowingRibbon(g: Ctx, w: number, h: number, rb: LiveRibbon, i: number, t: number, flow: RibbonFlow) {
   const y = h * rb.y, amp = h * rb.amp, ph = i * 2.1;
-  const sway = (f: number, o: number) => amp * 0.45 * Math.sin(t * RIBBON_FLOW.ripple * f + ph + o);
+  const sway = (f: number, o: number) => amp * flow.sway * Math.sin(t * flow.ripple * f + ph + o);
   // a soft band of brighter light sweeping along it, left to right
-  const at = (((t * RIBBON_FLOW.light + i * 0.45) % 1.6) + 1.6) % 1.6 - 0.3;
+  const at = (((t * flow.light + i * 0.45) % 1.6) + 1.6) % 1.6 - 0.3;
   const lg = g.createLinearGradient(-w * 0.1, 0, w * 1.1, 0);
   lg.addColorStop(0, 'rgba(255,255,255,0)');
   for (const [o, a] of [[-0.18, 0], [0, 1], [0.18, 0]] as [number, number][]) {
@@ -247,10 +238,12 @@ export const REGION_ART: RegionArt[] = [
     ],
     motes: 'spore',
     twinkle: '#d8ffe0',
-    landmark: (g, w, h, r) => {
-      ribbon(g, w, h * 0.12, h * 0.06, w * 0.12, '#6dffb0', r);
-      ribbon(g, w, h * 0.22, h * 0.05, w * 0.08, '#4fd8ff', r);
-      ribbon(g, w, h * 0.3, h * 0.04, w * 0.05, '#b6ff7a', r);
+    // the auroras are drawn live (flowingRibbon); their bends come from here
+    landmark: (_g, _w, _h, r) => {
+      for (const rb of VERDANT_RIBBONS) rb.k = [r() * 2, r() * 2];
+    },
+    live: (g, w, h, t) => {
+      for (let i = 0; i < VERDANT_RIBBONS.length; i++) flowingRibbon(g, w, h, VERDANT_RIBBONS[i], i, t, AURORA_FLOW);
     },
   },
   // Solaris Supercluster: a blazing star with rays, gold dust in the air
@@ -437,7 +430,7 @@ export const REGION_ART: RegionArt[] = [
       g.restore();
     },
     live: (g, w, h, t, spin) => {
-      for (let i = 0; i < EON_RIBBONS.length; i++) flowingRibbon(g, w, h, i, t);
+      for (let i = 0; i < EON_RIBBONS.length; i++) flowingRibbon(g, w, h, EON_RIBBONS[i], i, t, RIBBON_FLOW);
       gleamingFlares(g, w, h, t);
       drawGalaxy(g, w, h, t, spin);
       drawSupernova(g, w, h, t);
