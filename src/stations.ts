@@ -694,6 +694,8 @@ export function initStations(d: StationDeps) {
       }
       list.append(card);
     }
+    // the pilot flying the ship isn't in the colony; with no one else, say how residents come
+    if (!home.residents().length) list.append(el('p', { cls: 'hint' }, 'Your pilot is out flying the ship. Pilots you own but aren\'t flying live here and ask for crops.'));
     body.append(list);
 
     body.append(el('h3', {}, 'Kitchen'));

@@ -241,8 +241,9 @@ export class Homestead {
   }
 
   // ---------------------------------------------------------------- cantina: residents
+  // The pilots the player owns, except the one flying the ship right now: they live in the colony.
   residents(): string[] {
-    return this.game.s.owned.pilot.filter((id) => PILOTS.some((p) => p.id === id));
+    return this.game.s.owned.pilot.filter((id) => id !== this.game.s.pilot && PILOTS.some((p) => p.id === id));
   }
 
   friendship(id: string): number {

@@ -303,7 +303,8 @@ export class ColonyScene {
   }
 
   // ------------------------------------------------------------ residents
-  // Residents are the pilots the player owns (Zib from the start); they wander the whole colony.
+  // Residents are the pilots the player owns, except the one flying the ship; they wander the
+  // whole colony.
   setResidents(ids: string[]) {
     const have = new Set(this.residents.map((r) => r.id));
     const want = new Set(ids);

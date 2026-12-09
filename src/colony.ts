@@ -112,7 +112,8 @@ export function initColony(d: ColonyDeps) {
     const ready = g.rationReadyIn() === 0;
     scene.rationReady = ready;
     if (shuttleBtn.hidden === ready) shuttleBtn.hidden = !ready;
-    scene.setResidents(g.s.owned.pilot);
+    // the pilot flying the ship is away, so only the others are in the colony
+    scene.setResidents(g.s.owned.pilot.filter((id) => id !== g.s.pilot));
     const put = (id: string, text: string) => {
       const el = document.getElementById(id) as HTMLElement;
       if (el.textContent !== text) el.textContent = text;
