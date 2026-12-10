@@ -956,7 +956,12 @@ const build = (id: string) => builds.get(id) ?? builds.set(id, buildOf(id)).get(
 // The walk. stride: a step's length as a share of the leg; lift: how high a foot swings as a
 // share of the leg; bob: how far the body rises over each planted foot; armSwing: radians each
 // arm swings either way; turn: how much narrower the body gets when turned to walk.
-const WALK = { stride: 0.8, lift: 0.22, bob: 1.4, armSwing: 0.55, turn: 0.2, lead: 0.8 };
+const WALK = { stride: 0.9, lift: 0.28, bob: 1.9, armSwing: 0.6, turn: 0.2, lead: 0.8 };
+// Body language. lean: radians the upper body tips into the walk; rock: how far it rocks over
+// each step; headTilt: the head's own rock per step. Standing still: breathe is how far the chest
+// rises on each breath (body units, one breath every 2.9 seconds); sway, a slow side-to-side lean
+// in radians (one every 7 seconds); look, the head's idle tilt.
+const MOTION = { lean: 0.07, rock: 0.04, headTilt: 0.06, breathe: 0.8, sway: 0.03, look: 0.05 };
 
 // How far one step carries a resident, in body units, so the colony can advance the walk by
 // distance walked and planted feet never slide.
@@ -1045,12 +1050,14 @@ function legPose(b: Build, i: number, u: number, turn: number, bob: number, shif
   return { hip, knee: r.joint, ankle: r.end, ground: r.end.y - L.ankle.y, pitch: pitch * turn, toe: turn > 0.5 ? 1 : side };
 }
 
-function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement, phase: number, turn: number, wave: number) {
+function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement, phase: number, turn: number, wave: number, time: number) {
   const sp = SPECIES[id];
   const gown = !!look.noLegs;
   const t = Math.max(0, Math.min(1, turn));
   // the body rises over each planted foot and leans its weight a little forward
-  const bob = -Math.abs(Math.sin(phase)) * WALK.bob * t;
+  const still = 1 - t;
+  const breath = (0.5 - 0.5 * Math.cos((time * TAU) / 2.9)) * MOTION.breathe * still;
+  const bob = -Math.abs(Math.sin(phase)) * WALK.bob * t - breath;
   const shift = WALK.lead * t;
   const squash = 1 - WALK.turn * t;
   const top = b.top + bob;
@@ -1094,6 +1101,14 @@ function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement,
     }
   }
 
+  // the upper body leans into the walk and rocks over each step; standing, it sways slowly
+  const tilt = (MOTION.lean + Math.sin(phase * 2) * MOTION.rock) * t + Math.sin((time * TAU) / 7) * MOTION.sway * still;
+  const pivot = { x: shift, y: b.legs[0].hip.y + bob };
+  c.save();
+  c.translate(pivot.x, pivot.y);
+  c.rotate(tilt);
+  c.translate(-pivot.x, -pivot.y);
+
   // arms: each swings opposite its own leg; turned, the far arm goes behind the body
   const hr = b.handR * (sp.handR ?? 1);
   const arms = b.arms.map((A, i) => {
@@ -1104,7 +1119,7 @@ function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement,
     const lu = Math.hypot(A.el.x - A.sh.x, A.el.y - A.sh.y);
     const ll = Math.hypot(A.wr.x - A.el.x, A.wr.y - A.el.y);
     const elW = { x: sh.x + Math.sin(swing) * lu, y: sh.y + Math.cos(swing) * lu };
-    const fore = swing * 1.25 + 0.3 * t;
+    const fore = swing * 1.2 + 0.5 * t;
     const wrW = { x: elW.x + Math.sin(fore) * ll, y: elW.y + Math.cos(fore) * ll };
     const el0 = { x: A.el.x, y: A.el.y + bob };
     const wr0 = { x: A.wr.x, y: A.wr.y + bob };
@@ -1169,7 +1184,14 @@ function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement,
   const hb = -Math.abs(Math.sin(phase - 0.35)) * WALK.bob * t;
   // a smaller head drops a little so its chin still meets the collar
   const hs = b.headSize;
-  c.drawImage(head, shift * 1.6 - hs / 2, b.head + hb + (72 - hs) * 0.3 - hs / 2, hs, hs);
+  const hx = shift * 1.6;
+  const hy = b.head + hb + (72 - hs) * 0.3;
+  const nod = Math.sin(phase - 0.35) * MOTION.headTilt * t + Math.sin((time * TAU) / 5.3 + 1) * MOTION.look * still;
+  c.save();
+  c.translate(hx, hy + hs * 0.3);
+  c.rotate(nod);
+  c.drawImage(head, -hs / 2, -hs * 0.8, hs, hs);
+  c.restore();
   if (look.over) inOutfit(() => look.over!(c));
   // the staff and the hand gripping it go over the mantle
   if (look.staff) {
@@ -1177,6 +1199,7 @@ function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement,
     staff(c, A.wr);
     hand(c, A.wr, A.dir, hr, sp.hand, handCol);
   }
+  c.restore();
   setTorso(null);
 }
 
@@ -1219,6 +1242,8 @@ function gownShape(c: C) {
 export function hasOutfit(id: string) {
   return id in LOOKS && id in SPECIES;
 }
-export function drawResident(c: C, id: string, head: HTMLCanvasElement, phase: number, turn: number, wave: number) {
-  figure(c, id, LOOKS[id], build(id), head, phase, turn, wave);
+// `time` (seconds) drives breathing and idle sway; give each resident its own offset so they
+// don't move in step.
+export function drawResident(c: C, id: string, head: HTMLCanvasElement, phase: number, turn: number, wave: number, time = 0) {
+  figure(c, id, LOOKS[id], build(id), head, phase, turn, wave, time);
 }

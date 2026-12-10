@@ -1775,7 +1775,7 @@ export class ColonyScene {
     if (hasOutfit(faceId)) {
       const k = scale * ColonyScene.OUTFIT_SIZE;
       c.scale(flip ? -k : k, k);
-      drawResident(c, faceId, this.head(faceId), step, turn, wave);
+      drawResident(c, faceId, this.head(faceId), step, turn, wave, this.reduceMotion ? 0 : this.time + x * 0.013);
     } else {
       c.scale(flip ? -scale : scale, scale);
       this.body(0, 0, suit, step, wave, faceId, step !== 0);
