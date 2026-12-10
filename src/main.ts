@@ -57,6 +57,8 @@ function caption(text: string) {
   captionTimer = window.setTimeout(() => (c.hidden = true), CAPTION_MS);
 }
 const SAVE_KEY = 'orbit-homestead-save';
+// true when this device had a save before the game opened
+const hadSave = (() => { try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; } })();
 declare const __APP_VERSION__: string;
 // true in the builds that go to the stores (vite --mode store)
 declare const __STORE__: boolean;
@@ -1031,8 +1033,11 @@ function endLaunch() {
 // Start screen: shown on open while sound is on but not yet allowed by the browser.
 const startScreen = $<HTMLButtonElement>('start-screen');
 if (game.s.settings.sound && !sfx.audioRunning()) {
+  // the opening show has just named the game, so this screen greets the player instead
+  const greet = hadSave ? 'Welcome Back' : 'Welcome, Pilot';
+  startScreen.querySelector('.start-title')!.textContent = greet;
   startScreen.hidden = false;
-  startScreen.setAttribute('aria-label', 'Start the game');
+  startScreen.setAttribute('aria-label', `${greet}. Start the game`);
   setTimeout(() => startScreen.focus(), 50);
 }
 function dismissStart() {
@@ -1042,7 +1047,7 @@ function dismissStart() {
   setTimeout(() => (startScreen.hidden = true), 300);
 }
 startScreen.addEventListener('click', dismissStart);
-// Any first tap or key (for example "Collect" on the welcome-back box) also clears it.
+// Any first tap or key (for example "Collect" on the Offline Earnings box) also clears it.
 document.addEventListener('pointerdown', dismissStart, { once: true, capture: true });
 document.addEventListener('keydown', dismissStart, { once: true, capture: true });
 document.addEventListener('keydown', () => sfx.unlockAudio(), { capture: true });
@@ -1527,7 +1532,7 @@ $('welcome-double').addEventListener('click', async () => {
 });
 
 // ---------- daily supplies
-// Offered once a day when the game opens (after the welcome-back box), and from the Depot.
+// Offered once a day when the game opens (after the Offline Earnings box), and from the Depot.
 const dailyDlg = $<HTMLDialogElement>('daily');
 let dailyShownDay = -1;
 function offerDaily() {
@@ -1572,7 +1577,7 @@ $('daily-claim').addEventListener('click', () => {
 $('daily-later').addEventListener('click', () => closePopup(dailyDlg));
 
 // ---------- one-time pop-ups
-// They wait for the welcome-back box and daily supplies; daily supplies wait for them in turn.
+// They wait for the Offline Earnings box and daily supplies; daily supplies wait for them in turn.
 initPopups();
 initNet({ speak: (t) => announcer.say(t), toast: (t) => toast(t) });
 const tips = initTips({

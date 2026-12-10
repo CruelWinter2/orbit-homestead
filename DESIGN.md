@@ -218,7 +218,7 @@ The golden giant and every landmark have their own art in `src/specials.ts`, and
 From Solaris Supercluster outwards (the fifth region and every one past it, `COMETS.fromRegion`), now and then a small comet with an Eon Crystal for a head streaks across the upper part of the sky, trailing a cyan and violet glow, taking about 7 seconds to cross. Tap it to shatter it (a flash, flying crystal shards and sparkles, a glassy chime) for 1 to 3 Eon Crystals, which fly into the crystal counter. A tap on the comet never fires a shot or steers. They come only while you're flying in one of those regions: at least 10 minutes of time watching them apart (6 an hour at most), about 3 to 4 an hour on average. Screen readers hear "A crystal comet is streaking past!" and get a "Catch the crystal comet" button while it's on screen.
 
 ### Daily Supplies
-A seven-day calendar of rewards, one claim a day (days start at local midnight). It pops up the first time the game opens each day, after the welcome-back box, and lives in the Supply Depot's Rewards section too. Missing a whole day starts it over at day 1, and after day 7 it starts again at day 1. Kip's streak works the same way. Only days 5 and 7 give Eon Crystals. Each day's cell shows the day, an icon and the reward in full ("10 Common Parts", "22.7K" and a coin, "10 Eon Crystals", "2x Coins (30m)"); a row's cells share the height of the tallest, with shorter rewards centred in the spare room. Four days a row with day 7 across two cells; on narrow phones (380 pixels or less) three a row with day 7 across the bottom, so the text stays readable.
+A seven-day calendar of rewards, one claim a day (days start at local midnight). It pops up the first time the game opens each day, after the Offline Earnings box, and lives in the Supply Depot's Rewards section too. Missing a whole day starts it over at day 1, and after day 7 it starts again at day 1. Kip's streak works the same way. Only days 5 and 7 give Eon Crystals. Each day's cell shows the day, an icon and the reward in full ("10 Common Parts", "22.7K" and a coin, "10 Eon Crystals", "2x Coins (30m)"); a row's cells share the height of the tallest, with shorter rewards centred in the spare room. Four days a row with day 7 across two cells; on narrow phones (380 pixels or less) three a row with day 7 across the bottom, so the text stays readable.
 
 | Day | Reward |
 |---|---|
@@ -233,8 +233,8 @@ A seven-day calendar of rewards, one claim a day (days start at local midnight).
 ### Offline earnings
 - Earns at the current rate for up to 12 hours while the app is closed (free). Longer storage is sold in the store (see Purchases).
 - The rate is what the fleet makes by itself on the current sector, with no taps, steering or meal boosts: ten asteroids, then the giant. If the fleet can't break the giant in time and giants are retried automatically, the lost timer counts against the rate, the same as in live play. The income shown on screen uses the same sum. Time away never moves the sector forward.
-- Under a minute away is paid quietly with no box. The welcome-back box adds up every time away since the last Collect and shows the total time it covers.
-- On return: "Welcome Back. Your fleet earned 1.2M (coin) in 6 hours." Every amount of coins on screen (this box, daily supplies, crop prices, toasts like "+15K") is the number followed by a small coin, never the word "coins"; screen readers still hear "coins". Every coin, in menus and in play, is gold lit from the top left with a soft gloss near that edge. A coin or other symbol inside a sentence is sized to the text and centred on the letters at every text size.
+- Under a minute away is paid quietly with no box. The Offline Earnings box adds up every time away since the last Collect and shows the total time it covers.
+- On return, a box headed "Offline Earnings": "Your fleet earned 1.2M (coin) in 6 hours." Every amount of coins on screen (this box, daily supplies, crop prices, toasts like "+15K") is the number followed by a small coin, never the word "coins"; screen readers still hear "coins". Every coin, in menus and in play, is gold lit from the top left with a soft gloss near that edge. A coin or other symbol inside a sentence is sized to the text and centred on the letters at every text size.
 
 ## The Colony
 
@@ -352,7 +352,7 @@ A short pop-up (an icon, a title, a few lines and "Got it") explains things the 
 
 The fleet's sounds and vibrations (shots, breaks, giants, part drops) stay quiet while you're in the colony; its music and ambience play instead.
 
-Pop-ups wait for the welcome-back box and daily supplies, and daily supplies wait for them. A pop-up about a menu shows over that menu.
+Pop-ups wait for the Offline Earnings box and daily supplies, and daily supplies wait for them. A pop-up about a menu shows over that menu.
 
 ## Menu explainers
 Menus explain themselves with a row of colourful fact tiles instead of a paragraph: each tile has a round icon badge in its own colour, a bold keyword and a few words (facts.ts). On a narrow screen with big text they stack as full-width rows, badge on the left. Screen readers hear them as a labelled list.
@@ -427,7 +427,7 @@ Everything that needs the internet (rewarded ads, purchases, Restore Purchases, 
 - Going offline mid-game shows a "You're offline" toast (spoken with what still works), and "Back online" when it returns. Everything else in the game works offline.
 
 ### Rewarded ads (optional, the player chooses to watch)
-- **Double offline earnings** (built): the welcome-back box offers a gold button showing a video play badge and a coin wearing a tilted red "x2" sticker (read aloud as "Watch an ad to double your coins") above Collect. Watching to the end collects twice what the fleet earned; an ad that doesn't finish doubles nothing and Collect still works (see Without a connection for the pop-ups). The ad network isn't connected yet (`src/ads.ts`): test builds show a 3-second "Test Ad" in its place.
+- **Double offline earnings** (built): the Offline Earnings box offers a gold button showing a video play badge and a coin wearing a tilted red "x2" sticker (read aloud as "Watch an ad to double your coins") above Collect. Watching to the end collects twice what the fleet earned; an ad that doesn't finish doubles nothing and Collect still works (see Without a connection for the pop-ups). The ad network isn't connected yet (`src/ads.ts`): test builds show a 3-second "Test Ad" in its place.
 
 ### Purchases
 The **Shop** (Shop button on the Belt) runs, top to bottom: Starter Pack (while it's on offer), Multipliers, Parts, Storage and Ads, Eon Crystals, then Restore Purchases.
@@ -461,7 +461,7 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 
 ## Accessibility
 
-- Opening the game shows a "Tap anywhere to start" screen while sound is on, because browsers and phones only allow sound after the first tap; that tap turns sound on so the laser hum and every effect play from the start. Any first tap or key clears it.
+- Opening the game shows a "Tap anywhere to start" screen while sound is on, headed "Welcome Back" (or "Welcome, Pilot" on a device that has never played, since the opening show has just named the game), because browsers and phones only allow sound after the first tap; that tap turns sound on so the laser hum and every effect play from the start. Any first tap or key clears it.
 
 - Every button, number and screen works with VoiceOver and TalkBack.
 - Spoken Updates are short and spaced out so the screen reader isn't flooded.
@@ -477,7 +477,7 @@ Nothing that can only be bought with money is needed to progress. Drones, the co
 ## Launch screen
 Opening the game plays a short show on the purple of the phone's own splash (the system splash before it is that purple and nothing else, on Android and iPhone, so there is no jump). Your own ship, in its current skin with your pilot, rises from the bottom on full thrust and slows to hover in the middle, bobbing gently, its engine flames flickering and exhaust smoke puffing out behind it: a trail while it climbs, a soft billowing cloud while it hovers (`SMOKE` in src/launchShow.ts). The title, "Orbit" over "Homestead" in the game's gold title lettering with a thick dark outline, pops in above it a word at a time. When the game is ready the ship blasts off the top of the screen, the two words sliding apart to the left and right to let it through, and the purple fades into the play screen. The ship and the title move with the browser's own smooth transforms, so they stay smooth while the game works behind. With reduced motion the ship and the title fade in at the centre and everything fades out together. The timings are `SHOW` in launchShow.ts.
 
-While the show plays the game warms up behind it, back to back: the colony is painted and every weapon, face and region picture is measured, so the first trip home and the first menus open without a pause (what doesn't fit carries on in quiet moments). The game behind draws only 10 frames a second while covered. The ship leaves as soon as the warm-up is done, but not before 2.5 seconds from the start and by 3 seconds at the latest (`LAUNCH` in main.ts). Pop-ups due at the start (Welcome Back, Daily Supplies, tips, the tutorial) wait until the show has gone.
+While the show plays the game warms up behind it, back to back: the colony is painted and every weapon, face and region picture is measured, so the first trip home and the first menus open without a pause (what doesn't fit carries on in quiet moments). The game behind draws only 10 frames a second while covered. The ship leaves as soon as the warm-up is done, but not before 2.5 seconds from the start and by 3 seconds at the latest (`LAUNCH` in main.ts). Pop-ups due at the start (Offline Earnings, Daily Supplies, tips, the tutorial) wait until the show has gone.
 
 A painted colony welcome picture (the Greenhouse District under its shield with five residents waving) is kept for later use: `scripts/splash/launch.png`, painted by `scripts/splash/render.mjs` with the game's own art; `scripts/splash/assets.py` would make the app's launch images from it.
 ## Technology

@@ -65,7 +65,7 @@ export const TIPS: Record<TipId, Tip> = {
 };
 
 // Shows tips one at a time in a dialog. A tip waits while one of `busy` is open (the
-// welcome-back box, daily supplies), but shows over a menu, since it explains that menu.
+// Offline Earnings box, daily supplies), but shows over a menu, since it explains that menu.
 export function initTips(o: {
   dlg: HTMLDialogElement;
   seen: () => string[];
