@@ -317,7 +317,7 @@ export function initStations(d: StationDeps) {
     return `${st.name} stamp for ${crop(id).plural} in your collection book: plus ${st.crystals} Eon Crystals!`;
   }
 
-  // Greenhouse upgrades, in the order shown: sprinklers, rich soil, more pots.
+  // Greenhouse upgrades, in the order shown: more pots, rich soil, sprinklers.
   function upgrades() {
     const wrap = el('section', { cls: 'gh-ups' });
     wrap.append(el('h3', {}, 'Upgrades'));
@@ -325,9 +325,9 @@ export function initStations(d: StationDeps) {
     const list = el('div', { cls: 'seed-list' });
     const maxPlots = HOMESTEAD.plots + GREENHOUSE.plotSets.length * GREENHOUSE.plotStep;
     const rows: { kind: 'plot' | 'soil' | 'sprinkler'; name: string; now: string; next: string }[] = [
-      { kind: 'sprinkler', name: 'Sprinklers', now: u.sprinkler ? 'Installed: your plants water themselves' : 'Automatically waters your plants for you', next: '' },
-      { kind: 'soil', name: 'Rich Soil', now: `Level ${u.soil} of ${GREENHOUSE.soilCrystals.length}: +${u.soil} crop${u.soil === 1 ? '' : 's'} a harvest`, next: 'Each level: one more crop from every harvest.' },
       { kind: 'plot', name: 'More Pots', now: `${game.s.home.plots.length} of ${maxPlots} pots`, next: `${GREENHOUSE.plotStep} more pots to grow in.` },
+      { kind: 'soil', name: 'Rich Soil', now: `Level ${u.soil} of ${GREENHOUSE.soilCrystals.length}: +${u.soil} crop${u.soil === 1 ? '' : 's'} a harvest`, next: 'Each level: one more crop from every harvest.' },
+      { kind: 'sprinkler', name: 'Sprinklers', now: u.sprinkler ? 'Installed: your plants water themselves' : 'Automatically waters your plants for you', next: '' },
     ];
     for (const r of rows) {
       const price = home.upgradePrice(r.kind);

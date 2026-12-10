@@ -11,6 +11,9 @@ export interface UpgradeDef {
   effect: number;
   // Highest level that can be bought (otherwise the last level whose price fits in a number).
   maxLevel?: number;
+  // A gentler start: prices grow by `growth` a level up to level `until`, then by `climb` until
+  // they meet the usual costGrowth curve, which they follow from there.
+  early?: { growth: number; until: number; climb: number };
 }
 
 export const BALANCE = {
@@ -57,7 +60,8 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'power', name: 'Laser Power', baseCost: 10, costGrowth: 1.3, effect: 1.15, maxLevel: 2500 },
   // Fire Rate stops at level 25, so each level costs far more and it keeps pace with the others
   { id: 'rate', name: 'Fire Rate', baseCost: 100, costGrowth: 2.2, effect: 1.1 },
-  { id: 'cargo', name: 'Cargo Value', baseCost: 12, costGrowth: 1.6, effect: 1.15 },
+  // Cargo starts as cheap to climb as Laser Power, then catches up with its 1.6x curve by level 116
+  { id: 'cargo', name: 'Cargo Value', baseCost: 12, costGrowth: 1.6, effect: 1.15, early: { growth: 1.35, until: 40, climb: 1.75 } },
 ];
 
 export interface AsteroidType {
@@ -82,7 +86,11 @@ export function typeForSector(sector: number): number {
 }
 
 export function upgradeCost(def: UpgradeDef, level: number): number {
-  return Math.ceil(def.baseCost * Math.pow(def.costGrowth, level));
+  const usual = def.baseCost * Math.pow(def.costGrowth, level);
+  const e = def.early;
+  if (!e) return Math.ceil(usual);
+  const start = def.baseCost * Math.pow(e.growth, Math.min(level, e.until)) * Math.pow(e.climb, Math.max(0, level - e.until));
+  return Math.ceil(Math.min(usual, start));
 }
 
 // Total cost and count for buying up to `want` levels starting at `level` with `credits`.

@@ -15,8 +15,9 @@ export const TIPS: Record<TipId, Tip> = {
     title: 'The Hangar',
     icon: 'i-hangar',
     lines: [
-      'Tap your weapon to open your weapons. Upgrade them with coins, up to Mk X.',
-      'Open supply crates for parts, and craft weapons from them.',
+      'Better ships hit harder, and the best ones change how you fire.',
+      'Your weapon sets your damage. Build weapons from parts and upgrade them up to Mk X.',
+      'Supply Crates and asteroids give parts. Drones add guns of their own.',
     ],
   },
   shop: {

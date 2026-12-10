@@ -1118,7 +1118,7 @@ $('open-hangar').addEventListener('click', () => {
   sfx.unlockAudio();
   log.event('open-hangar');
   menus.openHangar();
-  tips.show('hangar');
+  if (!tutorial.on('hangar')) tips.show('hangar');
 });
 const shop = initShop({
   game,
@@ -1607,11 +1607,15 @@ const tutorial = initTutorial({
   },
   say: (t) => announcer.now(t),
   busy: () => !!document.querySelector('dialog[open]') || colony.isActive() || !startScreen.hidden || launching,
+  hangarFree: () => document.querySelectorAll('dialog[open]').length === 1 && !!document.querySelector('#hangar[open]'),
+  fire: () => $('fire').click(),
+  buyOne: () => document.querySelector<HTMLButtonElement>('.buy-amount button[data-amount="1"]')?.click(),
   canBuy: () => UPGRADES.some((u) => { const q = game.quote(u.id, 1); return q.count > 0 && q.total <= game.s.credits; }),
   aligned: () => game.weakAligned,
   points: () => renderer.tutorialPoints(),
   done: () => setTimeout(offerDaily, 800),
 });
+$('hangar').addEventListener('close', () => tutorial.on('hangarClose'));
 // saves already past the first region boundary hear about regions once
 if (game.s.maxSector >= REGION_UNLOCK[1]) tips.show('region-open');
 

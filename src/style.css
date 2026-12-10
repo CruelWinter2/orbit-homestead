@@ -274,15 +274,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
   position: fixed; left: 0; top: 0; z-index: 8; width: min(290px, calc(var(--view-w, 100vw) - 20px)); box-sizing: border-box;
   background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 18px;
   padding: 10px 12px; box-shadow: 0 5px 0 var(--ink); pointer-events: none;
-  font-family: var(--body); font-size: 1.02rem; line-height: 1.3; overflow-wrap: anywhere;
+  font-family: var(--body); font-size: 1.02rem; line-height: 1.3; overflow-wrap: anywhere; text-align: left;
 }
 .coach[hidden] { display: none; }
-.coach p { margin: 0; }
+.coach p, dialog .coach p { margin: 0; text-align: left; font-size: inherit; line-height: inherit; }
 .coach-row { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 8px; }
 .coach-row[hidden] { display: none; }
 .coach button { pointer-events: auto; font-family: var(--display); border: 3px solid var(--ink); border-radius: 999px; min-height: 40px; padding: 4px 16px; }
 .coach button[hidden] { display: none; }
 .coach-go { background: var(--gold); color: var(--ink); font-size: 1rem; box-shadow: 0 3px 0 var(--ink); }
+.coach.low { pointer-events: auto; }
+/* the taps still to make, filling in gold */
+.coach-pips { display: flex; gap: 6px; margin-left: auto; }
+.coach-pips[hidden] { display: none; }
+.coach-pips i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--ink); box-sizing: border-box; background: #e6e2ee; transition: background 0.15s, transform 0.15s; }
+.coach-pips i.on { background: var(--gold); transform: scale(1.15); }
 .coach-skip { background: transparent; color: #5b4f7a; font-size: 0.85rem; border-color: transparent !important; margin-right: auto; padding: 4px 6px !important; }
 /* the tail points at the ring, up or down */
 .coach::after {
@@ -650,20 +656,27 @@ dialog.sheet[open] { display: flex; }
 }
 .wslot .w-art { width: 64px; height: 64px; flex: none; }
 .wslot-btn {
-  display: grid; justify-items: center; gap: 14px; width: 100%; padding: 0 0 4px; border: 0; background: none;
+  display: block; width: 100%; padding: 0; margin: 0 0 4px; border: 0; border-radius: 18px; background: none;
   font: inherit; color: inherit; text-align: inherit; cursor: pointer;
 }
-.wslot-btn .wslot, .wslot-btn .h-hero { width: 100%; box-sizing: border-box; text-align: left; }
+.wslot-btn .wslot, .wslot-btn .h-hero { position: relative; width: 100%; box-sizing: border-box; text-align: left; padding-right: 40px; }
 .wslot-btn:active .h-hero { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent); }
 .wslot-btn:active .wslot { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent); }
 .wslot-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; border-radius: 16px; }
-.w-open {
-  font-family: var(--display); font-size: 0.95rem; color: var(--ink); background: var(--gold);
-  border: 3px solid var(--ink); border-radius: 999px; padding: 2px 14px; box-shadow: 0 3px 0 var(--ink);
+/* the open/close arrow on the right edge of a big card */
+.w-chev {
+  position: absolute; right: 8px; top: 50%; width: 26px; height: 26px; margin-top: -13px; box-sizing: border-box;
+  display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 50%; background: #fff;
 }
+.w-chev svg { width: 16px; height: 16px; fill: none; stroke: var(--ink); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s; }
+.w-chev.up svg { transform: rotate(180deg); }
 .w-meta { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; justify-items: start; flex: 1; min-width: 0; }
 .wslot .mk, .wdetail .mk { flex-wrap: wrap; row-gap: 2px; }
 @media (max-width: 380px) { .wslot { gap: 8px; padding: 10px; } .wslot .w-art { width: 52px; height: 52px; } }
+/* on a narrow phone the arrow tucks into the card's top-right corner and the content keeps the width */
+@media (max-width: 380px) { .wslot-btn .wslot, .wslot-btn .h-hero { padding-right: 10px; } .w-chev { top: 6px; right: 6px; margin-top: 0; } }
+/* a squeezed card lets its ten mark pips fold onto two rows */
+.wslot .pips { flex-wrap: wrap; row-gap: 2px; max-width: 100%; }
 .w-meta b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; }
 .mk { display: inline-flex; align-items: center; gap: 6px; font-family: var(--display); color: color-mix(in srgb, var(--rar-deep, #5b4f7a) 65%, var(--ink)); white-space: nowrap; }
 .pips { display: inline-flex; gap: 2px; }

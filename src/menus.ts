@@ -171,6 +171,14 @@ export function initMenus(d: MenuDeps) {
     return card;
   }
 
+  // the arrow in a big card's corner: points down to open what's beneath it, up to close it
+  function chevron(open: boolean) {
+    const c = el('span', { cls: 'w-chev' + (open ? ' up' : '') });
+    c.setAttribute('aria-hidden', 'true');
+    c.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+    return c;
+  }
+
   // The equipped weapon as a button that opens the weapons beneath it.
   function weaponPanel(slot: number, targetName: string): Node[] {
     const card = slotWeapon(slot);
@@ -178,9 +186,8 @@ export function initMenus(d: MenuDeps) {
     card.removeAttribute('role');
     card.removeAttribute('aria-label');
     card.setAttribute('aria-hidden', 'true');
-    const more = el('span', { cls: 'w-open' }, weaponsOpen ? 'Hide Weapons ▴' : 'Weapons ▾');
-    more.setAttribute('aria-hidden', 'true');
-    const btn = el('button', { type: 'button', cls: 'wslot-btn' }, card, more);
+    card.append(chevron(weaponsOpen));
+    const btn = el('button', { type: 'button', cls: 'wslot-btn' }, card);
     btn.setAttribute('aria-expanded', String(weaponsOpen));
     btn.setAttribute('aria-label', `${said} Weapons, crates and crafting.`);
     btn.onclick = () => {
@@ -622,13 +629,12 @@ export function initMenus(d: MenuDeps) {
     const stats = el('dl', { cls: 'h-stats' },
       el('dt', {}, 'Damage'), el('dd', {}, fmt(game.shipVolley())),
       el('dt', {}, 'Fire Rate'), el('dd', {}, `${game.shipRate().toFixed(2).replace(/\.?0+$/, '')}/s`),
-      el('dt', {}, 'Fires'), el('dd', {}, fm.name));
+      el('dt', {}, 'Fire Mode'), el('dd', {}, fm.name));
     hero.append(shipArt(skin.id, 0.9), el('div', { cls: 'h-hero-text' }, rarityTag(skin.rarity), el('h3', {}, skin.name), stats));
     hero.setAttribute('aria-hidden', 'true');
     // the ship card is a button that drops the other ships down beneath it, like the weapon below
-    const more = el('span', { cls: 'w-open' }, shipsOpen ? 'Hide Ships ▴' : 'Ships ▾');
-    more.setAttribute('aria-hidden', 'true');
-    const btn = el('button', { type: 'button', cls: 'wslot-btn ship-btn' }, hero, more);
+    hero.append(chevron(shipsOpen));
+    const btn = el('button', { type: 'button', cls: 'wslot-btn ship-btn' }, hero);
     btn.setAttribute('aria-expanded', String(shipsOpen));
     btn.setAttribute('aria-label', `Your ship: ${skin.name}. ${say(game.shipVolley())} damage a shot, ${game.shipRate().toFixed(2)} shots a second, ${fm.name}. Ships.`);
     btn.onclick = () => {
@@ -763,13 +769,12 @@ export function initMenus(d: MenuDeps) {
       ? el('dl', { cls: 'h-stats' },
           el('dt', {}, 'Damage'), el('dd', {}, fmt(sh.boltDamage * Math.max(1, sh.bolts))),
           el('dt', {}, 'Fire Rate'), el('dd', {}, rate),
-          el('dt', {}, 'Fires'), el('dd', {}, fm.name))
-      : el('dl', { cls: 'h-stats' }, el('dt', {}, 'Damage'), el('dd', {}, 'No weapon yet'), el('dt', {}, 'Fires'), el('dd', {}, fm.name));
+          el('dt', {}, 'Fire Mode'), el('dd', {}, fm.name))
+      : el('dl', { cls: 'h-stats' }, el('dt', {}, 'Damage'), el('dd', {}, 'No weapon yet'), el('dt', {}, 'Fire Mode'), el('dd', {}, fm.name));
     hero.append(droneArt(skin.id, 0.9), el('div', { cls: 'h-hero-text' }, rarityTag(skin.rarity), el('h3', {}, skin.name), stats));
     hero.setAttribute('aria-hidden', 'true');
-    const more = el('span', { cls: 'w-open' }, droneSkinsOpen ? 'Hide Skins ▴' : 'Skins ▾');
-    more.setAttribute('aria-hidden', 'true');
-    const btn = el('button', { type: 'button', cls: 'wslot-btn ship-btn' }, hero, more);
+    hero.append(chevron(droneSkinsOpen));
+    const btn = el('button', { type: 'button', cls: 'wslot-btn ship-btn' }, hero);
     btn.setAttribute('aria-expanded', String(droneSkinsOpen));
     btn.setAttribute('aria-label', `${game.droneName(i)}: ${skin.name}. ${sh ? `${say(sh.boltDamage * Math.max(1, sh.bolts))} damage a shot, ${sh.rate.toFixed(2)} shots a second` : 'no weapon yet'}, ${fm.name}. Drone skins.`);
     btn.onclick = () => {
