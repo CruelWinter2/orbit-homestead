@@ -2,6 +2,7 @@
 // Opened from Settings. Remove before store release.
 import { BALANCE, SHOP_STARTER, CROPS, DRONE_SKINS, MAX_WEAPON_TIER, WEAPON_TYPES, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName, typesOf, tierRarity, wCode } from './balance';
 import { fmt, say } from './format';
+import { audioRate } from './audio';
 import type { Game } from './game';
 import { normalizeSave } from './game';
 import type { Renderer } from './render';
@@ -89,7 +90,7 @@ export function initDevPanel(d: DevDeps) {
     body.append(section('Right Now',
       el('p', { cls: 'dev-stats' },
         `Sector ${s.sector} (best ${s.bestSector}), asteroid ${s.kills} of 10. Damage ${fmt(g().dps())}/s, income ${fmt(g().incomePerSecond())}/s. `
-        + `Coins ${fmt(s.credits)}, Eon Crystals ${fmt(s.crystals)}. Drones ${s.drones}. Speed x${d.speed.get()}.`),
+        + `Coins ${fmt(s.credits)}, Eon Crystals ${fmt(s.crystals)}. Drones ${s.drones}. Speed x${d.speed.get()}. Sound engine ${audioRate() ? `${audioRate()} Hz` : 'not started'}.`),
       row(toggle('Stats overlay on screen', d.overlay.get, d.overlay.set)),
     ));
 

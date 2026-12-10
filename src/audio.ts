@@ -20,6 +20,12 @@ let lastShot = 0;
 // The final output level at 100% Master volume. A limiter after it catches the loudest moments
 // (a giant breaking over music) so they never crackle: LIMIT.threshold in dB, then how hard it holds.
 const OUT_LEVEL = 0.75;
+// The Sounds and Music sliders go past 100% up to this (1.5 = 150%); the limiter catches peaks.
+export const SOUNDS_MAX = 1.5;
+// The sound engine always runs at this rate (Hz). Left to itself it takes the phone's current
+// output rate, and one opened while a Bluetooth car kit or headset is in hands-free (call) mode
+// stays at that narrow call quality after the stereo music link comes back.
+const ENGINE_RATE = 48000;
 const LIMIT = { threshold: -2, knee: 2, ratio: 20, attack: 0.003, release: 0.2 };
 
 // Sound groups the player can switch off separately, and the Master volume (0 to 1).
@@ -37,7 +43,7 @@ export function setVolume(v: number) {
 
 // The Sounds volume (0 to 1): game and colony sounds only, under the Master volume.
 export function setSoundsVolume(v: number) {
-  soundsVolume = Math.max(0, Math.min(1, v));
+  soundsVolume = Math.max(0, Math.min(SOUNDS_MAX, v));
   if (master) master.gain.value = soundsVolume;
 }
 
@@ -64,7 +70,11 @@ export function unlockAudio() {
   if (!ctx) {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
-    ctx = new AC();
+    try {
+      ctx = new AC({ sampleRate: ENGINE_RATE });
+    } catch {
+      ctx = new AC();
+    }
     out = ctx.createGain();
     out.gain.value = enabled ? OUT_LEVEL * volume : 0;
     const limit = ctx.createDynamicsCompressor();
@@ -99,6 +109,11 @@ export function unlockAudio() {
 // to `sounds`, which the Sounds volume also sets.
 export function graph(): { ctx: AudioContext; master: GainNode; sounds: GainNode; noise: AudioBuffer } | null {
   return ctx && out && master && noise ? { ctx, master: out, sounds: master, noise } : null;
+}
+
+// The engine's sample rate, for the Developer Panel (0 before the first tap).
+export function audioRate(): number {
+  return ctx ? ctx.sampleRate : 0;
 }
 
 export function audioRunning(): boolean {
