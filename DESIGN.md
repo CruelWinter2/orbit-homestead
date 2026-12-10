@@ -233,7 +233,8 @@ A seven-day calendar of rewards, one claim a day (days start at local midnight).
 ### Offline earnings
 - Earns at the current rate for up to 12 hours while the app is closed (free). Longer storage is sold in the store (see Purchases).
 - The rate is what the fleet makes by itself on the current sector, with no taps, steering or meal boosts: ten asteroids, then the giant. If the fleet can't break the giant in time and giants are retried automatically, the lost timer counts against the rate, the same as in live play. The income shown on screen uses the same sum. Time away never moves the sector forward.
-- Under a minute away is paid quietly with no box. The Offline Earnings box adds up every time away since the last Collect and shows the total time it covers.
+- Under a minute away is paid quietly with no box, at the same offline rate. The Offline Earnings box adds up every time away since the last Collect and shows the total time it covers. What it holds is kept in the save, so closing the app before tapping Collect brings the box back next time.
+- Time away is counted from the latest moment the game has seen: setting the phone's clock ahead and back again pays nothing extra. Daily Supplies only count a later day, and Ondra's ration and Kip never wait longer than usual if the clock was once set ahead.
 - On return, a box headed "Offline Earnings": "Your fleet earned 1.2M (coin) in 6 hours." Every amount of coins on screen (this box, daily supplies, crop prices, toasts like "+15K") is the number followed by a small coin, never the word "coins"; screen readers still hear "coins". Every coin, in menus and in play, is gold lit from the top left with a soft gloss near that edge. A coin or other symbol inside a sentence is sized to the text and centred on the letters at every text size.
 
 ## The Colony
@@ -308,7 +309,7 @@ Built now:
 
 Supply Depot trading post: every crop sells for coins at a price that swings between x0.7 and x1.4 every 4 hours (marked good, usual or low). Two special offers per 4 hours, each once: some crops for 1 to 3 Eon Crystals, and some crops for 3 crafting parts one rarity better than a supply crate's usual (Epic at most).
 
-Cantina: each resident (every pilot you own) asks for 3 to 6 of one crop and gives 2 crafting parts of your crates' usual rarity in thanks (`HOMESTEAD.requestGiftParts`). Requests pay no coins: selling crops for coins happens only at the Supply Depot. Filling a request adds a friendship star (up to 5) and the resident asks again 30 minutes later; reaching 5 stars gives a one-time gift of 5 Eon Crystals. The kitchen cooks meals from crops: Ember Stew (+25% fire rate), Moonmelon Pie (+50% damage), Glowcap Soup (+100% coins), 30 minutes each, stacking up to 2 hours. Running boosts show under the income on the Belt. Offline earnings don't count boosts.
+Cantina: each resident (every pilot you own) asks for 3 to 6 of one crop and gives 2 crafting parts of your crates' usual rarity in thanks (`HOMESTEAD.requestGiftParts`). Requests pay no coins: selling crops for coins happens only at the Supply Depot. Filling a request adds a friendship star (up to 5) and the resident asks again 30 minutes later; reaching 5 stars gives a one-time gift of 5 Eon Crystals. The kitchen cooks meals from crops: Ember Stew (+25% fire rate), Moonmelon Pie (+50% damage), Glowcap Soup (+100% coins), 30 minutes each, stacking up to 2 hours; a meal whose boost is already at 2 hours shows Full and can't be cooked until it runs lower. Running boosts show under the income on the Belt. Offline earnings don't count boosts.
 
 Greenhouse upgrades (kept forever), shown in this order. Coin prices are counted in asteroid pays at the furthest sector ever reached.
 

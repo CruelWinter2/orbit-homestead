@@ -267,9 +267,17 @@ export function initTutorial(h: Hooks) {
     hide();
   }
 
+  // where focus was before a bubble took it, given back when the bubble goes
+  let before: HTMLElement | null = null;
   function hide() {
+    const had = box.contains(document.activeElement);
     box.hidden = true;
     ring.hidden = true;
+    if (had) {
+      const back = before?.isConnected && before.offsetParent ? before : document.getElementById('fire');
+      back?.focus({ preventScroll: true });
+    }
+    before = null;
   }
 
   // ends the tour, counting every bubble of it as seen
@@ -316,7 +324,11 @@ export function initTutorial(h: Hooks) {
     scrollToTarget();
     place();
     h.say(s.spoken ?? s.text);
-    if (s.button) go.focus({ preventScroll: true });
+    // a bubble that goes by itself (giant fights) never pulls focus away from the player
+    if (s.button && !s.lasts) {
+      if (!box.contains(document.activeElement)) before = document.activeElement as HTMLElement | null;
+      go.focus({ preventScroll: true });
+    }
   }
 
   // a Hangar bubble brings what it points at into view

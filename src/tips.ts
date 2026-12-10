@@ -28,7 +28,7 @@ export const TIPS: Record<TipId, Tip> = {
   'colony-open': {
     title: 'The Colony Is Open!',
     icon: 'i-colony',
-    lines: ['Open the menu tab on the left and tap Colony to visit your new home.'],
+    lines: ['Open the side menu and tap Colony to visit your new home.'],
   },
   colony: {
     title: 'Welcome Home',

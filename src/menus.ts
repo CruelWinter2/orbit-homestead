@@ -188,6 +188,7 @@ export function initMenus(d: MenuDeps) {
     card.setAttribute('aria-hidden', 'true');
     card.append(chevron(weaponsOpen));
     const btn = el('button', { type: 'button', cls: 'wslot-btn' }, card);
+    btn.dataset.fk = 'card-weapons';
     btn.setAttribute('aria-expanded', String(weaponsOpen));
     btn.setAttribute('aria-label', `${said} Weapons, crates and crafting.`);
     btn.onclick = () => {
@@ -208,6 +209,7 @@ export function initMenus(d: MenuDeps) {
     const wrap = el('div', { cls: 'armory' });
     const sw = el('div', { cls: 'switches' });
     const input = el('input', { type: 'checkbox', checked: s.settings.autoEquip });
+    input.dataset.fk = 'auto-equip';
     input.onchange = () => {
       s.settings.autoEquip = input.checked;
       if (input.checked) game.tidy();
@@ -298,6 +300,7 @@ export function initMenus(d: MenuDeps) {
     const pr0 = game.partRarity();
     const [plo, phi] = PARTS.perCrate;
     const crate = el('button', { type: 'button', cls: 'crate' });
+    crate.dataset.fk = 'crate';
     tint(crate, pr0);
     crate.append(
       el('span', { cls: 'crate-box' }),
@@ -518,6 +521,7 @@ export function initMenus(d: MenuDeps) {
       const locked = kind === 'drone' && s.drones === 0 && !owned;
       const afford = owned || (!locked && game.canAfford(r.price));
       const btn = el('button', { type: 'button', cls: 'mini' + (owned || !afford ? '' : ' buy') });
+      btn.dataset.fk = `skin-${kind}-${r.id}`;
       // a price you can't pay yet is dimmed, like Equipped
       if (!afford) btn.setAttribute('aria-disabled', 'true');
       if (on) {
@@ -525,11 +529,11 @@ export function initMenus(d: MenuDeps) {
         btn.setAttribute('aria-disabled', 'true');
       } else if (owned) btn.textContent = 'Equip';
       else if (armed === `skin:${kind}:${r.id}`) {
-        btn.textContent = 'Tap to confirm';
+        btn.textContent = 'Tap to Confirm';
         btn.classList.add('confirming');
       } else btn.innerHTML = `<svg aria-hidden="true"><use href="${r.price.crystals ? '#i-crystal' : '#i-coin'}"/></svg>${priceText(r.price)}`;
       const who = kind === 'drone' ? ' for all drones' : '';
-      btn.setAttribute('aria-label', `${r.name}${who}, ${RARITY[r.rarity].name}: ${spoken}${methodText ? `, ${methodText}` : ''}. ${on ? 'Equipped.' : owned ? 'Owned. Equip.' : `Buy for ${priceText(r.price, true)}.${game.canAfford(r.price) ? '' : ' Not enough.'}`}`);
+      btn.setAttribute('aria-label', `${r.name}${who}, ${RARITY[r.rarity].name}: ${spoken}${methodText ? `, ${methodText}` : ''}. ${on ? 'Equipped.' : owned ? 'Owned. Equip.' : armed === `skin:${kind}:${r.id}` ? `Tap again to confirm: buy for ${priceText(r.price, true)}.` : `Buy for ${priceText(r.price, true)}.${game.canAfford(r.price) ? '' : ' Not enough.'}`}`);
       if (locked) {
         btn.innerHTML = `<svg aria-hidden="true"><use href="#i-lock"/></svg>${priceText(r.price)}`;
         btn.setAttribute('aria-label', `${r.name}, ${RARITY[r.rarity].name}. Locked: unlock a drone first.`);
@@ -581,6 +585,7 @@ export function initMenus(d: MenuDeps) {
         const rec = game.skinRecipe(kind, r.rarity);
         const n = game.parts(rec.id);
         const cb = el('button', { type: 'button', cls: 'mini craft-btn' + (n >= rec.n ? ' hot' : '') }, partIcon(rec.id, 20), `${n}/${rec.n}`);
+        cb.dataset.fk = `craft-${kind}-${r.id}`;
         cb.setAttribute('aria-label', `Craft ${r.name} from ${rec.n} ${partName(rec.id, rec.n)}. You have ${n}.`);
         if (n < rec.n || locked) cb.setAttribute('aria-disabled', 'true');
         if (locked) cb.setAttribute('aria-label', `Craft ${r.name}: unlock a drone first.`);
@@ -639,8 +644,9 @@ export function initMenus(d: MenuDeps) {
     // the ship card is a button that drops the other ships down beneath it, like the weapon below
     hero.append(chevron(shipsOpen));
     const btn = el('button', { type: 'button', cls: 'wslot-btn ship-btn' }, hero);
+    btn.dataset.fk = 'card-ships';
     btn.setAttribute('aria-expanded', String(shipsOpen));
-    btn.setAttribute('aria-label', `Your ship: ${skin.name}. ${say(game.shipVolley())} damage a shot, ${game.shipRate().toFixed(2)} shots a second, ${fm.name}. Ships.`);
+    btn.setAttribute('aria-label', `Your ship: ${skin.name}. ${say(game.shipVolley())} damage a shot, ${game.shipRate().toFixed(2).replace(/\.?0+$/, '')} shots a second, ${fm.name}. Ships.`);
     btn.onclick = () => {
       shipsOpen = !shipsOpen;
       render();
@@ -664,6 +670,7 @@ export function initMenus(d: MenuDeps) {
       if (/^\s/.test(input.value)) input.value = input.value.replace(/^\s+/, '');
     });
     const saveBtn = el('button', { type: 'button', cls: 'mini buy' }, 'Save Name');
+    saveBtn.dataset.fk = 'save-name';
     const apply = () => {
       const name = game.renameDrone(i, input.value);
       d.sound.ok();
@@ -689,6 +696,7 @@ export function initMenus(d: MenuDeps) {
     for (let i = 1; i <= 2; i++) {
       const unlocked = i <= s.drones;
       const card = el('button', { type: 'button', cls: 'dslot' + (unlocked && droneSlot === i ? ' on' : '') + (unlocked ? '' : ' locked') });
+      card.dataset.fk = `dslot-${i}`;
       if (unlocked) {
         card.append(droneArt(s.droneSkin, 0.8), el('b', { cls: 'dname' }, game.droneName(i)));
         const w = s.slots[i];
@@ -779,8 +787,9 @@ export function initMenus(d: MenuDeps) {
     hero.setAttribute('aria-hidden', 'true');
     hero.append(chevron(droneSkinsOpen));
     const btn = el('button', { type: 'button', cls: 'wslot-btn ship-btn' }, hero);
+    btn.dataset.fk = 'card-drone-skins';
     btn.setAttribute('aria-expanded', String(droneSkinsOpen));
-    btn.setAttribute('aria-label', `${game.droneName(i)}: ${skin.name}. ${sh ? `${say(sh.boltDamage * Math.max(1, sh.bolts))} damage a shot, ${sh.rate.toFixed(2)} shots a second` : 'no weapon yet'}, ${fm.name}. Drone skins.`);
+    btn.setAttribute('aria-label', `${game.droneName(i)}: ${skin.name}. ${sh ? `${say(sh.boltDamage * Math.max(1, sh.bolts))} damage a shot, ${sh.rate.toFixed(2).replace(/\.?0+$/, '')} shots a second` : 'no weapon yet'}, ${fm.name}. Drone skins.`);
     btn.onclick = () => {
       droneSkinsOpen = !droneSkinsOpen;
       render();

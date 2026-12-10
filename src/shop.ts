@@ -84,7 +84,7 @@ export function initShop(d: ShopDeps) {
     const c = el('div', { cls: 'shop-card' + (owned ? ' owned' : '') });
     if (tint) c.style.setProperty('--rar', tint);
     const isArmed = armed?.id === item.id && armed.until > Date.now();
-    const b = el('button', { type: 'button', cls: 'mini ' + (owned ? '' : isArmed ? 'hot confirming' : 'buy') }, owned ? 'Owned' : isArmed ? 'Tap to confirm' : item.price);
+    const b = el('button', { type: 'button', cls: 'mini ' + (owned ? '' : isArmed ? 'hot confirming' : 'buy') }, owned ? 'Owned' : isArmed ? 'Tap to Confirm' : item.price);
     b.dataset.key = item.id;
     b.setAttribute('aria-label', owned
       ? `${item.name}. Already yours.`
@@ -153,12 +153,13 @@ export function initShop(d: ShopDeps) {
     const status = el('small', { cls: 'mult-left' + (runs > 0 ? ' on' : '') }, runs > 0 ? `Running: ${runLeft(runs).short} left` : `Adds ${m.minutes} minutes`);
     status.dataset.kind = kind;
     const room = game.multRoom(kind);
+    status.dataset.room = room ? '1' : '0';
     const short = game.s.crystals < m.crystals;
     const isArmed = armed?.id === id && armed.until > Date.now();
     const b = el('button', { type: 'button', cls: 'mini mult-buy ' + (!room ? '' : isArmed ? 'hot confirming' : short ? '' : 'buy') });
     b.dataset.key = id;
     if (!room) b.append('Full');
-    else if (isArmed) b.append('Tap to confirm');
+    else if (isArmed) b.append('Tap to Confirm');
     else b.append(crystalIcon(18), money(m.crystals));
     const running = runs > 0 ? ` Running, ${runLeft(runs).spoken} left.` : '';
     b.setAttribute('aria-label', !room
@@ -266,7 +267,7 @@ export function initShop(d: ShopDeps) {
         el('div', { cls: 'starter-top' }, el('h3', {}, 'Starter Pack'), timer),
         loot,
         el('div', { cls: 'starter-foot' },
-          el('p', { cls: 'starter-value' }, crystalPack ? `Costs less than the ${money(crystalPack.crystals)} crystals alone. Everything else is a bonus.` : 'Everything here for one low price.'),
+          el('p', { cls: 'starter-value' }, crystalPack ? `Costs less than the ${money(crystalPack.crystals)} Eon Crystals alone. Everything else is a bonus.` : 'Everything here for one low price.'),
           buyBtn)));
     }
 
@@ -365,6 +366,8 @@ export function initShop(d: ShopDeps) {
         if (!dlg.open) return window.clearInterval(tick);
         for (const ml of body.querySelectorAll<HTMLElement>('.mult-left')) {
           const k = ml.dataset.kind as BoostKind;
+          // a boost that was full gets room again as its time runs down, and the card swaps Full for the price
+          if ((game.multRoom(k) ? '1' : '0') !== ml.dataset.room) return render();
           const ms = game.multLeft(k);
           ml.textContent = ms > 0 ? `Running: ${runLeft(ms).short} left` : `Adds ${MULTIPLIERS[k].minutes} minutes`;
           ml.classList.toggle('on', ms > 0);

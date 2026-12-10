@@ -305,8 +305,13 @@ export class Homestead {
     return Object.entries(m.needs).every(([id, n]) => this.have(id) >= n);
   }
 
+  // a boost already at its cap (within a minute) has no room for another meal
+  boostFull(kind: keyof typeof BOOSTS, now = Date.now()): boolean {
+    return this.boostLeft(kind, now) >= HOMESTEAD.boostMaxMinutes * 60e3 - 60e3;
+  }
+
   cook(m: MealDef, now = Date.now()): boolean {
-    if (!this.take(m.needs)) return false;
+    if (this.boostFull(m.boost, now) || !this.take(m.needs)) return false;
     const b = this.h.boosts;
     const from = Math.max(now, b[m.boost]);
     b[m.boost] = Math.min(now + HOMESTEAD.boostMaxMinutes * 60e3, from + m.minutes * 60e3);

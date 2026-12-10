@@ -252,7 +252,7 @@ export function initLeaderboard(o: {
           const r = await call('register', { body: { name, password: p.input.value, email: m.input.value.trim() } });
           if (r.status === 200 && r.data.token) return void (await signedIn(r.data.name, r.data.token, r.data.recovery));
           return said(r.data.error, r.status);
-        }, [linkBtn('Have an account? Sign In', 'pf-to-signin', swap('signin', 'pf-name'))]),
+        }, [linkBtn('Have an Account? Sign In', 'pf-to-signin', swap('signin', 'pf-name'))]),
       ];
     }
     if (mode === 'forgot') {
@@ -310,7 +310,7 @@ export function initLeaderboard(o: {
     const b = game.s.board;
     if (!b.token) {
       sec.append(...signedOutForms());
-      if (game.s.devUsed) sec.append(el('p', 'hint', 'This save was changed with developer tools, so its scores won’t be posted.'));
+      if (game.s.devUsed) sec.append(el('p', 'hint', 'This save was changed with developer tools, so its scores aren’t posted.'));
       return sec;
     }
     const who = el('div', 'lb-who-row');

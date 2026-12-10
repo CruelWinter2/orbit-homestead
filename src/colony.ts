@@ -64,7 +64,10 @@ export function initColony(d: ColonyDeps) {
     d.speak(`Collected Ondra's shipment: ${COLONY.rationCrystals} Eon Crystals. The next one docks in ${COLONY.rationHours} hours.`);
     d.toast(`+${COLONY.rationCrystals} Eon Crystals!`);
     scene.onFeed(`You collected ${COLONY.rationCrystals} Eon Crystals from the supply shuttle.`);
+    const hadFocus = document.activeElement === shuttleBtn;
     refresh();
+    // the shuttle button hides once collected, so focus moves to the colony's heading
+    if (hadFocus) (screen.querySelector('h2') as HTMLElement).focus();
   }
   shuttleBtn.addEventListener('click', collectShipment);
 

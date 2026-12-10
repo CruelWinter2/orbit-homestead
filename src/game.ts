@@ -122,6 +122,10 @@ export interface SaveData {
   // Multipliers bought with Eon Crystals: when each kind's runs out.
   mults: Record<BoostKind, number>;
   lastSeen: number;
+  // Offline earnings shown but not collected yet, and the seconds they cover; kept in the save so
+  // closing the app with the Offline Earnings box open doesn't lose them.
+  pendingOffline?: number;
+  pendingSeconds?: number;
   // One-time pop-ups already shown (see tips.ts), and when the colony was last visited (for the
   // Colony button's dot).
   seen: string[];
@@ -364,7 +368,7 @@ function normalizeSaveData(raw: Partial<SaveData>): SaveData {
     weapons: (data.wv ?? 1) < 2 ? oldWeapons(data.weapons) : { ...(data.weapons ?? {}) },
     // A retired ship skin falls back to the free starter ship.
     shipSkin: SHIP_SKINS.some((k) => k.id === data.shipSkin) ? data.shipSkin! : base.shipSkin,
-    slots: ((data.slots ?? base.slots).slice(0, 3) as SaveData['slots']).map((t) => (t !== null && (data.wv ?? 1) < 2 ? oldCode(t) : t)) as SaveData['slots'],
+    slots: ([0, 1, 2].map((i) => (data.slots ?? base.slots)[i] ?? null) as SaveData['slots']).map((t) => (t !== null && (data.wv ?? 1) < 2 ? oldCode(t) : t)) as SaveData['slots'],
     stored: [0, 1, 2].map((h) => ({ ...(data.stored?.[h] ?? {}) })) as SaveData['stored'],
     wv: 4,
     droneSkin: data.droneSkin ?? bestOf(_old) ?? base.droneSkin,
@@ -1145,7 +1149,8 @@ export class Game {
       this.s.stored[hull][code + 1] = 1;
     }
     this.emit({ kind: 'wupgrade', tier: code + 1, price: pay === 'coins' ? price : 0, parts: pay === 'parts' ? parts.n : 0 });
-    this.emit({ kind: 'loadout' });
+    // with Auto-Equip on, a stored weapon upgraded past the equipped one goes on
+    this.tidy();
     return code + 1;
   }
 
@@ -1248,7 +1253,8 @@ export class Game {
   }
 
   scoutReadyIn(now = Date.now()): number {
-    return Math.max(0, this.s.scout.claimedAt + PARTS.scoutHours * 3600e3 - now);
+    // a claim time ahead of the clock (it was set wrong) never makes the wait longer than usual
+    return Math.max(0, Math.min(this.s.scout.claimedAt, now) + PARTS.scoutHours * 3600e3 - now);
   }
 
   // The streak the next claim would count: one more if you claimed yesterday (or already today).
@@ -1472,8 +1478,9 @@ export class Game {
   }
 
   // ---- daily supplies
+  // only a later day counts, so turning the clock back and forth can't claim twice
   dailyReady(now = Date.now()): boolean {
-    return this.s.daily.day !== this.dayOf(now);
+    return this.s.daily.day < this.dayOf(now);
   }
 
   // A whole day went by without a claim: the calendar starts over at day 1.
@@ -1516,7 +1523,7 @@ export class Game {
   }
 
   rationReadyIn(now = Date.now()): number {
-    return Math.max(0, this.s.rationClaimedAt + COLONY.rationHours * 3600e3 - now);
+    return Math.max(0, Math.min(this.s.rationClaimedAt, now) + COLONY.rationHours * 3600e3 - now);
   }
 
   claimRation(now = Date.now()): boolean {

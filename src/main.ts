@@ -79,7 +79,8 @@ function load(): SaveData {
 
 function save() {
   if (takeNewerRun()) return;
-  game.s.lastSeen = Date.now();
+  // never moves back, so a clock set ahead and back again can't pay the same hours twice
+  game.s.lastSeen = Math.max(game.s.lastSeen, Date.now());
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(game.s));
   } catch {
@@ -986,6 +987,8 @@ $('fire').addEventListener('click', () => {
 challengeBtn.addEventListener('click', () => {
   sfx.unlockAudio();
   game.challengeBoss();
+  // the button hides once the giant is back, so focus moves to the fire button
+  if (game.canChallenge() === false) $('fire').focus();
 });
 // every tap, so audio paused in the background comes back on the first touch
 document.addEventListener(
@@ -1195,7 +1198,8 @@ const colony = initColony({
   log: (k, data) => log.event(k, data),
   onEnter: () => {
     game.s.colonySeenAt = Date.now();
-    tips.show('colony');
+    // after the colony has taken focus, so closing the tip goes back to the colony
+    setTimeout(() => tips.show('colony'), 0);
     $('app').classList.add('in-colony');
     // the Colony's gear sits exactly where the belt's gear is
     const beltGear = $('open-settings').getBoundingClientRect();
@@ -1215,6 +1219,9 @@ const colony = initColony({
     music.setScene('belt');
     jukebox.setOrbit(true);
     log.event('leave-colony');
+    // the Back button is gone with the colony: focus lands on the Colony button, or the fire button if the menu is tucked away
+    const colonyBtn = $('open-colony');
+    (colonyBtn.offsetParent && getComputedStyle(colonyBtn).visibility !== 'hidden' ? colonyBtn : $('fire')).focus();
   },
 });
 // Regions: the list of regions of space to travel to.
@@ -1476,34 +1483,46 @@ $('settings-close').addEventListener('click', () => {
 
 // ---------- offline earnings
 const welcome = $<HTMLDialogElement>('welcome');
-let pendingOffline = 0;
-// seconds the uncollected earnings cover, across every time away since the last collect
-let pendingSeconds = 0;
+// what the box last said about storage filling up
+let cappedNote = '';
 
 function applyAway(seconds: number) {
   const r = game.offlineEarnings(seconds);
   if (r.credits <= 0) {
-    // Short breaks are paid quietly.
-    if (seconds > 0 && seconds < BALANCE.offlineMinSeconds) game.addCredits(game.incomePerSecond() * seconds);
+    // Short breaks are paid quietly, at the offline rate.
+    if (seconds > 0 && seconds < BALANCE.offlineMinSeconds) game.addCredits(game.incomePerSecond(false) * game.perks().offline * seconds);
+    showOffline();
     return;
   }
-  pendingOffline += r.credits;
-  pendingSeconds += r.seconds;
+  game.s.pendingOffline = (game.s.pendingOffline ?? 0) + r.credits;
+  game.s.pendingSeconds = (game.s.pendingSeconds ?? 0) + r.seconds;
   const hrs = game.offlineHours();
-  const capped = seconds > r.seconds ? ` Storage fills after ${hrs % 24 === 0 ? `${hrs / 24} day${hrs === 24 ? '' : 's'}` : `${hrs} hours`}.` : '';
-  $('welcome-text').replaceChildren('Your fleet earned ', ...withCoin(money(pendingOffline)), ` in ${sayDuration(pendingSeconds)}.${capped}`);
-  $('welcome-text').setAttribute('aria-label', `Your fleet earned ${sayMoney(pendingOffline)} coins in ${sayDuration(pendingSeconds)}.${capped}`);
+  cappedNote = seconds > r.seconds ? ` Storage fills after ${hrs % 24 === 0 ? `${hrs / 24} day${hrs === 24 ? '' : 's'}` : `${hrs} hours`}.` : '';
+  save();
+  showOffline();
+}
+
+// shows the Offline Earnings box while anything is waiting to be collected
+function showOffline() {
+  const coins = game.s.pendingOffline ?? 0;
+  if (coins <= 0) return;
+  const secs = game.s.pendingSeconds ?? 0;
+  $('welcome-text').replaceChildren('Your fleet earned ', ...withCoin(money(coins)), ` in ${sayDuration(secs)}.${cappedNote}`);
+  $('welcome-text').setAttribute('aria-label', `Your fleet earned ${sayMoney(coins)} coins in ${sayDuration(secs)}.${cappedNote}`);
   if (!welcome.open) welcome.showModal();
 }
 
+// pays what's waiting (times mult) and returns how much that was
 function collectOffline(mult: number) {
-  game.addCredits(pendingOffline * mult);
-  log.event('offline-collect', { credits: Math.round(pendingOffline * mult), doubled: mult > 1 });
-  pendingOffline = 0;
-  pendingSeconds = 0;
+  const paid = (game.s.pendingOffline ?? 0) * mult;
+  game.addCredits(paid);
+  log.event('offline-collect', { credits: Math.round(paid), doubled: mult > 1 });
+  game.s.pendingOffline = 0;
+  game.s.pendingSeconds = 0;
   closePopup(welcome);
   sfx.sfxCollect();
   save();
+  return paid;
 }
 $('welcome-collect').addEventListener('click', () => {
   sfx.unlockAudio();
@@ -1515,12 +1534,11 @@ $('welcome-double').addEventListener('click', async () => {
   sfx.unlockAudio();
   if (adPlaying) return;
   adPlaying = true;
-  const doubled = pendingOffline * 2;
   await needsNet('Watching an ad', async () => {
     for (;;) {
       const result = await showRewarded((t) => announcer.say(t));
       if (result === 'watched') {
-        collectOffline(2);
+        const doubled = collectOffline(2);
         announcer.say(`Doubled! Collected ${sayMoney(doubled)} coins.`);
         toast({ coin: `+${money(doubled)}` });
         return;
@@ -1732,7 +1750,14 @@ function step(now: number) {
 // One frame of the game. A frame that fails is logged and skipped; the next one still runs,
 // so a single bad draw can never freeze the game.
 const frameErrors = new Set<string>();
+// only one frame is ever waiting, so pausing and coming back can't start a second loop
+let frameId = 0;
+function nextFrame() {
+  cancelAnimationFrame(frameId);
+  frameId = requestAnimationFrame(frame);
+}
 function frame(now: number) {
+  frameId = 0;
   lastFrame = performance.now();
   if (!running) return;
   try {
@@ -1745,7 +1770,7 @@ function frame(now: number) {
       log.event('frame-error', { msg: msg.slice(0, 200) });
     }
   }
-  requestAnimationFrame(frame);
+  nextFrame();
 }
 
 // The game stops whenever the player isn't looking at it: the page hidden or put away (home
@@ -1790,7 +1815,7 @@ function comeBack() {
   } finally {
     running = true;
     last = performance.now();
-    requestAnimationFrame(frame);
+    nextFrame();
   }
 }
 function checkPresence() {
@@ -1869,7 +1894,7 @@ if (launchShow) {
 } else void runSoon(warmups, performance.now() + 500);
 refreshHud();
 refreshUpgrades(true);
-requestAnimationFrame(frame);
+nextFrame();
 
 // Exposed for testing in the browser console.
 (window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony, jukebox, stations, tips };

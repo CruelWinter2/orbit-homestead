@@ -25,7 +25,12 @@ export function warp(from: HTMLElement | null, caption: string, icon: string, re
   const open = reduce ? 180 : 480;
   requestAnimationFrame(() => el.classList.add('in'));
   setTimeout(() => {
-    swap();
+    // the starfield always clears, even if the screen change fails
+    try {
+      swap();
+    } catch (e) {
+      console.error('Warp swap failed:', e);
+    }
     setTimeout(() => {
       el.classList.add('out');
       setTimeout(() => {

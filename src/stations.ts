@@ -339,8 +339,8 @@ export function initStations(d: StationDeps) {
         const key = `up-${r.kind}`;
         const can = game.canAfford(price);
         const cost = price.crystals ? `${price.crystals} Eon Crystals` : `${sayMoney(price.credits!)} coins`;
-        const short = armed === key ? ['Tap to confirm'] : [price.crystals ? gem() : coin(), price.crystals ? String(price.crystals) : money(price.credits!)];
-        const b = button(key, short, `Buy ${r.name} for ${cost}. ${r.now}.${r.next ? ` ${r.next}` : ''}${can ? '' : ' Not enough.'}`, can, () => {
+        const short = armed === key ? ['Tap to Confirm'] : [price.crystals ? gem() : coin(), price.crystals ? String(price.crystals) : money(price.credits!)];
+        const b = button(key, short, `${armed === key ? 'Tap again to confirm: buy' : 'Buy'} ${r.name} for ${cost}. ${r.now}.${r.next ? ` ${r.next}` : ''}${can ? '' : ' Not enough.'}`, can, () => {
           if (!confirmSpend(key, price.crystals ?? 0, r.name)) return;
           home.buyUpgrade(r.kind);
           d.log('greenhouse-upgrade', { kind: r.kind });
@@ -366,7 +366,7 @@ export function initStations(d: StationDeps) {
     const wrap = el('section', { cls: 'book' });
     wrap.append(el('h3', {}, 'Collection Book'));
     const tones = ['bronze', 'silver', 'gold'] as const;
-    wrap.append(facts(GREENHOUSE.stamps.map((st, i) => ({ icon: 'i-trophy', tone: tones[i] ?? 'gold', title: st.name, text: `${st.grown} grown: +${st.crystals} crystals` })), { label: 'Stamps for each crop' }));
+    wrap.append(facts(GREENHOUSE.stamps.map((st, i) => ({ icon: 'i-trophy', tone: tones[i] ?? 'gold', title: st.name, text: `${st.grown} grown: +${st.crystals} Eon Crystals` })), { label: 'Stamps for each crop' }));
     const list = el('div', { cls: 'book-list' });
     for (const c of CROPS) {
       const grown = game.s.home.grown[c.id] ?? 0;
@@ -485,9 +485,8 @@ export function initStations(d: StationDeps) {
     const status = el('small', {});
     const statusText = () => (game.rationReadyIn() > 0 ? `Next ration in ${wait(game.rationReadyIn()).short}` : 'A ration is ready for you!');
     status.textContent = statusText();
-    timers.push({ node: status, text: statusText });
     ondra.append(portrait, el('span', { cls: 'seed-text' }, el('b', {}, 'Ondra, The Quartermaster'), status));
-    ondra.append(button('ration', [gem(), 'Claim'],
+    const rationBtn = ondra.appendChild(button('ration', [gem(), 'Claim'],
       left > 0 ? `Ondra's next crystal ration is ready in ${wait(left).spoken}.` : `Claim ${COLONY.rationCrystals} Eon Crystals from Ondra. She has more every ${COLONY.rationHours} hours.`,
       left === 0, () => {
         game.claimRation();
@@ -495,6 +494,10 @@ export function initStations(d: StationDeps) {
         d.sound.claim();
         after(`Claimed ${COLONY.rationCrystals} Eon Crystals. The next ration is in ${COLONY.rationHours} hours.`, `+${COLONY.rationCrystals} Eon Crystals!`);
       }));
+    // the spoken wait counts down with the shown one
+    timers.push(left > 0
+      ? { node: status, text: statusText, label: rationBtn, spoken: () => `Ondra's next crystal ration is ready in ${wait(game.rationReadyIn()).spoken}.` }
+      : { node: status, text: statusText });
     rewards.append(ondra);
     // Kip the scout finds a crafting part every few hours. Claiming on days in a row makes rarer
     // parts likelier. The card reads top to bottom: who and when, the streak, then the odds.
@@ -509,7 +512,6 @@ export function initStations(d: StationDeps) {
     const sStatus = el('small', {});
     const sText = () => (game.scoutReadyIn() > 0 ? `Back with a part in ${wait(game.scoutReadyIn()).short}` : `Kip found ${/^[AEIOU]/.test(partName(game.scoutFind() ?? 'common')) ? 'an' : 'a'} ${partName(game.scoutFind() ?? 'common')}!`);
     sStatus.textContent = sText();
-    timers.push({ node: sStatus, text: sText });
     const best = streak >= PARTS.streakMaxDays;
     const streakLine = `Streak ${Math.min(streak, PARTS.streakMaxDays)} of ${PARTS.streakMaxDays} days${best ? ', best odds' : ''}`;
     scout.append(cog, el('span', { cls: 'seed-text' }, el('b', {}, 'Kip, The Parts Scout'), sStatus));
@@ -527,7 +529,7 @@ export function initStations(d: StationDeps) {
       drawPart(g, found, 13, 13, 10.5);
       mark = c;
     }
-    scout.append(button('scout', [mark, 'Claim'], sLeft > 0
+    const scoutBtn = scout.appendChild(button('scout', [mark, 'Claim'], sLeft > 0
       ? `Kip is out scouting. Back with a part in ${wait(sLeft).spoken}. ${streakLine}. Next part odds: ${oddsText}.`
       : `Claim the ${partName(found ?? 'common')} Kip found. ${streakLine}. Claiming on days in a row makes rarer parts likelier. Odds: ${oddsText}.`,
       sLeft === 0, () => {
@@ -537,6 +539,9 @@ export function initStations(d: StationDeps) {
         d.sound.claim();
         after(`Kip found ${/^[AEIOU]/.test(partName(id)) ? 'an' : 'a'} ${partName(id)}! Streak ${game.s.scout.streak} day${game.s.scout.streak === 1 ? '' : 's'}.`, `+1 ${partName(id)}`);
       }));
+    timers.push(sLeft > 0
+      ? { node: sStatus, text: sText, label: scoutBtn, spoken: () => `Kip is out scouting. Back with a part in ${wait(game.scoutReadyIn()).spoken}. ${streakLine}. Next part odds: ${oddsText}.` }
+      : { node: sStatus, text: sText });
     // streak: one pip per day, lit up to today's count
     const streakRow = el('div', { cls: 'scout-streak' });
     streakRow.setAttribute('aria-hidden', 'true');
@@ -735,9 +740,12 @@ export function initStations(d: StationDeps) {
       }
       const needText = Object.entries(m.needs).map(([id, n]) => `${n} ${plural(id, n)}`).join(' and ');
       row.append(el('span', { cls: 'seed-text' }, el('b', {}, m.name), el('small', {}, `${BOOSTS[m.boost].label} for ${m.minutes} minutes. ${m.about}`), needs));
-      row.append(button(`cook-${m.id}`, 'Cook', `Cook ${m.name}: ${needText}. Gives the fleet ${BOOSTS[m.boost].label} for ${m.minutes} minutes, stacking up to ${HOMESTEAD.boostMaxMinutes / 60} hours.`,
-        home.canCook(m), () => {
-          home.cook(m);
+      const full = home.boostFull(m.boost);
+      row.append(button(`cook-${m.id}`, full ? 'Full' : 'Cook', full
+        ? `${m.name}: ${BOOSTS[m.boost].label} is already at its ${HOMESTEAD.boostMaxMinutes / 60} hour limit. Cook again when it runs lower.`
+        : `Cook ${m.name}: ${needText}. Gives the fleet ${BOOSTS[m.boost].label} for ${m.minutes} minutes, stacking up to ${HOMESTEAD.boostMaxMinutes / 60} hours.`,
+        home.canCook(m) && !full, () => {
+          if (!home.cook(m)) return;
           d.log('cook', { meal: m.id });
           after(`${m.name} served! ${BOOSTS[m.boost].label} for ${wait(home.boostLeft(m.boost)).spoken}.`, `${m.name}: ${BOOSTS[m.boost].label}`);
         }, 'mini hot'));
@@ -757,7 +765,7 @@ export function initStations(d: StationDeps) {
       h.plots.map((p) => `${p.crop}:${home.phase(p, now)}:${Math.floor(home.progress(p, now) * 8)}`).join(','),
       JSON.stringify(h.crops), home.window(now), h.market.crystalDone, h.market.weaponDone, game.rationReadyIn(now) > 0, game.scoutReadyIn(now) > 0,
       home.residents().map((id) => home.request(id, now).waitMs > 0).join(','),
-      (Object.keys(BOOSTS) as BoostKind[]).map((k) => home.boostLeft(k, now) > 0).join(','),
+      (Object.keys(BOOSTS) as BoostKind[]).map((k) => `${home.boostLeft(k, now) > 0}:${home.boostFull(k, now)}`).join(','),
       // what's affordable
       CROPS.map((c) => game.s.credits >= home.seedPrice(c.id)).join(','),
       JSON.stringify(h.upgrades), (['plot', 'soil', 'sprinkler'] as const).map((k) => { const p = home.upgradePrice(k); return p ? game.canAfford(p) : 'max'; }).join(','),
