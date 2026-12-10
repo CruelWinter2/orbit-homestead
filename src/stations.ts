@@ -268,7 +268,7 @@ export function initStations(d: StationDeps) {
       };
       card.setAttribute('aria-label', spoken());
       const text = () => {
-        if (ph === 'empty') return 'Pick a Seed Below';
+        if (ph === 'empty') return 'Pick a Seed';
         if (ph === 'ready') return `Ripe! ${home.yieldOf(p)} to pick`;
         return `${ph === 'thirsty' ? 'Thirsty · ' : ''}${wait(home.msLeft(p)).short} left`;
       };

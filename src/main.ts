@@ -38,7 +38,7 @@ import { songsUnlocked } from './tracks';
 import { initTips } from './tips';
 import { initTutorial } from './tutorial';
 import { closePopup, initPopups } from './popups';
-import { keepBracketsTogether } from './keepTogether';
+import { tidyWrapping } from './keepTogether';
 import { evenGrids } from './evenGrid';
 
 // Text size setting: the root text size as a share of the normal one.
@@ -1581,7 +1581,7 @@ $('daily-later').addEventListener('click', () => closePopup(dailyDlg));
 // ---------- one-time pop-ups
 // They wait for the Offline Earnings box and daily supplies; daily supplies wait for them in turn.
 initPopups();
-keepBracketsTogether();
+tidyWrapping();
 evenGrids();
 initNet({ speak: (t) => announcer.say(t), toast: (t) => toast(t) });
 const tips = initTips({
@@ -1872,7 +1872,7 @@ refreshUpgrades(true);
 requestAnimationFrame(frame);
 
 // Exposed for testing in the browser console.
-(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony, jukebox, stations };
+(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony, jukebox, stations, tips };
 // the web version reloads itself when a newer build is published
 watchForUpdates({
   save,

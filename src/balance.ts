@@ -572,9 +572,9 @@ export const SHOP_PARTS: (ShopItem & { part: Rarity; n: number })[] = [
 export const SHOP_NO_ADS: ShopItem = { id: 'no_ads', name: 'No Ads', price: '$1.99', about: 'Removes ads from the game for good.' };
 // Offline storage: how long the fleet keeps earning while the app is closed. Permanent.
 export const SHOP_STORAGE: (ShopItem & { hours: number })[] = [
-  { id: 'storage_1d', name: '1 day of offline storage', price: '$0.99', hours: 24, about: 'Your fleet keeps earning for a day while you’re away.' },
-  { id: 'storage_3d', name: '3 days of offline storage', price: '$2.49', hours: 72, about: 'Three days of earnings while you’re away.' },
-  { id: 'storage_7d', name: '7 days of offline storage', price: '$4.99', hours: 168, about: 'A whole week of earnings while you’re away.' },
+  { id: 'storage_1d', name: '1 Day of Offline Storage', price: '$0.99', hours: 24, about: 'Your fleet keeps earning for a day while you’re away.' },
+  { id: 'storage_3d', name: '3 Days of Offline Storage', price: '$2.49', hours: 72, about: 'Three days of earnings while you’re away.' },
+  { id: 'storage_7d', name: '7 Days of Offline Storage', price: '$4.99', hours: 168, about: 'A whole week of earnings while you’re away.' },
 ];
 
 // ---------------------------------------------------------------- crystal comets

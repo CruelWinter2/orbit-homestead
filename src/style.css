@@ -18,6 +18,9 @@
    and longer paragraphs avoid ending on one lone word */
 body { text-wrap-style: balance; }
 p:not(dialog p, .hint, .coach p) { text-wrap-style: pretty; }
+/* set by tidyWrapping on left-aligned lists and long text: plain filled lines (its last two words are tied); boxes inside it keep even lines */
+html body [data-fill][data-fill] { text-wrap-style: auto; }
+[data-fill] * { text-wrap-style: balance; }
 /* menus sit on cream panels: light checkboxes, radios and slider tracks */
 dialog { color-scheme: light; }
 
@@ -349,6 +352,17 @@ dialog p { line-height: 1.45; text-align: center; font-size: 1.1rem; }
   content: ""; position: absolute; left: 2px; top: 0.45em; width: 10px; height: 10px; border-radius: 50%;
   background: var(--gold); border: 2px solid var(--ink);
 }
+/* narrow phones: pop-ups take more of the width and a smaller icon, so a tip fits at the largest text size */
+@media (max-width: 380px) {
+  dialog:not(.sheet) { padding: 16px; width: calc(var(--view-w, 100vw) - 20px); }
+  .dlg-coin svg { width: 48px; height: 48px; }
+  .tip-lines li { font-size: 1rem; }
+}
+@media (max-width: 380px) and (max-height: 700px) {
+  dialog:not(.sheet) { padding: 12px 16px; }
+  .dlg-coin svg { width: 40px; height: 40px; }
+  .tip-lines { gap: 6px; }
+}
 /* a single line is plain centred text, no bullet */
 .tip-lines li:only-child { padding-left: 0; text-align: center; }
 .tip-lines li:only-child::before { content: none; }
@@ -679,6 +693,16 @@ dialog.sheet[open] { display: flex; }
 @media (max-width: 380px) { .wslot { gap: 8px; padding: 10px; } .wslot .w-art { width: 52px; height: 52px; } }
 /* on a narrow phone the arrow tucks into the card's top-right corner and the content keeps the width */
 @media (max-width: 380px) { .wslot-btn .wslot, .wslot-btn .h-hero { padding-right: 10px; } .w-chev { top: 6px; right: 6px; margin-top: 0; } }
+/* a small phone with big text: the ship picture shrinks, and the damage figure moves under the weapon's name as one line, so names, stats and perks keep the width */
+@media (max-width: 380px) {
+  .ts-big .h-hero { gap: 8px; }
+  .ts-big .h-hero canvas { width: 48px; }
+  .ts-big .h-stats { column-gap: 8px; }
+  .ts-big .h-hero-text { flex: 1; }
+  .ts-big .wslot { flex-wrap: wrap; }
+  .ts-big .wslot .w-meta { flex: 1 1 0; }
+  .ts-big .wslot .w-dmg { flex-basis: 100%; display: flex; align-items: baseline; justify-content: center; gap: 6px; min-width: 0; }
+}
 /* a squeezed card lets its ten mark pips fold onto two rows */
 .wslot .pips { flex-wrap: wrap; row-gap: 2px; max-width: 100%; }
 .w-meta b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; }
@@ -1093,6 +1117,14 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .shop-restore small { color: #5b4f7a; font-size: 0.85rem; }
 .shop-card .mini { min-width: 84px; }
 .shop-card .mini.confirming { font-size: 0.85rem; }
+/* a small phone with big text: the price drops under the words at full width so they keep room */
+@media (max-width: 380px) {
+  .ts-big .shop-card { grid-template-columns: auto minmax(0, 1fr); }
+  .ts-big .shop-card > .mini { grid-column: 1 / -1; width: 100%; }
+  .ts-big .crate { flex-wrap: wrap; }
+  .ts-big .crate-text { flex: 1 1 0; min-width: 0; }
+  .ts-big .crate .price { flex-basis: 100%; justify-content: center; }
+}
 .price.short { opacity: 0.5; filter: saturate(0.3); }
 /* Multipliers: the upgrade's icon on a round badge with the multiplier on a tilted red sticker,
    a running line in green, and a crystal price */
