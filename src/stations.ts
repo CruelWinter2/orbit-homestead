@@ -675,8 +675,11 @@ export function initStations(d: StationDeps) {
       stars.setAttribute('role', 'img');
       const ask = el('small', { cls: 'ask' });
       const askText = () => (home.request(id).waitMs > 0 ? `Back with a new request in ${wait(home.request(id).waitMs).short}` : `Wants ${q.n} ${plural(q.crop, q.n)}\nGives ${q.parts} ${partName(q.part, q.parts)}`);
-      ask.textContent = askText();
-      if (q.waitMs > 0) timers.push({ node: ask, text: askText });
+      // the request and the reward are lines of their own, each wrapping evenly
+      if (q.waitMs > 0) {
+        ask.textContent = askText();
+        timers.push({ node: ask, text: askText });
+      } else ask.replaceChildren(...askText().split('\n').map((line) => el('span', { cls: 'ask-line' }, line)));
       card.append(portrait, el('span', { cls: 'seed-text' }, el('b', {}, pd.name), stars, ask));
       const told = home.storiesTold(id);
       if (told.length) {

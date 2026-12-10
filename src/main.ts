@@ -38,6 +38,8 @@ import { songsUnlocked } from './tracks';
 import { initTips } from './tips';
 import { initTutorial } from './tutorial';
 import { closePopup, initPopups } from './popups';
+import { keepBracketsTogether } from './keepTogether';
+import { evenGrids } from './evenGrid';
 
 // Text size setting: the root text size as a share of the normal one.
 const TEXT_SCALE = { normal: 1, large: 1.15, xlarge: 1.3 } as const;
@@ -1579,6 +1581,8 @@ $('daily-later').addEventListener('click', () => closePopup(dailyDlg));
 // ---------- one-time pop-ups
 // They wait for the Offline Earnings box and daily supplies; daily supplies wait for them in turn.
 initPopups();
+keepBracketsTogether();
+evenGrids();
 initNet({ speak: (t) => announcer.say(t), toast: (t) => toast(t) });
 const tips = initTips({
   dlg: $<HTMLDialogElement>('tip'),

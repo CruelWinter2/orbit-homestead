@@ -206,7 +206,7 @@ export function initLeaderboard(o: {
       el('p', 'lb-code', recovery!),
       el('p', 'hint', 'Copy it or write it down somewhere safe. If you forget your password, it lets you set a new one. It won’t be shown again.'),
     );
-    const row = el('div', 'lb-btns');
+    const row = el('div', 'lb-btns even-grid even-fill');
     const copy = el('button', 'mini', 'Copy');
     copy.type = 'button';
     copy.onclick = async () => {
@@ -423,7 +423,7 @@ export function initLeaderboard(o: {
       ['Strongest Weapon', best === undefined ? 'None' : weaponName(best), best === undefined ? 'none' : weaponName(best)],
       ['Crops Harvested', fmt(stats().crops), say(stats().crops)],
     ];
-    const dl = el('dl', 'p-stats');
+    const dl = el('dl', 'p-stats even-grid even-fill');
     for (const [k, v, spoken] of rows) {
       const row = el('div', 'p-stat');
       const dd = el('dd', '', v);

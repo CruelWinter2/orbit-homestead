@@ -259,7 +259,7 @@ export function initMenus(d: MenuDeps) {
       const eqType = current !== null ? shown.find((f) => game.ownedOf(f, target) === current) : undefined;
       picked = eqType ?? shown[0] ?? 0;
     }
-    const picks = el('div', { cls: 'picks' });
+    const picks = el('div', { cls: 'picks even-grid' });
     for (const f of shown) {
       const wt = WEAPON_TYPES[f];
       const code = game.ownedOf(f, target);
@@ -272,7 +272,11 @@ export function initMenus(d: MenuDeps) {
       t.setAttribute('aria-pressed', String(f === picked));
       t.setAttribute('aria-label', `${wt.name}, ${RARITY[wt.rarity].name}, ${!open ? 'locked' : code === null ? 'not built' : `${markName(code)}${isOn ? `, on the ${targetName}` : ''}`}`);
       t.append(art(`wi${f}:52`, () => makeWeaponIcon(wt.name, 52, dpr, RARITY[wt.rarity].color), 'pick-art'));
-      if (isOn) t.append(el('span', { cls: 'pick-on' }, 'On'));
+      if (isOn) {
+        const star = el('span', { cls: 'pick-on' });
+        star.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>';
+        t.append(star);
+      }
       else if (code !== null) t.append(el('span', { cls: 'pick-mk' }, markName(code)));
       if (!open) t.append(el('span', { cls: 'pick-lock' }));
       t.onclick = () => {
