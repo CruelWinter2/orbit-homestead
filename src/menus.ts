@@ -77,9 +77,12 @@ function pips(code: number) {
 // A weapon's perk and drawback, as two short lines.
 function traits(type: number) {
   const t = WEAPON_TYPES[type];
-  return el('span', { cls: 'w-traits' }, el('span', { cls: 'perk' }, t.perk), el('span', { cls: 'drawback' }, t.drawback));
+  return el('span', { cls: 'w-traits' }, el('span', { cls: 'perk' }, t.perk), ...(t.drawback ? [el('span', { cls: 'drawback' }, t.drawback)] : []));
 }
-const traitsSaid = (type: number) => `${WEAPON_TYPES[type].role}: ${WEAPON_TYPES[type].perk.replace('−', 'minus ')}, but ${WEAPON_TYPES[type].drawback.replace('−', 'minus ')}`;
+const traitsSaid = (type: number) => {
+  const t = WEAPON_TYPES[type];
+  return `${t.role}: ${t.perk.replace(/−/g, 'minus ')}${t.drawback ? `, but ${t.drawback.replace(/−/g, 'minus ')}` : ', with no drawback'}`;
+};
 
 export function initMenus(d: MenuDeps) {
   const { game } = d;
@@ -217,6 +220,7 @@ export function initMenus(d: MenuDeps) {
       const on = shownRarities.has(r);
       const b = el('button', { type: 'button', cls: 'rbox' + (on ? ' on' : '') + (open ? '' : ' locked') });
       tint(b, r);
+      b.style.setProperty('--rar-bg', PALE[r]);
       b.dataset.fk = `rbox-${r}`;
       b.setAttribute('aria-pressed', String(on));
       b.setAttribute('aria-label', `${RARITY[r].name}, ${open ? `${prog.have} of ${prog.of} built` : 'locked'}`);
@@ -344,7 +348,7 @@ export function initMenus(d: MenuDeps) {
       a.setAttribute('aria-hidden', 'true');
       return a;
     };
-    card.append(el('div', { cls: 'wd-traits' }, el('span', { cls: 'perk' }, arrow('▲ '), wt.perk), el('span', { cls: 'drawback' }, arrow('▼ '), wt.drawback)));
+    card.append(el('div', { cls: 'wd-traits' + (wt.drawback ? '' : ' no-drawback') }, el('span', { cls: 'perk' }, arrow('▲ '), wt.perk), ...(wt.drawback ? [el('span', { cls: 'drawback' }, arrow('▼ '), wt.drawback)] : [])));
     const btns = el('div', { cls: 'wd-btns' });
     if (!open) {
       const order = Object.keys(RARITY) as Rarity[];

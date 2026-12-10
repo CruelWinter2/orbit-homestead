@@ -682,9 +682,10 @@ dialog.sheet[open] { display: flex; }
 .rfilter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .rbox {
   position: relative; display: grid; justify-items: center; gap: 1px; padding: 6px 2px 5px; min-height: 76px;
-  font-family: var(--display); color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 3px 0 var(--ink);
+  font-family: var(--display); color: var(--ink); background: var(--rar-bg, #fff); border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 3px 0 var(--ink);
 }
-.rbox.on { background: #ffe9a8; }
+/* ticked: a gold ring inside the border over the rarity's own tint */
+.rbox.on { box-shadow: 0 3px 0 var(--ink), inset 0 0 0 3px #ffb020; }
 .rbox.locked { background: #ece9f2; color: #6d6680; }
 .rbox.locked .rbox-art { opacity: 0.6; }
 .rbox-art { width: 48px; height: 30px; }
@@ -726,6 +727,7 @@ dialog.sheet[open] { display: flex; }
 .wd-traits i { font-style: normal; font-size: 0.8em; }
 .wd-traits .perk { background: #e3f8ec; color: #1f6f4a; }
 .wd-traits .drawback { background: #fdeaea; color: #9a3442; }
+.wd-traits.no-drawback { grid-template-columns: 1fr; }
 .wd-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 /* Equip, then the coin and parts upgrades: Equip takes the top row, the two upgrades share the next */
 .wd-btns:has(> [data-fk="wd-up-parts"]) { grid-template-columns: 1fr 1fr; }
@@ -738,6 +740,8 @@ dialog.sheet[open] { display: flex; }
 /* a long price wraps under the word Upgrade instead of squeezing it */
 .wd-btns .mini.wup { flex-wrap: wrap; white-space: normal; row-gap: 0; padding: 4px 8px; }
 .craft-btn { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+/* short of parts: the button greys out but the part keeps its rarity colour */
+.mini.craft-btn[aria-disabled="true"] { filter: none; opacity: 1; background: #e6e2ee; color: #6f6788; }
 .mini.maxed-tag { display: inline-flex; align-items: center; justify-content: center; }
 @media (max-width: 360px) {
   .wd-head { grid-template-columns: auto minmax(0, 1fr); }
