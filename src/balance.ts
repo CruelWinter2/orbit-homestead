@@ -472,10 +472,10 @@ export interface CropDef {
 }
 
 export const CROPS: CropDef[] = [
-  { id: 'starbloom', name: 'Starbloom', plural: 'Starblooms', growMinutes: 10, seedPays: 4, sellPays: 3, fromSector: 10, about: 'A quick little star-shaped flower.' },
-  { id: 'emberfern', name: 'Ember Fern', plural: 'Ember Ferns', growMinutes: 30, seedPays: 10, sellPays: 6, fromSector: 10, about: 'Warm to the touch. Cooks into Ember Stew.' },
-  { id: 'moonmelon', name: 'Moonmelon', plural: 'Moonmelons', growMinutes: 60, seedPays: 20, sellPays: 12, fromSector: 20, about: 'A pale melon that glows faintly at night.' },
-  { id: 'glowcap', name: 'Glowcap', plural: 'Glowcaps', growMinutes: 180, seedPays: 40, sellPays: 30, fromSector: 35, about: 'A shining mushroom traders love.' },
+  { id: 'starbloom', name: 'Starbloom', plural: 'Starblooms', growMinutes: 10, seedPays: 4, sellPays: 3, fromSector: 10, about: 'A quick little star-shaped flower. Goes into Ember Stew and Moonmelon Pie.' },
+  { id: 'emberfern', name: 'Ember Fern', plural: 'Ember Ferns', growMinutes: 30, seedPays: 10, sellPays: 6, fromSector: 10, about: 'Warm to the touch. Cooks into Ember Stew and Glowcap Soup.' },
+  { id: 'moonmelon', name: 'Moonmelon', plural: 'Moonmelons', growMinutes: 60, seedPays: 20, sellPays: 12, fromSector: 20, about: 'A pale melon that glows faintly at night. Bakes into Moonmelon Pie.' },
+  { id: 'glowcap', name: 'Glowcap', plural: 'Glowcaps', growMinutes: 180, seedPays: 40, sellPays: 30, fromSector: 35, about: 'A shining mushroom. Simmers into Glowcap Soup.' },
   { id: 'voidorchid', name: 'Void Orchid', plural: 'Void Orchids', growMinutes: 360, seedPays: 80, sellPays: 70, fromSector: 50, about: 'Rare and dark. Parts traders ask for it.' },
 ];
 

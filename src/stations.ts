@@ -247,7 +247,7 @@ export function initStations(d: StationDeps) {
     body.append(facts([
       { icon: 'i-leaf', tone: 'green', title: 'Plant', text: 'Pick a seed' },
       { icon: 'i-drop', tone: 'blue', title: 'Water', text: 'Grows faster, gives more' },
-      { icon: 'i-coin', tone: 'gold', title: 'Harvest', text: 'Sell crops at the Depot' },
+      { icon: 'i-coin', tone: 'gold', title: 'Harvest', text: 'Sell, cook or trade them' },
     ], { steps: true, label: 'How to grow' }));
     const thirsty = plots.filter((p) => home.phase(p, now) === 'thirsty').length;
     const ready = plots.filter((p) => home.phase(p, now) === 'ready').length;
@@ -333,6 +333,8 @@ export function initStations(d: StationDeps) {
       if (open) {
         const can = empty >= 0 && game.s.credits >= price;
         const why = empty < 0 ? 'Every pot is in use.' : game.s.credits < price ? `You need ${sayMoney(price - game.s.credits)} more coins.` : '';
+        const short = empty < 0 ? 'All Pots Full' : game.s.credits < price ? `Need ${money(price - game.s.credits)} More` : '';
+        if (short) row.querySelector('.seed-text')!.append(el('small', { cls: 'down' }, short));
         row.append(button(`plant-${c.id}`, [coin(), money(price)], `Plant ${c.name} for ${sayMoney(price)} coins, ripe in ${wait(c.growMinutes * 60e3).spoken}. ${why}`, can, () => {
           home.plant(empty, c.id);
           d.log('plant', { crop: c.id });

@@ -240,9 +240,11 @@ function ember(x: number, y: number, r: number) {
   dot(x, y, r, '#ffe9a8');
 }
 // a curved frond ending in a curl, embers drifting up
+// (small sizes get fewer, fuller leaflets and a bolder stalk so it still reads)
 function emberfernIcon(x: number, y: number, r: number, lw: number) {
-  halo(x, y, r * 1.2, '255,150,60', 0.22);
-  const tip = frond(x - r * 0.15, y + r * 0.95, r * 1.6, -1.35, 1.4, lw, 10, 0.22, 1);
+  halo(x, y, r * 1.2, '255,150,60', r < 24 ? 0.35 : 0.22);
+  const small = r < 24;
+  const tip = frond(x - r * 0.15, y + r * 0.95, r * 1.6, -1.35, 1.4, small ? lw * 1.4 : lw, small ? 7 : 10, small ? 0.3 : 0.22, 1);
   fiddle(tip, r * 0.16, lw);
   for (const [dx, dy, s] of [[0.55, -0.7, 0.05], [0.7, -0.2, 0.035], [-0.6, -0.5, 0.04], [0.35, -1.0, 0.03]]) ember(x + dx * r, y + dy * r, s * r);
 }
@@ -673,8 +675,8 @@ function voidorchidPlant(x: number, b: number, s: number, ripe: boolean, budding
   stalk(fx, fy, fx + s * 0.08, fy - s * 0.01, fx + s * 0.13, fy + s * 0.04);
   joint(0.58);
   if (ripe) {
-    voidorchidIcon(fx + s * 0.14, fy + s * 0.085, s * 0.065, 1.3 * L, t + 1.3);
-    voidorchidIcon(p3[0] + s * 0.02, p3[1] + s * 0.02, s * 0.12, 1.8 * L, t);
+    voidorchidIcon(fx + s * 0.15, fy + s * 0.095, s * 0.08, 1.3 * L, t + 1.3);
+    voidorchidIcon(p3[0] + s * 0.02, p3[1] + s * 0.02, s * 0.15, 1.8 * L, t);
     for (const [dx, dy, r2, ph] of [[-0.18, -0.55, 0.01, 0], [0.3, -0.7, 0.012, 1], [0.26, -0.42, 0.008, 2], [-0.08, -0.72, 0.009, 3]]) {
       sparkle(x + dx * s, b + dy * s, r2 * s * 2.2 * (0.6 + 0.4 * Math.sin(t * 2 + ph)), '#e6d6ff');
     }
@@ -691,7 +693,7 @@ function voidorchidPlant(x: number, b: number, s: number, ripe: boolean, budding
 // Each icon is centred on (x, y) and about r across from the middle; `lw` is its outline.
 const ICONS: Record<string, (x: number, y: number, r: number, t: number) => void> = {
   starbloom: (x, y, r) => starbloomIcon(x, y, r, Math.max(1.2, r * 0.056)),
-  emberfern: (x, y, r) => emberfernIcon(x, y, r, Math.max(1, r * 0.05)),
+  emberfern: (x, y, r) => emberfernIcon(x, y, r, Math.max(1.3, r * 0.05)),
   moonmelon: (x, y, r) => moonmelonIcon(x, y, r, Math.max(1.2, r * 0.07)),
   glowcap: (x, y, r) => glowcapIcon(x, y - r * 0.05, r * 0.95, r > 20),
   voidorchid: (x, y, r, t) => voidorchidIcon(x, y, r, Math.max(1.2, r * 0.056), t),
