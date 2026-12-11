@@ -1148,17 +1148,13 @@ export class Renderer {
         const r = R0 * (middle ? 0.34 : boss ? 0.3 : 0.36) * (0.9 + Math.random() * 0.2);
         const sp = middle ? 40 : (boss ? 220 : 160) * (0.7 + Math.random() * 0.6);
         const cx = Math.cos(a) * d, cy = Math.sin(a) * d;
-        // most pieces of a crystal rock keep a whole crystal cluster, pointing outwards from where
-        // it broke off: a tall middle crystal and two shorter ones fanned out from the same base
+        // each of the rock's crystals goes with the outer piece nearest it, in the same place it grew
         const prisms: Shard['prisms'] = [];
-        if (this.sprite.crystalPal && !middle && Math.random() < 0.75) {
-          const at = a + (Math.random() - 0.5) * 0.5;
-          const len = R0 * (0.42 + Math.random() * 0.12);
-          const w = R0 * (0.1 + Math.random() * 0.02);
-          for (const side of [-1, 1]) {
-            prisms.push({ a: at + side * (0.42 + Math.random() * 0.16), from: r * 0.5, len: len * (0.6 + Math.random() * 0.15), w: w * 0.8 });
+        if (!middle) {
+          for (const cr of this.sprite.crystals) {
+            const gap = Math.abs(Math.atan2(Math.sin(cr.a - a), Math.cos(cr.a - a)));
+            if (gap <= Math.PI / n) prisms.push(cr);
           }
-          prisms.push({ a: at, from: r * 0.45, len, w });
         }
         const shard: Shard = { cx, cy, pts: chunkOutline(r), prisms, x: t.x + cx, y: t.y + cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, rot: 0, vr: (Math.random() - 0.5) * 6, life: 0.9 };
         this.bakeShard(shard, r);
@@ -1720,7 +1716,7 @@ export class Renderer {
     const sp = this.shardSprite;
     if (!sp) return;
     let ext = r * 1.2 + 4;
-    for (const pr of s.prisms) ext = Math.max(ext, pr.from + pr.len + pr.w + 14);
+    for (const pr of s.prisms) ext = Math.max(ext, Math.hypot(Math.cos(pr.a) * (pr.from + pr.len) - s.cx, Math.sin(pr.a) * (pr.from + pr.len) - s.cy) + pr.w + 14);
     ext = Math.ceil(ext);
     const k = this.dpr;
     const img = document.createElement('canvas');
@@ -1735,9 +1731,10 @@ export class Renderer {
       for (const [px, py] of s.pts) c.lineTo(px, py);
       c.closePath();
     };
-    // whole crystals sit behind the piece, their bases hidden by it, with the rock's glow
+    // the rock's own crystals that grew on this piece, where they grew, their bases hidden by it
     if (sp.crystalPal && s.prisms.length) {
       c.save();
+      c.translate(-s.cx, -s.cy);
       c.shadowColor = sp.crystalPal.glow ?? sp.crystalPal.accent;
       c.shadowBlur = 10;
       c.lineJoin = 'round';
