@@ -78,8 +78,8 @@ async function playRewarded(): Promise<AdResult> {
 export type AdResult = 'watched' | 'closed' | 'failed';
 export function showRewarded(say: (text: string) => void): Promise<AdResult> {
   if (LIVE) return playRewarded();
-  const dlg = document.getElementById('ad-stand-in') as HTMLDialogElement;
-  const left = dlg.querySelector('.ad-left') as HTMLElement;
+  const dlg = document.getElementById('video-stand-in') as HTMLDialogElement;
+  const left = dlg.querySelector('.video-left') as HTMLElement;
   return new Promise((done) => {
     let n = STAND_IN_SECONDS;
     left.textContent = String(n);
@@ -137,7 +137,7 @@ export function startBanner(wanted: () => boolean) {
     });
   }
   const bar = document.createElement('div');
-  bar.id = 'ad-banner';
+  bar.id = 'bottom-strip';
   bar.setAttribute('role', 'note');
   bar.setAttribute('aria-label', 'Advertisement');
   bar.textContent = 'Test Ad';
@@ -151,8 +151,8 @@ export function startBanner(wanted: () => boolean) {
     // the space stays reserved behind a menu, so the play screen doesn't jump when it closes
     const show = room && !document.querySelector('dialog[open]') && !app.classList.contains('in-colony') && !!start?.hidden;
     const reserve = room && !app.classList.contains('in-colony');
-    if (document.body.classList.contains('ad-on') !== reserve) {
-      document.body.classList.toggle('ad-on', reserve);
+    if (document.body.classList.contains('strip-room') !== reserve) {
+      document.body.classList.toggle('strip-room', reserve);
       window.dispatchEvent(new Event('resize'));
     }
     if (LIVE) showLive(show);

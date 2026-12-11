@@ -26,24 +26,24 @@ dialog { color-scheme: light; }
 
 /* with the ad banner on, the play screen ends above it and the banner takes the home bar's inset */
 :root { --safe-b: env(safe-area-inset-bottom); }
-body.ad-on { --ad-h: calc(var(--ad-bar) + env(safe-area-inset-bottom)); --safe-b: 0px; }
-#ad-banner {
+body.strip-room { --ad-h: calc(var(--ad-bar) + env(safe-area-inset-bottom)); --safe-b: 0px; }
+#bottom-strip {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; box-sizing: border-box;
   height: var(--ad-h); padding-bottom: env(safe-area-inset-bottom);
   display: grid; place-items: center; background: #f1eff6; color: #3b3355;
   border-top: 3px solid var(--ink); font: 700 0.9rem var(--body);
 }
-#ad-banner[hidden] { display: none; }
+#bottom-strip[hidden] { display: none; }
 /* shorter phones with the banner: slimmer upgrade cards give the play area its room back */
 @media (max-height: 760px) {
-  body.ad-on .card { padding: 16px 4px 6px; margin-top: 12px; }
-  body.ad-on .card .c-icon { width: 32px; height: 32px; top: -14px; }
-  body.ad-on .card .c-icon svg { width: 20px; height: 20px; }
-  body.ad-on .card .c-val { font-size: 1.45rem; }
-  body.ad-on .card .c-cost { margin-top: 2px; padding: 2px 9px 2px 3px; }
-  body.ad-on .card .c-cost svg { width: 18px; height: 18px; }
-  body.ad-on .upgrades-head { margin-bottom: 4px; }
-  body.ad-on .upgrades { padding-bottom: 10px; }
+  body.strip-room .card { padding: 16px 4px 6px; margin-top: 12px; }
+  body.strip-room .card .c-icon { width: 32px; height: 32px; top: -14px; }
+  body.strip-room .card .c-icon svg { width: 20px; height: 20px; }
+  body.strip-room .card .c-val { font-size: 1.45rem; }
+  body.strip-room .card .c-cost { margin-top: 2px; padding: 2px 9px 2px 3px; }
+  body.strip-room .card .c-cost svg { width: 18px; height: 18px; }
+  body.strip-room .upgrades-head { margin-bottom: 4px; }
+  body.strip-room .upgrades { padding-bottom: 10px; }
 }
 
 html, body {
@@ -194,7 +194,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: linear-gradient(#ffd08a, #f5a94a); border: 3px solid var(--ink); border-left: 0;
   border-radius: 0 16px 16px 0; box-shadow: 0 4px 0 var(--ink);
 }
-.side-btn > svg:first-child { width: 34px; height: 34px; }
+.side-btn > svg:first-child { width: min(34px, calc(var(--side-btn-h, 68px) - 34px)); height: min(34px, calc(var(--side-btn-h, 68px) - 34px)); }
 .side-btn span { font-family: var(--display); font-size: min(1rem, 18.4px); color: #fff; -webkit-text-stroke-width: 4px; margin-top: -2px; }
 .side-btn .lock { position: absolute; right: -10px; top: -10px; width: 26px; height: 26px; }
 .side-btn[aria-disabled="true"] { filter: saturate(0.55) brightness(0.9); }
@@ -358,18 +358,18 @@ dialog p { line-height: 1.45; text-align: center; font-size: 1.1rem; }
 .dlg-coin svg { width: 64px; height: 64px; }
 #welcome .primary, #welcome .mini { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
 #welcome .mini { margin-top: 10px; }
-.ad-btn { gap: 14px; }
+.watch-btn { gap: 14px; }
 /* a video play badge, then a coin wearing a tilted x2 sticker */
-.ad-btn .ad-play { display: grid; place-items: center; width: 34px; height: 26px; border-radius: 8px; background: var(--ink); flex: none; }
-.ad-btn .ad-play svg { width: 16px; height: 16px; fill: #fff; color: #fff; }
+.watch-btn .watch-play { display: grid; place-items: center; width: 34px; height: 26px; border-radius: 8px; background: var(--ink); flex: none; }
+.watch-btn .watch-play svg { width: 16px; height: 16px; fill: #fff; color: #fff; }
 /* the sticker sits inside the coin's box, on its top right; the negative margin leaves it out of the centring so the play badge and coin sit in the middle */
-.ad-btn .ad-coin { position: relative; width: 50px; height: 38px; margin-right: -18px; flex: none; }
-.ad-btn .ad-coin svg { position: absolute; left: 0; bottom: 3px; width: 32px; height: 32px; }
-.ad-btn .ad-coin b { position: absolute; right: 3px; top: 3px; padding: 0 5px; border: 2.5px solid var(--ink); border-radius: 999px; background: #ff5a6e; color: #fff; font: 400 0.9rem var(--display); line-height: 1.1; transform: rotate(10deg); }
+.watch-btn .watch-coin { position: relative; width: 50px; height: 38px; margin-right: -18px; flex: none; }
+.watch-btn .watch-coin svg { position: absolute; left: 0; bottom: 3px; width: 32px; height: 32px; }
+.watch-btn .watch-coin b { position: absolute; right: 3px; top: 3px; padding: 0 5px; border: 2.5px solid var(--ink); border-radius: 999px; background: #ff5a6e; color: #fff; font: 400 0.9rem var(--display); line-height: 1.1; transform: rotate(10deg); }
 .net-note .net-line { margin: 0 0 4px; }
 .net-btns { display: grid; gap: 10px; }
 .net-btns button { width: 100%; }
-#ad-stand-in .ad-left { font-family: var(--display); font-size: 3rem; margin: 4px 0 0; }
+#video-stand-in .video-left { font-family: var(--display); font-size: 3rem; margin: 4px 0 0; }
 .tip-lines { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .tip-lines li { position: relative; padding-left: 22px; line-height: 1.4; font-size: 1.05rem; }
 .tip-lines li::before {

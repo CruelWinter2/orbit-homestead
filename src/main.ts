@@ -1,3 +1,5 @@
+// ?debug on the address shows errors on screen; loaded first so it catches everything
+import { noteError } from './debugnote';
 // stand-ins for drawing calls older phones lack; loaded before anything draws
 import './polyfills';
 import './deskzoom';
@@ -310,7 +312,8 @@ const hud = document.querySelector<HTMLElement>('.hud')!;
 // and when even that doesn't fit they sit in two columns.
 const SIDE_MAX_H = 68;
 const SIDE_MIN_H = 30;
-const SIDE_ICON_H = 44;
+// the shortest button whose icon and label sit apart without touching
+const SIDE_ICON_H = 62;
 const SIDE_GAP = 10;
 const TAB_H = 60;
 function placeSide() {
@@ -333,13 +336,20 @@ function placeSide() {
   const n = document.querySelectorAll('.side-btn').length;
   // from the top bar down to the gap above the tab
   const room = app.bottom - bottom - TAB_H - (hudBottom + 8);
+  // One column of buttons with their icons if they fit; if not, two columns with icons; if
+  // not even that, a column of labels alone (two if that doesn't fit either). A button is never
+  // squeezed so its icon runs into its label.
+  const fit = (rows: number, gap: number) => Math.floor((room - rows * gap) / rows);
+  const half = Math.ceil(n / 2);
   let gap = room >= n * SIDE_MAX_H + n * SIDE_GAP ? SIDE_GAP : 6;
-  if (room < n * (SIDE_ICON_H + gap)) gap = 4;
-  // still too little room for one column at the smallest size: two columns
-  const two = room < n * (SIDE_MIN_H + gap);
-  const rows = two ? Math.ceil(n / 2) : n;
-  if (two) gap = 6;
-  const h = Math.max(SIDE_MIN_H, Math.min(SIDE_MAX_H, Math.floor((room - rows * gap) / rows)));
+  let two = false;
+  if (fit(n, gap) < SIDE_ICON_H) {
+    if (fit(half, 6) >= SIDE_ICON_H) two = true;
+    else two = fit(n, 4) < SIDE_MIN_H;
+    gap = two ? 6 : 4;
+  }
+  const rows = two ? half : n;
+  const h = Math.max(SIDE_MIN_H, Math.min(SIDE_MAX_H, fit(rows, gap)));
   $('app').classList.toggle('side-tight', h < SIDE_ICON_H);
   $('app').classList.toggle('side-two', two);
   $('app').style.setProperty('--side-bottom', `${bottom}px`);
@@ -1787,6 +1797,7 @@ function frame(now: number) {
   try {
     step(now);
   } catch (e) {
+    noteError('Frame', e);
     const msg = e instanceof Error ? e.message : String(e);
     if (!frameErrors.has(msg) && frameErrors.size < 10) {
       frameErrors.add(msg);
