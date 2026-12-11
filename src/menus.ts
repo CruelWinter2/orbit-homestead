@@ -362,6 +362,12 @@ export function initMenus(d: MenuDeps) {
     head.append(art(`wi${f}:84`, () => makeWeaponIcon(wt.name, 84, dpr, RARITY[wt.rarity].color), 'wd-art'), name,
       el('span', { cls: 'w-dmg' }, el('b', {}, fmt(shotDamage(shown))), el('small', {}, code === null ? 'at Mk I' : 'damage')));
     card.append(head);
+    // damage a second on the ship this card is for, so weapons can be compared directly
+    const dps = game.weaponDps(shown, target);
+    const dpsBoss = game.weaponDps(shown, target, true);
+    const rate = el('div', { cls: 'wd-dps' }, el('span', {}, 'Damage a second ', el('b', {}, fmt(dps))));
+    if (Math.abs(dpsBoss - dps) > dps * 0.005) rate.append(el('span', {}, 'Against giants ', el('b', {}, fmt(dpsBoss))));
+    card.append(rate);
     const arrow = (t: string) => {
       const a = el('i', {}, t);
       a.setAttribute('aria-hidden', 'true');

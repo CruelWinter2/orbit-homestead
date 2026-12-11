@@ -607,6 +607,19 @@ export class Game {
     return list;
   }
 
+  // Damage a second weapon `code` would do on ship `i` (0 the ship, 1 and 2 the drones), with
+  // that ship's skin, the upgrades and running boosts: what the Hangar's weapon card shows.
+  // `boss`: against a giant.
+  weaponDps(code: number, i: number, boss = false): number {
+    const power = this.powerMult() * this.starMult() * this.boost('damage');
+    const skin = i === 0 ? this.shipSkinDef() : this.droneSkinDef();
+    const m = FIRE_METHODS[skin.method];
+    const fx = wDef(code).fx;
+    const bolt = weaponDamage(code) * power * (1 + skin.damage / 100) * m.perBolt * (fx.dmg ?? 1);
+    const rate = this.upgradeRate() * this.boost('rate') * (1 + skin.rate / 100) * (fx.rate ?? 1);
+    return bolt * Math.max(1, m.bolts) * rate * averageHit(fx, boss);
+  }
+
   // `boss`: against a giant, where boss-hunting weapons count.
   dps(levels: Partial<Record<UpgradeId, number>> = {}, boosted = true, boss = false): number {
     return this.shooters(levels, boosted).reduce((sum, sh) => sum + sh.boltDamage * Math.max(1, sh.bolts) * sh.rate * averageHit(sh.fx, boss), 0);

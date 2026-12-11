@@ -770,6 +770,9 @@ dialog.sheet[open] { display: flex; }
 .wd-name { display: grid; gap: 3px; justify-items: start; min-width: 0; }
 .wd-name b { font-family: var(--display); font-weight: 400; font-size: 1.3rem; line-height: 1.1; }
 .wd-name small, .wd-where { color: #5b4f7a; font-weight: 700; font-size: 0.85rem; }
+/* damage a second, and against giants when that differs */
+.wd-dps { display: flex; flex-wrap: wrap; gap: 4px 14px; color: #5b4f7a; font-weight: 700; font-size: 0.9rem; }
+.wd-dps b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .wd-traits { display: grid; gap: 6px; font-size: 0.85rem; }
 .wd-traits > div { display: grid; padding: 4px 10px; border: 2px solid var(--ink); border-radius: 12px; font-weight: 700; }
 .wd-traits i { font-style: normal; font-size: 0.8em; flex: none; }
