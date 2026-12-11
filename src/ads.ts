@@ -5,6 +5,9 @@ import { AdMob, BannerAdPosition, BannerAdSize, RewardAdPluginEvents, AdmobConse
 // AdMob can't run, a short stand-in plays for rewarded ads and a plain "Test Ad" strip stands
 // in for the banner, so both can still be tried.
 export const LIVE = Capacitor.isNativePlatform();
+// While TESTING, the apps play Google's sample ads (always available, never paid, safe to tap)
+// in place of the game's own ad units. Set it to false for the store release.
+export const TESTING = true;
 // The game's AdMob ids, per platform.
 export const ADMOB = {
   ios: { app: 'ca-app-pub-5595860396871535~3696347517', rewarded: 'ca-app-pub-5595860396871535/3050635209', banner: 'ca-app-pub-5595860396871535/5091968472' },
@@ -39,7 +42,7 @@ function startAdMob(): Promise<boolean> {
 // One rewarded ad at a time, loaded ahead so it plays straight away when asked for.
 let rewardLoad: Promise<boolean> | null = null;
 function loadRewarded(): Promise<boolean> {
-  rewardLoad ??= startAdMob().then((ok) => ok && AdMob.prepareRewardVideoAd({ adId: ids().rewarded }).then(() => true, () => false));
+  rewardLoad ??= startAdMob().then((ok) => ok && AdMob.prepareRewardVideoAd({ adId: ids().rewarded, isTesting: TESTING }).then(() => true, () => false));
   return rewardLoad;
 }
 
@@ -108,7 +111,7 @@ function showLive(show: boolean) {
   if (show && bannerState === 'none') {
     bannerState = 'loading';
     startAdMob()
-      .then((ok) => ok && AdMob.showBanner({ adId: ids().banner, adSize: BannerAdSize.BANNER, position: BannerAdPosition.BOTTOM_CENTER, margin: 0 }).then(() => true))
+      .then((ok) => ok && AdMob.showBanner({ adId: ids().banner, isTesting: TESTING, adSize: BannerAdSize.BANNER, position: BannerAdPosition.BOTTOM_CENTER, margin: 0 }).then(() => true))
       .then((ok) => {
         bannerState = ok ? 'shown' : 'none';
         if (ok && !bannerWant) showLive(false);
