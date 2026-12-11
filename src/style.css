@@ -770,12 +770,19 @@ dialog.sheet[open] { display: flex; }
 .wd-name { display: grid; gap: 3px; justify-items: start; min-width: 0; }
 .wd-name b { font-family: var(--display); font-weight: 400; font-size: 1.3rem; line-height: 1.1; }
 .wd-name small, .wd-where { color: #5b4f7a; font-weight: 700; font-size: 0.85rem; }
-.wd-traits { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.85rem; }
-.wd-traits span { padding: 6px 8px; border: 2px solid var(--ink); border-radius: 12px; font-weight: 700; }
-.wd-traits i { font-style: normal; font-size: 0.8em; }
+.wd-traits { display: grid; gap: 6px; font-size: 0.85rem; }
+.wd-traits > div { display: grid; padding: 4px 10px; border: 2px solid var(--ink); border-radius: 12px; font-weight: 700; }
+.wd-traits i { font-style: normal; font-size: 0.8em; flex: none; }
 .wd-traits .perk { background: #e3f8ec; color: #1f6f4a; }
 .wd-traits .drawback { background: #fdeaea; color: #9a3442; }
-.wd-traits.no-drawback { grid-template-columns: 1fr; }
+/* one perk or drawback a line; lines with an explanation are buttons with a round ? badge */
+.wd-traits .trait { display: flex; align-items: baseline; gap: 4px; padding: 4px 0; text-align: left; line-height: 1.3; }
+.wd-traits .trait + .trait, .wd-traits .trait-info + .trait { border-top: 1px dashed currentColor; }
+.trait-tip { width: 100%; min-height: 36px; margin: 0; background: none; border: 0; border-radius: 0; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
+.trait-tip > span:not(.trait-q) { flex: 1; min-width: 0; }
+.trait-q { flex: none; align-self: center; display: inline-grid; place-items: center; width: 20px; height: 20px; border: 2px solid currentColor; border-radius: 50%; font-size: 0.8em; line-height: 1; }
+.trait-tip:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
+.trait-info { margin: 0 0 6px 16px; text-align: left; font-weight: 600; font-size: 0.95em; line-height: 1.35; }
 .wd-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 /* Equip, then the coin and parts upgrades: Equip takes the top row, the two upgrades share the next */
 .wd-btns:has(> [data-fk="wd-up-parts"]) { grid-template-columns: 1fr 1fr; }
@@ -794,7 +801,6 @@ dialog.sheet[open] { display: flex; }
 @media (max-width: 360px) {
   .wd-head { grid-template-columns: auto minmax(0, 1fr); }
   .wd-head .w-dmg { grid-column: 1 / -1; justify-self: start; }
-  .wd-traits { grid-template-columns: 1fr; }
 }
 /* Starter Pack: a dark, gold-trimmed showcase of everything inside */
 .starter {

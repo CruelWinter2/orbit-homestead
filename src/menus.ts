@@ -4,7 +4,7 @@
 import {
   BALANCE, DRONE_SKINS, FIRE_METHODS, MARKS, PILOTS, Price, RARITY, type Rarity,
   SHIP_SKINS, HIDDEN_SKINS, WEAPON_TYPES, WEAPON_ORDER, weaponDamage, weaponName, weaponRarity, PARTS, wDef, wTier, wType, markOf, markName, wCode, rarityStart,
-  pilotLuck,
+  pilotLuck, type Trait,
 } from './balance';
 
 // A weapon's damage for each shot, with its own damage trait applied (Pulse Laser's -10% and so on).
@@ -74,18 +74,23 @@ function pips(code: number) {
   return wrap;
 }
 
-// A weapon's perk and drawback, as two short lines.
+// A weapon's perks and drawbacks, as two short lines; a named perk shows just its name.
+const short = (x: Trait) => x.text.split(':')[0];
+const spoken = (list: Trait[]) => list.map((x) => x.text.replace(/−/g, 'minus ')).join(', ');
 function traits(type: number) {
   const t = WEAPON_TYPES[type];
-  return el('span', { cls: 'w-traits' }, el('span', { cls: 'perk' }, t.perk), ...(t.drawback ? [el('span', { cls: 'drawback' }, t.drawback)] : []));
+  return el('span', { cls: 'w-traits' }, el('span', { cls: 'perk' }, t.perks.map(short).join(', ')),
+    ...(t.drawbacks.length ? [el('span', { cls: 'drawback' }, t.drawbacks.map(short).join(', '))] : []));
 }
 const traitsSaid = (type: number) => {
   const t = WEAPON_TYPES[type];
-  return `${t.role}: ${t.perk.replace(/−/g, 'minus ')}${t.drawback ? `, but ${t.drawback.replace(/−/g, 'minus ')}` : ', with no drawback'}`;
+  return `${t.role}: ${spoken(t.perks)}${t.drawbacks.length ? `, but ${spoken(t.drawbacks)}` : ', with no drawback'}`;
 };
 
 export function initMenus(d: MenuDeps) {
   const { game } = d;
+  // perk explanations left open, so they stay open when the Hangar redraws
+  const openInfo = new Set<string>();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const dlg = document.getElementById('hangar') as HTMLDialogElement;
   const body = dlg.querySelector('.sheet-body') as HTMLElement;
@@ -362,7 +367,34 @@ export function initMenus(d: MenuDeps) {
       a.setAttribute('aria-hidden', 'true');
       return a;
     };
-    card.append(el('div', { cls: 'wd-traits' + (wt.drawback ? '' : ' no-drawback') }, el('span', { cls: 'perk' }, arrow('▲ '), wt.perk), ...(wt.drawback ? [el('span', { cls: 'drawback' }, arrow('▼ '), wt.drawback)] : [])));
+    // one line per perk and drawback; one with more to say opens its explanation when tapped
+    const lines = (list: Trait[], cls: string, mark: string, side: string) => {
+      const box = el('div', { cls });
+      list.forEach((x, i) => {
+        if (!x.info) { box.append(el('div', { cls: 'trait' }, arrow(mark), x.text)); return; }
+        const key = `${f}-${side}${i}`;
+        const shown = openInfo.has(key);
+        const info = el('p', { cls: 'trait-info', id: `ti-${key}` }, x.info);
+        info.hidden = !shown;
+        const q = el('span', { cls: 'trait-q' }, shown ? '−' : '?');
+        q.setAttribute('aria-hidden', 'true');
+        const b = el('button', { cls: 'trait trait-tip' }, arrow(mark), el('span', {}, x.text), q);
+        b.dataset.fk = `trait-${key}`;
+        b.setAttribute('aria-expanded', String(shown));
+        b.setAttribute('aria-controls', info.id);
+        b.onclick = () => {
+          const open = info.hidden;
+          info.hidden = !open;
+          b.setAttribute('aria-expanded', String(open));
+          q.textContent = open ? '−' : '?';
+          if (open) openInfo.add(key); else openInfo.delete(key);
+        };
+        box.append(b, info);
+      });
+      return box;
+    };
+    card.append(el('div', { cls: 'wd-traits' + (wt.drawbacks.length ? '' : ' no-drawback') },
+      lines(wt.perks, 'perk', '▲ ', 'p'), ...(wt.drawbacks.length ? [lines(wt.drawbacks, 'drawback', '▼ ', 'd')] : [])));
     const btns = el('div', { cls: 'wd-btns' });
     if (!open) {
       const order = Object.keys(RARITY) as Rarity[];

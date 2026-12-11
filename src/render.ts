@@ -11,7 +11,8 @@ import { Motes } from './motes';
 import { SpecialKind, makeSpecial, specialChips } from './specials';
 
 interface Twinkle { x: number; y: number; s: number; p: number }
-interface Bolt { x: number; y: number; ox: number; oy: number; tx: number; ty: number; t: number; dur: number; tap: boolean; damage: number; weak: boolean; drone: boolean }
+// `tint` recolours a Prism Splitter's split bolts; a `quiet` bolt shows no damage number
+interface Bolt { x: number; y: number; ox: number; oy: number; tx: number; ty: number; t: number; dur: number; tap: boolean; damage: number; weak: boolean; drone: boolean; tint?: string; quiet?: boolean }
 interface FlyingCrystal { x: number; y: number; vx: number; vy: number; t: number; fly: number; sx: number; sy: number; spin: number }
 // `fat` is the beam's current thickness, easing towards 1.8 while held and back to 1 after.
 // `from` is when the beam last switched on: it shoots out of the barrel and reaches the rock over BEAM_REACH seconds.
@@ -70,7 +71,7 @@ interface Burst { x: number; y: number; life: number; size: number; color: strin
 // and weak-spot hits (from anyone) are light red and a size bigger.
 const STAR_ALPHAS = [0.35, 0.6, 0.9];
 
-interface Floater { x: number; y: number; vy: number; text: string; life: number; kind: 'ship' | 'tap' | 'drone' | 'cash' | 'boss' | 'crystal'; weak?: boolean }
+interface Floater { x: number; y: number; vy: number; text: string; life: number; kind: 'ship' | 'tap' | 'drone' | 'cash' | 'boss' | 'crystal' | 'cue'; weak?: boolean }
 interface Shard { a0: number; a1: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number }
 
 const BOSS_SCALE = 1.2;
@@ -93,8 +94,11 @@ const ECO = { maxDpr: 1.5 };
 // Weak-spot damage numbers.
 const WEAK_TEXT = '#ff5c4d';
 // Number sizes (px) and colours by kind.
-const FLOAT_SIZE = { ship: 21, tap: 26, drone: 18, cash: 28, boss: 40, crystal: 28 };
-const FLOAT_COLOR = { ship: '#ffd23c', tap: '#ffd23c', drone: '#ffffff', cash: '#8dff8a', boss: '#ffd23c', crystal: '#7fe3ff' };
+// A Prism Splitter crit: three bolts in these colours, landing this far apart.
+const PRISM = ['#ff6a8a', '#7dffb0', '#7fb8ff'];
+const PRISM_SPREAD = 16;
+const FLOAT_SIZE = { ship: 21, tap: 26, drone: 18, cash: 28, boss: 40, crystal: 28, cue: 30 };
+const FLOAT_COLOR = { ship: '#ffd23c', tap: '#ffd23c', drone: '#ffffff', cash: '#8dff8a', boss: '#ffd23c', crystal: '#7fe3ff', cue: '#c9f6ff' };
 // Bolt colours by shooter.
 const BOLT_COLORS = { ship: '#ff9f2e', drone: '#4bb8ff' };
 // Spacing (px) between multi-shot bolts at the ship and at the target.
@@ -395,13 +399,13 @@ export class Renderer {
   // A bolt's look (glow, outline, colour and shine), drawn once per kind and then stamped.
   // One colour per shooter, wherever the bolt lands: the ship's are orange, drones' blue.
   private bolts3: Record<string, { img: HTMLCanvasElement; w: number; h: number }> = {};
-  private boltSprite(tap: boolean, drone: boolean) {
-    const key = `${tap ? 't' : ''}${drone ? 'd' : 's'}`;
+  private boltSprite(tap: boolean, drone: boolean, tint?: string) {
+    const key = `${tap ? 't' : ''}${drone ? 'd' : 's'}${tint ?? ''}`;
     const hit = this.bolts3[key];
     if (hit) return hit;
     const len = tap ? 34 : drone ? 20 : 26;
     const wid = tap ? 9 : drone ? 6 : 7;
-    const col = drone ? BOLT_COLORS.drone : BOLT_COLORS.ship;
+    const col = tint ?? (drone ? BOLT_COLORS.drone : BOLT_COLORS.ship);
     const pad = 18;
     const w = len + 5 + pad * 2;
     const h = wid + 5 + pad * 2;
@@ -791,7 +795,8 @@ export class Renderer {
   // How far the ship's impact point is from the weak spot, as a fraction of the asteroid's radius.
   weakDistance = Infinity;
 
-  shot(shooter: number, tap: boolean, damage: number, bolts: number, weak: boolean) {
+  // `split`: a Prism Splitter crit, each bolt fanning out into three coloured ones
+  shot(shooter: number, tap: boolean, damage: number, bolts: number, weak: boolean, split = false) {
     if (!this.shown) return;
     const m = this.muzzle(shooter);
     const n = Math.max(1, bolts);
@@ -817,10 +822,18 @@ export class Renderer {
       const bx = barrels ? barrels[i] * (shooter === 0 ? this.bankSquash : 1) : 0;
       const sx = barrels ? m.x + Math.cos(aim) * bx - Math.sin(aim) * back : m.x + px * k * startGap;
       const sy = barrels ? m.y + Math.sin(aim) * bx + Math.cos(aim) * back : m.y + py * k * startGap;
-      this.bolts.push({
-        x: sx, y: sy,
-        ox: centre.x + px * k * endGap, oy: centre.y + py * k * endGap, tx: 0, ty: 0,
-        t: 0, dur: 0.16, tap, damage, weak, drone: shooter > 0,
+      const ox = centre.x + px * k * endGap;
+      const oy = centre.y + py * k * endGap;
+      if (!split) {
+        this.bolts.push({ x: sx, y: sy, ox, oy, tx: 0, ty: 0, t: 0, dur: 0.16, tap, damage, weak, drone: shooter > 0 });
+        continue;
+      }
+      PRISM.forEach((tint, j) => {
+        const spread = (j - 1) * PRISM_SPREAD;
+        this.bolts.push({
+          x: sx, y: sy, ox: ox + px * spread, oy: oy + py * spread, tx: 0, ty: 0,
+          t: 0, dur: 0.16, tap, damage, weak, drone: shooter > 0, tint, quiet: j !== 1,
+        });
       });
     }
     if (shooter === 0) this.recoil = 1;
@@ -1041,6 +1054,12 @@ export class Renderer {
   }
 
   // The giant ran out the timer: it pulls away upwards and fades instead of vanishing.
+  // Floating text over the asteroid when a named perk does something (Time Spark, Surge Max).
+  cue(text: string) {
+    if (!this.shown) return;
+    this.floaters.push({ x: this.ax, y: this.ay - this.ar * 0.9, vy: -60, text, life: 1.3, kind: 'cue' });
+  }
+
   escaped() {
     if (this.shown && this.sprite) this.fleeing = { sprite: this.sprite, x: this.ax, y: this.ay, t: 0 };
     this.sprite = null;
@@ -1678,7 +1697,7 @@ export class Renderer {
       const x = b.x + (b.tx - b.x) * k;
       const y = b.y + (b.ty - b.y) * k;
       const ang = Math.atan2(b.ty - b.y, b.tx - b.x);
-      const spr = this.boltSprite(b.tap, b.drone);
+      const spr = this.boltSprite(b.tap, b.drone, b.tint);
       const cos = Math.cos(ang) * d;
       const sin = Math.sin(ang) * d;
       c.setTransform(cos, sin, -sin, cos, (x + this.offX) * d, (y + this.offY) * d);
@@ -1698,7 +1717,7 @@ export class Renderer {
     const a = this.game.asteroid;
     const pal = this.chipPal ?? ASTEROID_PALETTES[(a?.type ?? 0) % ASTEROID_PALETTES.length];
     for (let i = 0; i < (b.tap ? 5 : 3); i++) this.chip(b.tx, b.ty, i % 2 ? pal.light : pal.base, 140);
-    if (this.floaters.length < 40 && this.showNumber(b.drone)) {
+    if (!b.quiet && this.floaters.length < 40 && this.showNumber(b.drone)) {
       this.floaters.push({
         x: b.tx + (Math.random() - 0.5) * 30, y: b.ty - 10, vy: -55 - Math.random() * 30,
         text: fmt(b.damage), life: 0.8, kind: b.drone ? 'drone' : b.tap ? 'tap' : 'ship', weak: b.weak,
@@ -2334,7 +2353,7 @@ export class Renderer {
       f.y += f.vy * dt;
       f.vy *= 0.97;
       f.life -= dt;
-      const age = (f.kind === 'cash' || f.kind === 'boss' || f.kind === 'crystal' ? 1.3 : 0.8) - f.life;
+      const age = (f.kind === 'cash' || f.kind === 'boss' || f.kind === 'crystal' || f.kind === 'cue' ? 1.3 : 0.8) - f.life;
       const pop = age < 0.12 ? 0.6 + (age / 0.12) * 0.6 : Math.max(1, 1.2 - (age - 0.12) * 2);
       const sp = this.numberSprite(f.text, f.kind, !!f.weak);
       const size = (FLOAT_SIZE[f.kind] + (f.weak ? 4 : 0)) * pop;

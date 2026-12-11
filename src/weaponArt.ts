@@ -473,14 +473,14 @@ function starbreaker(g: G) {
   rivet(g, -37, 7); rivet(g, -9, 7);
 }
 
-// Needle Repeater: a slim copper body, a long needle barrel with cooling rings, a drum of
-// needles underneath and a cyan glow at the tip
-function needleRepeater(g: G) {
+// Strobe Repeater: a slim copper body, a long barrel with cooling rings, a drum of power cells
+// underneath and a cyan glow at the muzzle
+function strobeRepeater(g: G) {
   box(g, -30, -9, 26, 16, 6, PAINT.copper);
   slots(g, -26, -5, 3, 4, 7, PAINT.copper.d);
   tube(g, -4, 36, -2, 2.6, METAL);
   for (const bx of [4, 12, 20]) ring(g, bx, -2, 5, 2.6, METAL.l);
-  // the drum, with needle ends showing round its face
+  // the drum, with cell ends showing round its face
   g.beginPath(); g.arc(-15, 12, 8, 0, Math.PI * 2); inked(g, METAL.d, 2.6);
   g.fillStyle = '#bff6ff';
   for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; g.beginPath(); g.arc(-15 + Math.cos(a) * 4.6, 12 + Math.sin(a) * 4.6, 1.3, 0, Math.PI * 2); g.fill(); }
@@ -511,7 +511,7 @@ export const WEAPONS: Record<string, Weapon> = {
   'Prism Splitter': { draw: prismSplitter, pivot: [-20, 3] },
   'Quasar Driver': { draw: quasarDriver, pivot: [-11, 10] },
   'Starbreaker': { draw: starbreaker, pivot: [-14, 10] },
-  'Needle Repeater': { draw: needleRepeater, pivot: [-14, 3] },
+  'Strobe Repeater': { draw: strobeRepeater, pivot: [-14, 3] },
 };
 function compose(g: G, w: Weapon, acc: string) {
   g.save(); g.translate(0, 6); mount(g, acc); g.restore();

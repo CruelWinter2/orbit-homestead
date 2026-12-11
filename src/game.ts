@@ -4,7 +4,7 @@ import { HIDDEN_SKINS,
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, priceLevelCap, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, GREENHOUSE, HOMESTEAD, BOOSTS, BoostKind,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
-  LANDMARKS, GOLDEN, BLITZ, NOVA, JOURNEY, journeyStars, landmarkAt,
+  LANDMARKS, GOLDEN, BLITZ, NOVA, FINISHER, SURGE, SPARK, LOCK, finisherGain, JOURNEY, journeyStars, landmarkAt,
   REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, PART_WORTH, roundParts, UNLOCK_SHARE, ECO,
   MULTIPLIERS, MULTIPLIER_MAX_HOURS,
 } from './balance';
@@ -191,7 +191,9 @@ export interface Asteroid {
 export type PartSource = 'crate' | 'drop' | 'scout' | 'trade' | 'friend' | 'shop' | 'daily' | 'landmark' | 'golden';
 
 export type GameEvent =
-  | { kind: 'shot'; shooter: number; tap: boolean; damage: number; bolts: number; weak: boolean }
+  | { kind: 'shot'; shooter: number; tap: boolean; damage: number; bolts: number; weak: boolean; split?: boolean }
+  // a named perk just did something worth showing: `text` floats over the asteroid, `said` is spoken
+  | { kind: 'perkCue'; text: string; said: string }
   | { kind: 'beam'; shooter: number; damage: number; weak: boolean; tap?: boolean }
   | { kind: 'break'; reward: number; boss: boolean; type: number; tier: number; crystals: number; close: boolean; golden?: boolean }
   | { kind: 'landmark'; name: string; crystals: number; parts: number; final: boolean }
@@ -447,7 +449,7 @@ export interface Shooter {
 // common/normal multipliers, no weak spot).
 function averageHit(fx: WeaponEffects, boss = false): number {
   const crit = fx.crit ? 1 + fx.crit[0] * (fx.crit[1] - 1) : 1;
-  return crit * (boss ? (fx.boss ?? 1) * (fx.rare ?? 1) : (fx.normal ?? 1) * (fx.common ?? 1));
+  return crit * finisherGain(fx) * (boss ? (fx.boss ?? 1) * (fx.rare ?? 1) : (fx.normal ?? 1) * (fx.common ?? 1));
 }
 
 export class Game {
@@ -470,6 +472,11 @@ export class Game {
   dev = { invincible: false, freezeGiant: false, alwaysWeak: false, nextTier: null as number | null, nextGolden: false };
   // the giant's health at which its weak spot moves next (-1: it doesn't move)
   private weakMoveAt = -1;
+  // per shooter: the Singularity Surge's built-up damage and Time Sparks used on this giant
+  private surge = [0, 0, 0];
+  private sparks = [0, 0, 0];
+  // whether the last hitMult rolled a crit
+  private crit = false;
   // seconds until a giant's weak spot moves anyway, if it hasn't lost a share of health by then
   private weakMoveIn = Infinity;
   // Seconds until each gun's next shot. They start a little apart so the fleet doesn't fire in
@@ -625,8 +632,10 @@ export class Game {
 
   // Fleet perks from the equipped weapons, added up across the ship and drones: two +20% coin
   // weapons give +40%, two 10-second giant perks give 20 seconds. `overkill` counts Nova Cannons.
+  // `lode` multiplies the chance of Rare and better asteroids, `comets` the comet pace, and `lock`
+  // counts Gravity Locks.
   perks() {
-    const out = { credits: 1, parts: 1, bossTime: 0, offline: 1, overkill: 0 };
+    const out = { credits: 1, parts: 1, partUp: 0, bossTime: 0, offline: 1, overkill: 0, lode: 1, comets: 1, lock: 0 };
     for (let i = 0; i <= Math.min(2, this.s.drones); i++) {
       const w = this.s.slots[i];
       if (w === null) continue;
@@ -635,23 +644,52 @@ export class Game {
       out.parts += (fx.parts ?? 1) - 1;
       out.bossTime += fx.bossTime ?? 0;
       out.offline += (fx.offline ?? 1) - 1;
+      out.partUp += fx.partUp ?? 0;
+      out.lode += fx.lode ?? 0;
+      out.comets += fx.comets ?? 0;
+      if (fx.lock) out.lock++;
       if (fx.overkill) out.overkill++;
     }
     return out;
   }
 
-  // One hit's multiplier from the shooter's weapon: the weak spot, the target, and crits.
-  // `mean` counts a critical hit's average worth instead of rolling for it (Eco mode's bank).
-  private hitMult(fx: WeaponEffects, weak: boolean, mean = false): number {
+  // One hit's multiplier from shooter `i`'s weapon: the weak spot, the target, the Finisher, the
+  // Singularity Surge and crits. `mean` counts a critical hit's average worth instead of rolling
+  // for it (Eco mode's bank). Whether the hit was a crit is left in `crit`.
+  private hitMult(fx: WeaponEffects, weak: boolean, i: number, mean = false): number {
     const a = this.asteroid;
     let m = weak ? 1 + (WEAK_SPOT.damageMult - 1) * (fx.weak ?? 1) : 1;
+    this.crit = false;
     if (a) {
       m *= a.boss ? fx.boss ?? 1 : fx.normal ?? 1;
       // giants count as Rare and better
       m *= a.tier > 0 || a.boss ? fx.rare ?? 1 : fx.common ?? 1;
+      if (fx.finisher && a.hp <= a.maxHp * FINISHER.below) m *= FINISHER.mult;
+      if (fx.surge && a.boss) m *= 1 + this.surge[i];
     }
-    if (fx.crit) m *= mean ? 1 + fx.crit[0] * (fx.crit[1] - 1) : Math.random() < fx.crit[0] ? fx.crit[1] : 1;
+    if (fx.crit) {
+      if (mean) m *= 1 + fx.crit[0] * (fx.crit[1] - 1);
+      else if (Math.random() < fx.crit[0]) { m *= fx.crit[1]; this.crit = true; }
+    }
     return m;
+  }
+
+  // After shooter `sh` lands a hit on a giant worth `shots` ordinary shots (a beam tick or an
+  // eco shot counts for its share): the Singularity Surge builds and the Time Spark may add time.
+  private afterHit(sh: Shooter, shots: number) {
+    const a = this.asteroid;
+    if (!a?.boss || shots <= 0) return;
+    const i = sh.index;
+    if (sh.fx.surge && this.surge[i] < SURGE.max) {
+      this.surge[i] = Math.min(SURGE.max, this.surge[i] + SURGE.perShot * shots);
+      if (this.surge[i] >= SURGE.max) this.emit({ kind: 'perkCue', text: 'Surge Max', said: `Singularity Surge at full power: plus ${Math.round(SURGE.max * 100)}% damage.` });
+    }
+    if (sh.fx.spark && this.sparks[i] < SPARK.perGiant && Math.random() < 1 - Math.pow(1 - SPARK.chance, shots)) {
+      this.sparks[i]++;
+      this.bossLeft += SPARK.seconds;
+      this.bossTotal = Math.max(this.bossTotal, this.bossLeft);
+      this.emit({ kind: 'perkCue', text: `+${SPARK.seconds}s`, said: `Time Spark: plus ${SPARK.seconds} seconds.` });
+    }
   }
 
   levelCap(id: UpgradeId): number {
@@ -733,9 +771,10 @@ export class Game {
     // hasn't by then; either way both start over from that moment
     if (this.asteroid.boss) this.weakMoveIn -= dt;
     if ((this.weakMoveAt > 0 && this.asteroid.hp <= this.weakMoveAt) || this.weakMoveIn <= 0) {
+      const hold = this.weakHold();
       this.asteroid.weakAngle = randomWeakAngle(this.asteroid.weakAngle);
-      this.weakMoveAt = this.asteroid.hp - this.asteroid.maxHp * WEAK_SPOT.moveEvery;
-      this.weakMoveIn = WEAK_SPOT.moveSeconds;
+      this.weakMoveAt = this.asteroid.hp - this.asteroid.maxHp * WEAK_SPOT.moveEvery * hold;
+      this.weakMoveIn = WEAK_SPOT.moveSeconds * hold;
     }
     const weak = this.weakAligned || this.dev.alwaysWeak;
 
@@ -758,9 +797,11 @@ export class Game {
         const dmg = perSecond / ticks;
         while (this.beamIn[sh.index] <= 0 && this.asteroid) {
           this.beamIn[sh.index] += tick;
-          const mult = this.hitMult(sh.fx, weak);
-          this.emit({ kind: 'beam', shooter: sh.index, damage: dmg * mult, weak, tap: held });
-          this.damageAsteroid(dmg * mult);
+          const mult = this.hitMult(sh.fx, weak, sh.index);
+          const d = held && sh.index === 0 ? (sh.boltDamage * sh.rate + sh.boltDamage * LASER_HOLD.boostPerSecond * (sh.fx.tap ?? 1)) / ticks : dmg;
+          this.emit({ kind: 'beam', shooter: sh.index, damage: d * mult, weak, tap: held });
+          this.afterHit(sh, sh.rate / ticks);
+          this.damageAsteroid(d * mult);
         }
         continue;
       }
@@ -769,13 +810,13 @@ export class Game {
       // eco mode turns on, the gap the last normal shot already paid for is taken off the bank,
       // and when it turns off the next normal shot goes at once, so switching never gains or loses.
       if (this.s.settings.eco !== this.wasEco) {
-        if (this.s.settings.eco) this.ecoBank[i] -= Math.max(0, this.fireIn[i]) * sh.boltDamage * sh.bolts * sh.rate * this.hitMult(sh.fx, weak, true);
+        if (this.s.settings.eco) this.ecoBank[i] -= Math.max(0, this.fireIn[i]) * sh.boltDamage * sh.bolts * sh.rate * this.hitMult(sh.fx, weak, i, true);
         else this.fireIn[i] = 0;
       }
       if (this.s.settings.eco) {
         // eco mode: the gun earns its damage every frame at its real rate and a slow, steady shot
         // delivers what it has earned, so the slow pace never hits harder or sooner
-        this.ecoBank[i] += sh.boltDamage * sh.bolts * sh.rate * dt * this.hitMult(sh.fx, weak, true);
+        this.ecoBank[i] += sh.boltDamage * sh.bolts * sh.rate * dt * this.hitMult(sh.fx, weak, i, true);
       }
       this.fireIn[i] -= dt;
       guns.push(sh);
@@ -797,15 +838,16 @@ export class Game {
       this.firedAt[i] = ++this.shotCount;
       if (eco) {
         this.fireIn[i] = Math.max(0, this.fireIn[i]) + 1 / Math.min(next.rate, ECO.shotsPerSecond);
-        this.ecoShot(i, next.bolts, weak);
+        if (this.ecoShot(i, next.bolts, weak)) this.afterHit(next, next.rate / Math.min(next.rate, ECO.shotsPerSecond));
         continue;
       }
       // anything earned in eco mode rides on the next normal shot
       this.fireIn[i] += 1 / next.rate;
-      const mult = this.hitMult(next.fx, weak);
+      const mult = this.hitMult(next.fx, weak, i);
       const total = next.boltDamage * next.bolts * mult + this.ecoBank[i];
       this.ecoBank[i] = 0;
-      this.emit({ kind: 'shot', shooter: i, tap: false, damage: total / next.bolts, bolts: next.bolts, weak });
+      this.emit({ kind: 'shot', shooter: i, tap: false, damage: total / next.bolts, bolts: next.bolts, weak, split: this.crit && next.fx.split });
+      this.afterHit(next, 1);
       this.damageAsteroid(total);
     }
     this.wasEco = this.s.settings.eco;
@@ -816,14 +858,15 @@ export class Game {
     }
   }
 
-  // An eco mode shot: delivers what the gun has banked.
-  private ecoShot(i: number, bolts: number, weak: boolean) {
+  // An eco mode shot: delivers what the gun has banked. False when there was nothing to fire.
+  private ecoShot(i: number, bolts: number, weak: boolean): boolean {
     const d = this.ecoBank[i];
     // a bank still paying back an earlier normal shot waits until it's earned something
-    if (d <= 0 || !this.asteroid) return;
+    if (d <= 0 || !this.asteroid) return false;
     this.ecoBank[i] = 0;
     this.emit({ kind: 'shot', shooter: i, tap: false, damage: d / bolts, bolts, weak });
     this.damageAsteroid(d);
+    return true;
   }
 
   tap(now: number): boolean {
@@ -842,8 +885,9 @@ export class Game {
     }
     // The Eon Laser is held instead (see setLaserHold).
     if (ship.method === 'laser') return false;
-    const per = ship.boltDamage * this.hitMult(ship.fx, weak);
-    this.emit({ kind: 'shot', shooter: 0, tap: true, damage: per, bolts: ship.bolts, weak });
+    const per = ship.boltDamage * this.hitMult(ship.fx, weak, 0) * (ship.fx.tap ?? 1);
+    this.emit({ kind: 'shot', shooter: 0, tap: true, damage: per, bolts: ship.bolts, weak, split: this.crit && ship.fx.split });
+    this.afterHit(ship, 1);
     this.damageAsteroid(per * ship.bolts);
     return true;
   }
@@ -935,7 +979,7 @@ export class Game {
   }
 
   private spawn(boss: boolean) {
-    let tier = boss ? 0 : rollTier(this.s.sector);
+    let tier = boss ? 0 : rollTier(this.s.sector, undefined, this.perks().lode);
     if (!boss && this.dev.nextTier !== null) {
       tier = this.dev.nextTier;
       this.dev.nextTier = null;
@@ -960,8 +1004,11 @@ export class Game {
       golden: golden || undefined,
     };
     this.blitz = this.dps({}, true, boss) * BLITZ.seconds >= maxHp;
-    this.weakMoveAt = boss ? maxHp - carried - maxHp * WEAK_SPOT.moveEvery : -1;
-    this.weakMoveIn = boss ? WEAK_SPOT.moveSeconds : Infinity;
+    const hold = this.weakHold();
+    this.weakMoveAt = boss ? maxHp - carried - maxHp * WEAK_SPOT.moveEvery * hold : -1;
+    this.weakMoveIn = boss ? WEAK_SPOT.moveSeconds * hold : Infinity;
+    this.surge = [0, 0, 0];
+    this.sparks = [0, 0, 0];
     this.arriveLeft = BALANCE.arriveSeconds;
     this.beamIn = [0, 0, 0];
     this.ecoBank = [0, 0, 0];
@@ -1041,7 +1088,12 @@ export class Game {
       this.s.bossFailed = false;
     }
     const drop = this.dropFor(t.id, perks.parts);
-    if (drop) this.addPart(t.id, drop, 'drop');
+    // Refined Salvage: each part may come one rarity better
+    let better = 0;
+    const up = this.upOne(t.id);
+    if (up) for (let k = 0; k < drop; k++) if (Math.random() < perks.partUp) better++;
+    if (drop - better) this.addPart(t.id, drop - better, 'drop');
+    if (better && up) this.addPart(up, better, 'drop');
   }
 
   // ---- upgrades
@@ -1196,6 +1248,18 @@ export class Game {
   // The pilot's parts luck plus the region's.
   partLuck(): number {
     return pilotLuck(this.pilotDef()) + regionLuck(this.s.region);
+  }
+
+  // How much longer a giant's weak spot holds still: Gravity Lock.
+  private weakHold(): number {
+    return 1 + this.perks().lock * LOCK.per;
+  }
+
+  // The next rarity up from `r`, if it can be found yet.
+  upOne(r: Rarity): Rarity | null {
+    const order = Object.keys(RARITY) as Rarity[];
+    const next = order[order.indexOf(r) + 1];
+    return next && this.canFind(next) ? next : null;
   }
 
   // A part has the pilot's parts luck as its chance to come one rarity better.

@@ -173,65 +173,116 @@ export function tierChance(i: number, sector: number): number {
   return sector >= TIERS[i].fromSector ? TIERS[i].chance : 0;
 }
 
-export function rollTier(sector: number, roll = Math.random() * 100): number {
+// `lode` scales the chance of every tier past Common (Motherlode).
+export function rollTier(sector: number, roll = Math.random() * 100, lode = 1): number {
   let acc = 0;
   for (let i = TIERS.length - 1; i > 0; i--) {
-    acc += tierChance(i, sector);
+    acc += tierChance(i, sector) * lode;
     if (roll < acc) return i;
   }
   return 0;
 }
 
+export const WEAK_SPOT = {
+  damageMult: 1.25,
+  // Angle from straight below the asteroid, in radians. The spot never sits dead centre,
+  // so the ship has to move to line up.
+  minAngle: 0.12,
+  maxAngle: 0.38,
+  // Shots land on the asteroid's edge (at edgeRadius x its radius) facing the ship.
+  // They count as weak-spot hits when that point is within hitRadius of the spot's
+  // centre, i.e. when the bolts visibly touch the glowing spot.
+  edgeRadius: 0.82,
+  spotRadius: 0.13,
+  hitRadius: 0.2,
+  // A new spot is placed at least this far (radians) from the last one.
+  minShift: 0.2,
+  // On a giant the spot moves to a new place each time it loses this share of its health, or
+  // after moveSeconds without losing it, whichever comes first.
+  moveEvery: 1 / 3,
+  moveSeconds: 8,
+};
+
 // ---------------------------------------------------------------- weapons
 
-// Fourteen weapons in four rarities. The damage ladder has 40 ranks, ten per rarity (Mk I to
+// Fifteen weapons in four rarities. The damage ladder has 40 ranks, ten per rarity (Mk I to
 // Mk X); every weapon of a rarity has the same base damage at the same mark, so picking one is
-// about its perk and drawback. A weapon is stored as a code: type * 64 + rank (0 to 39).
+// about its perks and drawbacks. A weapon is stored as a code: type * 64 + rank (0 to 39).
 export interface WeaponEffects {
   dmg?: number; // base damage
   rate?: number; // fire rate
   boss?: number; // damage to bosses
   normal?: number; // damage to everything but bosses
-  rare?: number; // damage to Rare and better asteroids
+  rare?: number; // damage to Rare and better asteroids and giants
   common?: number; // damage to Common asteroids
   weak?: number; // share of the weak-spot bonus kept (2 = double, 0 = none)
   crit?: [number, number]; // chance, damage on a crit
+  split?: boolean; // a crit is drawn as three coloured bolts
+  tap?: number; // damage of the player's own taps (and the held Eon Laser boost), ship only
+  finisher?: boolean; // FINISHER: more damage once an asteroid is low
+  surge?: boolean; // SURGE: damage builds up against a giant
+  spark?: boolean; // SPARK: a chance of extra seconds against a giant
   // fleet perks: each equipped weapon's adds up across the ship and drones
   credits?: number; // credits per break
   parts?: number; // part drop chance
+  partUp?: number; // chance a dropped part comes one rarity better
   bossTime?: number; // extra seconds on the boss timer
   offline?: number; // offline earnings
   overkill?: boolean; // damage past a break carries into the next asteroid (see NOVA)
+  lode?: number; // added share on the chance of Rare and better asteroids
+  comets?: number; // added crystal comet pace (1 = twice as often)
+  lock?: boolean; // LOCK: a giant's weak spot holds still longer
 }
-// `power` scales a weapon's damage against others of its rarity and mark; every weapon is at 1
-// so a drawback is a real cost. A weapon's place in
-// WEAPON_TYPES is its saved id, so new weapons go at the end; lists use WEAPON_ORDER.
-// Rarer weapons carry more perks and milder drawbacks: Commons one perk and one drawback, Rares
-// two perks, Epics two perks and a small drawback, Legendaries three perks and none (drawback '').
-export interface WeaponType { name: string; power: number; rarity: Rarity; role: string; perk: string; drawback: string; fx: WeaponEffects }
 
-export const WEAPON_TYPES: WeaponType[] = [
-  { name: 'Pulse Laser', power: 1, rarity: 'common', role: 'Steady starter', perk: '+15% fire rate', drawback: '−10% damage', fx: { rate: 1.15, dmg: 0.9 } },
-  { name: 'Ion Beam', power: 1, rarity: 'common', role: 'Giant hunter', perk: '+30% damage to giants', drawback: '−15% damage to other asteroids', fx: { boss: 1.3, normal: 0.85 } },
-  { name: 'Heavy Blaster', power: 1, rarity: 'common', role: 'Heavy hitter', perk: '+15% damage', drawback: '−10% fire rate', fx: { dmg: 1.15, rate: 0.9 } },
-  { name: 'Mining Drill', power: 1, rarity: 'common', role: 'Coin farming', perk: '+20% coins per break', drawback: '−15% damage', fx: { credits: 1.2, dmg: 0.85 } },
-  { name: 'Plasma Cutter', power: 1, rarity: 'common', role: 'For steering onto the weak spot', perk: 'Double weak-spot bonus', drawback: '−10% fire rate', fx: { weak: 2, rate: 0.9 } },
-  { name: 'Railgun', power: 1, rarity: 'rare', role: 'Big hits and taps', perk: '+50% damage a shot, +20% damage to giants', drawback: '−30% fire rate', fx: { dmg: 1.5, rate: 0.7, boss: 1.2 } },
-  { name: 'Arc Thrower', power: 1, rarity: 'rare', role: 'Rare asteroid hunter', perk: '+25% damage to giants and Rare and better asteroids, +10% fire rate', drawback: '−10% damage to Common asteroids', fx: { rare: 1.25, common: 0.9, rate: 1.1 } },
-  { name: 'Salvage Ray', power: 1, rarity: 'rare', role: 'Parts farming', perk: 'Double part drops, +15% coins per break', drawback: '−15% damage', fx: { parts: 2, credits: 1.15, dmg: 0.85 } },
-  { name: 'Cryo Lance', power: 1, rarity: 'rare', role: 'Slows the giant timer', perk: '5 extra seconds against giants, +15% damage to giants', drawback: '−10% damage to other asteroids', fx: { bossTime: 5, boss: 1.15, normal: 0.9 } },
-  { name: 'Graviton Lance', power: 1, rarity: 'epic', role: 'Idle play', perk: '+30% offline earnings, +15% coins per break', drawback: '−5% damage', fx: { offline: 1.3, credits: 1.15, dmg: 0.95 } },
-  { name: 'Nova Cannon', power: 1, rarity: 'epic', role: 'Fast clearing', perk: 'Leftover damage carries into the next asteroid, then pays up to +50% coins, +15% damage', drawback: '−5% fire rate', fx: { overkill: true, dmg: 1.15, rate: 0.95 } },
-  { name: 'Prism Splitter', power: 1, rarity: 'epic', role: 'Burst damage', perk: '10% chance of a triple-damage hit, +15% fire rate', drawback: '−5% damage', fx: { crit: [0.1, 3], rate: 1.15, dmg: 0.95 } },
-  { name: 'Quasar Driver', power: 1, rarity: 'legendary', role: 'Endgame giants', perk: '+50% damage to giants, 10 extra seconds against giants, +15% fire rate', drawback: '', fx: { boss: 1.5, bossTime: 10, rate: 1.15 } },
-  { name: 'Starbreaker', power: 1, rarity: 'legendary', role: 'Endgame farming', perk: '+25% damage, +20% coins per break, +25% damage to Rare and better asteroids', drawback: '', fx: { dmg: 1.25, credits: 1.2, rare: 1.25 } },
-  // listed last so saved weapon ids stay put; WEAPON_ORDER puts it first among the Rares
-  { name: 'Needle Repeater', power: 1, rarity: 'rare', role: 'Fast firing', perk: '+30% fire rate, 10% chance of a double-damage hit', drawback: '−20% damage', fx: { rate: 1.3, crit: [0.1, 2], dmg: 0.8 } },
-];
+// Named perk mechanics. Finisher: `mult` damage once an asteroid is under `below` of its health.
+// Surge: each shot on a giant adds `perShot`, up to `max`. Spark: each shot on a giant has `chance`
+// of adding `seconds`, at most `perGiant` times a giant for each weapon with it. Lock: the weak
+// spot's move timer and health share are multiplied by 1 + `per` for each weapon with it.
 // Nova Cannon: damage left after a break lands on the next asteroid, up to `carryMax` of its
 // health; past that it pays `perAsteroid` more coins for each further asteroid's worth of damage,
 // up to `cap` for each Nova Cannon in the fleet.
 export const NOVA = { carryMax: 0.95, perAsteroid: 0.1, cap: 0.5 };
+export const FINISHER = { below: 0.25, mult: 2 };
+export const SURGE = { perShot: 0.01, max: 0.5 };
+export const SPARK = { chance: 0.0025, seconds: 3, perGiant: 3 };
+export const LOCK = { per: 1 };
+
+// One perk or drawback line; `info` is the longer explanation shown when it's tapped.
+export interface Trait { text: string; info?: string }
+const pct = (n: number) => `${Math.round(n * 100)}%`;
+const t = (text: string, info?: string): Trait => ({ text, info });
+const TAPS = 'Taps are the shots you fire yourself by tapping the play area, and holding the Eon Laser counts too. Only works with this weapon on your ship, since drones don\'t take taps.';
+const tap = (n: number) => t(`+${pct(n - 1)} damage on taps`, TAPS);
+const coins = (n: number) => t(`+${pct(n - 1)} coins per break`, `Every asteroid you break pays ${pct(n - 1)} more. Coin perks on your ship and drones add up.`);
+const time = (n: number) => t(`${n} extra seconds against giants`, `A giant has to be broken within ${BALANCE.bossSeconds} seconds. This adds ${n} seconds to that, and extra seconds from every weapon in your fleet add up.`);
+const RARER = 'Rare, Epic and Legendary asteroids, and giants.';
+const magnet = () => t('Comet Magnet: crystal comets come twice as often', 'Crystal comets cross the sky twice as often. Each Comet Magnet in your fleet adds the same again, so two make them three times as often. Comets only fly in regions that have them.');
+const crit = (c: [number, number]) => t(`${pct(c[0])} chance of a ${c[1] === 3 ? 'triple' : 'double'}-damage hit`, `About one shot in ${Math.round(1 / c[0])} does ${c[1] === 3 ? 'triple' : 'double'} damage.`);
+
+// `power` scales a weapon's damage against others of its rarity and mark; every weapon is at 1
+// so a drawback is a real cost. A weapon's place in WEAPON_TYPES is its saved id, so new weapons
+// go at the end; lists use WEAPON_ORDER. Rarer weapons carry more perks and milder drawbacks,
+// and Legendaries have none.
+export interface WeaponType { name: string; power: number; rarity: Rarity; role: string; perks: Trait[]; drawbacks: Trait[]; fx: WeaponEffects }
+
+export const WEAPON_TYPES: WeaponType[] = [
+  { name: 'Pulse Laser', power: 1, rarity: 'common', role: 'Steady starter', perks: [t('+15% fire rate')], drawbacks: [t('−10% damage')], fx: { rate: 1.15, dmg: 0.9 } },
+  { name: 'Ion Beam', power: 1, rarity: 'common', role: 'Giant hunter', perks: [t('+30% damage to giants')], drawbacks: [t('−15% damage to other asteroids')], fx: { boss: 1.3, normal: 0.85 } },
+  { name: 'Heavy Blaster', power: 1, rarity: 'common', role: 'Heavy hitter', perks: [t('+15% damage'), tap(1.5)], drawbacks: [t('−10% fire rate')], fx: { dmg: 1.15, tap: 1.5, rate: 0.9 } },
+  { name: 'Mining Drill', power: 1, rarity: 'common', role: 'Coin farming', perks: [coins(1.2)], drawbacks: [t('−15% damage')], fx: { credits: 1.2, dmg: 0.85 } },
+  { name: 'Plasma Cutter', power: 1, rarity: 'common', role: 'For steering onto the weak spot', perks: [t('Double weak-spot bonus', 'Lining up on the glowing weak spot normally adds 25% damage. With this weapon it adds 50%.')], drawbacks: [t('−10% fire rate')], fx: { weak: 2, rate: 0.9 } },
+  { name: 'Railgun', power: 1, rarity: 'rare', role: 'Big hits and taps', perks: [t('+50% damage a shot'), t('+20% damage to giants')], drawbacks: [t('−30% fire rate')], fx: { dmg: 1.5, rate: 0.7, boss: 1.2 } },
+  { name: 'Arc Thrower', power: 1, rarity: 'rare', role: 'Rare asteroid hunter', perks: [t('+25% damage to giants and Rare and better asteroids', RARER), t('+10% fire rate'), t('Time Spark: a chance of 3 extra seconds against giants', `Each shot at a giant has a 1 in ${Math.round(1 / SPARK.chance)} chance to add ${SPARK.seconds} seconds to its timer, up to ${SPARK.perGiant} times a giant for each Arc Thrower in your fleet.`)], drawbacks: [t('−10% damage to Common asteroids', 'Common asteroids are the everyday grey ones. Giants never count as Common.')], fx: { rare: 1.25, common: 0.9, rate: 1.1, spark: true } },
+  { name: 'Salvage Ray', power: 1, rarity: 'rare', role: 'Parts farming', perks: [t('Double part drops', 'Broken asteroids drop twice as many parts. Part perks on your ship and drones add up.'), coins(1.15), t('Refined Salvage: 20% chance a part comes one rarity better', 'Each part a broken asteroid drops has a 20% chance to be one rarity better, once you have unlocked that rarity. More Salvage Rays in your fleet add up.')], drawbacks: [t('−15% damage')], fx: { parts: 2, partUp: 0.2, credits: 1.15, dmg: 0.85 } },
+  { name: 'Cryo Lance', power: 1, rarity: 'rare', role: 'Slows the giant timer', perks: [time(5), t('+15% damage to giants')], drawbacks: [t('−10% damage to other asteroids')], fx: { bossTime: 5, boss: 1.15, normal: 0.9 } },
+  { name: 'Graviton Lance', power: 1, rarity: 'epic', role: 'Idle play', perks: [t('+30% offline earnings', 'Your fleet earns 30% more while the game is closed. Offline perks on your ship and drones add up.'), coins(1.15), magnet()], drawbacks: [t('−5% damage')], fx: { offline: 1.3, credits: 1.15, comets: 1, dmg: 0.95 } },
+  { name: 'Nova Cannon', power: 1, rarity: 'epic', role: 'Fast clearing', perks: [t('Leftover damage carries into the next asteroid', `Damage left over after a break lands on the next asteroid, up to ${pct(NOVA.carryMax)} of its health. Past that, each further asteroid's worth pays ${pct(NOVA.perAsteroid)} more coins, up to +${pct(NOVA.cap)} for each Nova Cannon in your fleet.`), t('+15% damage'), tap(1.4)], drawbacks: [t('−5% fire rate')], fx: { overkill: true, dmg: 1.15, tap: 1.4, rate: 0.95 } },
+  { name: 'Prism Splitter', power: 1, rarity: 'epic', role: 'Burst damage', perks: [t('10% chance of a triple-damage hit', 'About one shot in 10 splits into three coloured bolts and does triple damage.'), t('+15% fire rate')], drawbacks: [t('−5% damage')], fx: { crit: [0.1, 3], split: true, rate: 1.15, dmg: 0.95 } },
+  { name: 'Quasar Driver', power: 1, rarity: 'legendary', role: 'Endgame giants', perks: [t('+50% damage to giants'), time(10), t('+15% fire rate'), tap(1.5), t('Gravity Lock: a giant\'s weak spot holds still longer', `On a giant, the weak spot moves after ${WEAK_SPOT.moveSeconds} seconds, or when the giant loses a third of its health. Gravity Lock doubles both: ${WEAK_SPOT.moveSeconds * (1 + LOCK.per)} seconds, or two thirds of its health. Each Quasar Driver in your fleet adds the same again.`), t('Singularity Surge: damage builds up against giants', `Every shot this weapon lands on a giant adds ${pct(SURGE.perShot)} to its damage, up to +${pct(SURGE.max)}. It starts over with each giant.`)], drawbacks: [], fx: { boss: 1.5, bossTime: 10, rate: 1.15, tap: 1.5, lock: true, surge: true } },
+  { name: 'Starbreaker', power: 1, rarity: 'legendary', role: 'Endgame farming', perks: [t('+25% damage'), coins(1.2), t('+25% damage to giants and Rare and better asteroids', RARER), t('Motherlode: Rare and better asteroids turn up 25% more often', 'Rare, Epic and Legendary asteroids appear 25% more often than usual (Rare ones 10 times in 100 instead of 8). Each Starbreaker in your fleet adds the same again.'), magnet(), t(`Finisher: double damage below a quarter of health`, `Once an asteroid or giant is down to a quarter of its health, this weapon's hits do double damage.`)], drawbacks: [], fx: { dmg: 1.25, credits: 1.2, rare: 1.25, lode: 0.25, comets: 1, finisher: true } },
+  // listed last so saved weapon ids stay put; WEAPON_ORDER puts it first among the Rares
+  { name: 'Strobe Repeater', power: 1, rarity: 'rare', role: 'Fast firing', perks: [t('+30% fire rate'), crit([0.1, 2])], drawbacks: [t('−20% damage')], fx: { rate: 1.3, crit: [0.1, 2], dmg: 0.8 } },
+];
 export const MARKS = 10;
 export const MAX_WEAPON_TIER = 39;
 const RARITY_ORDER: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
@@ -255,11 +306,15 @@ export function weaponRarity(code: number): Rarity {
   return tierRarity(wTier(code));
 }
 // How hard a weapon hits ordinary asteroids, all told: its power, its damage and fire rate
-// changes, the Common-asteroid drawback and the average crit.
+// changes, the Common-asteroid drawback, the average crit and the Finisher's time saved.
 export function weaponStrength(type: number): number {
   const { power, fx } = WEAPON_TYPES[type];
   const crit = fx.crit ? 1 + fx.crit[0] * (fx.crit[1] - 1) : 1;
-  return power * (fx.dmg ?? 1) * (fx.rate ?? 1) * (fx.normal ?? 1) * (fx.common ?? 1) * crit;
+  return power * (fx.dmg ?? 1) * (fx.rate ?? 1) * (fx.normal ?? 1) * (fx.common ?? 1) * crit * finisherGain(fx);
+}
+// How much faster the Finisher breaks an asteroid, on average (1 without it).
+export function finisherGain(fx: WeaponEffects): number {
+  return fx.finisher ? 1 / (1 - FINISHER.below + FINISHER.below / FINISHER.mult) : 1;
 }
 // Every weapon in list order: by rarity, then weakest to strongest.
 export const WEAPON_ORDER: number[] = WEAPON_TYPES.map((_, i) => i)
@@ -390,26 +445,6 @@ export const PILOTS: PilotDef[] = [
 ];
 
 // ---------------------------------------------------------------- weak spots
-
-export const WEAK_SPOT = {
-  damageMult: 1.25,
-  // Angle from straight below the asteroid, in radians. The spot never sits dead centre,
-  // so the ship has to move to line up.
-  minAngle: 0.12,
-  maxAngle: 0.38,
-  // Shots land on the asteroid's edge (at edgeRadius x its radius) facing the ship.
-  // They count as weak-spot hits when that point is within hitRadius of the spot's
-  // centre, i.e. when the bolts visibly touch the glowing spot.
-  edgeRadius: 0.82,
-  spotRadius: 0.13,
-  hitRadius: 0.2,
-  // A new spot is placed at least this far (radians) from the old one.
-  minShift: 0.2,
-  // On a giant the spot moves to a new place each time it loses this share of its health, or
-  // after moveSeconds without losing it, whichever comes first.
-  moveEvery: 1 / 3,
-  moveSeconds: 8,
-};
 
 // ---------------------------------------------------------------- colony
 

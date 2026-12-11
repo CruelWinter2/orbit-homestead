@@ -779,7 +779,7 @@ game.on((e: GameEvent) => {
       menus.refresh();
       break;
     case 'shot':
-      renderer.shot(e.shooter, e.tap, e.damage, e.bolts, e.weak);
+      renderer.shot(e.shooter, e.tap, e.damage, e.bolts, e.weak, e.split);
       sfx.sfxShot(e.tap, e.shooter > 0, e.weak);
       break;
     case 'beam':
@@ -858,6 +858,10 @@ game.on((e: GameEvent) => {
       caption('Giant asteroid alarm');
       if (inOrbit()) buzz([30, 60, 30]);
       announcer.say(`Giant asteroid! Break it within ${e.seconds} seconds.`);
+      break;
+    case 'perkCue':
+      renderer.cue(e.text);
+      announcer.say(e.said);
       break;
     case 'bossWarn':
       sfx.sfxBossWarn();
@@ -1644,7 +1648,7 @@ if (game.s.maxSector >= REGION_UNLOCK[1]) tips.show('region-open');
 // ---------- crystal comets
 // Comets fly from the region named in COMETS.fromRegion outwards. The wait counts only time spent
 // watching those regions: at least COMETS.minMinutes, plus a random extra averaging
-// COMETS.extraMeanMinutes.
+// COMETS.extraMeanMinutes. Each Comet Magnet in the fleet makes the wait run that much faster.
 const cometWait = () => (COMETS.minMinutes - Math.log(1 - Math.random()) * COMETS.extraMeanMinutes) * 60;
 let cometIn = cometWait();
 const catchBtn = $<HTMLButtonElement>('catch-comet');
@@ -1710,7 +1714,8 @@ function step(now: number) {
     renderer.draw(dt);
     // the giant timer rides just under the giant's health bar
     if (game.inBoss()) bossTimer.style.translate = `${Math.round(renderer.barBelow.x)}px ${Math.round(renderer.barBelow.y)}px`;
-    if (regionHasComets(game.s.region)) cometIn -= dt;
+    // Comet Magnet perks speed the wait up
+    if (regionHasComets(game.s.region)) cometIn -= dt * game.perks().comets;
     if (cometIn <= 0) {
       cometIn = cometWait();
       sendComet();
