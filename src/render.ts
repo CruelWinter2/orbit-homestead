@@ -254,6 +254,8 @@ export class Renderer {
     }
     this.dpr = dpr;
     const r = this.canvas.getBoundingClientRect();
+    // a canvas with no size yet (hidden, or still laying out) waits for the next resize
+    if (r.width < 1 || r.height < 1) return;
     this.w = r.width;
     this.h = r.height;
     this.canvas.width = Math.round(r.width * this.dpr);
@@ -655,7 +657,8 @@ export class Renderer {
 
   private target() {
     const a = this.area();
-    const span = a.bottom - a.top;
+    // a very short window still gets a rock big enough to draw and tap
+    const span = Math.max(a.bottom - a.top, 160);
     const base = Math.min(this.w * 0.24, span * 0.2);
     return { x: this.w / 2, y: a.top + span * 0.32, r: base };
   }
