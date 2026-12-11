@@ -2,7 +2,7 @@
 // Supply Depot's trading post (crops for credits, crystals or a weapon) and the Cantina
 // (residents' requests and meals that boost the fleet). All state lives in save.home.
 import {
-  BOOSTS, VILLAGERS, CROPS, GREENHOUSE, CRYSTAL_TRADES, CropDef, HOMESTEAD, MEALS, MealDef, PARTS, PILOTS, RARITY, Rarity, WEAPON_TRADES,
+  BOOSTS, VILLAGERS, CROPS, GREENHOUSE, CropDef, HOMESTEAD, MEALS, MealDef, PARTS, PILOTS, RARITY, Rarity, WEAPON_TRADES,
   asteroidReward,
 } from './balance';
 import type { Game, Plot } from './game';
@@ -189,7 +189,7 @@ export class Homestead {
 
   private freshMarket(now = Date.now()) {
     const w = this.window(now);
-    if (this.h.market.window !== w) this.h.market = { window: w, crystalDone: false, weaponDone: false };
+    if (this.h.market.window !== w) this.h.market = { window: w, weaponDone: false };
     return this.h.market;
   }
 
@@ -214,16 +214,15 @@ export class Homestead {
     return total;
   }
 
-  // The window's two special offers, picked from the crops you can grow.
+  // The window's special offer (crops for crafting parts), picked from the crops you can grow.
   specials(now = Date.now()) {
     const m = this.freshMarket(now);
     const r = rng(m.window * 31 + 7);
     const can = this.unlocked();
-    const cId = can[Math.floor(r() * can.length)].id;
+    r();
     const wCan = can.filter((c) => WEAPON_TRADES[c.id]);
     const wId = wCan.length ? wCan[Math.floor(r() * wCan.length)].id : null;
     return {
-      crystal: { crop: cId, ...CRYSTAL_TRADES[cId], done: m.crystalDone },
       parts: wId ? { crop: wId, need: WEAPON_TRADES[wId], part: this.tradePart(), n: PARTS.tradeCount, done: m.weaponDone } : null,
     };
   }
@@ -232,14 +231,6 @@ export class Homestead {
   tradePart(): Rarity {
     const order = Object.keys(RARITY) as Rarity[];
     return order[Math.min(2, order.indexOf(this.game.partRarity()) + 1)];
-  }
-
-  tradeCrystals(now = Date.now()): number {
-    const sp = this.specials(now).crystal;
-    if (sp.done || !this.take({ [sp.crop]: sp.need })) return 0;
-    this.h.market.crystalDone = true;
-    this.game.s.crystals += sp.crystals;
-    return sp.crystals;
   }
 
   // (market.weaponDone records whether this window's parts offer was taken)

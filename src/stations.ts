@@ -473,22 +473,9 @@ export function initStations(d: StationDeps) {
     }
     body.append(list);
 
-    body.append(el('h3', {}, 'Special Offers'));
     const sp = home.specials(now);
     const offers = el('div', { cls: 'offers' });
-    const cr = sp.crystal;
-    const crHave = home.have(cr.crop);
-    const cCard = el('div', { cls: 'offer' + (cr.done ? ' done' : '') });
-    cCard.append(icon(cr.crop), el('span', { cls: 'seed-text' }, el('b', {}, `${cr.need} ${plural(cr.crop, cr.need)}`), el('small', {}, `For ${cr.crystals} Eon Crystal${cr.crystals === 1 ? '' : 's'}`), el('small', {}, `You have ${crHave}`)));
-    cCard.append(button('trade-crystal', cr.done ? 'Traded' : 'Trade',
-      cr.done ? 'Already traded. New offers soon.' : `Trade ${cr.need} ${plural(cr.crop, cr.need)} for ${cr.crystals} Eon Crystals. You have ${crHave}.`,
-      !cr.done && crHave >= cr.need, () => {
-        const got = home.tradeCrystals();
-        d.log('trade-crystals', { crystals: got });
-        d.sound.claim();
-        after(`Traded for ${got} Eon Crystals.`, `+${got} Eon Crystals`);
-      }));
-    offers.append(cCard);
+    if (sp.parts) body.append(el('h3', {}, 'Special Offer'));
     if (sp.parts) {
       const w = sp.parts;
       const wHave = home.have(w.crop);
@@ -799,7 +786,7 @@ export function initStations(d: StationDeps) {
     return [
       open,
       h.plots.map((p) => `${p.crop}:${home.phase(p, now)}:${Math.floor(home.progress(p, now) * 8)}`).join(','),
-      JSON.stringify(h.crops), home.window(now), h.market.crystalDone, h.market.weaponDone, game.rationReadyIn(now) > 0, game.scoutReadyIn(now) > 0,
+      JSON.stringify(h.crops), home.window(now), h.market.weaponDone, game.rationReadyIn(now) > 0, game.scoutReadyIn(now) > 0,
       home.residents().map((id) => home.request(id, now).waitMs > 0).join(','),
       (Object.keys(BOOSTS) as BoostKind[]).map((k) => `${home.boostLeft(k, now) > 0}:${home.boostFull(k, now)}`).join(','),
       // what's affordable

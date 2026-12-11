@@ -163,8 +163,8 @@ export interface TierDef {
 export const TIERS: TierDef[] = [
   { id: 'common', name: 'Common', fromSector: 1, chance: 88.5, hpMult: 1, rewardMult: 1, crystals: 0 },
   { id: 'rare', name: 'Rare', fromSector: 3, chance: 8, hpMult: 1.5, rewardMult: 3, crystals: 0 },
-  { id: 'epic', name: 'Epic', fromSector: 10, chance: 2.5, hpMult: 2, rewardMult: 10, crystals: 5 },
-  { id: 'legendary', name: 'Legendary', fromSector: 25, chance: 1, hpMult: 3, rewardMult: 50, crystals: 20 },
+  { id: 'epic', name: 'Epic', fromSector: 10, chance: 2.5, hpMult: 2, rewardMult: 10, crystals: 0 },
+  { id: 'legendary', name: 'Legendary', fromSector: 25, chance: 1, hpMult: 3, rewardMult: 50, crystals: 5 },
 ];
 
 // A tier's chance in a given sector (0 before it unlocks; Common takes up the rest).
@@ -500,14 +500,6 @@ export const HOMESTEAD = {
   boostMaxMinutes: 120,
 };
 
-// Special trades: once per market window, the trading post swaps crops for crystals or a weapon.
-export const CRYSTAL_TRADES: Record<string, { need: number; crystals: number }> = {
-  starbloom: { need: 12, crystals: 1 },
-  emberfern: { need: 8, crystals: 1 },
-  moonmelon: { need: 6, crystals: 2 },
-  glowcap: { need: 4, crystals: 3 },
-  voidorchid: { need: 2, crystals: 3 },
-};
 export const WEAPON_TRADES: Record<string, number> = { emberfern: 15, moonmelon: 8, glowcap: 5, voidorchid: 3 };
 
 export type BoostKind = 'rate' | 'damage' | 'credits';
@@ -636,7 +628,7 @@ export const COMETS = {
   minMinutes: 10,
   // average extra wait on top of the minimum (random, so arrivals stay unpredictable)
   extraMeanMinutes: 7,
-  crystals: [1, 3] as [number, number],
+  crystals: 5,
   // how long one takes to cross the screen
   seconds: 7,
 };
@@ -705,16 +697,17 @@ export const GREENHOUSE = {
   sprinklerCrystals: 250,
   // Collection book stamps: grow this many of a crop for a one-time crystal gift.
   stamps: [
-    { name: 'Bronze', grown: 10, crystals: 2 },
-    { name: 'Silver', grown: 100, crystals: 5 },
-    { name: 'Gold', grown: 500, crystals: 10 },
+    { name: 'Bronze', grown: 10, crystals: 5 },
+    { name: 'Silver', grown: 100, crystals: 10 },
+    { name: 'Gold', grown: 500, crystals: 20 },
   ],
 };
 
 // ---------------------------------------------------------------- the late game
 
 // Landmark giants: every `every` sectors from `from` to the final sector, the giant is a named
-// one with its own colour. Breaking it pays its reward once per journey. The last one guards
+// one with its own colour. Breaking it pays its Legendary Parts once per journey, and its Eon
+// Crystals only the first time it is ever broken. The last one guards
 // the final sector and pays `final` instead.
 export interface LandmarkDef { name: string; color: string }
 export const LANDMARKS = {
@@ -728,7 +721,7 @@ export const LANDMARKS = {
     { name: 'Eternus Crystal', color: '#ffffff' },
   ] as LandmarkDef[],
   reward: { crystals: 250, legendary: 25 },
-  final: { crystals: 500, legendary: 50 },
+  final: { crystals: 250, legendary: 50 },
 };
 // The landmark guarding a sector's giant, if any.
 export function landmarkAt(sector: number): (LandmarkDef & { index: number }) | null {
@@ -740,7 +733,18 @@ export function landmarkAt(sector: number): (LandmarkDef & { index: number }) | 
 
 // Golden giants: from sector `from`, any giant that isn't a landmark has `chance` to be golden.
 // It pays `pay` times a giant's credits plus Legendary Parts and Eon Crystals.
-export const GOLDEN = { from: 1000, chance: 0.05, pay: 10, legendary: 3, crystals: 10 };
+export const GOLDEN = { from: 1000, chance: 0.05, pay: 10, legendary: 3, crystals: 25 };
+
+// Eon Crystals earned for free in one local day (Daily Supplies, Ondra's ration, Legendary
+// asteroids, golden giants and crystal comets) stay within `cap`, without a word to the player.
+// Daily Supplies and the ration always pay; the most they can pay in a day is kept back, and
+// the flying sources share the rest. Legendary asteroids always pay their crystals, but turn up
+// at most often enough to pay `legendaryPerDay` crystals in 24 hours (each one at least
+// 24h / (legendaryPerDay / its crystals) after the last; a roll that comes too soon is an Epic
+// asteroid instead), and only while their crystals fit. Giants stop turning golden and comets
+// stop coming once their crystals wouldn't fit. One-time rewards (landmarks, Collection Book
+// stamps, friendship gifts) and bought crystals don't count.
+export const CRYSTAL_DAY = { cap: 500, legendaryPerDay: 400 };
 
 // A fleet that would break an asteroid within `seconds` brings asteroids in faster, one every
 // `cycle` seconds from break to break (the usual is respawnSeconds + openFireSeconds, 0.9).

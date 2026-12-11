@@ -814,7 +814,7 @@ game.on((e: GameEvent) => {
       if (e.landmark) {
         sfx.sfxTier(3);
         caption(`Landmark giant: ${e.landmark}`);
-        announcer.say(`It's ${e.landmark}, a landmark giant. Break it for Eon Crystals and Legendary Parts.`);
+        announcer.say(`It's ${e.landmark}, a landmark giant. Break it for ${game.landmarkFirst() ? 'Eon Crystals and ' : ''}Legendary Parts.`);
       } else if (e.golden) {
         sfx.sfxTier(3);
         caption('Golden giant chime');
@@ -846,8 +846,9 @@ game.on((e: GameEvent) => {
     case 'landmark':
       log.event('landmark', { name: e.name });
       if (inOrbit()) sfx.sfxCollect();
-      toast([{ text: `${e.name} broken! `, color: '#ffd23c' }, { text: `+${e.crystals} Eon Crystals, +${e.parts} Legendary Parts`, color: TOAST_GREY }]);
-      announcer.say(`${e.name} is broken! Plus ${e.crystals} Eon Crystals and ${e.parts} Legendary Parts.`);
+      const gems = e.crystals ? `+${e.crystals} Eon Crystals, ` : '';
+      toast([{ text: `${e.name} broken! `, color: '#ffd23c' }, { text: `${gems}+${e.parts} Legendary Parts`, color: TOAST_GREY }]);
+      announcer.say(`${e.name} is broken! Plus ${e.crystals ? `${e.crystals} Eon Crystals and ` : ''}${e.parts} Legendary Parts.`);
       menus.refresh();
       save();
       break;
@@ -1665,8 +1666,12 @@ const cometWait = () => (COMETS.minMinutes - Math.log(1 - Math.random()) * COMET
 let cometIn = cometWait();
 const catchBtn = $<HTMLButtonElement>('catch-comet');
 function sendComet() {
+  if (!game.reserveComet(COMETS.crystals)) return;
   renderer.spawnComet(COMETS.seconds);
-  if (!renderer.cometActive()) return;
+  if (!renderer.cometActive()) {
+    game.releaseComet(COMETS.crystals);
+    return;
+  }
   catchBtn.hidden = false;
   sfx.sfxCometAppear();
   caption('Crystal comet whoosh');
@@ -1675,8 +1680,7 @@ function sendComet() {
 }
 function catchComet() {
   if (!renderer.cometActive()) return;
-  const [lo, hi] = COMETS.crystals;
-  const n = lo + Math.floor(Math.random() * (hi - lo + 1));
+  const n = COMETS.crystals;
   catchBtn.hidden = true;
   game.s.crystals += n;
   renderer.catchComet(n);
@@ -1687,7 +1691,10 @@ function catchComet() {
   save();
 }
 renderer.onCometGone = () => {
-  if (!catchBtn.hidden) log.event('comet-missed');
+  if (!catchBtn.hidden) {
+    log.event('comet-missed');
+    game.releaseComet(COMETS.crystals);
+  }
   catchBtn.hidden = true;
 };
 catchBtn.addEventListener('click', () => {

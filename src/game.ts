@@ -4,7 +4,7 @@ import { HIDDEN_SKINS,
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, priceLevelCap, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, GREENHOUSE, HOMESTEAD, BOOSTS, BoostKind,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
-  LANDMARKS, GOLDEN, BLITZ, NOVA, FINISHER, SURGE, SPARK, LOCK, finisherGain, JOURNEY, journeyStars, landmarkAt,
+  LANDMARKS, GOLDEN, CRYSTAL_DAY, BLITZ, NOVA, FINISHER, SURGE, SPARK, LOCK, finisherGain, JOURNEY, journeyStars, landmarkAt,
   REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, PART_WORTH, roundParts, UNLOCK_SHARE, ECO,
   MULTIPLIERS, MULTIPLIER_MAX_HOURS,
 } from './balance';
@@ -77,6 +77,10 @@ export interface SaveData {
   region: number;
   // Daily supplies: the local day of the last claim, and how many days of the calendar are claimed.
   daily: { day: number; claimed: number };
+  // Free Eon Crystals earned on one local day, and when the last Legendary asteroid appeared (ms)
+  // (see CRYSTAL_DAY).
+  freeCrystals: { day: number; got: number };
+  legendaryAt: number;
   // when this save was first opened (ms); the Starter Pack is on offer for a week from then
   firstOpenAt: number;
   kills: number;
@@ -162,7 +166,7 @@ export interface HomeData {
   // Every crop ever harvested (the collection book).
   grown: Record<string, number>;
   // Which market window the special offers below belong to, and whether they were taken.
-  market: { window: number; crystalDone: boolean; weaponDone: boolean };
+  market: { window: number; weaponDone: boolean };
   requests: Record<string, { crop: string; n: number; readyAt: number }>;
   friends: Record<string, number>;
   // Meal boosts: when each one runs out.
@@ -173,7 +177,7 @@ export function freshHome(): HomeData {
   return {
     plots: Array.from({ length: HOMESTEAD.plots }, () => ({ crop: null, at: 0, water: 0 })),
     upgrades: { plotSets: 0, soil: 0, sprinkler: false }, stamps: {}, stories: {},
-    crops: {}, grown: {}, market: { window: 0, crystalDone: false, weaponDone: false },
+    crops: {}, grown: {}, market: { window: 0, weaponDone: false },
     requests: {}, friends: {}, boosts: { rate: 0, damage: 0, credits: 0 },
   };
 }
@@ -235,6 +239,8 @@ export function freshSave(): SaveData {
     maxSector: 1,
     region: 0,
     daily: { day: 0, claimed: 0 },
+    freeCrystals: { day: 0, got: 0 },
+    legendaryAt: 0,
     firstOpenAt: Date.now(),
     kills: 0,
     bossFailed: false,
@@ -392,6 +398,8 @@ function normalizeSaveData(raw: Partial<SaveData>): SaveData {
     region: openRegion(data),
     rv: 2,
     daily: { ...base.daily, ...data.daily },
+    freeCrystals: { ...base.freeCrystals, ...data.freeCrystals },
+    legendaryAt: data.legendaryAt ?? 0,
     purchases: { ...data.purchases },
     seen: [...(data.seen ?? [])],
   };
@@ -1016,13 +1024,18 @@ export class Game {
 
   private spawn(boss: boolean) {
     let tier = boss ? 0 : rollTier(this.s.sector, undefined, this.perks().lode);
+    if (tier === 3) {
+      const now = Date.now();
+      if (this.legendaryReady(now)) this.s.legendaryAt = now;
+      else tier = 2;
+    }
     if (!boss && this.dev.nextTier !== null) {
       tier = this.dev.nextTier;
       this.dev.nextTier = null;
     }
     const sector = this.s.sector;
     const mark = boss ? landmarkAt(sector) : null;
-    const golden = boss && !mark && ((sector >= GOLDEN.from && Math.random() < GOLDEN.chance) || this.dev.nextGolden);
+    const golden = boss && !mark && ((sector >= GOLDEN.from && Math.random() < GOLDEN.chance && this.crystalRoom() >= GOLDEN.crystals) || this.dev.nextGolden);
     if (boss) this.dev.nextGolden = false;
     const maxHp = Math.ceil(asteroidHp(sector, boss) * TIERS[tier].hpMult);
     // Nova Cannon: damage past the last break lands on this one (never breaking it outright)
@@ -1076,23 +1089,25 @@ export class Game {
     const extra = a.golden ? GOLDEN.pay : 1;
     const reward = asteroidReward(this.s.sector, a.boss) * this.creditMult() * t.rewardMult * this.boost('credits') * perks.credits * extra * (1 + spill);
     this.addCredits(reward);
-    this.s.crystals += t.crystals;
+    if (t.crystals) this.grantFree(t.crystals);
+    const crystals = t.crystals;
     this.asteroid = null;
     this.respawnIn = BALANCE.respawnSeconds;
     const close = a.boss && this.bossLeft <= BALANCE.closeCallSeconds;
-    this.emit({ kind: 'break', reward, boss: a.boss, type: a.type, tier: a.tier, crystals: t.crystals, close, golden: a.golden });
+    this.emit({ kind: 'break', reward, boss: a.boss, type: a.type, tier: a.tier, crystals, close, golden: a.golden });
 
     if (a.golden) {
-      this.s.crystals += GOLDEN.crystals;
+      this.grantFree(GOLDEN.crystals);
       this.addPart('legendary', GOLDEN.legendary, 'golden');
       this.emit({ kind: 'golden', parts: GOLDEN.legendary, crystals: GOLDEN.crystals });
     }
     if (a.landmark !== undefined) {
       const final = this.s.sector >= BALANCE.finalSector;
       const r = final ? LANDMARKS.final : LANDMARKS.reward;
-      this.s.crystals += r.crystals;
+      const crystals = this.landmarkFirst() ? r.crystals : 0;
+      this.s.crystals += crystals;
       this.addPart('legendary', r.legendary, 'landmark');
-      this.emit({ kind: 'landmark', name: LANDMARKS.list[a.landmark].name, crystals: r.crystals, parts: r.legendary, final });
+      this.emit({ kind: 'landmark', name: LANDMARKS.list[a.landmark].name, crystals, parts: r.legendary, final });
     }
     if (a.boss && this.s.sector >= BALANCE.finalSector) {
       this.s.finishes++;
@@ -1645,6 +1660,52 @@ export class Game {
     this.s.crystals += COLONY.rationCrystals;
     return true;
   }
+
+  // Whether the landmark at this sector has never been broken (its crystals pay only then).
+  landmarkFirst(): boolean {
+    return this.s.sector >= BALANCE.finalSector ? this.s.finishes === 0 : this.s.maxSector <= this.s.sector;
+  }
+
+  // ---- the day's free crystals (CRYSTAL_DAY)
+  private crystalDay(now = Date.now()) {
+    const day = this.dayOf(now);
+    if (this.s.freeCrystals.day !== day) this.s.freeCrystals = { day, got: 0 };
+    return this.s.freeCrystals;
+  }
+
+  // How many more crystals today's flying can still pay. The most Daily Supplies and two of
+  // Ondra's rations can pay in a day is kept back, so the day's whole total never passes the cap.
+  crystalRoom(now = Date.now()): number {
+    const claims = Math.max(...DAILY.map((r) => (r.kind === 'crystals' ? r.n : 0))) + 2 * COLONY.rationCrystals;
+    return Math.max(0, CRYSTAL_DAY.cap - claims - this.crystalDay(now).got);
+  }
+
+  grantFree(n: number, now = Date.now()) {
+    this.crystalDay(now).got += n;
+    this.s.crystals += n;
+  }
+
+  // Counts a comet's crystals as soon as it appears, so a caught comet always fits. Returns
+  // false when there's no room today (no comet comes).
+  reserveComet(n: number): boolean {
+    if (this.crystalRoom() < n) return false;
+    this.crystalDay().got += n;
+    return true;
+  }
+
+  // A missed comet gives its place back.
+  releaseComet(n: number) {
+    const d = this.crystalDay();
+    d.got = Math.max(0, d.got - n);
+  }
+
+  // Whether a Legendary asteroid may appear now: far enough after the last one, with room for
+  // its crystals today.
+  legendaryReady(now = Date.now()): boolean {
+    const gap = 86400e3 / (CRYSTAL_DAY.legendaryPerDay / TIERS[3].crystals);
+    return now - Math.min(this.s.legendaryAt, now) >= gap && this.crystalRoom(now) >= TIERS[3].crystals;
+  }
+
 
   // ---- developer helpers
   // Starts a brand-new game in place (the page keeps running, so nothing can save the old one back).

@@ -51,6 +51,12 @@ function rarityTag(r: Rarity) {
 }
 
 // An invisible stand-in that keeps a card's rows lined up with its neighbours.
+// A skin card's pill or button in its own box that the card's sizes are measured from (cqi), so
+// the card itself can share its rows with the rest of the row. `tall` spans the buy and craft rows.
+function cq(node: HTMLElement, extra = '') {
+  return el('span', { cls: 'cq' + (extra ? ' ' + extra : '') }, node);
+}
+
 function blank(cls: string) {
   const b = el('span', { cls: `${cls} blank` }, '\u00a0');
   b.setAttribute('aria-hidden', 'true');
@@ -546,15 +552,15 @@ export function initMenus(d: MenuDeps) {
         ? `${r.credits || luck ? `${r.credits ? `plus ${r.credits} percent coins` : 'no coin bonus'}, ${luck ? `plus ${luck} percent luck` : 'no luck bonus'}` : 'no bonus'}. ${r.about}`
         : [r.damage && `plus ${r.damage} percent damage`, r.rate && `plus ${r.rate} percent fire rate`].filter(Boolean).join(', ') || 'no bonus';
       const preview = kind === 'ship' ? shipArt(r.id) : kind === 'drone' ? droneArt(r.id) : pilotArt(r.id);
-      card.append(rarityTag(r.rarity), preview, el('b', {}, r.name), el('span', { cls: 'buff' }, ...perks.map((t) => el('span', {}, t))));
+      card.append(cq(rarityTag(r.rarity)), preview, el('b', {}, r.name), el('span', { cls: 'buff' }, ...perks.map((t) => el('span', {}, t))));
       let methodText = '';
       if (r.method !== 'single') {
         const fm = FIRE_METHODS[r.method];
         methodText = `${fm.name}, ${fm.total} times damage`;
         const m = el('span', { cls: 'method' }, `${fm.name} · x${fm.total}`);
         m.style.background = RARITY[fm.rarity].deep;
-        card.append(m);
-      } else card.append(blank('method'));
+        card.append(cq(m));
+      } else card.append(cq(blank('method')));
       // drone skins stay locked until you have a drone to wear them
       const locked = kind === 'drone' && s.drones === 0 && !owned;
       const afford = owned || (!locked && game.canAfford(r.price));
@@ -617,7 +623,7 @@ export function initMenus(d: MenuDeps) {
         cache.clear();
         render();
       };
-      card.append(btn);
+      card.append(cq(btn, owned && kind !== 'pilot' ? 'tall' : ''));
       // ships and drones can also be crafted from parts
       if (!owned && kind !== 'pilot' && !reward) {
         const rec = game.skinRecipe(kind, r.rarity);
@@ -646,8 +652,8 @@ export function initMenus(d: MenuDeps) {
           cache.clear();
           render();
         };
-        card.append(cb);
-      } else if (kind !== 'pilot') card.append(blank('mini'));
+        card.append(cq(cb));
+      } else if (kind !== 'pilot' && !owned) card.append(cq(blank('mini')));
       grid.append(card);
     }
     return grid;

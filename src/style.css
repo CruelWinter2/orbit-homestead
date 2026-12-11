@@ -523,9 +523,12 @@ dialog.sheet[open] { display: flex; }
 .skin-grid .skin {
   grid-row: span 7; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); row-gap: 6px; align-items: center;
   padding: 12px 6px 10px; margin-bottom: 10px; min-width: 0;
-  /* pills and buttons size to the card (cqi), so big text or a narrow phone shrinks or wraps them */
-  container-type: inline-size;
 }
+/* pills and buttons sit in a box as wide as the card and size to it (cqi), so big text or a narrow
+   phone shrinks or wraps them; the box, not the card, is measured so the card's rows stay shared */
+.skin-grid .cq { container-type: inline-size; width: 100%; min-width: 0; display: grid; justify-items: center; align-items: center; }
+.skin-grid .cq.tall { grid-row: span 2; align-self: stretch; }
+.skin-grid .cq.tall > .mini { height: 100%; }
 .skin-grid.pilots .skin { grid-row: span 6; }
 .skin-grid .skin canvas { width: min(84px, 100%); height: auto; aspect-ratio: 1; }
 .skin-grid .skin b { font-size: 0.95rem; overflow-wrap: anywhere; line-height: 1.15; }
@@ -537,6 +540,9 @@ dialog.sheet[open] { display: flex; }
   width: 100%; max-width: 108px; height: auto; min-height: 40px; padding: 2px 8px; font-size: min(0.9rem, 16cqi);
   line-height: 1.05; white-space: normal; text-align: center; box-sizing: border-box;
 }
+.skin-grid .mini.craft-btn { padding-inline: 4px; gap: 2px; }
+/* the part icon shrinks a little on the narrowest cards so the count still fits */
+.skin-grid .craft-btn canvas { width: min(20px, 22cqi) !important; height: auto !important; aspect-ratio: 1; }
 .skin-grid .mini.confirming { font-size: min(0.7rem, 13cqi); }
 .skin-grid .mini svg { flex: none; }
 .blank { visibility: hidden; }
@@ -1040,6 +1046,9 @@ dialog.sheet[open] { display: flex; }
 /* names shrink a little on narrow pots rather than splitting a word */
 .plot b { font-family: var(--display); font-weight: 400; font-size: min(0.95rem, 18cqi); line-height: 1.1; }
 .plot { container-type: inline-size; }
+/* every pot button is the same width, inset from the card's edges, its label shrinking to keep
+   its own padding on a narrow phone */
+.plot .mini { width: calc(100% - 14px); min-width: 0; padding-inline: 6px; font-size: min(1rem, 17cqi); }
 .plot b, .plot-status { max-width: 100%; text-wrap: balance; }
 .plot-status { font-size: 0.78rem; font-weight: 700; color: #3b3160; min-height: 1.2em; font-variant-numeric: tabular-nums; }
 .seed-list, .offers, .residents { display: grid; gap: 8px; }
