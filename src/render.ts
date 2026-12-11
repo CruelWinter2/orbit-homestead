@@ -74,7 +74,11 @@ const STAR_ALPHAS = [0.35, 0.6, 0.9];
 interface Floater { x: number; y: number; vy: number; text: string; life: number; kind: 'ship' | 'tap' | 'drone' | 'cash' | 'boss' | 'crystal' | 'cue'; weak?: boolean }
 // A broken-off chunk of rock: a rough, roundish outline (pts, around its own centre) cut from the
 // rock at (cx, cy) from the rock's centre.
-interface Shard { cx: number; cy: number; pts: [number, number][]; prisms: { a: number; from: number; len: number; w: number }[]; x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number }
+// the size the floating coin is painted at, and half the picture holding it (room for the ink ring)
+const COIN_R = 24;
+const COIN_BOX = 28;
+
+interface Shard { cx: number; cy: number; pts: [number, number][]; prisms: { a: number; from: number; len: number; w: number }[]; x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number; img?: HTMLCanvasElement; ext?: number }
 
 // A chunk's outline: 9 to 11 corners all the way round, each a little in or out, so it reads as
 // a lumpy round stone with blunt angles rather than a wedge.
@@ -1156,7 +1160,9 @@ export class Renderer {
           }
           prisms.push({ a: at, from: r * 0.45, len, w });
         }
-        this.shards.push({ cx, cy, pts: chunkOutline(r), prisms, x: t.x + cx, y: t.y + cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, rot: 0, vr: (Math.random() - 0.5) * 6, life: 0.9 });
+        const shard: Shard = { cx, cy, pts: chunkOutline(r), prisms, x: t.x + cx, y: t.y + cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, rot: 0, vr: (Math.random() - 0.5) * 6, life: 0.9 };
+        this.bakeShard(shard, r);
+        this.shards.push(shard);
       }
     }
     for (let i = 0; i < (boss ? 40 : 18); i++) this.chip(t.x, t.y, [pal.base, pal.light, pal.dark][i % 3], boss ? 320 : 230);
@@ -1707,6 +1713,64 @@ export class Renderer {
     c.restore();
   }
 
+  // Each chunk is painted once, when the rock breaks, into its own small picture (its crystals
+  // with their glow, the rock's face cut to the chunk, the inked broken edge); every frame after
+  // that only moves and turns the picture.
+  private bakeShard(s: Shard, r: number) {
+    const sp = this.shardSprite;
+    if (!sp) return;
+    let ext = r * 1.2 + 4;
+    for (const pr of s.prisms) ext = Math.max(ext, pr.from + pr.len + pr.w + 14);
+    ext = Math.ceil(ext);
+    const k = this.dpr;
+    const img = document.createElement('canvas');
+    img.width = img.height = Math.ceil(ext * 2 * k);
+    const c = img.getContext('2d');
+    if (!c) return;
+    c.scale(k, k);
+    c.translate(ext, ext);
+    const chunk = () => {
+      c.beginPath();
+      c.moveTo(s.pts[0][0], s.pts[0][1]);
+      for (const [px, py] of s.pts) c.lineTo(px, py);
+      c.closePath();
+    };
+    // whole crystals sit behind the piece, their bases hidden by it, with the rock's glow
+    if (sp.crystalPal && s.prisms.length) {
+      c.save();
+      c.shadowColor = sp.crystalPal.glow ?? sp.crystalPal.accent;
+      c.shadowBlur = 10;
+      c.lineJoin = 'round';
+      c.lineCap = 'round';
+      for (const pr of s.prisms) drawPrism(c, pr.a, pr.from, pr.len, pr.w, sp.crystalPal);
+      c.restore();
+    }
+    // the rock's own picture under the chunk (without the crystals in front of it, which would
+    // be cut in half), kept inside the rock's outline
+    c.save();
+    chunk();
+    c.clip();
+    c.translate(-s.cx, -s.cy);
+    blob(c, sp.shape);
+    c.clip();
+    c.drawImage(sp.body, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
+    c.restore();
+    // the broken edges are inked only inside the rock's outline (its own edge is already drawn)
+    c.save();
+    c.translate(-s.cx, -s.cy);
+    blob(c, sp.shape);
+    c.translate(s.cx, s.cy);
+    c.clip();
+    chunk();
+    c.strokeStyle = INK;
+    c.lineWidth = 3;
+    c.lineJoin = 'round';
+    c.stroke();
+    c.restore();
+    s.img = img;
+    s.ext = ext;
+  }
+
   private drawShards(dt: number) {
     if (!this.shardSprite) return;
     if (!this.shards.length) {
@@ -1715,7 +1779,6 @@ export class Renderer {
       this.drop(old);
       return;
     }
-    const sp = this.shardSprite;
     const c = this.c;
     for (const s of this.shards) {
       s.x += s.vx * dt;
@@ -1723,48 +1786,12 @@ export class Renderer {
       s.vy += 260 * dt;
       s.rot += s.vr * dt;
       s.life -= dt;
+      if (!s.img || !s.ext) continue;
       c.save();
       c.globalAlpha = Math.max(0, Math.min(1, s.life * 2));
       c.translate(s.x, s.y);
       c.rotate(s.rot);
-      const chunk = () => {
-        c.beginPath();
-        c.moveTo(s.pts[0][0], s.pts[0][1]);
-        for (const [px, py] of s.pts) c.lineTo(px, py);
-        c.closePath();
-      };
-      // whole crystals sit behind the piece, their bases hidden by it, with the rock's glow
-      if (sp.crystalPal && s.prisms.length) {
-        c.save();
-        c.shadowColor = sp.crystalPal.glow ?? sp.crystalPal.accent;
-        c.shadowBlur = 10;
-        c.lineJoin = 'round';
-        c.lineCap = 'round';
-        for (const pr of s.prisms) drawPrism(c, pr.a, pr.from, pr.len, pr.w, sp.crystalPal);
-        c.restore();
-      }
-      // the rock's own picture under the chunk (without the crystals in front of it, which would
-      // be cut in half), kept inside the rock's outline
-      c.save();
-      chunk();
-      c.clip();
-      c.translate(-s.cx, -s.cy);
-      blob(c, sp.shape);
-      c.clip();
-      c.drawImage(sp.body, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
-      c.restore();
-      // the broken edges are inked only inside the rock's outline (its own edge is already drawn)
-      c.save();
-      c.translate(-s.cx, -s.cy);
-      blob(c, sp.shape);
-      c.translate(s.cx, s.cy);
-      c.clip();
-      chunk();
-      c.strokeStyle = INK;
-      c.lineWidth = 3;
-      c.lineJoin = 'round';
-      c.stroke();
-      c.restore();
+      c.drawImage(s.img, -s.ext, -s.ext, s.ext * 2, s.ext * 2);
       c.restore();
     }
     prune(this.shards, lives);
@@ -2165,15 +2192,8 @@ export class Renderer {
           c.fill();
         } else {
           const r = p.size * (0.7 + t * 0.9);
-          const gr = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-          gr.addColorStop(0, 'rgba(8,4,24,0.85)');
-          gr.addColorStop(0.55, 'rgba(70,45,160,0.5)');
-          gr.addColorStop(1, 'rgba(110,80,220,0)');
           c.globalAlpha = fade;
-          c.fillStyle = gr;
-          c.beginPath();
-          c.arc(p.x, p.y, r, 0, Math.PI * 2);
-          c.fill();
+          c.drawImage(this.voidPuff(), p.x - r, p.y - r, r * 2, r * 2);
         }
       } else {
         c.globalCompositeOperation = 'source-over';
@@ -2504,8 +2524,7 @@ export class Renderer {
     prune(this.floaters, lives);
   }
 
-  private coin(x: number, y: number, r: number) {
-    const c = this.c;
+  private paintCoin(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
     c.fillStyle = INK;
     c.beginPath();
     c.arc(x, y + 1, r + 2.5, 0, Math.PI * 2);
@@ -2539,6 +2558,43 @@ export class Renderer {
     c.arc(gx, gy, r * 0.42, 0, Math.PI * 2);
     c.fill();
     c.restore();
+  }
+
+  // a void puff's soft dark disc, painted once and scaled to each puff
+  private voidImg: HTMLCanvasElement | null = null;
+  private voidPuff(): HTMLCanvasElement {
+    if (this.voidImg) return this.voidImg;
+    const S = 64;
+    const img = document.createElement('canvas');
+    img.width = img.height = S;
+    const g = img.getContext('2d')!;
+    const gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    gr.addColorStop(0, 'rgba(8,4,24,0.85)');
+    gr.addColorStop(0.55, 'rgba(70,45,160,0.5)');
+    gr.addColorStop(1, 'rgba(110,80,220,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, S, S);
+    this.voidImg = img;
+    return img;
+  }
+
+  // the floating coin beside coin numbers, painted once at COIN_R and scaled from there
+  private coinImg: HTMLCanvasElement | null = null;
+  private coinDpr = 0;
+  private coin(x: number, y: number, r: number) {
+    const k = this.dpr;
+    if (!this.coinImg || this.coinDpr !== k) {
+      const img = document.createElement('canvas');
+      img.width = img.height = Math.ceil(COIN_BOX * 2 * k);
+      const g = img.getContext('2d');
+      if (!g) return;
+      g.scale(k, k);
+      this.paintCoin(g, COIN_BOX, COIN_BOX, COIN_R);
+      this.coinImg = img;
+      this.coinDpr = k;
+    }
+    const f = r / COIN_R;
+    this.c.drawImage(this.coinImg, x - COIN_BOX * f, y - COIN_BOX * f, COIN_BOX * 2 * f, COIN_BOX * 2 * f);
   }
 
 }

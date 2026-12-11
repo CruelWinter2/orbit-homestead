@@ -1725,11 +1725,16 @@ let fpsCount = 0;
 // one moves everything on by the full time since the last, so motion keeps its speed.
 const ECO_FRAME_MS = 1000 / 30;
 
+// whether any pop-up is open, kept up to date as dialogs open and close instead of searching
+// the page every frame
+let dialogOpen = false;
+new MutationObserver(() => (dialogOpen = !!document.querySelector('dialog[open]'))).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+
 // While a menu or pop-up is open, the scene behind it is mostly covered and dimmed, so it is
 // drawn at 30 frames a second too; the menu itself is unaffected.
 function step(now: number) {
   if (launchCovering && now - last < LAUNCH.coveredFrameMs) return;
-  const capped = game.s.settings.eco || !!document.querySelector('dialog[open]');
+  const capped = game.s.settings.eco || dialogOpen;
   if (capped && now - last < ECO_FRAME_MS - 4) return;
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;

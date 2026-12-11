@@ -585,6 +585,8 @@ dialog.sheet[open] { display: flex; }
    frame). The class goes on the icon's own parts, so every copy of the icon follows. */
 .eon-glow.still, .eon-spark.still, .eon-spin.still, .eon-flare.still { animation: none; }
 .pill svg { overflow: visible; }
+/* the crystal icon animates; on its own layer its redraws stay inside the icon */
+svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 
 /* A counter pops when currency lands in it. */
 

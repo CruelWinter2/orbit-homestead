@@ -54,6 +54,8 @@ export const BALANCE = {
   offlineMaxHours: 12,
   offlineMinSeconds: 60,
   maxTapsPerSecond: 8,
+  // taps quicker than that wait in line, up to this many, and fire evenly spaced
+  tapQueue: 3,
 };
 
 export const UPGRADES: UpgradeDef[] = [

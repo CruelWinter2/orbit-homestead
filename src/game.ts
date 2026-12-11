@@ -506,7 +506,10 @@ export class Game {
   private ecoBank = [0, 0, 0];
   private wasEco = false;
   private bossWarned = false;
-  private tapTimes: number[] = [];
+  // taps fire at most one every 1000/maxTapsPerSecond ms; quicker ones wait their turn in a
+  // short queue (tapQueue long) instead of being dropped
+  private nextTapAt = 0;
+  private queuedTaps = 0;
   private listeners: ((e: GameEvent) => void)[] = [];
 
   constructor(save: SaveData) {
@@ -773,6 +776,7 @@ export class Game {
 
   // ---- simulation
   update(dt: number) {
+    this.releaseTap();
     if (this.inBoss() && this.arriveLeft <= 0) {
       if (!this.dev.freezeGiant) this.bossLeft -= dt;
       if (!this.bossWarned && this.bossLeft <= 10) {
@@ -914,10 +918,28 @@ export class Game {
   }
 
   tap(now: number): boolean {
-    this.tapTimes = this.tapTimes.filter((t) => now - t < 1000);
-    if (this.tapTimes.length >= BALANCE.maxTapsPerSecond || !this.asteroid) return false;
-    if (this.arriveLeft > 0 && BALANCE.arriveSeconds - this.arriveLeft < BALANCE.openFireSeconds) return false;
-    this.tapTimes.push(now);
+    if (this.tapsOpen() && now >= this.nextTapAt) return this.fireTap(now);
+    if (this.queuedTaps >= BALANCE.tapQueue) return false;
+    this.queuedTaps++;
+    return true;
+  }
+
+  private tapsOpen(): boolean {
+    if (!this.asteroid) return false;
+    return !(this.arriveLeft > 0 && BALANCE.arriveSeconds - this.arriveLeft < BALANCE.openFireSeconds);
+  }
+
+  // fires the next waiting tap once its turn comes
+  private releaseTap() {
+    if (!this.queuedTaps || !this.tapsOpen()) return;
+    const now = performance.now();
+    if (now < this.nextTapAt) return;
+    this.queuedTaps--;
+    this.fireTap(now);
+  }
+
+  private fireTap(now: number): boolean {
+    this.nextTapAt = Math.max(now, this.nextTapAt) + 1000 / BALANCE.maxTapsPerSecond;
     // A tap fires one extra volley the way the ship's skin fires, from every barrel.
     const ship = this.shooters().find((x) => x.index === 0);
     const weak = (this.weakAligned || this.dev.alwaysWeak) && this.arriveLeft <= 0;
