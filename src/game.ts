@@ -494,6 +494,8 @@ export class Game {
   private crit = false;
   // seconds until a giant's weak spot moves anyway, if it hasn't lost a share of health by then
   private weakMoveIn = Infinity;
+  // the health and seconds the current spot was given before it moves (for weakSpent)
+  private weakSpan = { hp: 0, sec: 0 };
   // Seconds until each gun's next shot. They start a little apart so the fleet doesn't fire in
   // unison, and carry over from one asteroid to the next.
   private fireIn = [...FIRE_STAGGER];
@@ -820,6 +822,7 @@ export class Game {
       this.asteroid.weakAngle = randomWeakAngle(this.asteroid.weakAngle);
       this.weakMoveAt = this.asteroid.hp - this.asteroid.maxHp * WEAK_SPOT.moveEvery * hold;
       this.weakMoveIn = WEAK_SPOT.moveSeconds * hold;
+      this.weakSpan = { hp: this.asteroid.maxHp * WEAK_SPOT.moveEvery * hold, sec: this.weakMoveIn };
     }
     const weakOf = (i: number) => this.weakAligned || this.weakBy[i] || this.dev.alwaysWeak;
 
@@ -1078,6 +1081,7 @@ export class Game {
     const hold = this.weakHold();
     this.weakMoveAt = boss ? maxHp - carried - maxHp * WEAK_SPOT.moveEvery * hold : -1;
     this.weakMoveIn = boss ? WEAK_SPOT.moveSeconds * hold : Infinity;
+    this.weakSpan = { hp: maxHp * WEAK_SPOT.moveEvery * hold, sec: WEAK_SPOT.moveSeconds * hold };
     this.surge = [0, 0, 0];
     this.sparks = [0, 0, 0];
     this.arriveLeft = BALANCE.arriveSeconds;
@@ -1324,6 +1328,16 @@ export class Game {
   }
 
   // How much longer a giant's weak spot holds still: Gravity Lock.
+  // How close a giant's weak spot is to moving, 0 (just placed) to 1 (about to move): whichever
+  // of its health share or its seconds is further spent. Always 0 on a spot that never moves.
+  weakSpent(): number {
+    const a = this.asteroid;
+    if (!a?.boss || this.weakMoveAt < 0) return 0;
+    const byHp = this.weakSpan.hp > 0 ? 1 - (a.hp - this.weakMoveAt) / this.weakSpan.hp : 0;
+    const bySec = this.weakSpan.sec > 0 ? 1 - this.weakMoveIn / this.weakSpan.sec : 0;
+    return Math.max(0, Math.min(1, Math.max(byHp, bySec)));
+  }
+
   private weakHold(): number {
     return 1 + this.perks().lock * LOCK.per;
   }

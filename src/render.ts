@@ -126,6 +126,20 @@ const POP_SECONDS = 0.22;
 // the lock ring: how fast its arcs turn (radians a second) and how long each arc is (radians)
 const LOCK_SPIN = 2.2;
 const LOCK_ARC = 0.8;
+// the lock ring's colours on a giant: fresh spot, getting old, about to move. It turns amber at
+// LOCK_WARN of the spot's time or health share, red at LOCK_LATE and flashes past LOCK_FLASH;
+// each change is a quick fade over LOCK_FADE so no in-between colour lingers
+const LOCK_COLS = ['#5ae0ff', '#ffc83c', '#ff4d4d'] as const;
+const LOCK_WARN = 0.6;
+const LOCK_LATE = 0.85;
+const LOCK_FLASH = 0.85;
+const LOCK_FADE = 0.04;
+function mixHex(a: string, b: string, t: number) {
+  const k = Math.max(0, Math.min(1, t));
+  const ch = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  const v = [0, 1, 2].map((i) => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * k).toString(16).padStart(2, '0'));
+  return `#${v.join('')}`;
+}
 const FLOAT_SIZE = { ship: 21, tap: 26, drone: 18, cash: 28, boss: 40, crystal: 28, cue: 30 };
 const FLOAT_COLOR = { ship: '#ffd23c', tap: '#ffd23c', drone: '#ffffff', cash: '#8dff8a', boss: '#ffd23c', crystal: '#7fe3ff', cue: '#c9f6ff' };
 // Bolt colours by shooter.
@@ -838,6 +852,8 @@ export class Renderer {
 
   // How far the ship's impact point is from the weak spot, as a fraction of the asteroid's radius.
   weakDistance = Infinity;
+  // drones flying this frame (set with the lock check)
+  private flyingDrones = 0;
 
   // `split`: a Prism Splitter crit, each bolt fanning out into three coloured ones
   shot(shooter: number, tap: boolean, damage: number, bolts: number, weak: boolean, split = false) {
@@ -1622,7 +1638,8 @@ export class Renderer {
     const c = this.c;
     const x = this.ax + Math.sin(angle) * R * WEAK_SPOT.edgeRadius;
     const y = this.ay + Math.cos(angle) * R * WEAK_SPOT.edgeRadius;
-    const on = this.game.weakAligned;
+    // lined up: the ship (whose drones' shots follow it in) or a drone on its own
+    const on = this.game.weakAligned || this.game.weakBy[1] || this.game.weakBy[2];
     this.weakPulse += dt * (on ? 9 : 4);
     const p = this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.weakPulse);
     // the spot pops in each time it appears or moves, and the lock ring with it or when it comes on
@@ -1679,7 +1696,12 @@ export class Renderer {
       c.fill();
       c.restore();
     }
-    if (on && ringPop > 0.02) this.drawLock(x, y, (r / spotPop) * ringPop);
+    if (on && ringPop > 0.02) {
+      // both rings once the whole fleet's shots land on the spot, one while only one gun's do
+      const total = 1 + this.flyingDrones;
+      const onSpot = this.game.weakAligned ? total : (this.game.weakBy[1] ? 1 : 0) + (this.game.weakBy[2] ? 1 : 0);
+      this.drawLock(x, y, (r / spotPop) * ringPop, total > 1 && onSpot === total ? 2 : 1, this.game.weakSpent());
+    }
   }
 
   // A pop-in scale for something that appeared `age` seconds ago: 0 to a slight overshoot and
@@ -1691,15 +1713,22 @@ export class Renderer {
     return 1 + 2.7 * k * k * k + 1.7 * k * k;
   }
 
-  // The lock ring round the weak spot while the ship is lined up: two rings of three cyan arcs
-  // turning opposite ways (cyan reads for colour-blind players too). r is the spot's radius.
-  private drawLock(x: number, y: number, r: number) {
+  // The lock ring round the weak spot while it's being hit: two rings of three arcs turning
+  // opposite ways when the whole fleet is on it, the inner ring alone while just the ship or a
+  // drone is. On a giant it turns from cyan to amber to red as the spot nears moving
+  // (`spent` 0 to 1) and flashes over the last stretch. r is the spot's radius.
+  private drawLock(x: number, y: number, r: number, rings: 1 | 2, spent: number) {
     const c = this.c;
     const t = this.reduceMotion ? 0 : this.time;
+    const col = spent < LOCK_LATE
+      ? mixHex(LOCK_COLS[0], LOCK_COLS[1], (spent - LOCK_WARN) / LOCK_FADE)
+      : mixHex(LOCK_COLS[1], LOCK_COLS[2], (spent - LOCK_LATE) / LOCK_FADE);
+    const flash = !this.reduceMotion && spent > LOCK_FLASH ? 0.55 + 0.45 * Math.cos(this.time * 18) : 1;
     c.save();
     c.translate(x, y);
     c.lineCap = 'round';
-    for (const [rad, dir] of [[r * 2.1, 1], [r * 2.6, -1]]) {
+    c.globalAlpha = flash;
+    for (const [rad, dir] of ([[r * 2.1, 1], [r * 2.6, -1]] as const).slice(0, rings)) {
       c.save();
       c.rotate(t * LOCK_SPIN * dir + (dir < 0 ? Math.PI / 3 : 0));
       for (let i = 0; i < 3; i++) {
@@ -1707,7 +1736,7 @@ export class Renderer {
         c.beginPath();
         c.arc(0, 0, rad, a0, a0 + LOCK_ARC);
         c.strokeStyle = INK; c.lineWidth = 7; c.stroke();
-        c.strokeStyle = '#5ae0ff'; c.lineWidth = 3.5; c.stroke();
+        c.strokeStyle = col; c.lineWidth = 3.5; c.stroke();
       }
       c.restore();
     }
@@ -1907,8 +1936,10 @@ export class Renderer {
       this.weakDistance = Math.hypot(hit.x - spot.x, hit.y - spot.y) / (this.ar || 1);
       this.game.weakAligned = this.weakDistance <= WEAK_SPOT.hitRadius;
       // each drone whose own shots land on the spot gets the bonus too, wherever the ship is
+      this.flyingDrones = 0;
       for (let i = 1; i <= 2; i++) {
         const fly = i <= this.game.s.drones && this.game.s.slots[i] !== null;
+        if (fly) this.flyingDrones++;
         const wg = fly ? this.wings[i - 1] : undefined;
         const dh = wg ? this.edgePoint(wg.x, wg.y) : null;
         this.game.weakBy[i] = !!dh && Math.hypot(dh.x - spot.x, dh.y - spot.y) / (this.ar || 1) <= WEAK_SPOT.hitRadius;
