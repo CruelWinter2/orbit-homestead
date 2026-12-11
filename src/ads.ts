@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { AdMob, BannerAdPosition, BannerAdSize, RewardAdPluginEvents, AdmobConsentStatus } from '@capacitor-community/admob';
+import { AdMob, BannerAdPluginEvents, BannerAdPosition, BannerAdSize, RewardAdPluginEvents, AdmobConsentStatus } from '@capacitor-community/admob';
 
 // Ads come from Google AdMob in the Android and iPhone apps (LIVE). In a web browser, where
 // AdMob can't run, a short stand-in plays for rewarded ads and a plain "Test Ad" strip stands
@@ -98,8 +98,8 @@ export function showRewarded(say: (text: string) => void): Promise<AdResult> {
 
 // Banner: a strip along the bottom of the orbit screen. The play screen is shortened by its height
 // (the --ad-h CSS variable) so nothing sits under it. It steps aside while a menu or the Colony is
-// open, and is gone for good once No Ads is bought. In the apps it is AdMob's own banner, drawn
-// over the reserved strip; in a browser a plain "Test Ad" strip stands in.
+// open, and is gone for good once No Ads is bought. In the apps it is AdMob's own banner, as wide
+// as the screen, drawn over the reserved strip (its height until the banner reports its own); in a browser a plain "Test Ad" strip stands in.
 export const BANNER = { height: 50 };
 
 // AdMob's banner: put up the first time it's wanted, then hidden and brought back.
@@ -111,7 +111,7 @@ function showLive(show: boolean) {
   if (show && bannerState === 'none') {
     bannerState = 'loading';
     startAdMob()
-      .then((ok) => ok && AdMob.showBanner({ adId: ids().banner, isTesting: TESTING, adSize: BannerAdSize.BANNER, position: BannerAdPosition.BOTTOM_CENTER, margin: 0 }).then(() => true))
+      .then((ok) => ok && AdMob.showBanner({ adId: ids().banner, isTesting: TESTING, adSize: BannerAdSize.ADAPTIVE_BANNER, position: BannerAdPosition.BOTTOM_CENTER, margin: 0 }).then(() => true))
       .then((ok) => {
         bannerState = ok ? 'shown' : 'none';
         if (ok && !bannerWant) showLive(false);
@@ -126,7 +126,16 @@ function showLive(show: boolean) {
 }
 
 export function startBanner(wanted: () => boolean) {
-  if (LIVE) void loadRewarded();
+  if (LIVE) {
+    void loadRewarded();
+    // The banner spans the screen's width, and its height depends on that width: the strip kept
+    // for it takes the height it really has (0 means it was taken down, so the strip stays).
+    void AdMob.addListener(BannerAdPluginEvents.SizeChanged, ({ height }) => {
+      if (height < 1) return;
+      document.documentElement.style.setProperty('--ad-bar', `${Math.round(height)}px`);
+      window.dispatchEvent(new Event('resize'));
+    });
+  }
   const bar = document.createElement('div');
   bar.id = 'ad-banner';
   bar.setAttribute('role', 'note');
