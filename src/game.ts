@@ -4,7 +4,7 @@ import { HIDDEN_SKINS,
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, priceLevelCap, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, GREENHOUSE, HOMESTEAD, BOOSTS, BoostKind,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
-  LANDMARKS, GOLDEN, BLITZ, JOURNEY, journeyStars, landmarkAt,
+  LANDMARKS, GOLDEN, BLITZ, NOVA, JOURNEY, journeyStars, landmarkAt,
   REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, PART_WORTH, roundParts, UNLOCK_SHARE, ECO,
   MULTIPLIERS, MULTIPLIER_MAX_HOURS,
 } from './balance';
@@ -447,7 +447,7 @@ export interface Shooter {
 // common/normal multipliers, no weak spot).
 function averageHit(fx: WeaponEffects, boss = false): number {
   const crit = fx.crit ? 1 + fx.crit[0] * (fx.crit[1] - 1) : 1;
-  return crit * (boss ? fx.boss ?? 1 : fx.normal ?? 1) * (fx.common ?? 1);
+  return crit * (boss ? (fx.boss ?? 1) * (fx.rare ?? 1) : (fx.normal ?? 1) * (fx.common ?? 1));
 }
 
 export class Game {
@@ -470,6 +470,8 @@ export class Game {
   dev = { invincible: false, freezeGiant: false, alwaysWeak: false, nextTier: null as number | null, nextGolden: false };
   // the giant's health at which its weak spot moves next (-1: it doesn't move)
   private weakMoveAt = -1;
+  // seconds until a giant's weak spot moves anyway, if it hasn't lost a share of health by then
+  private weakMoveIn = Infinity;
   // Seconds until each gun's next shot. They start a little apart so the fleet doesn't fire in
   // unison, and carry over from one asteroid to the next.
   private fireIn = [...FIRE_STAGGER];
@@ -621,18 +623,19 @@ export class Game {
     return this.upgradeRate(levels.rate) * (1 + this.shipSkinDef().rate / 100) * (w === null ? 1 : wDef(w).fx.rate ?? 1);
   }
 
-  // Fleet perks from the equipped weapons: the strongest of each counts.
+  // Fleet perks from the equipped weapons, added up across the ship and drones: two +20% coin
+  // weapons give +40%, two 10-second giant perks give 20 seconds. `overkill` counts Nova Cannons.
   perks() {
-    const out = { credits: 1, parts: 1, bossTime: 0, offline: 1, overkill: false };
+    const out = { credits: 1, parts: 1, bossTime: 0, offline: 1, overkill: 0 };
     for (let i = 0; i <= Math.min(2, this.s.drones); i++) {
       const w = this.s.slots[i];
       if (w === null) continue;
       const fx = wDef(w).fx;
-      out.credits = Math.max(out.credits, fx.credits ?? 1);
-      out.parts = Math.max(out.parts, fx.parts ?? 1);
-      out.bossTime = Math.max(out.bossTime, fx.bossTime ?? 0);
-      out.offline = Math.max(out.offline, fx.offline ?? 1);
-      out.overkill ||= !!fx.overkill;
+      out.credits += (fx.credits ?? 1) - 1;
+      out.parts += (fx.parts ?? 1) - 1;
+      out.bossTime += fx.bossTime ?? 0;
+      out.offline += (fx.offline ?? 1) - 1;
+      if (fx.overkill) out.overkill++;
     }
     return out;
   }
@@ -644,7 +647,8 @@ export class Game {
     let m = weak ? 1 + (WEAK_SPOT.damageMult - 1) * (fx.weak ?? 1) : 1;
     if (a) {
       m *= a.boss ? fx.boss ?? 1 : fx.normal ?? 1;
-      m *= a.tier > 0 ? fx.rare ?? 1 : fx.common ?? 1;
+      // giants count as Rare and better
+      m *= a.tier > 0 || a.boss ? fx.rare ?? 1 : fx.common ?? 1;
     }
     if (fx.crit) m *= mean ? 1 + fx.crit[0] * (fx.crit[1] - 1) : Math.random() < fx.crit[0] ? fx.crit[1] : 1;
     return m;
@@ -725,10 +729,13 @@ export class Game {
       if (BALANCE.arriveSeconds - this.arriveLeft < BALANCE.openFireSeconds) return;
     }
 
-    if (this.weakMoveAt > 0 && this.asteroid.hp <= this.weakMoveAt) {
+    // a giant's weak spot moves once it loses a share of its health, or after moveSeconds if it
+    // hasn't by then; either way both start over from that moment
+    if (this.asteroid.boss) this.weakMoveIn -= dt;
+    if ((this.weakMoveAt > 0 && this.asteroid.hp <= this.weakMoveAt) || this.weakMoveIn <= 0) {
       this.asteroid.weakAngle = randomWeakAngle(this.asteroid.weakAngle);
-      const step = this.asteroid.maxHp * WEAK_SPOT.moveEvery;
-      this.weakMoveAt = Math.floor((this.asteroid.hp - 1) / step) * step;
+      this.weakMoveAt = this.asteroid.hp - this.asteroid.maxHp * WEAK_SPOT.moveEvery;
+      this.weakMoveIn = WEAK_SPOT.moveSeconds;
     }
     const weak = this.weakAligned || this.dev.alwaysWeak;
 
@@ -939,7 +946,7 @@ export class Game {
     if (boss) this.dev.nextGolden = false;
     const maxHp = Math.ceil(asteroidHp(sector, boss) * TIERS[tier].hpMult);
     // Nova Cannon: damage past the last break lands on this one (never breaking it outright)
-    const carried = Math.min(this.overkill, maxHp * 0.95);
+    const carried = Math.min(this.overkill, maxHp * NOVA.carryMax);
     this.overkill = 0;
     this.asteroid = {
       hp: maxHp - carried,
@@ -953,7 +960,8 @@ export class Game {
       golden: golden || undefined,
     };
     this.blitz = this.dps({}, true, boss) * BLITZ.seconds >= maxHp;
-    this.weakMoveAt = boss ? Math.floor((maxHp - carried - 1) / (maxHp * WEAK_SPOT.moveEvery)) * maxHp * WEAK_SPOT.moveEvery : -1;
+    this.weakMoveAt = boss ? maxHp - carried - maxHp * WEAK_SPOT.moveEvery : -1;
+    this.weakMoveIn = boss ? WEAK_SPOT.moveSeconds : Infinity;
     this.arriveLeft = BALANCE.arriveSeconds;
     this.beamIn = [0, 0, 0];
     this.ecoBank = [0, 0, 0];
@@ -976,9 +984,14 @@ export class Game {
 
     const t = TIERS[a.tier];
     const perks = this.perks();
-    if (perks.overkill) this.overkill = -a.hp;
+    // Nova Cannon: what's left carries on, and what the next asteroid couldn't take pays coins
+    let spill = 0;
+    if (perks.overkill) {
+      this.overkill = -a.hp;
+      spill = Math.min(NOVA.cap * perks.overkill, NOVA.perAsteroid * Math.max(0, -a.hp / a.maxHp - NOVA.carryMax));
+    }
     const extra = a.golden ? GOLDEN.pay : 1;
-    const reward = asteroidReward(this.s.sector, a.boss) * this.creditMult() * t.rewardMult * this.boost('credits') * perks.credits * extra;
+    const reward = asteroidReward(this.s.sector, a.boss) * this.creditMult() * t.rewardMult * this.boost('credits') * perks.credits * extra * (1 + spill);
     this.addCredits(reward);
     this.s.crystals += t.crystals;
     this.asteroid = null;

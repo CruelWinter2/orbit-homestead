@@ -216,20 +216,25 @@ function ionBeam(g: G) {
   rivet(g, -26, 5); rivet(g, -6, 5);
 }
 
-// Mining Drill: an orange gearbox driving a ribbed drill cone, with an exhaust stack
+// Mining Drill: an orange gearbox driving a hollow core-drill barrel: spiral ridges, a toothed
+// crown at the open end and the mining laser glowing inside, with an exhaust stack
 function miningDrill(g: G) {
   box(g, -32, -12, 30, 24, 7, PAINT.orange);
   // big gear on the side
   g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 7.5 : 9.5; g.lineTo(-13 + Math.cos(a) * r, -1 + Math.sin(a) * r); } g.closePath(); inked(g, METAL.l, 2.4);
   g.beginPath(); g.arc(-13, -1, 3.4, 0, Math.PI * 2); inked(g, METAL.d, 2);
-  // collar, then the drill cone with spiral ridges
+  // collar, then the barrel with spiral ridges
   tube(g, -2, 6, 0, 9, METAL);
-  path(g, [[6, -10], [38, 0], [6, 10]]); inked(g, METAL.m);
-  g.save(); path(g, [[6, -10], [38, 0], [6, 10]]); g.clip();
-  g.fillStyle = METAL.l; path(g, [[6, -10], [38, 0], [6, -3]]); g.fill();
+  tube(g, 6, 32, 0, 8, METAL);
+  g.save(); g.beginPath(); g.rect(6, -8, 26, 16); g.clip();
   g.strokeStyle = INK; g.lineWidth = 2;
-  for (let x = 10; x < 36; x += 6) { g.beginPath(); g.moveTo(x, -12); g.lineTo(x + 5, 12); g.stroke(); }
-  g.restore(); path(g, [[6, -10], [38, 0], [6, 10]]); g.lineWidth = 3; g.strokeStyle = INK; g.stroke();
+  for (let x = 8; x < 34; x += 6) { g.beginPath(); g.moveTo(x, -10); g.lineTo(x + 5, 10); g.stroke(); }
+  g.restore();
+  // cutting teeth round the crown, then the open end with the laser inside
+  g.fillStyle = METAL.l;
+  for (const y of [-9, 9]) for (const x of [28, 32]) { path(g, [[x, y], [x + 3, y + Math.sign(y) * 3.5], [x + 5, y]]); inked(g, METAL.l, 2); }
+  muzzle(g, 33, 0, 9, METAL.l, '#ffb347');
+  glowDot(g, 35, 0, 4, '#ffd08a');
   // hazard band on the collar and the exhaust stack with a puff
   g.fillStyle = '#ffc93c'; g.fillRect(-1, -8.5, 3, 17);
   g.beginPath(); g.rect(-28, -27, 6, 10); inked(g, METAL.d, 2.4);
@@ -316,15 +321,17 @@ function cryoLance(g: G) {
   g.fillStyle = '#4ab8ff'; g.beginPath(); g.roundRect(-29, -19, 16, 4, 2); g.fill();
   g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(-29, -22, 8, 1.4);
   g.strokeStyle = '#4ab8ff'; g.lineWidth = 1.6; for (let a = 0; a < 3; a++) { g.beginPath(); g.moveTo(-28.5 + Math.cos(a * 1.05) * 4, -2 + Math.sin(a * 1.05) * 4); g.lineTo(-28.5 - Math.cos(a * 1.05) * 4, -2 - Math.sin(a * 1.05) * 4); g.stroke(); }
-  // the lance: long, tapering
+  // the lance: long and slim
   tube(g, -8, 22, 0, 4, PAINT.ice);
   ring(g, 0, 0, 4, 3.5, '#4ab8ff'); ring(g, 10, 0, 4, 3.5, '#4ab8ff');
-  path(g, [[22, -4], [40, 0], [22, 4]]); inked(g, '#bfe8ff', 2.6);
-  // ice crystals clustered round the tip
-  glowDot(g, 36, 0, 5, '#9fe4ff');
-  for (const [x, y, a, l] of [[30, -4, -0.9, 9], [33, 4, 0.8, 8], [26, -4, -1.3, 6], [27, 4, 1.2, 6]]) {
+  // a frosted bell that flares open, the freezing beam glowing inside
+  path(g, [[22, -4], [31, -7], [31, 7], [22, 4]]); inked(g, '#bfe8ff', 2.6);
+  // ice crystals growing back from the rim
+  for (const [x, y, a, l] of [[29, -6, -2.3, 8], [29, 6, 2.3, 8], [25, -5, -1.9, 6], [25, 5, 1.9, 6]]) {
     g.save(); g.translate(x, y); g.rotate(a); path(g, [[0, -2], [l, 0], [0, 2]]); inked(g, '#e8f8ff', 2); g.restore();
   }
+  muzzle(g, 31, 0, 7, '#e8f8ff', '#9fe4ff');
+  glowDot(g, 33, 0, 4, '#9fe4ff');
   cable(g, -12, -18, -2, -16, 4, -4, '#4ab8ff');
 }
 
