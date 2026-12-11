@@ -8,6 +8,7 @@ import {
 } from './sprites';
 import { drawLive, paintRegionSky, regionArt } from './regionArt';
 import { Motes } from './motes';
+import { CRACK_GLOW, makeCracks, paintCracks, type CrackLayer, type CrackSet } from './cracks';
 import { SpecialKind, makeSpecial, specialChips } from './specials';
 
 interface Twinkle { x: number; y: number; s: number; p: number }
@@ -74,6 +75,9 @@ const STAR_ALPHAS = [0.35, 0.6, 0.9];
 interface Floater { x: number; y: number; vy: number; text: string; life: number; kind: 'ship' | 'tap' | 'drone' | 'cash' | 'boss' | 'crystal' | 'cue'; weak?: boolean }
 // A broken-off chunk of rock: a rough, roundish outline (pts, around its own centre) cut from the
 // rock at (cx, cy) from the rock's centre.
+// golden and landmark rocks crack plainly, in dark ink with a pale lip
+const SPECIAL_CRACK = { base: '#000', light: '#fff4d6', dark: '#000', deep: '#2a1a0e', accent: '#000' };
+
 // the size the floating coin is painted at, and half the picture holding it (room for the ink ring)
 const COIN_R = 24;
 const COIN_BOX = 28;
@@ -196,6 +200,9 @@ export class Renderer {
   private bursts: Burst[] = [];
   private floaters: Floater[] = [];
   private shards: Shard[] = [];
+  // the current rock's crack network and the picture of it at the current damage
+  private crackSet: { for: AsteroidSprite; set: CrackSet } | null = null;
+  private crackLayer: CrackLayer | null = null;
   private shardSprite: AsteroidSprite | null = null;
 
   // Frees an asteroid image once nothing (the live asteroid, its shards, a fleeing giant) uses it.
@@ -1362,25 +1369,16 @@ export class Renderer {
     c.scale(squash, 2 - squash);
     c.drawImage(sp.body, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
 
-    // cracks grow with damage
+    // cracks spread with damage (cracks.ts)
     const dmg = 1 - Math.max(0, a.hp) / a.maxHp;
-    const show = Math.floor(dmg * sp.cracks.length * 1.05);
     c.save();
     blob(c, sp.shape);
     c.clip();
-    c.lineCap = 'round';
-    c.lineJoin = 'round';
-    for (let i = 0; i < Math.min(show, sp.cracks.length); i++) {
-      const path = sp.cracks[i];
-      c.beginPath();
-      path.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y)));
-      c.strokeStyle = INK;
-      c.lineWidth = 4.5;
-      c.stroke();
-      c.strokeStyle = a.type === 4 ? '#ffdf7a' : a.type === 5 ? '#8ef0ff' : 'rgba(255,255,255,0.35)';
-      c.lineWidth = 1.5;
-      c.stroke();
-    }
+    if (this.crackSet?.for !== sp) this.crackSet = { for: sp, set: makeCracks(sp.shape, sp.radius, a.seed, sp.cracks) };
+    const plain = specialKind(a) !== null;
+    const pal = ASTEROID_PALETTES[a.type % ASTEROID_PALETTES.length];
+    this.crackLayer = paintCracks(this.crackLayer, this.crackSet.set, sp.size, this.dpr, dmg, plain ? null : CRACK_GLOW[a.type % 6] ?? null, plain ? SPECIAL_CRACK : pal) ?? this.crackLayer;
+    if (dmg * 12 >= 1 && this.crackLayer?.set === this.crackSet.set) c.drawImage(this.crackLayer.canvas, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
     if (a.tier === 2 && !mark && !a.golden) this.drawSheen(sp.size, a.seed, EPIC_SHEEN);
     if (a.tier === 3 && !mark) {
       this.drawSheen(sp.size, a.seed, LEGEND_SWEEP);
@@ -1398,6 +1396,9 @@ export class Renderer {
     if (a.tier >= 1 && !mark && !a.golden) this.drawGlints(R, a.seed, GLINT_TINTS[a.tier], GLINT_EVERY[a.tier]);
     c.restore();
     this.hitFlash = Math.max(0, this.hitFlash - dt * 8);
+    // a rock about to break sheds sparks (or ice motes) from its glowing cracks
+    const glow = specialKind(a) === null ? CRACK_GLOW[a.type % 6] : null;
+    if (glow && !this.lessFx()) this.crackSparks(R, 1 - Math.max(0, a.hp) / a.maxHp, glow, a.seed);
     if (this.game.arriveLeft <= 0) this.drawWeakSpot(dt, R, this.weakAngle(a.weakAngle));
 
     // health bar
@@ -2558,6 +2559,35 @@ export class Renderer {
     c.beginPath();
     c.arc(gx, gy, r * 0.42, 0, Math.PI * 2);
     c.fill();
+    c.restore();
+  }
+
+  // Sparks drifting up off a rock past 80% damage, each rising and fading on its own beat.
+  private crackSparks(R: number, dmg: number, glow: readonly string[], seed: number) {
+    if (dmg < 0.8) return;
+    const c = this.c;
+    const n = 8;
+    const show = Math.min(1, (dmg - 0.8) * 8);
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < n; i++) {
+      const t = (this.time * (this.reduceMotion ? 0.25 : 0.55) + i / n + (seed % 7) * 0.13) % 1;
+      const side = Math.sin(i * 2.4 + seed);
+      const x = this.ax + side * R * 0.6 + Math.sin(this.time * 2 + i) * 4;
+      const y = this.ay - R * (0.75 - Math.abs(side) * 0.3) - t * R * 0.55;
+      const a = show * (1 - t);
+      const s = 1.4 + (i % 3) * 0.7;
+      c.globalAlpha = a * 0.35;
+      c.fillStyle = glow[2];
+      c.beginPath();
+      c.arc(x, y, s * 2.4, 0, Math.PI * 2);
+      c.fill();
+      c.globalAlpha = a;
+      c.fillStyle = glow[i % 2];
+      c.beginPath();
+      c.arc(x, y, s, 0, Math.PI * 2);
+      c.fill();
+    }
     c.restore();
   }
 
