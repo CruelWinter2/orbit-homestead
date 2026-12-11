@@ -133,6 +133,9 @@ export interface PlayArea { top: number; bottom: number }
 
 // Width of the open side menu that the ship and asteroids stay clear of.
 const SIDE_INSET = 90;
+// how quickly a pushed asteroid closes the gap to its new spot (per second; 20 leaves about an
+// eighth of the way after 0.1 s)
+const PUSH_EASE = 20;
 
 export class Renderer {
   private c: CanvasRenderingContext2D;
@@ -763,7 +766,7 @@ export class Renderer {
     // once pushed, an asteroid stays where it went (swaying around that spot) until it breaks
     const tau = at - this.swayT0;
     const sway = (calm * this.swayDir * (Math.sin(tau * 0.45) + 0.4 * Math.sin(tau * 0.21))) / 1.4;
-    this.ax = this.swayC + sway * room(this.swayC) * e + this.swayShift * Math.exp(-tau * 5);
+    this.ax = this.swayC + sway * room(this.swayC) * e + this.swayShift * Math.exp(-tau * PUSH_EASE);
     this.ay = startY + (restY + bob - startY) * e;
     this.ar = R;
   }
@@ -1198,9 +1201,10 @@ export class Renderer {
   draw(dt: number) {
     this.time += dt;
     const inset = this.sideOpen ? SIDE_INSET : 0;
+    // the menu's room is taken the moment it opens; the ship flies there at its own pace and
+    // the asteroid is pushed clear within about a tenth of a second
     if (this.inset !== inset) {
-      this.inset += (inset - this.inset) * Math.min(1, dt * 9);
-      if (this.reduceMotion || Math.abs(inset - this.inset) < 0.5) this.inset = inset;
+      this.inset = inset;
       this.clampShip();
     }
     this.areaAge += dt;
