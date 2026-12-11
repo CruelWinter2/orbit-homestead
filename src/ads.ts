@@ -102,26 +102,55 @@ export function showRewarded(say: (text: string) => void): Promise<AdResult> {
 // as the screen, drawn over the reserved strip (its height until the banner reports its own); in a browser a plain "Test Ad" strip stands in.
 export const BANNER = { height: 50 };
 
-// AdMob's banner: put up the first time it's wanted, then hidden and brought back.
+// AdMob's banner: put up the first time it's wanted, then hidden and brought back. A hidden banner
+// keeps loading new ads, and on iPhone each new ad adds to the screen's layout work, so once a
+// banner has been up BANNER_RENEW_MS it is taken down for good the next time it steps aside
+// (a menu opening) and a fresh one goes up when it's wanted again.
+const BANNER_RENEW_MS = 5 * 60 * 1000;
 let bannerState: 'none' | 'loading' | 'shown' | 'hidden' = 'none';
 let bannerWant = false;
+let bannerSince = 0;
+// set once No Ads is bought: no banner ever again this run
+let adsOff = false;
 function showLive(show: boolean) {
-  bannerWant = show;
+  bannerWant = show && !adsOff;
   if (bannerState === 'loading') return;
-  if (show && bannerState === 'none') {
+  if (bannerWant && bannerState === 'none') {
     bannerState = 'loading';
     startAdMob()
       .then((ok) => ok && AdMob.showBanner({ adId: ids().banner, isTesting: TESTING, adSize: BannerAdSize.ADAPTIVE_BANNER, position: BannerAdPosition.BOTTOM_CENTER, margin: 0 }).then(() => true))
       .then((ok) => {
         bannerState = ok ? 'shown' : 'none';
+        bannerSince = performance.now();
         if (ok && !bannerWant) showLive(false);
       }, () => { bannerState = 'none'; });
-  } else if (show && bannerState === 'hidden') {
+  } else if (bannerWant && bannerState === 'hidden') {
     bannerState = 'shown';
     void AdMob.resumeBanner();
-  } else if (!show && bannerState === 'shown') {
-    bannerState = 'hidden';
-    void AdMob.hideBanner();
+  } else if (!bannerWant && bannerState === 'shown') {
+    if (adsOff || performance.now() - bannerSince > BANNER_RENEW_MS) {
+      bannerState = 'none';
+      void AdMob.removeBanner().catch(() => undefined);
+    } else {
+      bannerState = 'hidden';
+      void AdMob.hideBanner();
+    }
+  } else if (adsOff && bannerState === 'hidden') {
+    bannerState = 'none';
+    void AdMob.removeBanner().catch(() => undefined);
+  }
+}
+
+// No Ads bought: takes the banner down completely (not just hidden, which keeps it loading ads
+// out of sight). Resolves once it's gone.
+export async function endAds(): Promise<void> {
+  adsOff = true;
+  if (!LIVE) return;
+  // one still loading is removed as soon as it lands (showLive runs again then)
+  if (bannerState === 'loading') bannerWant = false;
+  if (bannerState === 'shown' || bannerState === 'hidden') {
+    bannerState = 'none';
+    await AdMob.removeBanner().catch(() => undefined);
   }
 }
 
@@ -167,5 +196,4 @@ export function startBanner(wanted: () => boolean) {
   watch.observe(app, { attributes: true, attributeFilter: ['class'] });
   if (start) watch.observe(start, { attributes: true, attributeFilter: ['hidden'] });
   return update;
-  update();
 }

@@ -19,7 +19,7 @@ import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from '.
 import { initMenus } from './menus';
 import { PlayLog } from './playlog';
 import { initDevPanel } from './devpanel';
-import { showRewarded, startBanner } from './ads';
+import { endAds, showRewarded, startBanner } from './ads';
 import { initNet, needsNet, netNote } from './net';
 import { initLeaderboard } from './leaderboard';
 import { initColony } from './colony';
@@ -1151,6 +1151,8 @@ $('open-hangar').addEventListener('click', () => {
   menus.openHangar();
   if (!tutorial.on('hangar')) tips.show('hangar');
 });
+// After No Ads: how long the thank-you shows before the restart note, and before the restart.
+const NO_ADS_RESTART = { noteMs: 1800, restartMs: 3600 };
 const shop = initShop({
   game,
   speak: (t) => announcer.say(t),
@@ -1161,6 +1163,19 @@ const shop = initShop({
   changed: () => {
     refreshHud();
     menus.refresh();
+  },
+  // The banner is removed for good, then the game saves and starts again from its title screen,
+  // so the screen is laid out fresh without the ad strip and nothing the ad left running stays.
+  adsGone: () => {
+    window.setTimeout(() => {
+      announcer.say('Ads removed. Restarting the game to finish.');
+      toast('Ads removed. Restarting...');
+    }, NO_ADS_RESTART.noteMs);
+    window.setTimeout(async () => {
+      save();
+      await endAds();
+      location.reload();
+    }, NO_ADS_RESTART.restartMs);
   },
 });
 const ranksDlg = $<HTMLDialogElement>('ranks');

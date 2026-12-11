@@ -21,6 +21,8 @@ export interface ShopDeps {
   save: () => void;
   log: (k: string, data?: Record<string, unknown>) => void;
   changed: () => void;
+  // No Ads has just been bought or restored: the game takes the banner away and restarts
+  adsGone: () => void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { cls?: string } = {}, ...kids: (Node | string)[]) {
@@ -137,6 +139,7 @@ export function initShop(d: ShopDeps) {
       d.save();
       d.changed();
       render();
+      if (item.id === SHOP_NO_ADS.id) d.adsGone();
     };
     if (ribbon) c.append(el('span', { cls: 'pack-ribbon' }, ribbon));
     c.append(art, el('span', { cls: 'shop-text' }, el('b', {}, item.name), el('small', {}, item.about)), b);
@@ -343,6 +346,7 @@ export function initShop(d: ShopDeps) {
     }
     busy = true;
     const have = permanent.filter((id) => (game.s.purchases[id] ?? 0) > 0);
+    const hadNoAds = game.noAds();
     const ids = await restore(have);
     busy = false;
     if (!ids) {
@@ -366,6 +370,7 @@ export function initShop(d: ShopDeps) {
     d.save();
     d.changed();
     render();
+    if (!hadNoAds && game.noAds()) d.adsGone();
   }
 
   return {
