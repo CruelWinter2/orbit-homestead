@@ -3,12 +3,42 @@
 
 const store = new Map<string, HTMLCanvasElement>();
 
-export function cachedCanvas(key: string, paint: () => HTMLCanvasElement): HTMLCanvasElement {
+// Menu pictures put on the page, with when. A menu rebuilds by dropping its old ones, so any that
+// has been off the page for a while is freed (phones otherwise hold its memory long after).
+// Only pictures that live on the page go in here, never ones kept to draw from.
+const handed: { c: HTMLCanvasElement; at: number }[] = [];
+const SWEEP_AFTER_MS = 2000;
+// Notes a copy so sweepCopies can free it once it's gone from the page.
+export function keepCopy(c: HTMLCanvasElement) {
+  handed.push({ c, at: performance.now() });
+}
+// Marks a picture about to go on the page (and frees ones that have left it).
+export function onPage<T extends HTMLCanvasElement>(c: T): T {
+  sweepCopies();
+  keepCopy(c);
+  return c;
+}
+export function sweepCopies() {
+  const now = performance.now();
+  let n = 0;
+  for (const h of handed) {
+    if (!h.c.isConnected && now - h.at > SWEEP_AFTER_MS) {
+      h.c.width = 0;
+      h.c.height = 0;
+    } else handed[n++] = h;
+  }
+  handed.length = n;
+}
+
+// With `warm` set it only paints into the store (for warm-ups) and hands back the stored picture,
+// which must not be changed or put on the page.
+export function cachedCanvas(key: string, paint: () => HTMLCanvasElement, warm = false): HTMLCanvasElement {
   let src = store.get(key);
   if (!src) {
     src = paint();
     store.set(key, src);
   }
+  if (warm) return src;
   const c = document.createElement('canvas');
   c.width = src.width;
   c.height = src.height;

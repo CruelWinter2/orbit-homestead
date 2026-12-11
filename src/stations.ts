@@ -3,6 +3,7 @@
 // rebuild only when something changes state; countdowns tick in place so a screen reader's
 // focus is never thrown around.
 import type { ToastPart } from './toastPart';
+import { onPage } from './canvasCache';
 import { BOOSTS, VILLAGERS, COLONY, CROPS, DAILY, GREENHOUSE, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, REGIONS, regionCredits, regionHasComets, regionLuck, regionUnlockSector, type BoostKind, type DailyReward, type Rarity } from './balance';
 import { drawPart, partName } from './partArt';
 import { drawCropIcon, drawPlot, MOVING_CROPS } from './cropArt';
@@ -502,7 +503,7 @@ export function initStations(d: StationDeps) {
     rewards.append(el('h3', {}, 'Rewards'));
     rewards.append(dailyCard());
     const ondra = el('div', { cls: 'reward' });
-    const portrait = makePilotPortrait('ondra', PIC.face, dpr);
+    const portrait = onPage(makePilotPortrait('ondra', PIC.face, dpr));
     portrait.setAttribute('aria-hidden', 'true');
     const left = game.rationReadyIn(now);
     const status = el('small', {});
@@ -525,7 +526,7 @@ export function initStations(d: StationDeps) {
     // Kip the scout finds a crafting part every few hours. Claiming on days in a row makes rarer
     // parts likelier. The card reads top to bottom: who and when, the streak, then the odds.
     const scout = el('div', { cls: 'reward scout-card' });
-    const cog = makePilotPortrait('kip', PIC.face, dpr);
+    const cog = onPage(makePilotPortrait('kip', PIC.face, dpr));
     cog.setAttribute('aria-hidden', 'true');
     const sLeft = game.scoutReadyIn(now);
     const streak = game.nextStreak(now);
@@ -645,7 +646,7 @@ export function initStations(d: StationDeps) {
     REGIONS.forEach((r, i) => {
       const open = game.regionOpen(i);
       const card = el('div', { cls: `region${i === here ? ' here' : ''}${open ? '' : ' locked'}` });
-      const pic = regionPreview(i, PIC.region.w, PIC.region.h, Math.min(window.devicePixelRatio || 1, 2));
+      const pic = onPage(regionPreview(i, PIC.region.w, PIC.region.h, Math.min(window.devicePixelRatio || 1, 2)));
       pic.className = 'region-pic';
       pic.setAttribute('aria-hidden', 'true');
       const perks = (i ? `+${Math.round(regionCredits(i) * 100)}% coins, +${regionLuck(i)}% luck` : 'No bonus') + (regionHasComets(i) ? ', crystal comets' : '');
@@ -694,7 +695,7 @@ export function initStations(d: StationDeps) {
       const q = home.request(id, now);
       const f = home.friendship(id);
       const card = el('div', { cls: 'resident' });
-      const portrait = makePilotPortrait(id, PIC.face, dpr);
+      const portrait = onPage(makePilotPortrait(id, PIC.face, dpr));
       portrait.setAttribute('aria-hidden', 'true');
       const stars = el('span', { cls: 'friend-stars' });
       // gold for each friendship star earned, pale for the rest

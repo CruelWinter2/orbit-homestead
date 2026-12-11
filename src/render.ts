@@ -309,6 +309,10 @@ export class Renderer {
     const art = regionArt(this.region);
     const sky = offscreen(this.w, this.h, this.dpr);
     paintRegionSky(sky.g, this.w, this.h, this.region, false);
+    // pictures from the last size are freed at once (phones reclaim them slowly otherwise)
+    freeCanvas(this.sky);
+    for (const cl of this.clouds) freeCanvas(cl.img);
+    for (const p of this.planets) freeCanvas(p.img);
     this.sky = sky.c;
     this.motes.reset(art.motes, this.w, this.h, art.hole, this.eco);
     this.stars = [];
@@ -583,6 +587,7 @@ export class Renderer {
     this.sparks = [];
     this.bursts = [];
     this.floaters = [];
+    for (const s of this.shards) freeCanvas(s.img);
     this.shards = [];
     this.crystals = [];
     if (this.comet) {
@@ -1300,7 +1305,7 @@ export class Renderer {
       p.y += p.speed * m;
       c.drawImage(p.img, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
     }
-    prune(this.planets, (p) => p.y - p.size / 2 < this.h);
+    prune(this.planets, (p) => p.y - p.size / 2 < this.h || (freeCanvas(p.img), false));
     this.drawFlyby(dt);
     // stars are drawn in one batch per brightness, never over a black hole
     const hole = regionArt(this.region).hole;
@@ -1825,7 +1830,7 @@ export class Renderer {
       c.drawImage(s.img, -s.ext, -s.ext, s.ext * 2, s.ext * 2);
       c.restore();
     }
-    prune(this.shards, lives);
+    prune(this.shards, (s) => s.life > 0 || (freeCanvas(s.img), false));
   }
 
   private drawBolts(dt: number) {
@@ -1886,12 +1891,14 @@ export class Renderer {
     const s = this.game.s;
     const key = `${s.shipSkin}:${s.pilot}:${this.shipScale()}`;
     if (key !== this.shipKey) {
+      freeCanvas(this.ship?.canvas);
       this.ship = makeShip(s.shipSkin, s.pilot, this.shipScale(), this.dpr, true);
       this.shipKey = key;
     }
     for (let i = 0; i < 2; i++) {
       const dk = i < s.drones ? `${s.droneSkin}:${this.shipScale()}` : '';
       if (dk !== this.droneKeys[i]) {
+        freeCanvas(this.droneSprites[i]?.canvas);
         this.droneSprites[i] = dk ? makeDrone(s.droneSkin, this.shipScale(), this.dpr, i === 0, true) : null;
         this.droneKeys[i] = dk;
         this.wings[i].x = -1;

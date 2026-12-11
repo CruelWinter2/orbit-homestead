@@ -4,6 +4,7 @@
 // takes a second tap to confirm. Restore Purchases at the bottom brings back one-time purchases
 // after a reinstall or on a new phone.
 import { MULTIPLIERS, MULTIPLIER_MAX_HOURS, PACK_BONUS, RARITY, SHOP_CRYSTALS, type BoostKind, SHOP_NO_ADS, SHOP_PARTS, SHOP_STARTER, SHOP_STORAGE, WEAPON_TYPES, rarityStart, wCode, type ShopItem } from './balance';
+import { onPage } from './canvasCache';
 import { LIVE, buy, restore } from './billing';
 import { isOnline, netNote } from './net';
 import { makeWeaponIcon } from './weaponArt';
@@ -69,7 +70,7 @@ export function initShop(d: ShopDeps) {
   }
 
   function partIcon(id: string, size: number) {
-    const c = el('canvas', { cls: 'shop-icon' });
+    const c = onPage(el('canvas', { cls: 'shop-icon' }));
     c.width = c.height = size * dpr;
     c.style.width = c.style.height = `${size}px`;
     c.setAttribute('aria-hidden', 'true');
@@ -254,7 +255,7 @@ export function initShop(d: ShopDeps) {
       for (const name of SHOP_STARTER.weapons) {
         const r = WEAPON_TYPES.find((w) => w.name === name)!.rarity;
         const t = el('li', { cls: `loot weapon ${r}` });
-        const pic = makeWeaponIcon(name, 52, dpr, RARITY[r].color);
+        const pic = onPage(makeWeaponIcon(name, 52, dpr, RARITY[r].color));
         pic.className = 'loot-pic';
         pic.setAttribute('aria-hidden', 'true');
         t.append(pic, el('b', {}, name), el('small', {}, RARITY[r].name));

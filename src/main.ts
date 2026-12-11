@@ -1924,8 +1924,8 @@ const warmups = [
   () => (game.colonyOpen() ? colony.prewarm() : []),
   ...weaponWarmups(),
   ...portraitWarmups([...PILOTS.map((p) => p.id), ...VILLAGERS.map((v) => v.id)]),
-  ...['ondra', 'kip', ...VILLAGERS.map((v) => v.id), ...game.s.owned.pilot].map((id) => () => void makePilotPortrait(id, PIC.face, Math.min(window.devicePixelRatio || 1, 2))),
-  ...REGIONS.map((_, i) => () => void regionPreview(i, PIC.region.w, PIC.region.h, Math.min(window.devicePixelRatio || 1, 2))),
+  ...['ondra', 'kip', ...VILLAGERS.map((v) => v.id), ...game.s.owned.pilot].map((id) => () => void makePilotPortrait(id, PIC.face, Math.min(window.devicePixelRatio || 1, 2), true)),
+  ...REGIONS.map((_, i) => () => void regionPreview(i, PIC.region.w, PIC.region.h, Math.min(window.devicePixelRatio || 1, 2), true)),
 ];
 // the warm-up runs until just before the ship leaves; what's left finishes in quiet moments
 if (launchShow) {

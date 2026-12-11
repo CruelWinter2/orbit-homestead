@@ -530,6 +530,7 @@ function measure(name: string) {
   const d = g.getImageData(0, 0, c.width, c.height).data;
   let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  c.width = c.height = 0;
   return (bounds[name] = { x: x0 / S - R, y: y0 / S - R, w: (x1 - x0) / S, h: (y1 - y0) / S });
 }
 // draws a weapon filling a size x size tile, with a margin

@@ -130,9 +130,13 @@ export function startBanner(wanted: () => boolean) {
     void loadRewarded();
     // The banner spans the screen's width, and its height depends on that width: the strip kept
     // for it takes the height it really has (0 means it was taken down, so the strip stays).
+    // Each new ad reports its size again; only a real change re-lays the screen out.
+    let barH = 0;
     void AdMob.addListener(BannerAdPluginEvents.SizeChanged, ({ height }) => {
-      if (height < 1) return;
-      document.documentElement.style.setProperty('--ad-bar', `${Math.round(height)}px`);
+      const h = Math.round(height);
+      if (h < 1 || h === barH) return;
+      barH = h;
+      document.documentElement.style.setProperty('--ad-bar', `${h}px`);
       window.dispatchEvent(new Event('resize'));
     });
   }

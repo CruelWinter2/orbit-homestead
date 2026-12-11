@@ -38,13 +38,15 @@ function bounds(id: string) {
       }
     }
   }
+  // the scratch canvas is freed now; phones otherwise hold its memory long after
+  c.width = c.height = 0;
   // centre offset and extent, in units of the pilot's size
   return { cx: ((x0 + x1) / 2 - W / 2) / R, cy: ((y0 + y1) / 2 - W / 2) / R, extent: Math.max(x1 - x0, y1 - y0) / R };
 }
 const measured = new Map<string, ReturnType<typeof bounds>>();
 
-export function makePilotPortrait(id: string, size: number, dpr: number): HTMLCanvasElement {
-  return cachedCanvas(`pilot|${id}|${size}|${dpr}`, () => paintPortrait(id, size, dpr));
+export function makePilotPortrait(id: string, size: number, dpr: number, warm = false): HTMLCanvasElement {
+  return cachedCanvas(`pilot|${id}|${size}|${dpr}`, () => paintPortrait(id, size, dpr), warm);
 }
 
 // Measures each face ahead of time, one job per face (see whenIdle).

@@ -3,7 +3,7 @@ import { cachedCanvas } from './canvasCache';
 // the nebula clouds that drift down it, the planets that pass, the colour of the twinkling stars
 // and one landmark painted into the sky itself.
 import type { MoteKind } from './motes';
-import { makePlanet, offscreen, rng } from './sprites';
+import { freeCanvas, makePlanet, offscreen, rng } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
 // base, shadow side, lit side, rings, ring colour
@@ -698,8 +698,8 @@ export function drawLive(g: Ctx, w: number, h: number, i: number, t: number, spi
 
 // A small picture of a region for the Regions list: its sky and landmark, a couple of its nebula
 // clouds, twinkling stars and one of its planets.
-export function regionPreview(i: number, w: number, h: number, dpr: number): HTMLCanvasElement {
-  return cachedCanvas(`region|${i}|${w}|${h}|${dpr}`, () => paintRegionPreview(i, w, h, dpr));
+export function regionPreview(i: number, w: number, h: number, dpr: number, warm = false): HTMLCanvasElement {
+  return cachedCanvas(`region|${i}|${w}|${h}|${dpr}`, () => paintRegionPreview(i, w, h, dpr), warm);
 }
 
 function paintRegionPreview(i: number, w: number, h: number, dpr: number): HTMLCanvasElement {
@@ -742,5 +742,7 @@ function paintRegionPreview(i: number, w: number, h: number, dpr: number): HTMLC
   // the planet keeps clear of a black hole on the right
   const px = art.hole ? w * 0.18 : w * 0.78;
   g.drawImage(p.canvas, px - p.size / 2, h * 0.62 - p.size / 2, p.size, p.size);
+  freeCanvas(p.canvas);
+  freeCanvas(tall.c);
   return c;
 }

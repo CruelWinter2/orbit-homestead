@@ -3,7 +3,7 @@
 // scrolls slower than the ground for depth; residents, lights, steam and water animate on top.
 import { drawPilot } from './art';
 import { drawResident, hasOutfit, strideOf } from './residents';
-import { INK, offscreen, rng, sparkle } from './sprites';
+import { INK, freeCanvas, offscreen, rng, sparkle } from './sprites';
 import { SHUTTLE_SIZE, paintShuttle, paintShuttleFlames, paintShuttleLights } from './shuttleArt';
 
 type Ctx = CanvasRenderingContext2D;
@@ -215,6 +215,11 @@ export class ColonyScene {
     return [
       live(() => {
         this.paintedFor = '';
+        // pictures painted for the last size are freed now rather than whenever the phone gets round to it
+        freeCanvas(this.world);
+        freeCanvas(this.sky);
+        freeCanvas(this.shieldTex);
+        this.shieldTex = null;
         this.world = null;
         this.dpr = dpr;
         this.band = band;

@@ -6,6 +6,7 @@
 // show's first painted frame, not from when the script ran, so a slow start never eats into it.
 import { FLAME, makeShip } from './art';
 import { SHIP_SKINS } from './balance';
+import { freeCanvas } from './sprites';
 
 // Timings in milliseconds: `rise` from the bottom to the middle, the title popping in `titleAt`
 // after the start, then on leaving: `blast` off the top, the words parting `partAt` into it over
@@ -196,6 +197,10 @@ export function startLaunchShow(root: HTMLElement, skin: string, pilot: string, 
           }
           gone.finished.then(() => {
             cancelAnimationFrame(raf);
+            // the show is over: hand its pictures' memory back straight away
+            freeCanvas(cv);
+            freeCanvas(sm);
+            freeCanvas(sh.canvas);
             done();
           });
         }, Math.max(0, leaveAt - performance.now()));

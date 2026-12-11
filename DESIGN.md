@@ -517,6 +517,8 @@ A painted colony welcome picture (the Greenhouse District under its shield with 
   - Pictures in menus (weapon icons, pilot and resident faces, region pictures) are painted once and copied after that (`canvasCache.ts`).
   - A few seconds after launch, in quiet moments, the game paints the colony out of sight and measures every weapon and face. This is done in small steps, so neither the first trip home nor the first menu visit pauses.
   - The colony's painted scenery is reused on every later visit, unless the screen size changes.
+  - Pictures the game is done with are freed at once rather than left for the phone to reclaim: debris chunks as they fade, planets as they leave, the sky, clouds, ship and colony scenery from an old screen size, the opening show once it ends, the scratch canvases used for measuring, and menu pictures a while after their menu redraws (`onPage` in canvasCache.ts). Warm-ups fill the picture store without making copies. Phones reclaim dropped pictures slowly, and left alone they pile up and slow drawing more the longer a session runs.
+  - The banner re-lays the screen out only when its height really changes, not each time it loads a new ad.
 - Packaged for both stores with Capacitor.
 - iPhone builds on GitHub's Mac runners (same setup as the owner's other iOS apps), uploaded to TestFlight. Android builds here or on GitHub.
 - Saves on the device, with cloud saves through Game Center and Google Play Games.

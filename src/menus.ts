@@ -15,6 +15,7 @@ import { fmt, say, money, sayMoney } from './format';
 import { drawPart, partName, partRarity } from './partArt';
 import type { Game, SkinKind } from './game';
 import { closePopup } from './popups';
+import { keepCopy, onPage, sweepCopies } from './canvasCache';
 import { facts } from './facts';
 
 export interface MenuDeps {
@@ -110,7 +111,9 @@ export function initMenus(d: MenuDeps) {
       c = make();
       cache.set(key, c);
     }
+    sweepCopies();
     const copy = document.createElement('canvas');
+    keepCopy(copy);
     copy.width = c.width;
     copy.height = c.height;
     copy.getContext('2d')!.drawImage(c, 0, 0);
@@ -517,7 +520,7 @@ export function initMenus(d: MenuDeps) {
 
   // A part's icon, for chips and buttons.
   function partIcon(id: string, size = 22) {
-    const c = el('canvas', { cls: 'part-icon' });
+    const c = onPage(el('canvas', { cls: 'part-icon' }));
     c.width = c.height = size * dpr;
     c.style.width = c.style.height = `${size}px`;
     c.setAttribute('aria-hidden', 'true');
