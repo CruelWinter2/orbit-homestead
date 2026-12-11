@@ -402,7 +402,7 @@ export function initStations(d: StationDeps) {
     const wrap = el('section', { cls: 'book' });
     wrap.append(el('h3', {}, 'Collection Book'));
     const tones = ['bronze', 'silver', 'gold'] as const;
-    wrap.append(facts(GREENHOUSE.stamps.map((st, i) => ({ icon: 'i-trophy', tone: tones[i] ?? 'gold', title: st.name, text: `${st.grown} grown: +${st.crystals} Eon Crystals` })), { label: 'Stamps for each crop' }));
+    wrap.append(facts(GREENHOUSE.stamps.map((st, i) => ({ icon: 'i-trophy', tone: tones[i] ?? 'gold', title: st.name, text: `${st.grown} grown: +${st.crystals} crystals` })), { label: 'Stamps for each crop' }));
     const list = el('div', { cls: 'book-list' });
     for (const c of CROPS) {
       const grown = game.s.home.grown[c.id] ?? 0;

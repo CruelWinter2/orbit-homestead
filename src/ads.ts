@@ -1,9 +1,11 @@
-// Rewarded ads: the player chooses to watch one for a reward. The ad network (Google AdMob) is
-// not connected yet: until it is, LIVE is false and a short stand-in plays instead, so the
-// rewards can be tried. Connecting it means filling in the LIVE branch of showRewarded().
-export const LIVE = false;
-// The game's AdMob ids, per platform. Test builds use Google's sample ad units instead, so the
-// game's own ads are never tapped during testing.
+import { Capacitor } from '@capacitor/core';
+import { AdMob, BannerAdPosition, BannerAdSize, RewardAdPluginEvents, AdmobConsentStatus } from '@capacitor-community/admob';
+
+// Ads come from Google AdMob in the Android and iPhone apps (LIVE). In a web browser, where
+// AdMob can't run, a short stand-in plays for rewarded ads and a plain "Test Ad" strip stands
+// in for the banner, so both can still be tried.
+export const LIVE = Capacitor.isNativePlatform();
+// The game's AdMob ids, per platform.
 export const ADMOB = {
   ios: { app: 'ca-app-pub-5595860396871535~3696347517', rewarded: 'ca-app-pub-5595860396871535/3050635209', banner: 'ca-app-pub-5595860396871535/5091968472' },
   android: { app: 'ca-app-pub-5595860396871535~7560725855', rewarded: 'ca-app-pub-5595860396871535/3485749476', banner: 'ca-app-pub-5595860396871535/2308399175' },
@@ -11,11 +13,68 @@ export const ADMOB = {
 // how long the stand-in runs, in seconds
 const STAND_IN_SECONDS = 3;
 
+const ids = () => (Capacitor.getPlatform() === 'ios' ? ADMOB.ios : ADMOB.android);
+
+// Starts AdMob once, asking for ad consent first where the law needs it (Google's own form,
+// set up in the AdMob console under Privacy & messaging).
+let ready: Promise<boolean> | null = null;
+function startAdMob(): Promise<boolean> {
+  ready ??= (async () => {
+    try {
+      await AdMob.initialize();
+      try {
+        const info = await AdMob.requestConsentInfo();
+        if (info.status === AdmobConsentStatus.REQUIRED && info.isConsentFormAvailable) await AdMob.showConsentForm();
+      } catch {
+        // no consent form set up: ads still load where none is needed
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  return ready;
+}
+
+// One rewarded ad at a time, loaded ahead so it plays straight away when asked for.
+let rewardLoad: Promise<boolean> | null = null;
+function loadRewarded(): Promise<boolean> {
+  rewardLoad ??= startAdMob().then((ok) => ok && AdMob.prepareRewardVideoAd({ adId: ids().rewarded }).then(() => true, () => false));
+  return rewardLoad;
+}
+
+async function playRewarded(): Promise<AdResult> {
+  if (!(await loadRewarded())) {
+    rewardLoad = null;
+    return 'failed';
+  }
+  rewardLoad = null;
+  let earned = false;
+  const handles = await Promise.all([
+    AdMob.addListener(RewardAdPluginEvents.Rewarded, () => { earned = true; }),
+  ]);
+  return new Promise<AdResult>((done) => {
+    let over = false;
+    const finish = (r: AdResult) => {
+      if (over) return;
+      over = true;
+      handles.forEach((h) => h.remove());
+      gone.then((h) => h.remove());
+      failed.then((h) => h.remove());
+      void loadRewarded();
+      done(r);
+    };
+    const gone = AdMob.addListener(RewardAdPluginEvents.Dismissed, () => finish(earned ? 'watched' : 'closed'));
+    const failed = AdMob.addListener(RewardAdPluginEvents.FailedToShow, () => finish('failed'));
+    AdMob.showRewardVideoAd().then(() => { earned = true; }, () => finish('failed'));
+  });
+}
+
 // Plays a rewarded ad. Resolves 'watched' when it ran to the end (the reward is earned),
 // 'closed' when the player shut it early and 'failed' when none could load.
 export type AdResult = 'watched' | 'closed' | 'failed';
 export function showRewarded(say: (text: string) => void): Promise<AdResult> {
-  if (LIVE) return Promise.resolve('failed');
+  if (LIVE) return playRewarded();
   const dlg = document.getElementById('ad-stand-in') as HTMLDialogElement;
   const left = dlg.querySelector('.ad-left') as HTMLElement;
   return new Promise((done) => {
@@ -36,10 +95,35 @@ export function showRewarded(say: (text: string) => void): Promise<AdResult> {
 
 // Banner: a strip along the bottom of the orbit screen. The play screen is shortened by its height
 // (the --ad-h CSS variable) so nothing sits under it. It steps aside while a menu or the Colony is
-// open, and is gone for good once No Ads is bought. Until LIVE, a plain "Test Ad" strip stands in.
+// open, and is gone for good once No Ads is bought. In the apps it is AdMob's own banner, drawn
+// over the reserved strip; in a browser a plain "Test Ad" strip stands in.
 export const BANNER = { height: 50 };
 
+// AdMob's banner: put up the first time it's wanted, then hidden and brought back.
+let bannerState: 'none' | 'loading' | 'shown' | 'hidden' = 'none';
+let bannerWant = false;
+function showLive(show: boolean) {
+  bannerWant = show;
+  if (bannerState === 'loading') return;
+  if (show && bannerState === 'none') {
+    bannerState = 'loading';
+    startAdMob()
+      .then((ok) => ok && AdMob.showBanner({ adId: ids().banner, adSize: BannerAdSize.BANNER, position: BannerAdPosition.BOTTOM_CENTER, margin: 0 }).then(() => true))
+      .then((ok) => {
+        bannerState = ok ? 'shown' : 'none';
+        if (ok && !bannerWant) showLive(false);
+      }, () => { bannerState = 'none'; });
+  } else if (show && bannerState === 'hidden') {
+    bannerState = 'shown';
+    void AdMob.resumeBanner();
+  } else if (!show && bannerState === 'shown') {
+    bannerState = 'hidden';
+    void AdMob.hideBanner();
+  }
+}
+
 export function startBanner(wanted: () => boolean) {
+  if (LIVE) void loadRewarded();
   const bar = document.createElement('div');
   bar.id = 'ad-banner';
   bar.setAttribute('role', 'note');
@@ -59,7 +143,8 @@ export function startBanner(wanted: () => boolean) {
       document.body.classList.toggle('ad-on', reserve);
       window.dispatchEvent(new Event('resize'));
     }
-    bar.hidden = !show;
+    if (LIVE) showLive(show);
+    else bar.hidden = !show;
   };
   const watch = new MutationObserver(update);
   watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
