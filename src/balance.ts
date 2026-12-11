@@ -694,9 +694,10 @@ export function landmarkAt(sector: number): (LandmarkDef & { index: number }) | 
 // It pays `pay` times a giant's credits plus Legendary Parts and Eon Crystals.
 export const GOLDEN = { from: 1000, chance: 0.05, pay: 10, legendary: 3, crystals: 10 };
 
-// A fleet that would break an asteroid within this many seconds brings asteroids in
-// `blitzSpeed` times as fast.
-export const BLITZ = { seconds: 0.1, speed: 3 };
+// A fleet that would break an asteroid within `seconds` brings asteroids in faster, one every
+// `cycle` seconds from break to break (the usual is respawnSeconds + openFireSeconds, 0.9).
+// `cycle` is also the shortest time between breaks, so sounds and effects never pile up.
+export const BLITZ = { seconds: 0.1, cycle: 0.5 };
 
 // New Journey: from sector `minSector`, start again at sector 1 for Journey Stars. Stars are one
 // per `starSectors` of the furthest sector, plus `finishStars` for breaking the final giant.

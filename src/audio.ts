@@ -146,6 +146,38 @@ function env(g: GainNode, t: number, peak: number, attack: number, decay: number
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
 }
 
+// Every sound effect plays through its own channel. Starting a sound again fades the copy still
+// playing out over VOICE_FADE seconds first, so the same sound never overlaps itself.
+const VOICE_FADE = 0.03;
+const voices = new Map<string, GainNode>();
+function voice(key: string, to: AudioNode = master!): GainNode {
+  const t = ctx!.currentTime;
+  const old = voices.get(key);
+  if (old) {
+    old.gain.cancelScheduledValues(t);
+    old.gain.setValueAtTime(old.gain.value, t);
+    old.gain.linearRampToValueAtTime(0, t + VOICE_FADE);
+    window.setTimeout(() => old.disconnect(), 200);
+  }
+  const g = ctx!.createGain();
+  g.connect(to);
+  voices.set(key, g);
+  return g;
+}
+
+// where tone() and burst() send their sound: the channel of the effect being played
+let channel: AudioNode | null = null;
+function play(key: string, make: () => void) {
+  if (!ready()) return;
+  const prev = channel;
+  channel = voice(key);
+  try {
+    make();
+  } finally {
+    channel = prev;
+  }
+}
+
 function tone(type: OscillatorType, from: number, to: number, peak: number, decay: number, delay = 0) {
   if (!ready()) return;
   const t = ctx!.currentTime + delay;
@@ -155,7 +187,7 @@ function tone(type: OscillatorType, from: number, to: number, peak: number, deca
   o.frequency.setValueAtTime(from, t);
   o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + decay);
   env(g, t, peak, 0.005, decay);
-  o.connect(g).connect(master!);
+  o.connect(g).connect(channel ?? master!);
   o.start(t);
   o.stop(t + decay + 0.05);
 }
@@ -171,7 +203,7 @@ function burst(filter: BiquadFilterType, freq: number, q: number, peak: number, 
   f.Q.value = q;
   const g = ctx!.createGain();
   env(g, t, peak, 0.003, decay);
-  src.connect(f).connect(g).connect(master!);
+  src.connect(f).connect(g).connect(channel ?? master!);
   src.start(t, Math.random() * 0.5);
   src.stop(t + decay + 0.05);
 }
@@ -183,12 +215,14 @@ export function sfxShot(tap: boolean, drone = false, weak = false) {
   if (!tap && now - lastShot < 90) return;
   lastShot = now;
   if (drone ? groups.drone : groups.ship) {
-    if (drone) tone('triangle', 1600, 700, 0.025, 0.07);
-    else tone('square', tap ? 1400 : 1100, tap ? 300 : 420, tap ? 0.08 : 0.04, 0.09);
-    burst('bandpass', 2500, 2, 0.03, 0.04);
+    play(drone ? 'drone-shot' : 'ship-shot', () => {
+      if (drone) tone('triangle', 1600, 700, 0.025, 0.07);
+      else tone('square', tap ? 1400 : 1100, tap ? 300 : 420, tap ? 0.08 : 0.04, 0.09);
+      burst('bandpass', 2500, 2, 0.03, 0.04);
+    });
   }
   // Weak-spot hits ring a little higher so they can be heard (an asteroid sound).
-  if (weak && groups.asteroid) tone('sine', 1760, 1760, 0.05, 0.08, 0.04);
+  if (weak && groups.asteroid) play('weak-hit', () => tone('sine', 1760, 1760, 0.05, 0.08, 0.04));
 }
 
 // Rarer asteroids announce themselves with a rising chime.
@@ -196,26 +230,30 @@ export function sfxTier(tier: number) {
   if (!groups.asteroid) return;
   if (beltMuted) return;
   const runs = [[], [784, 988], [784, 988, 1175], [523, 659, 784, 1047, 1319, 1568]][tier] ?? [];
-  runs.forEach((f, i) => tone('triangle', f, f, 0.1, 0.35, i * 0.09));
+  play('tier', () => runs.forEach((f, i) => tone('triangle', f, f, 0.1, 0.35, i * 0.09)));
 }
 
 export function sfxCrate() {
   if (!groups.ui) return;
-  burst('lowpass', 800, 1, 0.3, 0.15);
-  [659, 880, 1175].forEach((f, i) => tone('sine', f, f, 0.1, 0.3, 0.12 + i * 0.07));
+  play('crate', () => {
+    burst('lowpass', 800, 1, 0.3, 0.15);
+    [659, 880, 1175].forEach((f, i) => tone('sine', f, f, 0.1, 0.3, 0.12 + i * 0.07));
+  });
 }
 
 export function sfxMerge() {
   if (!groups.ui) return;
-  tone('sine', 300, 900, 0.12, 0.25);
-  [1047, 1568].forEach((f, i) => tone('triangle', f, f, 0.08, 0.3, 0.2 + i * 0.08));
+  play('merge', () => {
+    tone('sine', 300, 900, 0.12, 0.25);
+    [1047, 1568].forEach((f, i) => tone('triangle', f, f, 0.08, 0.3, 0.2 + i * 0.08));
+  });
 }
 
 // Breaking an asteroid: a deep thump, a low rumble of rock, a sharp crack and a rattle of
 // falling debris, with each asteroid type's own flavour on top. Giants are bigger and longer.
 // Common and rare asteroids, which break constantly, have their deepest lows turned well down;
 // epic, legendary and giant breaks (landmarks included) only a little.
-export function buildBreak(a: BaseAudioContext, dest: AudioNode, t: number, type: number, boss: boolean, noiseBuf: AudioBuffer, tier = 0) {
+export function buildBreak(a: BaseAudioContext, dest: AudioNode, t: number, type: number, boss: boolean, noiseBuf: AudioBuffer, tier = 0, tailTo?: AudioNode) {
   const big = boss ? 1.5 : 1;
   // A compressor keeps the blast loud and punchy without distorting, and a reverb send gives
   // it the long rolling tail of a real explosion.
@@ -240,7 +278,7 @@ export function buildBreak(a: BaseAudioContext, dest: AudioNode, t: number, type
   // the tail goes to one shared reverb, scaled to this blast's level
   const send = a.createGain();
   send.gain.value = (boss ? 0.28 : 0.2) * level.gain.value;
-  mix.connect(send).connect(blastBus(a, dest));
+  mix.connect(send).connect(tailTo ?? blastBus(a, dest));
   const osc = (kind: OscillatorType, from: number, to: number, peak: number, decay: number, delay = 0, attack = 0.004) => {
     const o = a.createOscillator();
     const g = a.createGain();
@@ -357,13 +395,14 @@ const BREAK_LOW_CUT = { freq: 180, db: -15, bigDb: -3 };
 export function sfxBreak(type: number, boss: boolean, tier = 0) {
   if (!groups.asteroid) return;
   if (beltMuted || !ready() || !noise) return;
-  buildBreak(ctx!, master!, ctx!.currentTime, type, boss, noise, tier);
+  // the blast and its send to the shared reverb both stop when the next break starts
+  buildBreak(ctx!, voice('break'), ctx!.currentTime, type, boss, noise, tier, voice('break-tail', blastBus(ctx!, master!)));
 }
 
 export function sfxBossStart() {
   if (!groups.asteroid) return;
   if (beltMuted) return;
-  [0, 0.25].forEach((d) => tone('sawtooth', 440, 330, 0.12, 0.22, d));
+  play('boss-start', () => [0, 0.25].forEach((d) => tone('sawtooth', 440, 330, 0.12, 0.22, d)));
 }
 
 // The giant's "10 seconds left" jingle is a recorded file (made by scripts/sounds/giant-hurry.py),
@@ -391,14 +430,14 @@ export function sfxBossWarn() {
   src.buffer = hurry;
   const g = ctx!.createGain();
   g.gain.value = HURRY_LEVEL;
-  src.connect(g).connect(master!);
+  src.connect(g).connect(voice('boss-warn'));
   src.start();
 }
 
 export function sfxBossFail() {
   if (!groups.asteroid) return;
   if (beltMuted) return;
-  [392, 330, 262].forEach((f, i) => tone('triangle', f, f * 0.97, 0.12, 0.3, i * 0.15));
+  play('boss-fail', () => [392, 330, 262].forEach((f, i) => tone('triangle', f, f * 0.97, 0.12, 0.3, i * 0.15)));
 }
 
 // One note of a jingle, on any audio context so the jingles can also be rendered to a file.
@@ -443,61 +482,69 @@ export function buildCloseFail(a: BaseAudioContext, dest: AudioNode, t: number) 
 
 export function sfxCloseWin() {
   if (!groups.asteroid || beltMuted || !ready()) return;
-  buildCloseWin(ctx!, master!, ctx!.currentTime + 0.18);
+  buildCloseWin(ctx!, voice('close-win'), ctx!.currentTime + 0.18);
 }
 
 export function sfxCloseFail() {
   if (!groups.asteroid || beltMuted || !ready()) return;
-  buildCloseFail(ctx!, master!, ctx!.currentTime);
+  buildCloseFail(ctx!, voice('close-fail'), ctx!.currentTime);
 }
 
 export function sfxUpgrade() {
   if (!groups.ui) return;
-  tone('triangle', 660, 990, 0.2, 0.12);
+  play('upgrade', () => tone('triangle', 660, 990, 0.2, 0.12));
 }
 
 // An upgrade reaching its top level: a quick rising fanfare that ends on a held chord.
 export function sfxMaxed() {
   if (!groups.ui) return;
-  [523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.09, 0.16, i * 0.08));
-  [1047, 1319, 1568].forEach((f) => tone('sine', f, f, 0.07, 0.5, 0.26));
+  play('maxed', () => {
+    [523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.09, 0.16, i * 0.08));
+    [1047, 1319, 1568].forEach((f) => tone('sine', f, f, 0.07, 0.5, 0.26));
+  });
 }
 
 export function sfxDenied() {
   if (!groups.ui) return;
-  tone('square', 160, 140, 0.11, 0.12);
+  play('denied', () => tone('square', 160, 140, 0.11, 0.12));
 }
 
 export function sfxCollect() {
   if (!groups.ui) return;
-  [784, 988, 1175, 1568].forEach((f, i) => tone('sine', f, f, 0.1, 0.25, i * 0.06));
+  play('collect', () => [784, 988, 1175, 1568].forEach((f, i) => tone('sine', f, f, 0.1, 0.25, i * 0.06)));
 }
 
 // A crystal comet streaking in: a soft rising shimmer.
 export function sfxCometAppear() {
   if (!groups.asteroid || beltMuted) return;
-  burst('highpass', 5000, 0.7, 0.05, 0.5);
-  [1319, 1568, 2093].forEach((f, i) => tone('sine', f, f * 1.02, 0.035, 0.35, i * 0.08));
+  play('comet', () => {
+    burst('highpass', 5000, 0.7, 0.05, 0.5);
+    [1319, 1568, 2093].forEach((f, i) => tone('sine', f, f * 1.02, 0.035, 0.35, i * 0.08));
+  });
 }
 
 // Catching a crystal comet: a glassy shatter, a sparkling run and a bright chime.
 export function sfxCometBreak() {
   if (!groups.asteroid || beltMuted) return;
-  burst('highpass', 3500, 0.8, 0.22, 0.25);
-  burst('bandpass', 1800, 1.5, 0.12, 0.12);
-  for (let i = 0; i < 6; i++) {
-    const f = 2000 + Math.random() * 2400;
-    tone('sine', f, f * 0.98, 0.04, 0.12, 0.04 + i * 0.035);
-  }
-  [1568, 2093, 2637].forEach((f, i) => tone('triangle', f, f, 0.07, 0.4, 0.06 + i * 0.07));
+  play('comet-break', () => {
+    burst('highpass', 3500, 0.8, 0.22, 0.25);
+    burst('bandpass', 1800, 1.5, 0.12, 0.12);
+    for (let i = 0; i < 6; i++) {
+      const f = 2000 + Math.random() * 2400;
+      tone('sine', f, f * 0.98, 0.04, 0.12, 0.04 + i * 0.035);
+    }
+    [1568, 2093, 2637].forEach((f, i) => tone('triangle', f, f, 0.07, 0.4, 0.06 + i * 0.07));
+  });
 }
 
 // One Eon Crystal landing in the counter: a short glassy ping.
 export function sfxCrystal() {
   if (!groups.ui) return;
   const f = 1568 + Math.random() * 200;
-  tone('sine', f, f, 0.08, 0.25);
-  tone('triangle', f * 2, f * 2, 0.03, 0.18, 0.02);
+  play('crystal', () => {
+    tone('sine', f, f, 0.08, 0.25);
+    tone('triangle', f * 2, f * 2, 0.03, 0.18, 0.02);
+  });
 }
 
 // ---------------------------------------------------------------- Eon Laser

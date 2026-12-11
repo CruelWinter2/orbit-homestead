@@ -712,7 +712,7 @@ export class Game {
       }
     }
 
-    const pace = this.blitz ? BLITZ.speed : 1;
+    const pace = this.blitz ? (BALANCE.respawnSeconds + BALANCE.openFireSeconds) / BLITZ.cycle : 1;
     if (!this.asteroid) {
       this.respawnIn -= dt * pace;
       if (this.respawnIn <= 0) this.spawn(this.shouldStartBoss());

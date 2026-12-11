@@ -196,7 +196,7 @@ Everything here lives in the late-game block at the end of balance.ts.
 
 The golden giant and every landmark have their own art in `src/specials.ts`, and their own chip and dust colours when hit.
 
-**Blitz.** When the fleet would break an asteroid within a tenth of a second, asteroids arrive and respawn 3 times as fast (`BLITZ`), so an overpowered fleet races through sectors.
+**Blitz.** When the fleet would break an asteroid within a tenth of a second, asteroids arrive and respawn faster: one every half second from break to break instead of the usual 0.9 (`BLITZ.cycle`), so an overpowered fleet races through sectors. Half a second is also the floor: however strong the fleet, asteroids never break faster than that, so sounds, effects and the frame rate hold steady. No sound effect ever overlaps itself: each one (shots, breaks and their reverb send, chimes, jingles, menu sounds) plays on its own channel, and starting it again fades the copy still playing out over 0.03 seconds first (`VOICE_FADE` in audio.ts). The colony's music and ambience layer as before.
 
 **The edge.** Breaking the sector 2000 giant (Eternus Crystal) finishes the journey and, the first time, gives no skin for now. (The Horizon ship and the Farlight drone skin are kept in the files but hidden: `HIDDEN_SKINS` in balance.ts.) In the Hangar they show a lock and "Sector 2000" until then, and can't be bought or crafted.
 
