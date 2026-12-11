@@ -134,6 +134,8 @@ const LOCK_WARN = 0.6;
 const LOCK_LATE = 0.85;
 const LOCK_FLASH = 0.85;
 const LOCK_FADE = 0.04;
+// seconds the weak spot takes to ease between its plain and lined-up looks, either way
+const LOCK_FADE_S = 0.3;
 function mixHex(a: string, b: string, t: number) {
   const k = Math.max(0, Math.min(1, t));
   const ch = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
@@ -236,6 +238,10 @@ export class Renderer {
   private wings: Wing[] = [{ x: -1, y: -1, aim: 0, recoil: 0 }, { x: -1, y: -1, aim: 0, recoil: 0 }];
   private beams: Beam[] = [0, 1, 2].map(() => ({ until: 0, acc: 0, accT: 0, weak: false, burstUntil: 0, fat: 1, from: 0, ox: 0, oy: 0, on: false }));
   private weakPulse = 0;
+  // how far the weak spot has eased into its lined-up look, 0 to 1 (LOCK_FADE_S each way), and
+  // how many lock rings it showed last, so the rings can fade out after the lock is lost
+  private lockMix = 0;
+  private lockRings: 1 | 2 = 1;
   // when the weak spot last appeared or moved, and when the lock ring last came on (for the pop)
   private spotKey = '';
   private spotAt = -1;
@@ -1646,7 +1652,11 @@ export class Renderer {
     const y = this.ay + Math.cos(angle) * R * WEAK_SPOT.edgeRadius;
     // lined up: the ship (whose drones' shots follow it in) or a drone on its own
     const on = this.game.weakAligned || this.game.weakBy[1] || this.game.weakBy[2];
-    this.weakPulse += dt * (on ? 9 : 4);
+    // ease towards the lined-up look (or back) instead of switching in one frame
+    const step = dt / LOCK_FADE_S;
+    this.lockMix = on ? Math.min(1, this.lockMix + step) : Math.max(0, this.lockMix - step);
+    const m = this.lockMix * this.lockMix * (3 - 2 * this.lockMix);
+    this.weakPulse += dt * (4 + 5 * m);
     const p = this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.weakPulse);
     // the spot pops in each time it appears or moves, and the lock ring with it or when it comes on
     const a = this.game.asteroid;
@@ -1659,16 +1669,23 @@ export class Renderer {
     const r = R * WEAK_SPOT.spotRadius * (1 + p * 0.15) * spotPop;
     if (r <= 0.5) return;
     c.save();
-    // halo behind the spot (stronger when lined up)
-    const halo = r + 3 + (on ? 22 : 10);
-    c.globalAlpha = on ? 0.9 : 0.6;
-    c.drawImage(this.glow(on ? '#ff8a3d' : '#ffd23c'), x - halo, y - halo, halo * 2, halo * 2);
+    // halo behind the spot (bigger, stronger and warmer when lined up), the two looks crossfaded
+    const halo = r + 3 + 10 + 12 * m;
+    const glowA = 0.6 + 0.3 * m;
+    if (m < 1) {
+      c.globalAlpha = glowA * (1 - m);
+      c.drawImage(this.glow('#ffd23c'), x - halo, y - halo, halo * 2, halo * 2);
+    }
+    if (m > 0) {
+      c.globalAlpha = glowA * m;
+      c.drawImage(this.glow('#ff8a3d'), x - halo, y - halo, halo * 2, halo * 2);
+    }
     c.globalAlpha = 1;
     c.fillStyle = INK;
     c.beginPath();
     c.arc(x, y, r + 3, 0, Math.PI * 2);
     c.fill();
-    c.fillStyle = on ? '#ff8a3d' : '#ffb43c';
+    c.fillStyle = mixHex('#ffb43c', '#ff8a3d', m);
     c.beginPath();
     c.arc(x, y, r, 0, Math.PI * 2);
     c.fill();
@@ -1706,7 +1723,11 @@ export class Renderer {
       // both rings once the whole fleet's shots land on the spot, one while only one gun's do
       const total = 1 + this.flyingDrones;
       const onSpot = this.game.weakAligned ? total : (this.game.weakBy[1] ? 1 : 0) + (this.game.weakBy[2] ? 1 : 0);
-      this.drawLock(x, y, (r / spotPop) * ringPop, total > 1 && onSpot === total ? 2 : 1, this.game.weakSpent());
+      this.lockRings = total > 1 && onSpot === total ? 2 : 1;
+      this.drawLock(x, y, (r / spotPop) * ringPop, this.lockRings, this.game.weakSpent());
+    } else if (!on && m > 0.01) {
+      // lock lost: the rings fade out with the spot's glow rather than vanishing
+      this.drawLock(x, y, r / spotPop, this.lockRings, this.game.weakSpent(), m);
     }
   }
 
@@ -1723,7 +1744,7 @@ export class Renderer {
   // opposite ways when the whole fleet is on it, the inner ring alone while just the ship or a
   // drone is. On a giant it turns from cyan to amber to red as the spot nears moving
   // (`spent` 0 to 1) and flashes over the last stretch. r is the spot's radius.
-  private drawLock(x: number, y: number, r: number, rings: 1 | 2, spent: number) {
+  private drawLock(x: number, y: number, r: number, rings: 1 | 2, spent: number, fade = 1) {
     const c = this.c;
     const t = this.reduceMotion ? 0 : this.time;
     const col = spent < LOCK_LATE
@@ -1733,7 +1754,7 @@ export class Renderer {
     c.save();
     c.translate(x, y);
     c.lineCap = 'round';
-    c.globalAlpha = flash;
+    c.globalAlpha = flash * fade;
     for (const [rad, dir] of ([[r * 2.1, 1], [r * 2.6, -1]] as const).slice(0, rings)) {
       c.save();
       c.rotate(t * LOCK_SPIN * dir + (dir < 0 ? Math.PI / 3 : 0));
