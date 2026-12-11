@@ -1,5 +1,6 @@
-// Asteroid cracks. Each rock has its own set of cracks, each starting near the middle and
-// wandering outward, opening one after another as damage grows. Hot or icy rocks show their
+// Asteroid cracks. Each rock has its own set of fine jagged cracks, each starting near the
+// middle and wandering outward with a splinter and a forked tip, opening one after another as
+// damage grows. Hot or icy rocks show their
 // core through the cracks (a glowing seam with a bright line down the middle, brighter as the
 // rock weakens, light seeping round the rim near the end); plain rock shows dark splits with a
 // lit lower lip instead. Every crack starts thin, swells, then narrows to a soft point (the
@@ -25,8 +26,11 @@ const INK = '#1d1430';
 const STEPS = 12;
 // cracks are drawn for a rock of this radius and scaled with it
 const BASE_R = 90;
+// bends in each stretch of a crack
+const ZIGS = 2;
 
-interface Vein { pts: Pt[]; when: number; w: number }
+// `joined`: a splinter or tip fork, which starts at its parent crack's width instead of a point
+interface Vein { pts: Pt[]; when: number; w: number; joined?: boolean }
 
 export interface CrackSet { veins: Vein[]; radius: number }
 
@@ -41,30 +45,61 @@ function inside(shape: Pt[], k: number, x: number, y: number) {
 }
 
 // The cracks for one rock: its own crack lines (`lines`, from the rock's sprite: each starts
-// near the middle and wanders outward), given a rougher edge and stopped well inside the
-// outline. They open one at a time as damage grows, the first at the first hit.
+// near the middle and wanders outward), each stretch broken by a couple of uneven bends,
+// with a short splinter off the side and a little fork at the tip, all stopped well inside
+// the outline. They open one at a time as damage grows, the first at the first hit.
 export function makeCracks(shape: Pt[], radius: number, seed: number, lines: Pt[][]): CrackSet {
   const r = rng(seed * 7 + 13);
   const s = radius / BASE_R;
   const veins: Vein[] = [];
+  const onRock = (p: Pt) => inside(shape, 0.88, p[0], p[1]);
   lines.forEach((line, i) => {
     const pts: Pt[] = [line[0]];
     for (let k = 1; k < line.length; k++) {
       const [ax, ay] = line[k - 1], [bx, by] = line[k];
       const d = Math.hypot(bx - ax, by - ay) || 1;
       const nx = -(by - ay) / d, ny = (bx - ax) / d;
-      // each stretch zigzags once, a sharp kink to one side
-      const t = 0.35 + r() * 0.3, o = (r() < 0.5 ? -1 : 1) * (2 + r() * 2.5) * s;
-      pts.push([ax + (bx - ax) * t + nx * o, ay + (by - ay) * t + ny * o], [bx, by]);
+      // uneven bends, not a regular sawtooth: random spacing, side and depth, some barely there
+      let t = 0;
+      for (let j = 0; j < ZIGS; j++) {
+        t += (1 - t) * (0.25 + r() * 0.35);
+        const o = (r() < 0.5 ? -1 : 1) * (r() < 0.35 ? 0.4 : 1) * (0.8 + r() * 1.8) * s;
+        pts.push([ax + (bx - ax) * t + nx * o, ay + (by - ay) * t + ny * o]);
+      }
+      pts.push([bx, by]);
     }
     let n = pts.length;
-    for (let k = 1; k < pts.length; k++) if (!inside(shape, 0.88, pts[k][0], pts[k][1])) { n = k; break; }
+    for (let k = 1; k < pts.length; k++) if (!onRock(pts[k])) { n = k; break; }
     if (n < 3) return;
+    const main = pts.slice(0, n);
     // too short to read as a crack once it narrows at both ends
     let len = 0;
-    for (let k = 1; k < n; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+    for (let k = 1; k < n; k++) len += Math.hypot(main[k][0] - main[k - 1][0], main[k][1] - main[k - 1][1]);
     if (len < radius * 0.3) return;
-    veins.push({ pts: pts.slice(0, n), when: i / lines.length, w: (2.8 + r() * 0.6) * s });
+    const when = i / lines.length;
+    const w = (2.1 + r() * 0.6) * s;
+    veins.push({ pts: main, when, w });
+    // a splinter leaving the crack at one of its kinks
+    const at = 2 + Math.floor(r() * Math.max(1, n - 4));
+    if (at < n - 1) {
+      const p = main[at], q = main[at + 1];
+      const a = Math.atan2(q[1] - p[1], q[0] - p[0]) + (r() < 0.5 ? -1 : 1) * (0.6 + r() * 0.5);
+      const L = radius * (0.14 + r() * 0.12);
+      const sp: Pt[] = [p];
+      for (let j = 1; j <= 3; j++) {
+        const o = (r() - 0.5) * 3 * s;
+        sp.push([p[0] + (Math.cos(a) * L * j) / 3 - Math.sin(a) * o, p[1] + (Math.sin(a) * L * j) / 3 + Math.cos(a) * o]);
+      }
+      if (sp.every(onRock)) veins.push({ pts: sp, when: when + 0.06, w: w * 0.6, joined: true });
+    }
+    // a little fork at the tip
+    const e = main[n - 1], f = main[n - 2];
+    const a = Math.atan2(e[1] - f[1], e[0] - f[0]);
+    for (const side of [-1, 1]) {
+      const b = a + side * 0.45;
+      const tip: Pt = [e[0] + Math.cos(b) * radius * 0.12, e[1] + Math.sin(b) * radius * 0.12];
+      if (onRock(tip)) veins.push({ pts: [f, e, tip], when: when + 0.08, w: w * 0.55, joined: true });
+    }
   });
   return { veins, radius };
 }
@@ -76,8 +111,8 @@ function taper(t: number) {
     const u = t / 0.15;
     return 0.15 + 0.85 * u * u * (3 - 2 * u);
   }
-  if (t < 0.7) return 1;
-  const d = (t - 0.7) / 0.3;
+  if (t < 0.6) return 1;
+  const d = (t - 0.6) / 0.4;
   return 1 - 0.85 * d * d * (3 - 2 * d);
 }
 
@@ -113,9 +148,12 @@ function shown(set: CrackSet, dmg: number) {
     const f = Math.min(1, (dmg - v.when) / 0.12);
     if (f <= 0) continue;
     const n = Math.max(2, Math.round(v.pts.length * f));
+    // a splinter waits until enough of it shows to read as a line
+    if (v.joined && n < 3) continue;
     const pts = v.pts.slice(0, n);
-    // the part showing narrows to its own point, so a crack still spreading never ends blunt
-    const widths = pts.map((_, i) => v.w * open * taper(i / (n - 1)));
+    // the part showing narrows to its own point, so a crack still spreading never ends blunt;
+    // a splinter starts at its parent's width where they meet
+    const widths = pts.map((_, i) => v.w * open * (v.joined ? Math.max(0.12, 1 - 0.88 * Math.pow(i / (n - 1), 1.4)) : taper(i / (n - 1))));
     out.push({ pts, widths, peak: Math.max(...widths) || 1 });
   }
   return out;
@@ -148,14 +186,14 @@ export function paintCracks(layer: CrackLayer | null, set: CrackSet, size: numbe
       const rg = g.createRadialGradient(0, 0, set.radius * 0.55, 0, 0, set.radius * 1.05);
       rg.addColorStop(0, 'rgba(0,0,0,0)');
       rg.addColorStop(1, c2);
-      g.globalAlpha = (d - 0.8) * 2.2;
+      g.globalAlpha = Math.min(1, (d - 0.8) * 3.5);
       g.fillStyle = rg;
       g.fillRect(-set.radius * 1.5, -set.radius * 1.5, set.radius * 3, set.radius * 3);
       g.globalAlpha = 1;
     }
     // a soft glow round each seam, in two widening layers
     g.globalCompositeOperation = 'lighter';
-    for (const [grow, alpha] of [[2.4, 0.1], [1.5, 0.2]] as const) {
+    for (const [grow, alpha] of [[3, 0.1], [1.8, 0.2]] as const) {
       g.globalAlpha = alpha * heat;
       g.fillStyle = c2;
       for (const v of veins) {
@@ -168,7 +206,7 @@ export function paintCracks(layer: CrackLayer | null, set: CrackSet, size: numbe
     // ink edge, the seam, and its bright middle line
     g.fillStyle = INK;
     for (const v of veins) {
-      ribbon(g, v.pts, v.widths.map((w) => w + (1.2 + (w / v.peak) * 1.8) * s));
+      ribbon(g, v.pts, v.widths.map((w) => w + (0.9 + (w / v.peak) * 1) * s));
       g.fill();
     }
     for (const v of veins) {
@@ -183,26 +221,36 @@ export function paintCracks(layer: CrackLayer | null, set: CrackSet, size: numbe
     g.globalAlpha = heat;
     g.fillStyle = c0;
     for (const v of veins) {
-      ribbon(g, v.pts, v.widths.map((w) => w * 0.35));
+      ribbon(g, v.pts, v.widths.map((w) => w * 0.45));
       g.fill();
     }
     g.globalAlpha = 1;
-    // a hot point where each crack is widest
+    // a soft warm patch where each crack is widest, in the seam's own colour and see-through,
+    // so it reads as the crack glowing brighter there rather than a ball on top of it
     if (d > 0.5) {
+      const k = Math.min(1, (d - 0.5) * 2);
       g.globalCompositeOperation = 'lighter';
-      g.globalAlpha = 0.8;
       for (const v of veins) {
-        if (v.pts.length < 4) continue;
-        const p = v.pts[v.widths.indexOf(v.peak)];
-        const pr = (3 + d * 3) * s;
+        if (v.pts.length < 5) continue;
+        const i = v.widths.indexOf(v.peak);
+        const p = v.pts[i];
+        const pr = (7 + d * 5) * s;
         const pg = g.createRadialGradient(p[0], p[1], 0, p[0], p[1], pr);
-        pg.addColorStop(0, c0);
-        pg.addColorStop(0.5, c1);
+        pg.addColorStop(0, c1);
         pg.addColorStop(1, 'rgba(0,0,0,0)');
+        g.globalAlpha = 0.28 * k;
         g.fillStyle = pg;
         g.beginPath();
         g.arc(p[0], p[1], pr, 0, Math.PI * 2);
         g.fill();
+        // and the bright middle line runs a little brighter along that stretch
+        const lo = Math.max(0, i - 2), hi = Math.min(v.pts.length, i + 3);
+        if (hi - lo >= 2) {
+          g.globalAlpha = 0.35 * k;
+          g.fillStyle = c0;
+          ribbon(g, v.pts.slice(lo, hi), v.widths.slice(lo, hi).map((w, j, all) => w * 0.7 * Math.sin(((j + 0.5) / all.length) * Math.PI)));
+          g.fill();
+        }
       }
       g.globalAlpha = 1;
       g.globalCompositeOperation = 'source-over';
@@ -211,7 +259,7 @@ export function paintCracks(layer: CrackLayer | null, set: CrackSet, size: numbe
     // plain rock: ink edge, a lit lower lip, then the dark split
     g.fillStyle = INK;
     for (const v of veins) {
-      ribbon(g, v.pts, v.widths.map((w) => w + (1.2 + (w / v.peak) * 1.8) * s));
+      ribbon(g, v.pts, v.widths.map((w) => w + (0.9 + (w / v.peak) * 1) * s));
       g.fill();
     }
     g.globalAlpha = 0.7;
