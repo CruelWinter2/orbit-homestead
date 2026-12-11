@@ -32,7 +32,7 @@ export function startLaunchShow(root: HTMLElement, skin: string, pilot: string, 
   let shown!: (leaveAt: number) => void;
   const ready = new Promise<number>((r) => (shown = r));
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
-  const sh = makeShip(skin, pilot, SHIP_SCALE, dpr);
+  const sh = makeShip(skin, pilot, SHIP_SCALE, dpr, false, true);
   // the canvas holds the ship and room below it for the flames
   const flameRoom = 90 * SHIP_SCALE;
   const W = sh.w, H = sh.h + flameRoom;

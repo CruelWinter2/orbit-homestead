@@ -389,8 +389,8 @@ function blastBus(a: BaseAudioContext, dest: AudioNode) {
 }
 
 // Low-end cut on asteroid breaks: a low shelf at `freq` Hz, `db` decibels down for common and
-// rare asteroids and `bigDb` for epic, legendary and giant ones (-3 dB is about 30% quieter).
-const BREAK_LOW_CUT = { freq: 180, db: -15, bigDb: -3 };
+// rare asteroids and `bigDb` for epic, legendary and giant ones (-5 dB is about 45% quieter).
+const BREAK_LOW_CUT = { freq: 180, db: -15, bigDb: -5 };
 
 export function sfxBreak(type: number, boss: boolean, tier = 0) {
   if (!groups.asteroid) return;

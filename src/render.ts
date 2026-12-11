@@ -97,6 +97,11 @@ const WEAK_TEXT = '#ff5c4d';
 // A Prism Splitter crit: three bolts in these colours, landing this far apart.
 const PRISM = ['#ff6a8a', '#7dffb0', '#7fb8ff'];
 const PRISM_SPREAD = 16;
+// how long the weak spot and its lock ring take to pop in
+const POP_SECONDS = 0.22;
+// the lock ring: how fast its arcs turn (radians a second) and how long each arc is (radians)
+const LOCK_SPIN = 2.2;
+const LOCK_ARC = 0.8;
 const FLOAT_SIZE = { ship: 21, tap: 26, drone: 18, cash: 28, boss: 40, crystal: 28, cue: 30 };
 const FLOAT_COLOR = { ship: '#ffd23c', tap: '#ffd23c', drone: '#ffffff', cash: '#8dff8a', boss: '#ffd23c', crystal: '#7fe3ff', cue: '#c9f6ff' };
 // Bolt colours by shooter.
@@ -187,6 +192,11 @@ export class Renderer {
   private wings: Wing[] = [{ x: -1, y: -1, aim: 0, recoil: 0 }, { x: -1, y: -1, aim: 0, recoil: 0 }];
   private beams: Beam[] = [0, 1, 2].map(() => ({ until: 0, acc: 0, accT: 0, weak: false, burstUntil: 0, fat: 1, from: 0, ox: 0, oy: 0, on: false }));
   private weakPulse = 0;
+  // when the weak spot last appeared or moved, and when the lock ring last came on (for the pop)
+  private spotKey = '';
+  private spotAt = -1;
+  private lockWas = false;
+  private lockAt = -1;
   // Developer panel switch: draws the weak spot's hit area and where the ship's shots land.
   debug = { hitArea: false };
   private crystals: FlyingCrystal[] = [];
@@ -1572,7 +1582,16 @@ export class Renderer {
     const on = this.game.weakAligned;
     this.weakPulse += dt * (on ? 9 : 4);
     const p = this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.weakPulse);
-    const r = R * WEAK_SPOT.spotRadius * (1 + p * 0.15);
+    // the spot pops in each time it appears or moves, and the lock ring with it or when it comes on
+    const a = this.game.asteroid;
+    const key = `${a?.seed}:${a?.weakAngle}`;
+    if (key !== this.spotKey) { this.spotKey = key; this.spotAt = this.time; }
+    if (on && !this.lockWas) this.lockAt = this.time;
+    this.lockWas = on;
+    const spotPop = this.pop(this.time - this.spotAt);
+    const ringPop = Math.min(spotPop, this.pop(this.time - this.lockAt));
+    const r = R * WEAK_SPOT.spotRadius * (1 + p * 0.15) * spotPop;
+    if (r <= 0.5) return;
     c.save();
     // halo behind the spot (stronger when lined up)
     const halo = r + 3 + (on ? 22 : 10);
@@ -1617,21 +1636,39 @@ export class Renderer {
       c.fill();
       c.restore();
     }
-    if (on) {
+    if (on && ringPop > 0.02) this.drawLock(x, y, (r / spotPop) * ringPop);
+  }
+
+  // A pop-in scale for something that appeared `age` seconds ago: 0 to a slight overshoot and
+  // back to 1 over POP_SECONDS (straight to 1 with reduced motion).
+  private pop(age: number): number {
+    if (this.reduceMotion || age >= POP_SECONDS) return 1;
+    if (age <= 0) return 0;
+    const k = age / POP_SECONDS - 1;
+    return 1 + 2.7 * k * k * k + 1.7 * k * k;
+  }
+
+  // The lock ring round the weak spot while the ship is lined up: two rings of three cyan arcs
+  // turning opposite ways (cyan reads for colour-blind players too). r is the spot's radius.
+  private drawLock(x: number, y: number, r: number) {
+    const c = this.c;
+    const t = this.reduceMotion ? 0 : this.time;
+    c.save();
+    c.translate(x, y);
+    c.lineCap = 'round';
+    for (const [rad, dir] of [[r * 2.1, 1], [r * 2.6, -1]]) {
       c.save();
-      c.translate(x, y);
-      c.rotate(this.time * 2);
-      c.strokeStyle = INK;
-      c.lineWidth = 6;
-      c.setLineDash([8, 6]);
-      c.beginPath();
-      c.arc(0, 0, r * 2.2, 0, Math.PI * 2);
-      c.stroke();
-      c.strokeStyle = this.colourBlind ? '#5cc8ff' : '#8dff8a';
-      c.lineWidth = 3;
-      c.stroke();
+      c.rotate(t * LOCK_SPIN * dir + (dir < 0 ? Math.PI / 3 : 0));
+      for (let i = 0; i < 3; i++) {
+        const a0 = (i / 3) * Math.PI * 2;
+        c.beginPath();
+        c.arc(0, 0, rad, a0, a0 + LOCK_ARC);
+        c.strokeStyle = INK; c.lineWidth = 7; c.stroke();
+        c.strokeStyle = '#5ae0ff'; c.lineWidth = 3.5; c.stroke();
+      }
       c.restore();
     }
+    c.restore();
   }
 
   private drawShards(dt: number) {
@@ -2300,7 +2337,7 @@ export class Renderer {
   private numbers = new Map<string, { img: HTMLCanvasElement; w: number; h: number; tw: number }>();
   // the Text size setting, as a scale for text drawn in the play area
   private textScale = 1;
-  // Colour-blind support: green signals (full health, lined up on the weak spot) turn sky blue
+  // Colour-blind support: green signals (full health) turn sky blue
   colourBlind = false;
   setTextScale(k: number) {
     if (k === this.textScale) return;

@@ -4,7 +4,7 @@
 import {
   BALANCE, DRONE_SKINS, FIRE_METHODS, MARKS, PILOTS, Price, RARITY, type Rarity,
   SHIP_SKINS, HIDDEN_SKINS, WEAPON_TYPES, WEAPON_ORDER, weaponDamage, weaponName, weaponRarity, PARTS, wDef, wTier, wType, markOf, markName, wCode, rarityStart,
-  pilotLuck, type Trait,
+  pilotLuck, type Trait, type BoostKind, FINISHER, SURGE, SPARK, NOVA, LOCK, REGIONS, regionCredits,
 } from './balance';
 
 // A weapon's damage for each shot, with its own damage trait applied (Pulse Laser's -10% and so on).
@@ -666,6 +666,76 @@ export function initMenus(d: MenuDeps) {
     return box;
   }
 
+  // Every buff and debuff in force right now: first those on ship `i` alone (its skin and its
+  // weapon's own effects), then the fleet's, added up across every ship (weapon fleet perks,
+  // boosts, journey stars, pilot and region). Built from the same numbers the game uses.
+  function effectsPanel(i: number) {
+    type Line = [string, boolean];
+    const pc = (n: number) => `${Math.round(Math.abs(n) * 100)}%`;
+    const signed = (m: number, what: string): Line => [`${m >= 1 ? '+' : '−'}${pc(m - 1)} ${what}`, m >= 1];
+    const mine: Line[] = [];
+    const skin = i === 0 ? game.shipSkinDef() : game.droneSkinDef();
+    if (skin.damage) mine.push(signed(1 + skin.damage / 100, `damage (${skin.name})`));
+    if (skin.rate) mine.push(signed(1 + skin.rate / 100, `fire rate (${skin.name})`));
+    const w = game.s.slots[i];
+    if (w !== null) {
+      const fx = wDef(w).fx;
+      const from = ` (${wDef(w).name})`;
+      if (fx.dmg) mine.push(signed(fx.dmg, 'damage' + from));
+      if (fx.rate) mine.push(signed(fx.rate, 'fire rate' + from));
+      if (fx.boss) mine.push(signed(fx.boss, 'damage to giants' + from));
+      if (fx.normal) mine.push(signed(fx.normal, 'damage to other asteroids' + from));
+      if (fx.rare) mine.push(signed(fx.rare, 'damage to giants and Rare and better asteroids' + from));
+      if (fx.common) mine.push(signed(fx.common, 'damage to Common asteroids' + from));
+      if (fx.weak) mine.push([fx.weak >= 1 ? `${fx.weak}x weak-spot bonus${from}` : `Weaker weak-spot bonus${from}`, fx.weak >= 1]);
+      if (fx.crit) mine.push([`${pc(fx.crit[0])} chance of ${fx.crit[1]}x damage${from}`, true]);
+      if (fx.tap) mine.push(i === 0 ? signed(fx.tap, 'damage on taps' + from) : [`Tap bonus${from}: only works on your ship`, false]);
+      if (fx.finisher) mine.push([`Finisher: ${FINISHER.mult}x damage below ${pc(FINISHER.below)} health${from}`, true]);
+      if (fx.surge) mine.push([`Singularity Surge: up to +${pc(SURGE.max)} damage against giants${from}`, true]);
+      if (fx.spark) mine.push([`Time Spark: a chance of +${SPARK.seconds} seconds against giants${from}`, true]);
+    }
+    const fleet: Line[] = [];
+    const pk = game.perks();
+    if (pk.credits !== 1) fleet.push(signed(pk.credits, 'coins per break from weapons'));
+    if (pk.parts !== 1) fleet.push([`${pk.parts}x part drops`, true]);
+    if (pk.partUp) fleet.push([`${pc(pk.partUp)} chance a part comes one rarity better`, true]);
+    if (pk.bossTime) fleet.push([`+${pk.bossTime} seconds against giants`, true]);
+    if (pk.offline !== 1) fleet.push(signed(pk.offline, 'offline earnings'));
+    if (pk.overkill) fleet.push([`Leftover damage carries over, paying up to +${pc(NOVA.cap * pk.overkill)} coins`, true]);
+    if (pk.lode !== 1) fleet.push([`Rare and better asteroids ${pc(pk.lode - 1)} more often`, true]);
+    if (pk.comets !== 1) fleet.push([`Crystal comets ${pk.comets}x as often`, true]);
+    if (pk.lock) fleet.push([`Giant weak spot holds still ${1 + pk.lock * LOCK.per}x as long`, true]);
+    const boosts: [BoostKind, string][] = [['damage', 'damage'], ['rate', 'fire rate'], ['credits', 'coins']];
+    for (const [k, what] of boosts) {
+      const b = game.boost(k);
+      if (b !== 1) fleet.push(signed(b, `${what} (boost)`));
+    }
+    const stars = game.starMult();
+    if (stars !== 1) fleet.push(signed(stars, 'damage and coins (journey stars)'));
+    const pilot = game.pilotDef();
+    if (pilot.credits) fleet.push(signed(1 + pilot.credits / 100, `coins (${pilot.name})`));
+    const luck = game.partLuck();
+    if (luck) fleet.push([`+${Math.round(luck)}% parts luck (pilot and region)`, true]);
+    const region = regionCredits(game.s.region);
+    if (region) fleet.push(signed(1 + region, `coins (${REGIONS[game.s.region]?.name ?? 'region'})`));
+
+    const list = (title: string, lines: Line[], empty: string) => {
+      const ul = el('ul', { cls: 'fx-list' });
+      if (!lines.length) ul.append(el('li', { cls: 'fx-none' }, empty));
+      for (const [text, good] of lines) {
+        const mark = el('i', {}, good ? '▲' : '▼');
+        mark.setAttribute('aria-hidden', 'true');
+        ul.append(el('li', { cls: good ? 'fx-up' : 'fx-down' }, mark, el('span', {}, text)));
+      }
+      return el('div', { cls: 'fx-group' }, el('h4', {}, title), ul);
+    };
+    const who = i === 0 ? 'This Ship' : `${game.droneName(i)} Only`;
+    return section('Active Effects',
+      el('p', { cls: 'hint' }, 'Everything changing your numbers right now. Fleet effects add up across your ship and drones.'),
+      list(who, mine, w === null ? 'No weapon equipped' : 'No changes'),
+      list('Whole Fleet', fleet, 'None running'));
+  }
+
   // ------------------------------------------------------------ tabs
   function shipTab() {
     const s = game.s;
@@ -694,6 +764,7 @@ export function initMenus(d: MenuDeps) {
     return [
       section('Ship', btn, ...ships),
       section('Weapon', ...weaponPanel(0, 'ship')),
+      effectsPanel(0),
       section('Supplies', ...supplies()),
     ];
   }
@@ -800,6 +871,7 @@ export function initMenus(d: MenuDeps) {
       const skins = droneSkinsOpen ? [el('p', { cls: 'hint' }, 'One skin for all your drones, including any you unlock later.'), skinGrid('drone')] : [];
       out.push(section(game.droneName(droneSlot), droneHero(droneSlot), ...skins, renameRow(droneSlot)));
       out.push(section('Weapon', ...weaponPanel(droneSlot, game.droneName(droneSlot))));
+      out.push(effectsPanel(droneSlot));
       out.push(section('Supplies', ...supplies()));
     }
     return out;

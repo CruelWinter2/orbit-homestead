@@ -56,18 +56,19 @@ const HULL = (g: Ctx) => {
 // half after it. k sizes it, glow brightens the light around it (1 is the resting look).
 // time makes the gems wander in small loops around their places on the ring. spin turns the
 // ring (radians the gems have travelled round it) and tilt leans it; HALO_TILT is the resting lean.
-// ball (-1 to 1) swells and shrinks the soft glow behind the ship. Gems near the ring's two
+// ball (-1 to 1) swells and shrinks the soft glow behind the ship; null leaves the glow out
+// (the still pictures in menus). Gems near the ring's two
 // joints are drawn with the front half, so the front ring never crosses over one.
 export const HALO_FRONT_ALPHA = 0.8;
 const GEM_FRONT_FROM = -0.35;
 export const HALO_TILT = -0.12;
-export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow = 1, half: 'back' | 'front' = 'back', time = 0, spin = 0, tilt = HALO_TILT, ball = 0) {
+export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow = 1, half: 'back' | 'front' = 'back', time = 0, spin = 0, tilt = HALO_TILT, ball: number | null = 0) {
   const outline = (lw = 3.5) => { g.strokeStyle = INK; g.lineWidth = lw; g.stroke(); };
   const front = half === 'front';
   g.save();
   const baseAlpha = g.globalAlpha;
   if (front) g.globalAlpha *= HALO_FRONT_ALPHA;
-  else {
+  else if (ball !== null) {
     const bk = k * (1 + 0.07 * ball);
     const soft = g.createRadialGradient(0, 4, 20 * bk, 0, 4, 62 * bk);
     soft.addColorStop(0, 'rgba(0,0,0,0)');
@@ -111,7 +112,8 @@ export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow
 }
 
 // `live` leaves out parts the game animates itself (Celestine's ring), for the ship in flight.
-export function makeShip(skinId: string, pilotId: string, scale: number, dpr: number, live = false): ShipSprite {
+// `haloGlow` keeps the soft light behind a halo, left out of the menus' pictures.
+export function makeShip(skinId: string, pilotId: string, scale: number, dpr: number, live = false, haloGlow = false): ShipSprite {
   const a = SHIP_ART[skinId] ?? SHIP_ART.rustbucket;
   const method = SHIP_SKINS.find((k) => k.id === skinId)?.method ?? 'single';
   const w = 160 * scale;
@@ -123,7 +125,7 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
   g.lineCap = 'round';
   const outline = (lw = 3.5) => { g.strokeStyle = INK; g.lineWidth = lw; g.stroke(); };
 
-  if (a.halo && !live) drawHalo(g, a.halo);
+  if (a.halo && !live) drawHalo(g, a.halo, 1, 1, 'back', 0, 0, HALO_TILT, haloGlow ? 0 : null);
 
   if (a.glow) {
     g.save();
