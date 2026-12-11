@@ -333,8 +333,8 @@
   <dialog id="settings" class="sheet" aria-labelledby="settings-title">
     <div class="sheet-head"><h2 id="settings-title">Settings</h2><button id="settings-close" type="button" class="sheet-close">Done</button></div>
     <div class="sheet-body settings-body">
-      <section class="set-sec">
-        <h3>Sound</h3>
+      <details class="set-sec set-fold" id="set-snd">
+        <summary><h3>Sound</h3></summary>
         <label class="toggle"><input type="checkbox" id="set-sound"> Sound On</label>
         <label class="slider" for="set-volume">Master Volume <span id="set-volume-value" aria-hidden="true"></span></label>
         <input type="range" id="set-volume" min="0" max="100" step="5">
@@ -350,9 +350,9 @@
           <label class="toggle"><input type="checkbox" id="set-snd-ui"> <span class="t-text">Menu Sounds<small>buttons, crates, upgrades and collecting</small></span></label>
           <label class="toggle"><input type="checkbox" id="set-ambience"> <span class="t-text">Colony Sounds<small>the fountain, birds, chatter and the docks</small></span></label>
         </div>
-      </section>
-      <section class="set-sec">
-        <h3>Display</h3>
+      </details>
+      <details class="set-sec set-fold" id="set-display">
+        <summary><h3>Display</h3></summary>
         <label class="toggle"><input type="checkbox" id="set-eco"> <span class="t-text">Eco Mode<small>saves battery: 30 frames a second, calmer effects, slower but bigger shots</small></span></label>
         <fieldset>
           <legend>Effects</legend>
@@ -367,9 +367,9 @@
           <label><input type="radio" name="dmgnum" value="off"> Off</label>
         </fieldset>
         <label class="toggle"><input type="checkbox" id="set-exact"> <span class="t-text">Exact Coin and Crystal Amounts<small>1,240,512 instead of 1.24M</small></span></label>
-      </section>
-      <section class="set-sec">
-        <h3>Gameplay</h3>
+      </details>
+      <details class="set-sec set-fold" id="set-play">
+        <summary><h3>Gameplay</h3></summary>
         <label class="slider" for="set-swipe">Swipe Sensitivity <span id="set-swipe-value" aria-hidden="true"></span></label>
         <input type="range" id="set-swipe" min="50" max="250" step="10">
         <small class="set-hint">How far the ship moves when you swipe to steer.</small>
@@ -382,7 +382,7 @@
         <label class="toggle"><input type="checkbox" id="set-autoequip"> Auto-Equip the Best Weapons</label>
         <label class="toggle"><input type="checkbox" id="set-confirm"> Confirm Before Spending Eon Crystals</label>
         <label class="toggle"><input type="checkbox" id="set-notify"> <span class="t-text">Reminders<small>crops ripe, shipments, Kip's parts, full storage and daily supplies (never between 10pm and 8am)</small></span></label>
-      </section>
+      </details>
       <details class="set-sec set-fold" id="set-a11y">
         <summary><h3>Accessibility</h3></summary>
         <fieldset>

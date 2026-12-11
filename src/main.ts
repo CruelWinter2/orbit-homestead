@@ -1458,8 +1458,8 @@ $('set-notify').closest('label')!.hidden = !notify.native;
 // the gear on the belt and the one on the Colony screen open the same Settings
 const openSettings = () => {
   fillSettings();
-  // Accessibility starts folded every time Settings opens
-  ($('set-a11y') as HTMLDetailsElement).open = false;
+  // every section starts folded each time Settings opens
+  document.querySelectorAll<HTMLDetailsElement>('#settings .set-fold').forEach((d) => (d.open = false));
   settingsDlg.showModal();
 };
 $('open-settings').addEventListener('click', openSettings);
