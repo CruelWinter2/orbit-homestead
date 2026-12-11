@@ -52,6 +52,8 @@ interface Step {
   button?: string;
   // finishes on its own after this many seconds
   lasts?: number;
+  // the step outlines an upgrade card's body: the outline runs behind the cards' round icons
+  underIcons?: boolean;
   // part of the opening run (gets Skip Tutorial)
   opening?: boolean;
   // shown inside the Hangar
@@ -70,13 +72,13 @@ const ALIGNED_SECONDS = 0.6;
 const MIN_READ_SECONDS = 2.5;
 
 // the whole of an element, for the ring to outline, taking in any part of it that sticks out
-// (an upgrade card's round icon sits over its top edge)
-const rectBox = (el: Element | null): Pt | null => {
+// (an upgrade card's round icon sits over its top edge) unless `overhang` is false
+const rectBox = (el: Element | null, overhang = true): Pt | null => {
   if (!el) return null;
   const r = el.getBoundingClientRect();
   if (!r.width) return null;
   let { left, top, right, bottom } = r;
-  for (const k of el.children) {
+  if (overhang) for (const k of el.children) {
     const c = k.getBoundingClientRect();
     if (!c.width) continue;
     left = Math.min(left, c.left);
@@ -129,7 +131,8 @@ export function initTutorial(h: Hooks) {
       ready: h.canBuy,
       // the cards show one level's price, the one the player can afford
       onShow: h.buyOne,
-      at: () => rectBox(document.querySelector('#upgrade-list .card:not([hidden])')),
+      at: () => rectBox(document.querySelector('#upgrade-list .card:not([hidden])'), false),
+      underIcons: true,
       doneOn: 'buy',
       opening: true,
     },
@@ -204,7 +207,8 @@ export function initTutorial(h: Hooks) {
     bossFail: {
       id: 'tut-giant-away',
       text: 'The giant got away. Buy upgrades to hit harder, and it comes back for another try.',
-      at: () => rectBox(document.querySelector('#upgrade-list .card:not([hidden])')),
+      at: () => rectBox(document.querySelector('#upgrade-list .card:not([hidden])'), false),
+      underIcons: true,
       button: 'Got It',
       lasts: 9,
     },
@@ -273,6 +277,7 @@ export function initTutorial(h: Hooks) {
     const had = box.contains(document.activeElement);
     box.hidden = true;
     ring.hidden = true;
+    document.body.classList.remove('coach-card');
     if (had) {
       const back = before?.isConnected && before.offsetParent ? before : document.getElementById('fire');
       back?.focus({ preventScroll: true });
@@ -345,9 +350,11 @@ export function initTutorial(h: Hooks) {
   function putAt(elm: HTMLElement, left: number, top: number) {
     elm.style.left = `${Math.round(left)}px`;
     elm.style.top = `${Math.round(top)}px`;
+    // measured at rest: a pulse or pop scales round the centre, so take that growth back out
+    // (otherwise each placement mid-pulse shifts it by half the growth and pins its top-left)
     const r = elm.getBoundingClientRect();
-    const dx = left - r.left;
-    const dy = top - r.top;
+    const dx = left - (r.left + (r.width - elm.offsetWidth) / 2);
+    const dy = top - (r.top + (r.height - elm.offsetHeight) / 2);
     if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
       elm.style.left = `${Math.round(left + dx)}px`;
       elm.style.top = `${Math.round(top + dy)}px`;
@@ -362,11 +369,13 @@ export function initTutorial(h: Hooks) {
     const col = (step.inHangar ? hangar : app).getBoundingClientRect();
     const minX = Math.max(0, col.left);
     const maxX = Math.min(window.innerWidth, col.right);
-    const vh = window.innerHeight;
+    // the bottom of the play screen (above the ad banner) or of the Hangar
+    const vh = Math.min(window.innerHeight, col.bottom);
     const bw = box.offsetWidth;
     const bh = box.offsetHeight;
     if (!p) {
       ring.hidden = true;
+      document.body.classList.remove('coach-card');
       let top = vh * 0.52 - bh / 2;
       if (step.low) {
         // centred on the upgrade cards, which aren't needed yet
@@ -378,6 +387,8 @@ export function initTutorial(h: Hooks) {
       return;
     }
     ring.hidden = false;
+    // on an upgrade card the outline runs behind the card's round icon
+    document.body.classList.toggle('coach-card', !!step.underIcons);
     // a box gets an outline around it; a point gets the round ring centred on it
     const isBox = p.w !== undefined && p.h !== undefined;
     const pad = 6;
@@ -390,7 +401,9 @@ export function initTutorial(h: Hooks) {
     const gap = isBox ? 18 : 30;
     let below = step.side ? step.side === 'below' : p.y < vh * 0.4;
     if (!step.side && !below && p.y - gap - bh < 10 && bottom + gap + bh < vh - 10) below = true;
-    const top = below ? bottom + gap : p.y - gap - bh;
+    // the bubble clears the card's icon even though the outline runs behind it
+    const over = step.underIcons ? rectBox(document.querySelector('#upgrade-list .card:not([hidden])'))?.y ?? p.y : p.y;
+    const top = below ? bottom + gap : over - gap - bh;
     const left = Math.max(minX + 10, Math.min(maxX - bw - 10, p.x - bw / 2));
     putAt(box, left, Math.max(10, Math.min(vh - bh - 10, top)));
     box.dataset.tail = below ? 'up' : 'down';

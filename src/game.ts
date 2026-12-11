@@ -119,6 +119,10 @@ export interface SaveData {
   offlineHours: number;
   // Shop purchases made, by product id, with how many times each was bought.
   purchases: Record<string, number>;
+  // whether the Shop has shown the 10,000 crystal pack's bonus ribbon (PACK_BONUS)
+  packBonusShown?: boolean;
+  // the best pilot and region coin bonus ever flown with, which prices follow (see priceMult)
+  peakBonus?: number;
   // Multipliers bought with Eon Crystals: when each kind's runs out.
   mults: Record<BoostKind, number>;
   lastSeen: number;
@@ -461,6 +465,9 @@ export class Game {
   private bossTotal = 0;
   // Set by the renderer each frame: whether the fleet is lined up on the weak spot.
   weakAligned = false;
+  // each drone lined up on the weak spot by itself (index 1 and 2), set by the renderer; a drone
+  // also hits the spot whenever the ship is lined up
+  weakBy = [false, false, false];
   // The fleet far outguns this asteroid, so asteroids come in faster (BLITZ).
   blitz = false;
   // Eon Laser hold: boosted while held, then a short pause after letting go.
@@ -578,7 +585,20 @@ export class Game {
   }
 
   creditMult(cargoLevel = this.s.levels.cargo): number {
-    return this.starMult() * this.cargoMult(cargoLevel) * (1 + this.pilotDef().credits / 100) * (1 + regionCredits(this.s.region));
+    return this.starMult() * this.cargoMult(cargoLevel) * this.flightBonus();
+  }
+
+  // The pilot and region part of the coin bonus.
+  private flightBonus(): number {
+    return (1 + this.pilotDef().credits / 100) * (1 + regionCredits(this.s.region));
+  }
+
+  // What prices scale with: the coin bonus, but with the pilot and region part held at the best
+  // ever flown with, so switching to a weaker pilot or region never makes anything cheaper.
+  priceMult(): number {
+    const now = this.flightBonus();
+    if (now > (this.s.peakBonus ?? 0)) this.s.peakBonus = now;
+    return this.starMult() * this.cargoMult() * this.s.peakBonus!;
   }
 
   // Everything that fires: the ship, then each unlocked drone with a weapon.
@@ -753,7 +773,7 @@ export class Game {
       }
       if (this.bossLeft <= 0) {
         // damage banked in eco mode lands before time runs out, so it never costs a fight
-        for (const sh of this.shooters()) if (this.ecoBank[sh.index] > 0) this.ecoShot(sh.index, sh.bolts, this.weakAligned || this.dev.alwaysWeak);
+        for (const sh of this.shooters()) if (this.ecoBank[sh.index] > 0) this.ecoShot(sh.index, sh.bolts, this.weakAligned || this.weakBy[sh.index] || this.dev.alwaysWeak);
         if (!this.asteroid || !this.inBoss()) return;
         this.s.bossFailed = true;
         this.s.kills = 0;
@@ -789,7 +809,7 @@ export class Game {
       this.weakMoveAt = this.asteroid.hp - this.asteroid.maxHp * WEAK_SPOT.moveEvery * hold;
       this.weakMoveIn = WEAK_SPOT.moveSeconds * hold;
     }
-    const weak = this.weakAligned || this.dev.alwaysWeak;
+    const weakOf = (i: number) => this.weakAligned || this.weakBy[i] || this.dev.alwaysWeak;
 
     if (this.laserPause > 0) this.laserPause -= dt;
     const guns: Shooter[] = [];
@@ -810,6 +830,7 @@ export class Game {
         const dmg = perSecond / ticks;
         while (this.beamIn[sh.index] <= 0 && this.asteroid) {
           this.beamIn[sh.index] += tick;
+          const weak = weakOf(sh.index);
           const mult = this.hitMult(sh.fx, weak, sh.index);
           const d = held && sh.index === 0 ? (sh.boltDamage * sh.rate + sh.boltDamage * LASER_HOLD.boostPerSecond * (sh.fx.tap ?? 1)) / ticks : dmg;
           this.emit({ kind: 'beam', shooter: sh.index, damage: d * mult, weak, tap: held });
@@ -819,6 +840,7 @@ export class Game {
         continue;
       }
       const i = sh.index;
+      const weak = weakOf(i);
       // A normal shot pays for the gap after it; an eco shot pays for the time before it. When
       // eco mode turns on, the gap the last normal shot already paid for is taken off the bank,
       // and when it turns off the next normal shot goes at once, so switching never gains or loses.
@@ -851,11 +873,12 @@ export class Game {
       this.firedAt[i] = ++this.shotCount;
       if (eco) {
         this.fireIn[i] = Math.max(0, this.fireIn[i]) + 1 / Math.min(next.rate, ECO.shotsPerSecond);
-        if (this.ecoShot(i, next.bolts, weak)) this.afterHit(next, next.rate / Math.min(next.rate, ECO.shotsPerSecond));
+        if (this.ecoShot(i, next.bolts, weakOf(i))) this.afterHit(next, next.rate / Math.min(next.rate, ECO.shotsPerSecond));
         continue;
       }
       // anything earned in eco mode rides on the next normal shot
       this.fireIn[i] += 1 / next.rate;
+      const weak = weakOf(i);
       const mult = this.hitMult(next.fx, weak, i);
       const total = next.boltDamage * next.bolts * mult + this.ecoBank[i];
       this.ecoBank[i] = 0;
@@ -1132,8 +1155,8 @@ export class Game {
 
   // ---- weapons
   cratePrice(): number {
-    const pays = asteroidReward(this.s.bestSector, false) * this.creditMult() * CRATES.rewardsPerCrate;
-    const base = Math.max(pays, this.incomePerSecond(false) * CRATES.crateSeconds);
+    const pays = asteroidReward(this.s.bestSector, false) * this.priceMult() * CRATES.rewardsPerCrate;
+    const base = Math.max(pays, this.incomePerSecond(false) * (this.priceMult() / this.creditMult()) * CRATES.crateSeconds);
     return Math.ceil(base * Math.pow(CRATES.priceGrowth, this.s.cratesBought));
   }
 
@@ -1197,7 +1220,7 @@ export class Game {
   weaponUpgradePrice(code: number): number | null {
     const mark = wTier(code) % MARKS;
     if (mark >= MARKS - 1) return null;
-    const pay = asteroidReward(this.s.bestSector, false) * this.creditMult();
+    const pay = asteroidReward(this.s.bestSector, false) * this.priceMult();
     return Math.ceil(pay * WEAPON_UPGRADE.asteroids[WEAPON_TYPES[wType(code)].rarity] * Math.pow(WEAPON_UPGRADE.markGrowth, mark));
   }
 

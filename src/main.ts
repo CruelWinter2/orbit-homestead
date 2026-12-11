@@ -17,7 +17,7 @@ import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from '.
 import { initMenus } from './menus';
 import { PlayLog } from './playlog';
 import { initDevPanel } from './devpanel';
-import { showRewarded } from './ads';
+import { showRewarded, startBanner } from './ads';
 import { initNet, needsNet, netNote } from './net';
 import { initLeaderboard } from './leaderboard';
 import { initColony } from './colony';
@@ -305,10 +305,12 @@ new ResizeObserver(() => upgradeButtons.forEach(fitCard)).observe($('upgrade-lis
 const hud = document.querySelector<HTMLElement>('.hud')!;
 // The menu tab's middle sits level with the Challenge Giant button's middle on the other side
 // (measured even while that button is hidden) and the menu opens above it; its buttons
-// and the gaps between them shrink (down to SIDE_MIN_H and 6px) when the room between the top
-// bar and the tab runs short.
+// and the gaps between them shrink (down to SIDE_MIN_H and 4px) when the room between the top
+// bar and the tab runs short. Below SIDE_ICON_H the buttons drop their icons and show the name only,
+// and when even that doesn't fit they sit in two columns.
 const SIDE_MAX_H = 68;
-const SIDE_MIN_H = 40;
+const SIDE_MIN_H = 30;
+const SIDE_ICON_H = 44;
 const SIDE_GAP = 10;
 const TAB_H = 60;
 function placeSide() {
@@ -331,8 +333,15 @@ function placeSide() {
   const n = document.querySelectorAll('.side-btn').length;
   // from the top bar down to the gap above the tab
   const room = app.bottom - bottom - TAB_H - (hudBottom + 8);
-  const gap = room >= n * SIDE_MAX_H + n * SIDE_GAP ? SIDE_GAP : 6;
-  const h = Math.max(SIDE_MIN_H, Math.min(SIDE_MAX_H, Math.floor((room - n * gap) / n)));
+  let gap = room >= n * SIDE_MAX_H + n * SIDE_GAP ? SIDE_GAP : 6;
+  if (room < n * (SIDE_ICON_H + gap)) gap = 4;
+  // still too little room for one column at the smallest size: two columns
+  const two = room < n * (SIDE_MIN_H + gap);
+  const rows = two ? Math.ceil(n / 2) : n;
+  if (two) gap = 6;
+  const h = Math.max(SIDE_MIN_H, Math.min(SIDE_MAX_H, Math.floor((room - rows * gap) / rows)));
+  $('app').classList.toggle('side-tight', h < SIDE_ICON_H);
+  $('app').classList.toggle('side-two', two);
   $('app').style.setProperty('--side-bottom', `${bottom}px`);
   $('app').style.setProperty('--side-gap', `${gap}px`);
   $('app').style.setProperty('--side-btn-h', `${h}px`);
@@ -1060,6 +1069,8 @@ startScreen.addEventListener('click', dismissStart);
 document.addEventListener('pointerdown', dismissStart, { once: true, capture: true });
 document.addEventListener('keydown', dismissStart, { once: true, capture: true });
 document.addEventListener('keydown', () => sfx.unlockAudio(), { capture: true });
+// the bottom ad banner, until No Ads is bought
+startBanner(() => !game.noAds());
 
 // ---------- menus that arrive in later updates
 document.querySelectorAll<HTMLButtonElement>('.side-btn[data-soon]').forEach((b) => {
@@ -1160,6 +1171,7 @@ notify.clear();
 const stations = initStations({
   game,
   home,
+  calm: reduceMotionNow,
   speak: (t) => announcer.say(t),
   toast,
   sound: { ok: sfx.sfxUpgrade, no: sfx.sfxDenied, claim: sfx.sfxCollect, crate: sfx.sfxCrate },

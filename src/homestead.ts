@@ -33,10 +33,15 @@ export class Homestead {
     return asteroidReward(this.game.s.bestSector, false) * this.game.creditMult();
   }
 
-  // What an ordinary asteroid paid at the furthest sector ever reached: greenhouse upgrades are
-  // priced in these.
+  // The same, with the price bonus (Game.priceMult): seeds are priced in these.
+  pricePay(): number {
+    return asteroidReward(this.game.s.bestSector, false) * this.game.priceMult();
+  }
+
+  // What an ordinary asteroid paid at the furthest sector ever reached, with the price bonus:
+  // greenhouse upgrades are priced in these.
   bigPay(): number {
-    return asteroidReward(this.game.s.maxSector, false) * this.game.creditMult();
+    return asteroidReward(this.game.s.maxSector, false) * this.game.priceMult();
   }
 
   unlocked(): CropDef[] {
@@ -80,7 +85,7 @@ export class Homestead {
   }
 
   seedPrice(id: string): number {
-    return Math.ceil(crop(id).seedPays * this.pay());
+    return Math.ceil(crop(id).seedPays * this.pricePay());
   }
 
   plant(i: number, id: string, now = Date.now()): boolean {

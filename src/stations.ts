@@ -5,7 +5,7 @@
 import type { ToastPart } from './toastPart';
 import { BOOSTS, VILLAGERS, COLONY, CROPS, DAILY, GREENHOUSE, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, REGIONS, regionCredits, regionHasComets, regionLuck, regionUnlockSector, type BoostKind, type DailyReward, type Rarity } from './balance';
 import { drawPart, partName } from './partArt';
-import { drawCropIcon, drawPlot } from './cropArt';
+import { drawCropIcon, drawPlot, MOVING_CROPS } from './cropArt';
 import { money, sayMoney } from './format';
 import type { Game } from './game';
 import { Homestead, crop } from './homestead';
@@ -24,6 +24,8 @@ export interface StationDeps {
   home: Homestead;
   speak: (text: string) => void;
   toast: (text: ToastPart | ToastPart[]) => void;
+  // True when the player has asked for reduced motion; moving crop art then holds still.
+  calm: () => boolean;
   sound: { ok: () => void; no: () => void; claim: () => void; crate: () => void };
   save: () => void;
   log: (k: string, data?: Record<string, unknown>) => void;
@@ -128,6 +130,27 @@ const gem = () => el('span', { cls: 'icon-coin', innerHTML: '<svg aria-hidden="t
 const clock = () => el('span', { cls: 'icon-coin', innerHTML: '<svg aria-hidden="true"><use href="#i-clock"/></svg>' });
 
 export function initStations(d: StationDeps) {
+  // Canvases showing a crop that moves (MOVING_CROPS), redrawn each frame while they're on
+  // screen. The loop stops once none are left in the page.
+  const moving = new Map<HTMLCanvasElement, (t: number) => void>();
+  let ticking = false;
+  const frame = (ms: number) => {
+    for (const [c, draw] of moving) {
+      if (!c.isConnected) moving.delete(c);
+      else if (c.offsetParent) draw(ms / 1000);
+    }
+    ticking = moving.size > 0 && !d.calm();
+    if (ticking) requestAnimationFrame(frame);
+  };
+  function animate(c: HTMLCanvasElement, draw: (t: number) => void) {
+    draw(0);
+    if (d.calm()) return;
+    moving.set(c, draw);
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(frame);
+    }
+  }
   const { game, home } = d;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const sheets: Record<Station, HTMLDialogElement> = {
@@ -181,7 +204,12 @@ export function initStations(d: StationDeps) {
     c.setAttribute('aria-hidden', 'true');
     const g = c.getContext('2d')!;
     g.scale(dpr, dpr);
-    drawCropIcon(g, id, size / 2, size / 2, size * 0.36);
+    const draw = (t: number) => {
+      g.clearRect(0, 0, size, size);
+      drawCropIcon(g, id, size / 2, size / 2, size * 0.36, t);
+    };
+    if (MOVING_CROPS.has(id)) animate(c, draw);
+    else draw(0);
     return c;
   }
 
@@ -253,7 +281,13 @@ export function initStations(d: StationDeps) {
       cv.setAttribute('aria-hidden', 'true');
       const g = cv.getContext('2d')!;
       g.scale(dpr, dpr);
-      drawPlot(g, p.crop, home.progress(p, now), ph === 'thirsty', 44, 78, 64);
+      const stage = home.progress(p, now);
+      const draw = (t: number) => {
+        g.clearRect(0, 0, 88, 84);
+        drawPlot(g, p.crop, stage, ph === 'thirsty', 44, 78, 64, t);
+      };
+      if (p.crop && MOVING_CROPS.has(p.crop) && stage >= 1) animate(cv, draw);
+      else draw(0);
       const name = p.crop ? crop(p.crop).name : 'Empty Pot';
       const status = el('span', { cls: 'plot-status' });
       const title = el('b', {}, name);

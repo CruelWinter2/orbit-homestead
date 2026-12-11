@@ -24,6 +24,28 @@ html body [data-fill][data-fill] { text-wrap-style: auto; }
 /* menus sit on cream panels: light checkboxes, radios and slider tracks */
 dialog { color-scheme: light; }
 
+/* with the ad banner on, the play screen ends above it and the banner takes the home bar's inset */
+:root { --safe-b: env(safe-area-inset-bottom); }
+body.ad-on { --ad-h: calc(var(--ad-bar) + env(safe-area-inset-bottom)); --safe-b: 0px; }
+#ad-banner {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; box-sizing: border-box;
+  height: var(--ad-h); padding-bottom: env(safe-area-inset-bottom);
+  display: grid; place-items: center; background: #f1eff6; color: #3b3355;
+  border-top: 3px solid var(--ink); font: 700 0.9rem var(--body);
+}
+#ad-banner[hidden] { display: none; }
+/* shorter phones with the banner: slimmer upgrade cards give the play area its room back */
+@media (max-height: 760px) {
+  body.ad-on .card { padding: 16px 4px 6px; margin-top: 12px; }
+  body.ad-on .card .c-icon { width: 32px; height: 32px; top: -14px; }
+  body.ad-on .card .c-icon svg { width: 20px; height: 20px; }
+  body.ad-on .card .c-val { font-size: 1.45rem; }
+  body.ad-on .card .c-cost { margin-top: 2px; padding: 2px 9px 2px 3px; }
+  body.ad-on .card .c-cost svg { width: 18px; height: 18px; }
+  body.ad-on .upgrades-head { margin-bottom: 4px; }
+  body.ad-on .upgrades { padding-bottom: 10px; }
+}
+
 html, body {
   margin: 0;
   height: 100%;
@@ -57,7 +79,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #app {
   position: relative;
   max-width: 520px;
-  height: 100%;
+  height: calc(100% - var(--ad-h, 0px));
   margin: 0 auto;
   overflow: hidden;
 }
@@ -180,7 +202,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---------- right actions */
 .right-actions {
-  position: absolute; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 196px);
+  position: absolute; right: 12px; bottom: calc(var(--safe-b) + 196px);
   display: grid; gap: 12px; justify-items: end;
 }
 .fire {
@@ -204,7 +226,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---------- upgrade cards */
 .upgrades {
   position: absolute; left: 0; right: 0; bottom: 0;
-  padding: 0 10px calc(env(safe-area-inset-bottom) + 12px);
+  padding: 0 10px calc(var(--safe-b) + 12px);
   pointer-events: none;
 }
 .upgrades .buy-amount, .upgrades .card { pointer-events: auto; }
@@ -317,6 +339,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .coach-ring.box { border-radius: 22px; animation-name: coach-box; }
 @keyframes coach-box { 50% { transform: scale(1.05); opacity: 0.7; } }
 @keyframes coach-ring { 50% { transform: scale(1.25); opacity: 0.7; } }
+/* on an upgrade card step the outline passes behind the round icons (the bubble, z 8 and later, stays on top) */
+body.coach-card .card .c-icon { z-index: 8; }
 @media (prefers-reduced-motion: reduce) {
   .coach.coach-in, .coach-ring { animation: none; }
 }
@@ -572,6 +596,16 @@ dialog.sheet[open] { display: flex; }
   font: 0.72rem ui-monospace, monospace; text-align: center; width: max-content; max-width: calc(100% - 32px); pointer-events: none;
 }
 
+/* very short room: names only (a locked button keeps its lock badge) */
+.side-tight .side-btn { padding: 2px 4px 2px 0; }
+.side-tight .side-btn > svg:first-child, .side-tight .side-btn.locked .side-req { display: none; }
+.menu-right.side-tight .side-btn { padding: 2px 0 2px 4px; }
+/* two columns: the outer column's buttons get a full outline, rounded all round */
+.side-two .side-list { grid-template-columns: 82px 82px; width: auto; }
+.side-two .side-btn:nth-child(even) { border: 3px solid var(--ink); border-radius: 16px; padding-left: 4px; }
+.menu-right.side-two .side-list { direction: rtl; }
+.menu-right.side-two .side-btn { direction: ltr; }
+
 /* ---------- colony */
 #open-colony .lock, .side-btn .side-req { display: none; }
 #open-colony.locked .lock, #open-regions.locked .lock { display: block; }
@@ -618,12 +652,12 @@ dialog.sheet[open] { display: flex; }
   -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill;
 }
 .colony-title:focus { outline: none; }
-.colony-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 16px calc(env(safe-area-inset-bottom) + 16px); }
+.colony-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 16px calc(var(--safe-b) + 16px); }
 .back-belt { font-size: 1.25rem; }
 /* Swiping along the colony: edge arrows, district dots and the district's name. */
 .colony-screen > canvas { touch-action: pan-y; }
 .colony-arrow {
-  position: absolute; bottom: calc(env(safe-area-inset-bottom) + 88px); width: 44px; height: 52px; border: 3px solid var(--ink); border-radius: 14px;
+  position: absolute; bottom: calc(var(--safe-b) + 88px); width: 44px; height: 52px; border: 3px solid var(--ink); border-radius: 14px;
   background: rgba(255,246,224,0.9); color: var(--ink); padding: 0; display: grid; place-items: center;
   box-shadow: 0 4px 0 var(--ink); z-index: 2;
 }
@@ -635,7 +669,7 @@ dialog.sheet[open] { display: flex; }
 .colony-dots .dot { width: 14px; height: 14px; padding: 0; border-radius: 50%; border: 2.5px solid var(--ink); background: rgba(255,255,255,0.5); }
 .colony-dots .dot[aria-current="true"] { background: #ffc93c; transform: scale(1.25); }
 .colony-district {
-  position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 116px); transform: translateX(-50%); margin: 0;
+  position: absolute; left: 50%; bottom: calc(var(--safe-b) + 116px); transform: translateX(-50%); margin: 0;
   font-family: var(--display); font-size: 1.15rem; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill;
   white-space: nowrap; opacity: 0.85; pointer-events: none;
 }
@@ -838,6 +872,13 @@ dialog.sheet[open] { display: flex; }
   white-space: nowrap;
 }
 .starter > :not(.starter-shine):not(.starter-ribbon) { position: relative; }
+/* a gold ribbon across a shop card's top edge (the big crystal pack's bonus) */
+.shop-card.has-ribbon { position: relative; padding-top: 24px; }
+.pack-ribbon {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%); padding: 2px 14px 3px;
+  font-family: var(--display); font-size: 0.8rem; letter-spacing: 0.04em; color: var(--ink); white-space: nowrap;
+  background: linear-gradient(180deg, #ffe58a, #ffc93c 60%, #e0a21a); border: 3px solid var(--ink); border-top: 0; border-radius: 0 0 12px 12px;
+}
 .starter-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
 .sheet-body .starter h3 {
   margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.7rem; line-height: 1; color: #ffd54a;

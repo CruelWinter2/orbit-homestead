@@ -3,7 +3,7 @@
 // packs. Everything but the multipliers is bought with real money through billing.ts. A purchase
 // takes a second tap to confirm. Restore Purchases at the bottom brings back one-time purchases
 // after a reinstall or on a new phone.
-import { MULTIPLIERS, MULTIPLIER_MAX_HOURS, RARITY, SHOP_CRYSTALS, type BoostKind, SHOP_NO_ADS, SHOP_PARTS, SHOP_STARTER, SHOP_STORAGE, WEAPON_TYPES, rarityStart, wCode, type ShopItem } from './balance';
+import { MULTIPLIERS, MULTIPLIER_MAX_HOURS, PACK_BONUS, RARITY, SHOP_CRYSTALS, type BoostKind, SHOP_NO_ADS, SHOP_PARTS, SHOP_STARTER, SHOP_STORAGE, WEAPON_TYPES, rarityStart, wCode, type ShopItem } from './balance';
 import { LIVE, buy, restore } from './billing';
 import { isOnline, netNote } from './net';
 import { makeWeaponIcon } from './weaponArt';
@@ -80,8 +80,9 @@ export function initShop(d: ShopDeps) {
   }
 
   // One product card. `owned` marks a permanent upgrade already bought (or bettered).
-  function card(item: ShopItem, art: Node, grant: () => string, owned = false, tint = '') {
-    const c = el('div', { cls: 'shop-card' + (owned ? ' owned' : '') });
+  // `ribbon`: a short gold label across the card's top edge, also read out with the price
+  function card(item: ShopItem, art: Node, grant: () => string, owned = false, tint = '', ribbon = '') {
+    const c = el('div', { cls: 'shop-card' + (owned ? ' owned' : '') + (ribbon ? ' has-ribbon' : '') });
     if (tint) c.style.setProperty('--rar', tint);
     const isArmed = armed?.id === item.id && armed.until > Date.now();
     const b = el('button', { type: 'button', cls: 'mini ' + (owned ? '' : isArmed ? 'hot confirming' : 'buy') }, owned ? 'Owned' : isArmed ? 'Tap to Confirm' : item.price);
@@ -90,7 +91,7 @@ export function initShop(d: ShopDeps) {
       ? `${item.name}. Already yours.`
       : isArmed
         ? `Confirm: buy ${item.name} for ${item.price}.${LIVE ? '' : ' Test build, no charge.'}`
-        : `${item.name}, ${item.price}. ${item.about}`);
+        : `${item.name}, ${item.price}.${ribbon ? ` ${ribbon}.` : ''} ${item.about}`);
     if (owned) b.setAttribute('aria-disabled', 'true');
     // Try Again after a failure: the purchase was already confirmed, so it goes straight through
     const tryAgain = () => {
@@ -136,6 +137,7 @@ export function initShop(d: ShopDeps) {
       d.changed();
       render();
     };
+    if (ribbon) c.append(el('span', { cls: 'pack-ribbon' }, ribbon));
     c.append(art, el('span', { cls: 'shop-text' }, el('b', {}, item.name), el('small', {}, item.about)), b);
     return c;
   }
@@ -306,10 +308,18 @@ export function initShop(d: ShopDeps) {
     body.append(el('h3', {}, 'Eon Crystals'));
     const cr = el('div', { cls: 'shop-list' });
     for (const it of SHOP_CRYSTALS) {
+      // the bonus pack pays its bonus on the first purchase, ribbon or not
+      const bonus = it.id === PACK_BONUS.id && !game.s.purchases[it.id];
+      const full = (n: number) => n.toLocaleString('en-US');
+      const ribbon = bonus && game.s.packBonusShown ? `+${full(PACK_BONUS.crystals)} Bonus` : '';
       cr.append(card(it, crystalIcon(36), () => {
         game.s.crystals += it.crystals;
-        return `+${money(it.crystals)} Eon Crystals`;
-      }, false, RARITY.rare.color));
+        if (!bonus) return `+${money(it.crystals)} Eon Crystals`;
+        game.s.crystals += ribbon ? PACK_BONUS.crystals : PACK_BONUS.gift;
+        return ribbon
+          ? `+${full(it.crystals + PACK_BONUS.crystals)} Eon Crystals, with the ${full(PACK_BONUS.crystals)} bonus`
+          : `+${full(it.crystals)} Eon Crystals, plus ${full(PACK_BONUS.gift)} more as a thank-you gift`;
+      }, false, RARITY.rare.color, ribbon));
     }
     body.append(cr);
 
@@ -360,6 +370,8 @@ export function initShop(d: ShopDeps) {
   return {
     open() {
       armed = null;
+      // the bonus ribbon starts showing from the first visit after reaching PACK_BONUS.fromSector
+      if (game.s.maxSector >= PACK_BONUS.fromSector) game.s.packBonusShown = true;
       // the Starter Pack's countdown ticks while the Shop is open, and the offer goes when it ends
       window.clearInterval(tick);
       tick = window.setInterval(() => {

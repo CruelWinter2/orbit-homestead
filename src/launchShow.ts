@@ -4,7 +4,8 @@
 // The flight and the title move with CSS transforms, so they stay smooth while the game warms up
 // behind; only the engine flames are drawn frame by frame. Every time below counts from the
 // show's first painted frame, not from when the script ran, so a slow start never eats into it.
-import { makeShip } from './art';
+import { FLAME, makeShip } from './art';
+import { SHIP_SKINS } from './balance';
 
 // Timings in milliseconds: `rise` from the bottom to the middle, the title popping in `titleAt`
 // after the start, then on leaving: `blast` off the top, the words parting `partAt` into it over
@@ -33,6 +34,7 @@ export function startLaunchShow(root: HTMLElement, skin: string, pilot: string, 
   const ready = new Promise<number>((r) => (shown = r));
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   const sh = makeShip(skin, pilot, SHIP_SCALE, dpr, false, true);
+  const [outer, core] = SHIP_SKINS.find((k) => k.id === skin)?.rarity === 'legendary' ? FLAME.blue : FLAME.warm;
   // the canvas holds the ship and room below it for the flames
   const flameRoom = 90 * SHIP_SCALE;
   const W = sh.w, H = sh.h + flameRoom;
@@ -136,7 +138,7 @@ export function startLaunchShow(root: HTMLElement, skin: string, pilot: string, 
       const big = ex === 0 ? 1 : 0.8;
       const flick = calm ? Math.sin(t * 9 + ex) * 2 : Math.sin(t * 30 + ex) * 5 + Math.random() * 5;
       const fl = (22 + flick) * SHIP_SCALE * big * burn;
-      for (const [wdt, len, col] of [[7, 2.2, '#1d1433'], [5, 1.9, '#ff9f43'], [2.5, 1.1, '#fff1a8']] as [number, number, string][]) {
+      for (const [wdt, len, col] of [[7, 2.2, '#1d1433'], [5, 1.9, outer], [2.5, 1.1, core]] as [number, number, string][]) {
         g.beginPath();
         g.moveTo(ex - wdt * SHIP_SCALE * big, ey);
         g.quadraticCurveTo(ex, ey + fl * len, ex + wdt * SHIP_SCALE * big, ey);

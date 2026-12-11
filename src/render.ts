@@ -1,6 +1,6 @@
-import { BALANCE, LANDMARKS, RARITY, SHIP_SKINS, TIERS, WEAK_SPOT } from './balance';
+import { BALANCE, DRONE_SKINS, LANDMARKS, RARITY, SHIP_SKINS, TIERS, WEAK_SPOT } from './balance';
 import { SHUTTLE_SIZE, paintShuttle, paintShuttleFlames, paintShuttleLights } from './shuttleArt';
-import { DroneSprite, ShipSprite, HALO_FRONT_ALPHA, HALO_TILT, drawHalo, makeDrone, makeShip, orbitRing } from './art';
+import { DroneSprite, FLAME, ShipSprite, HALO_FRONT_ALPHA, HALO_TILT, drawHalo, makeDrone, makeShip, orbitRing } from './art';
 import { fmt, money } from './format';
 import type { Game } from './game';
 import {
@@ -770,8 +770,9 @@ export class Renderer {
   // Shots land on the side of the asteroid that faces the fleet, or on the weak spot when lined up.
   private impactOffset(fromX: number, fromY: number, weak: boolean, jitter: number) {
     const R = this.ar || this.target().r;
-    // Drones share the ship's lock: when it is lined up, every bolt goes into the spot.
-    const p = weak ? this.shipImpact() : this.edgePoint(fromX, fromY);
+    // Drones share the ship's lock: when it is lined up, every bolt goes into the spot. A drone
+    // lined up by itself already lands on the spot from where it is.
+    const p = weak && this.game.weakAligned ? this.shipImpact() : this.edgePoint(fromX, fromY);
     return { x: p.x + (Math.random() - 0.5) * jitter * R * 0.1, y: p.y + (Math.random() - 0.5) * jitter * R * 0.1 };
   }
 
@@ -789,7 +790,7 @@ export class Renderer {
   // Where a beam lands. On the weak spot each drone takes its own side of the spot (the drone
   // on the left the left side, and so on) so the beams never cross; the ship's goes in the middle.
   private beamTarget(i: number, fromX: number, fromY: number, weak: boolean) {
-    if (!weak) return this.edgePoint(fromX, fromY);
+    if (!weak || !this.game.weakAligned) return this.edgePoint(fromX, fromY);
     const R = this.ar || this.target().r;
     const a = Math.atan2(this.shipX - this.ax, this.shipY - this.ay);
     const side = i === 0 ? 0 : Math.sign(fromX - this.shipX) || (i === 1 ? -1 : 1);
@@ -1821,8 +1822,16 @@ export class Renderer {
       const spot = this.weakSpotPoint(this.weakAngle(a.weakAngle));
       this.weakDistance = Math.hypot(hit.x - spot.x, hit.y - spot.y) / (this.ar || 1);
       this.game.weakAligned = this.weakDistance <= WEAK_SPOT.hitRadius;
+      // each drone whose own shots land on the spot gets the bonus too, wherever the ship is
+      for (let i = 1; i <= 2; i++) {
+        const fly = i <= this.game.s.drones && this.game.s.slots[i] !== null;
+        const wg = fly ? this.wings[i - 1] : undefined;
+        const dh = wg ? this.edgePoint(wg.x, wg.y) : null;
+        this.game.weakBy[i] = !!dh && Math.hypot(dh.x - spot.x, dh.y - spot.y) / (this.ar || 1) <= WEAK_SPOT.hitRadius;
+      }
     } else {
       this.game.weakAligned = false;
+      this.game.weakBy = [false, false, false];
       this.weakDistance = Infinity;
     }
 
@@ -1840,7 +1849,7 @@ export class Renderer {
     c.scale(this.bankSquash, 1);
     this.drawCrownLight(scale);
     c.restore();
-    this.flames(sh.engines, scale);
+    this.flames(sh.engines, scale, SHIP_SKINS.find((k) => k.id === this.game.s.shipSkin)?.rarity === 'legendary');
     // the muzzle flash sits behind the barrels; the Eon Laser has none, its beam is the flash
     if (this.recoil > 0.6 && SHIP_SKINS.find((k) => k.id === this.game.s.shipSkin)?.method !== 'laser') {
       c.globalAlpha = (this.recoil - 0.6) * 2.5;
@@ -1922,44 +1931,69 @@ export class Renderer {
       c.arc(0, -2, r, 0, Math.PI * 2);
       c.stroke();
     } else {
-      // breathes against the others: it swells as it dims
-      const q = 1 - p;
-      const k = 0.92 + 0.14 * q;
-      const r = 50 * k;
-      const g = c.createRadialGradient(0, -2, r * 0.6, 0, -2, r * 1.3);
+      // soft rings with streaks of light spiralling in through them, like matter falling into a
+      // black hole: each streak starts just outside the ring, curls inward as it fades, then starts again
+      const still = this.reduceMotion;
+      const drift = still ? 0.5 : 0.5 + 0.3 * Math.sin(t * 0.7) + 0.2 * Math.sin(t * 1.9 + 1.3);
+      const r = 50 * (0.94 + 0.08 * drift);
+      // now and then the darkness swells back in and ebbs away: a slow wave cubed, so it spends
+      // most of its time low and rises smoothly, with a wobble so no two swells are alike
+      const dark = still ? 0.4 : Math.pow(0.5 + 0.5 * Math.sin(t * 0.8 + 0.6 * Math.sin(t * 0.31)), 3);
+      const g = c.createRadialGradient(0, -2, r * (0.4 - 0.15 * dark), 0, -2, r * 1.3);
       g.addColorStop(0, 'rgba(21,19,46,0)');
-      g.addColorStop(0.45, hexA('#15132e', 0.35 + 0.2 * q));
+      g.addColorStop(0.45, hexA('#15132e', 0.15 + 0.13 * drift + 0.32 * dark));
       g.addColorStop(1, 'rgba(21,19,46,0)');
       c.fillStyle = g;
       c.beginPath();
       c.arc(0, -2, r * 1.3, 0, Math.PI * 2);
       c.fill();
-      c.strokeStyle = hexA('#0d0c20', 0.7);
-      c.lineWidth = 7;
+      // the dark ring eases in with it
+      c.strokeStyle = hexA('#0d0c20', 0.6 * dark);
+      c.lineWidth = 3 + 4 * dark;
       c.beginPath();
       c.arc(0, -2, r, 0, Math.PI * 2);
       c.stroke();
       c.globalCompositeOperation = 'lighter';
-      c.strokeStyle = hexA('#9b8cff', 0.25 + 0.55 * p);
-      c.lineWidth = 2 + 2.5 * p;
+      const b1 = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.7);
+      const b2 = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.6 + 1);
+      c.strokeStyle = hexA('#9b8cff', 0.1 + 0.24 * b1);
+      c.lineWidth = 2 + 1.2 * b1;
       c.beginPath();
       c.arc(0, -2, r, 0, Math.PI * 2);
       c.stroke();
-      c.strokeStyle = hexA('#8ef0ff', 0.15 + 0.4 * p);
+      c.strokeStyle = hexA('#8ef0ff', 0.06 + 0.2 * b2);
       c.lineWidth = 1.2;
       c.beginPath();
       c.arc(0, -2, r - 4, 0, Math.PI * 2);
       c.stroke();
+      c.lineCap = 'round';
+      for (const [i, sw] of VOID_SWIRL.entries()) {
+        // 0 to 1 over the streak's fall, each on its own clock
+        const fall = still ? 0.4 : (t / (2.2 + i * 0.37) + i * 0.29) % 1;
+        const spin = sw.at + (still ? 0 : t * sw.speed) + fall * 1.6;
+        const rr = r * (1.18 - 0.6 * fall);
+        // fades in, then out as it nears the middle, so it never sits on a ring at full strength
+        const glow = Math.sin(Math.PI * fall) * (0.75 + 0.25 * Math.sin(t * sw.beat + i));
+        const len = sw.len * (1 - 0.45 * fall);
+        for (const [w, al] of [[4, 0.08], [1.4, 0.36]] as [number, number][]) {
+          c.strokeStyle = hexA(sw.col, al * glow);
+          c.lineWidth = w * (1 - 0.4 * fall);
+          c.beginPath();
+          c.ellipse(0, -2, rr, rr * 0.92, 0, spin, spin + len);
+          c.stroke();
+        }
+      }
     }
     c.restore();
   }
 
-  // Side engine pods burn a small cool-blue flame, unlike the main engines' orange.
-  private podFlames(exhausts: [number, number][], scale: number, seed: number) {
+  // Side engine pods burn a small yellow-orange flame (blue on a Legendary drone).
+  private podFlames(exhausts: [number, number][], scale: number, seed: number, blue = false) {
     const c = this.c;
+    const [outer, core] = blue ? FLAME.blue : FLAME.pod;
     for (const [ex, ey] of exhausts) {
       const fl = (9 + Math.sin(this.time * 34 + ex + seed) * 2.5 + Math.random() * 2.5) * scale;
-      const layers: [number, number, string][] = [[3.6, 1.9, INK], [2.6, 1.6, '#4fc3ff'], [1.2, 0.9, '#e6fbff']];
+      const layers: [number, number, string][] = [[3.6, 1.9, INK], [2.6, 1.6, outer], [1.2, 0.9, core]];
       for (const [wdt, len, col] of layers) {
         c.beginPath();
         c.moveTo(ex - wdt * scale, ey);
@@ -1971,12 +2005,14 @@ export class Renderer {
     }
   }
 
-  private flames(engines: [number, number][], scale: number) {
+  // `blue`: a Legendary ship or drone's blue flame
+  private flames(engines: [number, number][], scale: number, blue = false) {
     const c = this.c;
+    const [outer, core] = blue ? FLAME.blue : FLAME.warm;
     for (const [ex, ey] of engines) {
       const big = ex === 0 ? 1 : 0.8;
       const fl = (22 + Math.sin(this.time * 30 + ex) * 5 + Math.random() * 5) * scale * big;
-      const layers: [number, number, string][] = [[7, 2.2, INK], [5, 1.9, '#ff9f43'], [2.5, 1.1, '#fff1a8']];
+      const layers: [number, number, string][] = [[7, 2.2, INK], [5, 1.9, outer], [2.5, 1.1, core]];
       for (const [wdt, len, col] of layers) {
         c.beginPath();
         c.moveTo(ex - wdt * scale * big, ey);
@@ -2137,8 +2173,9 @@ export class Renderer {
       c.translate(wg.x, wg.y + bob);
       c.rotate(wg.aim);
       c.translate(0, wg.recoil * 4);
-      this.flames([[-8 * scale, 16 * scale], [8 * scale, 16 * scale]], scale * 0.6);
-      this.podFlames(sp.exhausts, scale, i);
+      const blue = DRONE_SKINS.find((k) => k.id === this.game.s.droneSkin)?.rarity === 'legendary';
+      this.flames([[-8 * scale, 16 * scale], [8 * scale, 16 * scale]], scale * 0.6, blue);
+      this.podFlames(sp.exhausts, scale, i, blue);
       const ring = this.game.s.droneSkin === 'sentinel';
       if (ring) this.sentinelRing('back', scale, i === 0);
       c.drawImage(sp.canvas, -sp.w / 2, -sp.h / 2, sp.w, sp.h);
@@ -2469,6 +2506,16 @@ const BEAM_THEMES: Record<string, BeamTheme> = {
   celestine: { glow: '#ffd27a', body: '#fff3d6', core: '#ffffff' },
 };
 const DRONE_BEAM: BeamTheme = { glow: '#6fc8ff', body: '#6fc8ff', core: '#ffffff' };
+// Void Monarch's swirling streaks: where each starts (radians), how fast it turns, how long it is,
+// how far out it runs (share of the aura's radius), its brightness beat and colour.
+const VOID_SWIRL = [
+  { at: 0, speed: 0.9, len: 1.3, reach: 1, beat: 1.7, col: '#9b8cff' },
+  { at: 2.2, speed: 0.6, len: 0.8, reach: 0.86, beat: 2.3, col: '#8ef0ff' },
+  { at: 4.1, speed: 1.25, len: 1, reach: 1.08, beat: 1.3, col: '#b9a8ff' },
+  { at: 1.1, speed: 0.75, len: 0.55, reach: 0.93, beat: 2.9, col: '#8ef0ff' },
+  { at: 3.3, speed: 1.05, len: 0.7, reach: 1.15, beat: 2, col: '#9b8cff' },
+];
+
 // `form` picks a variant within the kind (ember or flame lick, wisp or mote, sparkle colour).
 interface AuraBit { kind: 'solar' | 'void' | 'celestine'; x: number; y: number; vx: number; vy: number; life: number; age: number; size: number; spin: number; form: number }
 

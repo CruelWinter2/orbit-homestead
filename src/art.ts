@@ -438,6 +438,10 @@ const GUNS: Record<FireMethod, { muzzle: number; xs: number[] }> = {
   laser: { muzzle: -95, xs: [0] },
 };
 
+// Engine flame colours, [outer, core]: orange for most ships and drones, blue for Legendary ones;
+// side engine pods burn a yellower orange (blue on a Legendary drone).
+export const FLAME = { warm: ['#ff9f43', '#fff1a8'], blue: ['#4fc3ff', '#e6fbff'], pod: ['#ffbf3c', '#fff6cf'] } as const;
+
 // A cargo container slung where an engine pod would be, with its own small nozzle.
 function cargoPod(g: Ctx) {
   g.strokeStyle = INK;
