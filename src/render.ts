@@ -294,6 +294,7 @@ export class Renderer {
       for (const c of Object.values(this.sparkStars)) freeCanvas(c);
       this.sparkStars = {};
       this.clearNumbers();
+      for (const b of Object.values(this.bolts3)) freeCanvas(b.img);
       this.bolts3 = {};
     }
     this.dpr = dpr;
@@ -2659,6 +2660,7 @@ export class Renderer {
       if (!g) return;
       g.scale(k, k);
       this.paintCoin(g, COIN_BOX, COIN_BOX, COIN_R);
+      freeCanvas(this.coinImg);
       this.coinImg = img;
       this.coinDpr = k;
     }

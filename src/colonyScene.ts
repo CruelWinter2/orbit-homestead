@@ -223,6 +223,7 @@ export class ColonyScene {
         this.world = null;
         this.dpr = dpr;
         this.band = band;
+        for (const p of this.parts.values()) freeCanvas(p);
         this.parts.clear();
         const district = this.w ? this.district() : 1;
         this.w = r.width;

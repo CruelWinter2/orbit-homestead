@@ -49,7 +49,7 @@ export function dayCell(game: Game, r: DailyReward, k: number, cls: string): HTM
   ic.setAttribute('aria-hidden', 'true');
   if (v.credits || v.crystals) ic.innerHTML = `<svg><use href="#${v.crystals ? 'i-crystal' : 'i-coin'}"/></svg>`;
   else if (v.part) {
-    const c = document.createElement('canvas');
+    const c = onPage(document.createElement('canvas'));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     c.width = c.height = 26 * dpr;
     const g = c.getContext('2d')!;
@@ -57,7 +57,7 @@ export function dayCell(game: Game, r: DailyReward, k: number, cls: string): HTM
     drawPart(g, v.part, 13, 13, 10);
     ic.append(c);
   } else if (v.crop) {
-    const c = document.createElement('canvas');
+    const c = onPage(document.createElement('canvas'));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     c.width = c.height = 26 * dpr;
     const g = c.getContext('2d')!;
@@ -199,7 +199,7 @@ export function initStations(d: StationDeps) {
   }
 
   function icon(id: string, size = 40) {
-    const c = el('canvas', { cls: 'crop-icon' });
+    const c = onPage(el('canvas', { cls: 'crop-icon' }));
     c.width = c.height = size * dpr;
     c.style.width = c.style.height = `${size}px`;
     c.setAttribute('aria-hidden', 'true');
@@ -276,7 +276,7 @@ export function initStations(d: StationDeps) {
     plots.forEach((p, i) => {
       const ph = home.phase(p, now);
       const card = el('div', { cls: `plot ${ph}` });
-      const cv = el('canvas', { cls: 'plot-art' });
+      const cv = onPage(el('canvas', { cls: 'plot-art' }));
       cv.width = 88 * dpr;
       cv.height = 84 * dpr;
       cv.setAttribute('aria-hidden', 'true');
@@ -544,7 +544,7 @@ export function initStations(d: StationDeps) {
     if (found) d.save();
     let mark: Node = clock();
     if (found) {
-      const c = document.createElement('canvas');
+      const c = onPage(document.createElement('canvas'));
       c.className = 'part-mark';
       c.width = c.height = 26 * dpr;
       c.setAttribute('aria-hidden', 'true');
@@ -580,7 +580,7 @@ export function initStations(d: StationDeps) {
     for (const r of rarities) {
       const chip = el('span', { cls: 'odd' });
       chip.style.setProperty('--rar', RARITY[r].color);
-      const c = document.createElement('canvas');
+      const c = onPage(document.createElement('canvas'));
       c.width = c.height = 22 * dpr;
       const g = c.getContext('2d')!;
       g.scale(dpr, dpr);

@@ -568,6 +568,8 @@ function galaxyArt(R: number, scale: number) {
     c.arc(Math.cos(a) * d, Math.sin(a) * d * (0.4 + 0.6 * (1 - d / (CS * 0.42))), 0.4 + r() * 0.8, 0, Math.PI * 2);
     c.fill();
   }
+  freeCanvas(galaxyCache?.arms);
+  freeCanvas(galaxyCache?.core);
   galaxyCache = { key, arms: A.c, core: C.c };
   return galaxyCache;
 }
