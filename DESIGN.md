@@ -185,6 +185,8 @@ Most asteroids are ordinary, but now and then a richer one drifts in, so mining 
 
 Tiers only replace ordinary asteroids, never the giant one, and they count toward the sector's 10 like any other.
 
+A broken asteroid bursts into rough, roundish chunks of its own rock (a ring of six round a middle one, eight round one for a giant), each a lumpy outline of 9 to 11 blunt corners inked only along its broken edges, flying straight out from where it sat, plus small chips and dust (`chunkOutline` in render.ts). Most chunks of a crystal rock carry a whole glowing crystal cluster pointing outwards, a tall crystal with two shorter ones fanned beside it from one base; the rock's own crystals are left off the chunks so none is ever cut in half.
+
 ### The late game (sector 1000 onwards)
 Everything here lives in the late-game block at the end of balance.ts.
 

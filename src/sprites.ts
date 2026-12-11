@@ -104,9 +104,11 @@ export interface AsteroidSprite {
   radius: number;
   shape: Pt[];
   cracks: Pt[][];
+  // a crystal rock's colours, so pieces broken off it can grow whole crystals of their own
+  crystalPal: Palette | null;
 }
 
-interface Palette { base: string; light: string; dark: string; deep: string; accent: string; glow?: string }
+export interface Palette { base: string; light: string; dark: string; deep: string; accent: string; glow?: string }
 
 export const ASTEROID_PALETTES: Palette[] = [
   { base: '#a07a5c', light: '#d2a982', dark: '#6b4c38', deep: '#3e2a1f', accent: '#c9b08a' }, // rocky
@@ -232,7 +234,7 @@ export function makeAsteroid(type: number, seed: number, radius: number, boss: b
     cracks.push(path);
   }
 
-  return { canvas: whole, body: c, front, size, radius: R, shape, cracks };
+  return { canvas: whole, body: c, front, size, radius: R, shape, cracks, crystalPal: type === 3 ? p : null };
 }
 
 function paintRocky(g: Ctx, r: () => number, R: number, p: Palette) {
@@ -504,7 +506,7 @@ function paintVoid(g: Ctx, r: () => number, R: number, p: Palette) {
   }
 }
 
-function drawPrism(g: Ctx, a: number, from: number, len: number, w: number, p: Palette) {
+export function drawPrism(g: Ctx, a: number, from: number, len: number, w: number, p: Palette) {
   g.save();
   g.rotate(a + Math.PI / 2);
   g.translate(0, -from);

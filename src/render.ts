@@ -4,7 +4,7 @@ import { DroneSprite, FLAME, ShipSprite, HALO_FRONT_ALPHA, HALO_TILT, drawHalo, 
 import { fmt, money } from './format';
 import type { Game } from './game';
 import {
-  ASTEROID_PALETTES, AsteroidSprite, INK, blob, drawEonCrystal, makeAsteroid, makeCloud, makePlanet, offscreen, sparkle, freeSprite, freeCanvas,
+  ASTEROID_PALETTES, AsteroidSprite, INK, blob, drawEonCrystal, drawPrism, makeAsteroid, makeCloud, makePlanet, offscreen, sparkle, freeSprite, freeCanvas,
 } from './sprites';
 import { drawLive, paintRegionSky, regionArt } from './regionArt';
 import { Motes } from './motes';
@@ -72,7 +72,23 @@ interface Burst { x: number; y: number; life: number; size: number; color: strin
 const STAR_ALPHAS = [0.35, 0.6, 0.9];
 
 interface Floater { x: number; y: number; vy: number; text: string; life: number; kind: 'ship' | 'tap' | 'drone' | 'cash' | 'boss' | 'crystal' | 'cue'; weak?: boolean }
-interface Shard { a0: number; a1: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number }
+// A broken-off chunk of rock: a rough, roundish outline (pts, around its own centre) cut from the
+// rock at (cx, cy) from the rock's centre.
+interface Shard { cx: number; cy: number; pts: [number, number][]; prisms: { a: number; from: number; len: number; w: number }[]; x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number }
+
+// A chunk's outline: 9 to 11 corners all the way round, each a little in or out, so it reads as
+// a lumpy round stone with blunt angles rather than a wedge.
+function chunkOutline(r: number): [number, number][] {
+  const n = 9 + Math.floor(Math.random() * 3);
+  const turn = Math.random() * Math.PI * 2;
+  const pts: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    const a = turn + ((i + (Math.random() - 0.5) * 0.5) / n) * Math.PI * 2;
+    const d = r * (0.8 + Math.random() * 0.26) * (1 + (Math.random() - 0.5) * 0.18);
+    pts.push([Math.cos(a) * d * 1.08, Math.sin(a) * d * 0.94]);
+  }
+  return pts;
+}
 
 const BOSS_SCALE = 1.2;
 const sizeOf = (a: { boss: boolean }) => (a.boss ? BOSS_SCALE : 1);
@@ -1117,14 +1133,30 @@ export class Renderer {
       const oldShards = this.shardSprite;
       this.shardSprite = this.sprite;
       this.drop(oldShards);
-      const n = boss ? 9 : 6;
-      const off = Math.random();
-      for (let i = 0; i < n; i++) {
-        const a0 = ((i + off) / n) * Math.PI * 2;
-        const a1 = ((i + 1 + off) / n) * Math.PI * 2;
-        const mid = (a0 + a1) / 2;
-        const sp = (boss ? 220 : 160) * (0.7 + Math.random() * 0.6);
-        this.shards.push({ a0, a1, x: t.x, y: t.y, vx: Math.cos(mid) * sp, vy: Math.sin(mid) * sp - 40, rot: 0, vr: (Math.random() - 0.5) * 6, life: 0.9 });
+      // a ring of chunks round a middle one, each flying straight out from where it sat
+      const n = boss ? 8 : 6;
+      const R0 = this.sprite.radius;
+      const off = Math.random() * Math.PI * 2;
+      for (let i = 0; i <= n; i++) {
+        const middle = i === n;
+        const a = off + (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
+        const d = middle ? 0 : R0 * (0.5 + Math.random() * 0.08);
+        const r = R0 * (middle ? 0.34 : boss ? 0.3 : 0.36) * (0.9 + Math.random() * 0.2);
+        const sp = middle ? 40 : (boss ? 220 : 160) * (0.7 + Math.random() * 0.6);
+        const cx = Math.cos(a) * d, cy = Math.sin(a) * d;
+        // most pieces of a crystal rock keep a whole crystal cluster, pointing outwards from where
+        // it broke off: a tall middle crystal and two shorter ones fanned out from the same base
+        const prisms: Shard['prisms'] = [];
+        if (this.sprite.crystalPal && !middle && Math.random() < 0.75) {
+          const at = a + (Math.random() - 0.5) * 0.5;
+          const len = R0 * (0.42 + Math.random() * 0.12);
+          const w = R0 * (0.1 + Math.random() * 0.02);
+          for (const side of [-1, 1]) {
+            prisms.push({ a: at + side * (0.42 + Math.random() * 0.16), from: r * 0.5, len: len * (0.6 + Math.random() * 0.15), w: w * 0.8 });
+          }
+          prisms.push({ a: at, from: r * 0.45, len, w });
+        }
+        this.shards.push({ cx, cy, pts: chunkOutline(r), prisms, x: t.x + cx, y: t.y + cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, rot: 0, vr: (Math.random() - 0.5) * 6, life: 0.9 });
       }
     }
     for (let i = 0; i < (boss ? 40 : 18); i++) this.chip(t.x, t.y, [pal.base, pal.light, pal.dark][i % 3], boss ? 320 : 230);
@@ -1695,24 +1727,44 @@ export class Renderer {
       c.globalAlpha = Math.max(0, Math.min(1, s.life * 2));
       c.translate(s.x, s.y);
       c.rotate(s.rot);
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.arc(0, 0, sp.size, s.a0, s.a1);
-      c.closePath();
+      const chunk = () => {
+        c.beginPath();
+        c.moveTo(s.pts[0][0], s.pts[0][1]);
+        for (const [px, py] of s.pts) c.lineTo(px, py);
+        c.closePath();
+      };
+      // whole crystals sit behind the piece, their bases hidden by it, with the rock's glow
+      if (sp.crystalPal && s.prisms.length) {
+        c.save();
+        c.shadowColor = sp.crystalPal.glow ?? sp.crystalPal.accent;
+        c.shadowBlur = 10;
+        c.lineJoin = 'round';
+        c.lineCap = 'round';
+        for (const pr of s.prisms) drawPrism(c, pr.a, pr.from, pr.len, pr.w, sp.crystalPal);
+        c.restore();
+      }
+      // the rock's own picture under the chunk (without the crystals in front of it, which would
+      // be cut in half), kept inside the rock's outline
       c.save();
+      chunk();
       c.clip();
-      c.drawImage(sp.canvas, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
-      c.restore();
-      // the cut edges are inked only as far as the rock's own outline
+      c.translate(-s.cx, -s.cy);
       blob(c, sp.shape);
       c.clip();
+      c.drawImage(sp.body, -sp.size / 2, -sp.size / 2, sp.size, sp.size);
+      c.restore();
+      // the broken edges are inked only inside the rock's outline (its own edge is already drawn)
+      c.save();
+      c.translate(-s.cx, -s.cy);
+      blob(c, sp.shape);
+      c.translate(s.cx, s.cy);
+      c.clip();
+      chunk();
       c.strokeStyle = INK;
       c.lineWidth = 3;
-      c.beginPath();
-      c.moveTo(Math.cos(s.a0) * sp.radius, Math.sin(s.a0) * sp.radius);
-      c.lineTo(0, 0);
-      c.lineTo(Math.cos(s.a1) * sp.radius, Math.sin(s.a1) * sp.radius);
+      c.lineJoin = 'round';
       c.stroke();
+      c.restore();
       c.restore();
     }
     prune(this.shards, lives);

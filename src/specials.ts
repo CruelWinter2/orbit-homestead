@@ -56,7 +56,7 @@ export function makeSpecial(kind: SpecialKind, seed: number, R: number, boss: bo
   g.strokeStyle = INK;
   g.stroke();
 
-  return { canvas: c, body: c, front: null, size, radius: R, shape, cracks: cracksFor(r, R) };
+  return { canvas: c, body: c, front: null, size, radius: R, shape, cracks: cracksFor(r, R), crystalPal: null };
 }
 
 function cracksFor(r: Rand, R: number): Pt[][] {
