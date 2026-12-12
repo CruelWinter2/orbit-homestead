@@ -734,7 +734,7 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .wslot .mk, .wdetail .mk { flex-wrap: wrap; row-gap: 2px; }
 @media (max-width: 380px) { .wslot { gap: 8px; padding: 10px; } .wslot .w-art { width: 52px; height: 52px; } }
 /* on a narrow phone the arrow tucks into the card's top-right corner and the content keeps the width */
-@media (max-width: 380px) { .wslot-btn .wslot, .wslot-btn .h-hero { padding-right: 10px; } .w-chev { top: 6px; right: 6px; margin-top: 0; } }
+@media (max-width: 380px) { .wslot-btn .wslot, .wslot-btn .h-hero { padding-right: 10px; } .w-chev { top: 6px; right: 6px; margin-top: 0; } .wslot-btn .w-stats { align-self: stretch; align-content: center; padding-top: 28px; } }
 /* a small phone with big text: the ship picture shrinks, and the damage figure moves under the weapon's name as one line, so names, stats and perks keep the width */
 @media (max-width: 380px) {
   .ts-big .h-hero { gap: 8px; }
@@ -743,7 +743,8 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
   .ts-big .h-hero-text { flex: 1; }
   .ts-big .wslot { flex-wrap: wrap; }
   .ts-big .wslot .w-meta { flex: 1 1 0; }
-  .ts-big .wslot .w-dmg { flex-basis: 100%; display: flex; align-items: baseline; justify-content: center; gap: 6px; min-width: 0; }
+  .ts-big .wslot .w-stats { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 16px; }
+  .ts-big .wslot .w-dmg { display: flex; align-items: baseline; justify-content: center; gap: 6px; min-width: 0; }
 }
 /* a squeezed card lets its ten mark pips fold onto two rows */
 .wslot .pips { flex-wrap: wrap; row-gap: 2px; max-width: 100%; }
@@ -752,6 +753,9 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .pips { display: inline-flex; gap: 2px; }
 .pips i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid #b3adc6; background: #fff; }
 .pips i.on { border-color: var(--ink); background: color-mix(in srgb, var(--rar-deep, #c98a12) 80%, var(--ink)); }
+/* The equipped weapon's damage a shot over its DPS, with the giants figure under them. */
+.w-stats { display: grid; justify-items: center; gap: 6px; flex: none; }
+.w-giants { color: #5b4f7a; font-weight: 700; font-size: 0.8rem; white-space: nowrap; }
 /* The number sits centred over the word "damage", whatever its length. */
 .w-dmg { display: grid; justify-items: center; text-align: center; min-width: 4.5em; flex: none; }
 .w-dmg b { font-family: var(--display); font-weight: 400; font-size: 1.6rem; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; line-height: 1; }
@@ -824,8 +828,6 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .fx-down { color: #9a3442; }
 .fx-none { color: #6f6788; }
 /* damage a second, and against giants when that differs */
-.wd-dps { display: flex; flex-wrap: wrap; gap: 4px 14px; color: #5b4f7a; font-weight: 700; font-size: 0.9rem; }
-.wd-dps b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .wd-traits { display: grid; gap: 6px; font-size: 0.85rem; }
 .wd-traits > div { display: grid; padding: 4px 10px; border: 2px solid var(--ink); border-radius: 12px; font-weight: 700; }
 .wd-traits i { font-style: normal; font-size: 0.8em; flex: none; }

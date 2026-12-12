@@ -178,11 +178,26 @@ export function initMenus(d: MenuDeps) {
         el('b', {}, wDef(tier).name),
         el('span', { cls: 'mk' }, markName(tier), pips(tier)),
         traits(wType(tier))),
-      el('span', { cls: 'w-dmg' }, el('b', {}, fmt(shotDamage(tier))), el('small', {}, 'damage')),
+      dmgStats(tier, slot),
     );
+    const dps = game.weaponDps(tier, slot);
+    const dpsBoss = game.weaponDps(tier, slot, true);
+    const giants = Math.abs(dpsBoss - dps) > dps * 0.005 ? `, ${say(dpsBoss)} against giants` : '';
     card.setAttribute('role', 'group');
-    card.setAttribute('aria-label', `Equipped: ${weaponName(tier)}, ${RARITY[r].name}, ${markName(tier)}, ${say(shotDamage(tier))} damage a shot. ${traitsSaid(wType(tier))}.`);
+    card.setAttribute('aria-label', `Equipped: ${weaponName(tier)}, ${RARITY[r].name}, ${markName(tier)}, ${say(shotDamage(tier))} damage a shot, ${say(dps)} damage a second${giants}. ${traitsSaid(wType(tier))}.`);
     return card;
+  }
+
+  // Damage a shot, then DPS on the ship or drone in `slot` (and against giants when that differs).
+  function dmgStats(tier: number, slot: number) {
+    const dps = game.weaponDps(tier, slot);
+    const dpsBoss = game.weaponDps(tier, slot, true);
+    const box = el('div', { cls: 'w-stats' },
+      el('span', { cls: 'w-dmg' }, el('b', {}, fmt(shotDamage(tier))), el('small', {}, 'damage')),
+      el('span', { cls: 'w-dmg w-dps' }, el('b', {}, fmt(dps)), el('small', {}, 'DPS')));
+    if (Math.abs(dpsBoss - dps) > dps * 0.005) box.append(el('small', { cls: 'w-giants' }, `Giants ${fmt(dpsBoss)}`));
+    box.setAttribute('aria-hidden', 'true');
+    return box;
   }
 
   // the arrow in a big card's corner: points down to open what's beneath it, up to close it
@@ -371,12 +386,6 @@ export function initMenus(d: MenuDeps) {
     head.append(art(`wi${f}:84`, () => makeWeaponIcon(wt.name, 84, dpr, RARITY[wt.rarity].color), 'wd-art'), name,
       el('span', { cls: 'w-dmg' }, el('b', {}, fmt(shotDamage(shown))), el('small', {}, code === null ? 'at Mk I' : 'damage')));
     card.append(head);
-    // damage a second on the ship this card is for, so weapons can be compared directly
-    const dps = game.weaponDps(shown, target);
-    const dpsBoss = game.weaponDps(shown, target, true);
-    const rate = el('div', { cls: 'wd-dps' }, el('span', {}, 'Damage a second ', el('b', {}, fmt(dps))));
-    if (Math.abs(dpsBoss - dps) > dps * 0.005) rate.append(el('span', {}, 'Against giants ', el('b', {}, fmt(dpsBoss))));
-    card.append(rate);
     const arrow = (t: string) => {
       const a = el('i', {}, t);
       a.setAttribute('aria-hidden', 'true');
