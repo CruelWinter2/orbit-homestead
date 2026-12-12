@@ -3141,15 +3141,16 @@ function handcart(g: Ctx, x: number, y: number) {
     g.fill();
     g.restore();
   };
+  const sh = (i: number) => shard(x + HANDCART_SHARDS[i][0], y + HANDCART_SHARDS[i][1], HANDCART_SHARDS[i][2], HANDCART_SHARDS[i][3]);
   rock(x - 12, y - 32, 9, '#8a7f8f', 1);
   rock(x + 11, y - 33, 9.5, '#7a7088', 4);
-  shard(x + 1, y - 34, 16, 0.1);
-  shard(x - 21, y - 28, 12, -0.5);
+  sh(0);
+  sh(1);
   rock(x - 2, y - 39, 8, '#978c9c', 7);
-  shard(x + 21, y - 29, 12, 0.5);
+  sh(2);
   rock(x - 19, y - 27, 7.5, '#857b8c', 2);
   rock(x + 4, y - 28, 9, '#8f8496', 5);
-  shard(x - 8, y - 27, 10, -0.15);
+  sh(3);
   rock(x + 21, y - 26, 7, '#7d7389', 9);
   // the tub: a low bin with sloped sides and a rim, sitting on the bed
   g.fillStyle = '#5f6878';
@@ -3211,9 +3212,8 @@ const MINE_SCALE = 1.45;
 // Where the mine stands: its centre as a share of the screen width into the world (the Trade
 // District spans 2 to 3), and how far below the path its foot sits.
 const MINE_AT = { x: 2.79, drop: 92 };
-// The working miner's loop in seconds: roll up to the rock, drill, roll back the same time,
-// then pause for the rest; `travel` is how far it rolls.
-const MINER_WORK = { loop: 5.4, roll: 0.9, drill: 2.6, travel: 5 };
+// The working miner's loop in seconds: it drills for `drill`, then rests the bit for the rest.
+const MINER_WORK = { loop: 5.4, drill: 2.6 };
 // The resting miner stays awake and looks about for a random `awake` span (seconds, picked when
 // its last nap ends), then nods off over `sink` seconds and jerks awake again.
 const MINER_NAP = { awake: [30, 60] as const, sink: 5 };
@@ -3223,21 +3223,28 @@ const MINER_NAP = { awake: [30, 60] as const, sink: 5 };
 // it halts against the buffer and `mouth` where it meets the dark, as shares of the rails.
 const MINE_CART = { away: [60, 1200] as const, dark: 1.2, roll: 3, stop: 0.63, mouth: 0.1 };
 // The resting miner's haul once the cart is in, step by step in seconds: a moment after the cart
-// stops (`react`) it wakes and takes up its pickaxe. For each piece of the load it reaches over the
-// buffer and taps the piece loose (`taps` light taps), leans the pickaxe on the buffer, rolls up to
-// the cart, lifts the piece out and over its head, carries it back and up to the handcart, turns,
-// tosses it onto the heap (where it settles over `settle`) and comes back down for the pickaxe.
-// After the last piece it leans the pickaxe on its side again and naps.
-const MINE_HAUL = { react: 0.3, wake: 0.6, take: 0.8, raise: 0.35, tap: 0.5, taps: 3, stow: 0.5, toCart: 1.4, reach: 0.35, lift: 0.6, slide: 0.5, along: 1.6, up: 3, turn: 0.4, toss: 0.6, settle: 0.4, down: 3, retake: 0.8, fetch: 1 };
-// Where the resting miner works, in the mine's units: its resting spot (where it also taps the load
-// and turns on the way to the handcart), where it stands to lift a piece out of the cart, and the
-// foot and angle of its pickaxe leaning on the buffer while it carries.
-const MINE_SPOTS = { rest: { x: -56, y: 9 }, cart: { x: -40, y: 10 }, pick: { x: -47.5, y: 10, ang: -1.28 } };
+// stops (`react`) it wakes, takes up its pickaxe and rolls to the buffer. For each piece of the
+// load it reaches over the buffer and taps the piece loose (`taps` light taps), hooks the pickaxe
+// on its side, rolls up to the cart, lifts the piece out and over its head, carries it back and up
+// to the handcart, turns, tosses it onto the heap (where it settles over `settle`), comes back
+// down and takes the pickaxe up again. After the last piece it leans the pickaxe on its side and naps.
+const MINE_HAUL = { react: 0.3, wake: 0.6, take: 0.8, toTap: 1, raise: 0.35, tap: 0.5, taps: 3, hook: 0.45, toCart: 0.7, reach: 0.35, lift: 0.6, slide: 0.5, along: 1.6, up: 3, turn: 0.4, toss: 0.6, settle: 0.4, down: 3, unhook: 0.5, fetch: 0.8 };
+// Where the resting miner works, in the mine's units: its resting spot (where it also turns on the
+// way to the handcart), where it taps the load from, and where it stands to lift a piece out.
+const MINE_SPOTS = { rest: { x: -56, y: 9 }, tap: { x: -47, y: 10 }, cart: { x: -40, y: 10 } };
+// The resting miner's pickaxe: its size against the drawing's full size, and the angle it leans
+// at against the droid's right side.
+const PICK = 0.65;
+const PICK_REST = Math.atan2(-18, -5);
 // The handcart beside the mine: its place as a share of the screen width into the world and how
 // far below the path its wheels stand, and where on its heap a tossed piece lands (from its base).
 const HANDCART_AT = { x: 2.53, drop: 64, land: { x: 12, y: -39 } };
 // The boulder the working miner drills, centre and size in the mine's own units.
-const MINE_ROCK = { x: 45.5, y: 0, rx: 10, ry: 9 };
+const MINE_ROCK = { x: 42.2, y: 0, rx: 10, ry: 9 };
+// The crystals growing out of the mound: foot, height and lean, in the mine's own units.
+const MINE_SHARDS: [number, number, number, number][] = [[-24, -37, 12, -0.1], [-18, -39, 8, 0.08], [30, -31, 11, 0.12], [40, -17, 7, 0.22]];
+// The crystals in the handcart's heap, the same way in screen pixels from its base.
+const HANDCART_SHARDS: [number, number, number, number][] = [[1, -34, 16, 0.1], [-21, -28, 12, -0.5], [21, -29, 12, 0.5], [-8, -27, 10, -0.15]];
 // The ore cart's load, front to back: three rocks and an Eon Crystal (`r` is a rock's radius or the
 // crystal's height). `at[n]` is where a piece sits in the tub (cart units) once n pieces in front
 // of it are gone: as the front piece is lifted out the rest slide down the tilted tub.
@@ -3294,10 +3301,7 @@ function mine(g: Ctx, x0: number, y0: number, k: number) {
   g.stroke();
   // crystals growing out of the rock
   const shard = mineShard(g);
-  shard(x - 24, y - 37, 12, -0.4);
-  shard(x - 18, y - 39, 8, 0.1);
-  shard(x + 30, y - 31, 11, 0.55);
-  shard(x + 40, y - 17, 7, 0.9);
+  for (const [sx, sy, h, lean] of MINE_SHARDS) shard(x + sx, y + sy, h, lean);
   // tunnel mouth: dark inside with lantern light on the floor
   const mx = x - 2;
   g.fillStyle = '#1d1433';
@@ -3336,6 +3340,23 @@ function mine(g: Ctx, x0: number, y0: number, k: number) {
       g.lineTo(b.x + off, b.y - 1);
     });
   }
+  g.restore();
+}
+
+// A soft cyan glow brightening a crystal (foot at (x, y), `h` tall, leaning by `lean`), `p` from
+// 0 (faint) to 1 (full).
+function crystalGlow(g: Ctx, x: number, y: number, h: number, lean: number, p: number) {
+  const cx = x + Math.sin(lean) * h * 0.5;
+  const cy = y - Math.cos(lean) * h * 0.5;
+  const gl = g.createRadialGradient(cx, cy, 0, cx, cy, h * 0.95);
+  gl.addColorStop(0, `rgba(127,227,255,${(0.1 + 0.28 * p).toFixed(3)})`);
+  gl.addColorStop(1, 'rgba(127,227,255,0)');
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  g.fillStyle = gl;
+  g.beginPath();
+  g.arc(cx, cy, h * 0.95, 0, Math.PI * 2);
+  g.fill();
   g.restore();
 }
 
@@ -3398,14 +3419,16 @@ function mineLive(g: Ctx, x0: number, y0: number, k: number, t: number, calm: bo
   floor.addColorStop(1, 'rgba(255,190,90,0)');
   g.fillStyle = floor;
   g.fillRect(mx - 14, y - 20, 28, 20);
-  // the crystals on the mound catch the light one after another
+  // the crystals on the mound and in the handcart glow, swelling and fading each at its own pace,
+  // and the mound's catch the light one after another
   if (!calm) {
-    const tips: [number, number][] = [[-27, -48], [-18, -46], [35, -40], [46, -23]];
-    tips.forEach(([sx, sy], i) => {
+    const shards = [...MINE_SHARDS, ...HANDCART_SHARDS.map(([sx, sy, h, lean]) => [hc.x + sx * px, hc.y + sy * px, h * px, lean] as const)];
+    shards.forEach(([sx, sy, h, lean], i) => crystalGlow(g, sx, sy, h, lean, 0.5 + 0.5 * Math.sin(t * 1.7 + i * 1.9)));
+    MINE_SHARDS.forEach(([sx, sy, h, lean], i) => {
       const u = ((t / 3.1 + i * 0.37) % 1 + 1) % 1;
       if (u > 0.16) return;
       g.globalAlpha = Math.sin((u / 0.16) * Math.PI);
-      sparkle(g, sx, sy, 2.6, '#ffffff');
+      sparkle(g, sx + Math.sin(lean) * h, sy - Math.cos(lean) * h, 2.6, '#ffffff');
     });
     g.globalAlpha = 1;
   }
@@ -3452,8 +3475,6 @@ function mineLive(g: Ctx, x0: number, y0: number, k: number, t: number, calm: bo
   minerDroid(g, 15, y + 6, 1, false, t, calm);
   // the boulder it drills, drawn over the bit so the tip sinks in
   mineRock(g, t, calm);
-  // the hauler's pickaxe leaning on the buffer while it carries, then the hauler
-  if (h.pick && !h.pickHeld) pickaxe(g, h.pick.x - h.pick.gp * Math.cos(h.pick.a), h.pick.y - h.pick.gp * Math.sin(h.pick.a), h.pick.a);
   minerDroid(g, h.x, h.y, 1, true, t, calm, h);
   // a chip and a spark where the pickaxe taps the load
   if (h.tap) {
@@ -3519,9 +3540,10 @@ const HAUL_STEPS: HaulStep[] = (() => {
   };
   add('wake', H.wake);
   add('take', H.take);
+  add('toTap', H.toTap);
   MINE_LOAD.forEach((_, k) => {
     add('taps', H.raise + H.tap * H.taps, k);
-    add('stow', H.stow, k);
+    add('hook', H.hook, k);
     add('toCart', H.toCart, k);
     add('reach', H.reach, k);
     add('lift', H.lift, k);
@@ -3530,7 +3552,10 @@ const HAUL_STEPS: HaulStep[] = (() => {
     add('turn', H.turn, k);
     add('toss', H.toss, k);
     add('down', H.down, k);
-    if (k < MINE_LOAD.length - 1) add('retake', H.retake, k);
+    if (k < MINE_LOAD.length - 1) {
+      add('unhook', H.unhook, k);
+      add('toTap', H.toTap, k);
+    }
   });
   add('fetch', H.fetch);
   return s;
@@ -3612,7 +3637,6 @@ type HaulPose = {
   restW: number; // how much of its resting breath shows
   lamp: boolean;
   pick: PickPose | null; // null: leaning on its side as it rests
-  pickHeld: boolean; // false while it leans on the buffer
   arm: { x: number; y: number; ext: number } | null; // one arm reaching out in front
   arms: { lx: number; ly: number; rx: number; ry: number; ext: number } | null; // both arms, behind
   item: { k: number; x: number; y: number; rot: number } | null; // a piece it holds
@@ -3643,7 +3667,7 @@ function overhead(k: number) {
 function haulAt(t: number, calm: boolean, hc: { x: number; y: number }, px: number): HaulPose {
   const S = MINE_SPOTS;
   const H = MINE_HAUL;
-  const pose: HaulPose = { x: S.rest.x, y: S.rest.y, face: 0, nod: 0, look: 0, dozing: false, restW: 1, lamp: false, pick: null, pickHeld: true, arm: null, arms: null, item: null, inCart: null, flying: null, gone: 0, slide: 1, jig: null, tap: null };
+  const pose: HaulPose = { x: S.rest.x, y: S.rest.y, face: 0, nod: 0, look: 0, dozing: false, restW: 1, lamp: false, pick: null, arm: null, arms: null, item: null, inCart: null, flying: null, gone: 0, slide: 1, jig: null, tap: null };
   if (calm) return Object.assign(pose, napPose(calmNaps, t, true));
   const cy = mineCycle(t);
   if (t < cy.wake) {
@@ -3685,28 +3709,29 @@ function haulAt(t: number, calm: boolean, hc: { x: number; y: number }, px: numb
   const turn = (a: number, b: number, span: number) => (pose.face = lerp(a, b, mineEase((u * step.d) / span)));
   const blend = (a: PickPose, b: PickPose, v: number, arc = 0): PickPose => ({ x: lerp(a.x, b.x, v), y: lerp(a.y, b.y, v) - arc * Math.sin(v * Math.PI), a: lerp(a.a, b.a, v), gp: lerp(a.gp, b.gp, v) });
   const grip = (bx: number, by: number, a: number, gp: number): PickPose => ({ x: bx + gp * Math.cos(a), y: by + gp * Math.sin(a), a, gp });
-  // the pickaxe leaning on the droid's side, carried in hand, and leaning on the buffer
-  const self = grip(rest.x - 11, rest.y, Math.atan2(-18, 5), 8);
-  const hold = (): PickPose => ({ x: pose.x + 9, y: pose.y - 12, a: -1.15, gp: 5 });
-  const lean = grip(S.pick.x, S.pick.y, S.pick.ang, 8);
+  // the pickaxe leaning on the droid's right side as it rests, hooked on that side while it
+  // carries, and in its right hand
+  const onSide = (gp: number, hooked: boolean) => grip(pose.x + (hooked ? 9.5 : 10), pose.y + (hooked ? -2.5 : 0), hooked ? -1.8 : PICK_REST, gp);
+  const hold = (): PickPose => ({ x: pose.x + 9, y: pose.y - 12, a: -1.15, gp: 3 });
   // the front piece of the load (where piece k sits once the ones before it are gone)
   const front = (n: number) => cartPoint(...MINE_LOAD[n].at[n]);
   // the pickaxe tapping piece n, held near the foot of the handle: raised by `off` radians from
   // the hit, which lands its point on the piece's upper front (the point is `TIP` along the
-  // handle from the grip and 4.82 across)
-  const TIP = 18.68 - 4 + 1.34;
+  // handle from the grip and `ACROSS` to the side)
+  const TIP = (18.68 - 3.7 + 1.34) * PICK;
+  const ACROSS = 4.82 * PICK;
   const tapPose = (n: number, off: number): PickPose => {
     const P = MINE_LOAD[n];
     const [fx, fy] = MINE_LOAD[n].at[n];
     const [tx, ty] = P.crystal ? cartPoint(fx - 1.6, fy - 3.5) : cartPoint(fx - P.r * 0.6, fy - P.r * 0.8);
-    const a = -0.3;
-    const hx = tx - TIP * Math.cos(a) + 4.82 * Math.sin(a);
-    const hy = ty - TIP * Math.sin(a) - 4.82 * Math.cos(a);
-    return { x: hx + (0.8 * off) / 0.7, y: hy + (1.6 * off) / 0.7, a: a + off, gp: 4 };
+    const a = -0.25;
+    const hx = tx - TIP * Math.cos(a) + ACROSS * Math.sin(a);
+    const hy = ty - TIP * Math.sin(a) - ACROSS * Math.cos(a);
+    return { x: hx + (0.6 * off) / 0.7, y: hy + (1.2 * off) / 0.7, a: a + off, gp: 3.7 * PICK };
   };
   const tapTip = (n: number) => {
     const p = tapPose(n, 0);
-    return { x: p.x + TIP * Math.cos(p.a) - 4.82 * Math.sin(p.a), y: p.y + TIP * Math.sin(p.a) + 4.82 * Math.cos(p.a) };
+    return { x: p.x + TIP * Math.cos(p.a) - ACROSS * Math.sin(p.a), y: p.y + TIP * Math.sin(p.a) + ACROSS * Math.cos(p.a) };
   };
   const carry = (n: number) => {
     const o = overhead(n);
@@ -3714,10 +3739,12 @@ function haulAt(t: number, calm: boolean, hc: { x: number; y: number }, px: numb
     pose.arms = { lx: pose.x - o.hx, ly: pose.y + o.hy, rx: pose.x + o.hx, ry: pose.y + o.hy, ext: 1 };
   };
   const armTo = (p: PickPose | { x: number; y: number }, ext = 1) => (pose.arm = { x: p.x, y: p.y, ext });
-  const atBuffer = () => {
-    pose.pick = lean;
-    pose.pickHeld = false;
+  const place = (p: { x: number; y: number }) => {
+    pose.x = p.x;
+    pose.y = p.y;
   };
+  // the steps where the pickaxe stays hooked on its side
+  let hooked = false;
   switch (step.kind) {
     case 'wake': {
       // jerks awake if dozing, stops looking about and its breathing settles
@@ -3731,18 +3758,26 @@ function haulAt(t: number, calm: boolean, hc: { x: number; y: number }, px: numb
       break;
     }
     case 'take':
-      // reaches across for the pickaxe and takes it up, turning towards the cart
+      // takes the pickaxe up from its side, turning towards the cart
       if (u < 0.35) {
-        pose.pick = self;
-        armTo(self, mineEase(u / 0.35));
+        pose.pick = onSide(5 * PICK, false);
+        armTo(pose.pick, mineEase(u / 0.35));
       } else {
         const v = (u - 0.35) / 0.65;
         pose.face = work * mineEase(v);
-        pose.pick = blend(self, hold(), mineEase(v), 2);
+        pose.pick = blend(onSide(5 * PICK, false), hold(), mineEase(v), 1.5);
         armTo(pose.pick);
       }
       break;
+    case 'toTap':
+      move(rest, S.tap);
+      if (k < 0) turn(work, work, 1);
+      else pose.face = work;
+      pose.pick = hold();
+      armTo(pose.pick);
+      break;
     case 'taps': {
+      place(S.tap);
       pose.face = work;
       const q = u * step.d;
       if (q < H.raise) pose.pick = blend(hold(), tapPose(k, -0.7), mineEase(q / H.raise));
@@ -3760,27 +3795,27 @@ function haulAt(t: number, calm: boolean, hc: { x: number; y: number }, px: numb
       armTo(pose.pick);
       break;
     }
-    case 'stow':
-      // leans the pickaxe on the buffer and lets go
+    case 'hook':
+      // hooks the pickaxe on its side and lets go
+      place(S.tap);
       pose.face = work;
-      if (u < 0.7) {
-        pose.pick = blend(tapPose(k, -0.7), lean, mineEase(u / 0.7), 3);
+      if (u < 0.65) {
+        pose.pick = blend(tapPose(k, -0.7), onSide(4 * PICK, true), mineEase(u / 0.65), 1.5);
         armTo(pose.pick);
       } else {
-        atBuffer();
-        armTo(lean, 1 - mineEase((u - 0.7) / 0.3));
+        pose.pick = onSide(4 * PICK, true);
+        armTo(pose.pick, 1 - mineEase((u - 0.65) / 0.35));
       }
       break;
     case 'toCart':
-      move(rest, at);
+      move(S.tap, at);
       pose.face = work;
-      atBuffer();
+      hooked = true;
       break;
     case 'reach': {
-      pose.x = at.x;
-      pose.y = at.y;
+      place(at);
       pose.face = work;
-      atBuffer();
+      hooked = true;
       const [fx, fy] = front(k);
       const o = overhead(k);
       const dy = MINE_LOAD[k].crystal ? -3 : 0;
@@ -3789,10 +3824,9 @@ function haulAt(t: number, calm: boolean, hc: { x: number; y: number }, px: numb
     }
     case 'lift': {
       // lifts the piece straight up out of the tub, then over its head
-      pose.x = at.x;
-      pose.y = at.y;
+      place(at);
       pose.face = work;
-      atBuffer();
+      hooked = true;
       const [fx, fy] = front(k);
       const o = overhead(k);
       const tx = pose.x;
@@ -3812,28 +3846,26 @@ function haulAt(t: number, calm: boolean, hc: { x: number; y: number }, px: numb
     case 'along':
       move(at, rest);
       turn(work, -1.45, 0.7);
-      atBuffer();
+      hooked = true;
       carry(k);
       break;
     case 'up':
       move(rest, drop);
       turn(-1.45, -Math.PI, 0.6);
-      atBuffer();
+      hooked = true;
       carry(k);
       break;
     case 'turn':
-      pose.x = drop.x;
-      pose.y = drop.y;
+      place(drop);
       turn(-Math.PI, -Math.PI / 2, step.d);
-      atBuffer();
+      hooked = true;
       carry(k);
       break;
     case 'toss': {
       // heaves the piece up and over onto the handcart's heap
-      pose.x = drop.x;
-      pose.y = drop.y;
+      place(drop);
       pose.face = -Math.PI / 2;
-      atBuffer();
+      hooked = true;
       const o = overhead(k);
       const sx = pose.x;
       const sy = pose.y + o.y;
@@ -3850,61 +3882,58 @@ function haulAt(t: number, calm: boolean, hc: { x: number; y: number }, px: numb
     case 'down':
       move(drop, rest);
       turn(-Math.PI / 2, 0, 0.6);
-      atBuffer();
+      hooked = true;
       break;
-    case 'retake':
-      // turns back towards the cart and takes the pickaxe off the buffer
+    case 'unhook':
+      // turns back towards the cart and takes the pickaxe off its side
       turn(0, work, 0.5);
       if (u < 0.35) {
-        atBuffer();
-        armTo(lean, mineEase(u / 0.35));
+        pose.pick = onSide(4 * PICK, true);
+        armTo(pose.pick, mineEase(u / 0.35));
       } else {
-        pose.pick = blend(lean, hold(), mineEase((u - 0.35) / 0.65), 3);
+        pose.pick = blend(onSide(4 * PICK, true), hold(), mineEase((u - 0.35) / 0.65), 1.5);
         armTo(pose.pick);
       }
       break;
     case 'fetch':
-      // takes the pickaxe off the buffer, leans it on its side and settles down
+      // unhooks the pickaxe, leans it on its side and settles down
       if (u < 0.3) {
-        atBuffer();
-        armTo(lean, mineEase(u / 0.3));
+        pose.pick = onSide(4 * PICK, true);
+        armTo(pose.pick, mineEase(u / 0.3));
       } else if (u < 0.75) {
-        pose.pick = blend(lean, self, mineEase((u - 0.3) / 0.45), 4);
+        pose.pick = blend(onSide(4 * PICK, true), onSide(5 * PICK, false), mineEase((u - 0.3) / 0.45));
         armTo(pose.pick);
       } else {
-        pose.pick = self;
-        armTo(self, 1 - mineEase((u - 0.75) / 0.25));
+        pose.pick = onSide(5 * PICK, false);
+        armTo(pose.pick, 1 - mineEase((u - 0.75) / 0.25));
       }
       pose.lamp = u < 0.8;
       break;
   }
+  if (hooked) pose.pick = onSide(4 * PICK, true);
   return pose;
 }
 
-// The working miner's loop at `t`: where it sits, how far the drill reaches, whether the bit is
-// biting, its lean and its gaze. Shared by the droid and the boulder it drills.
+// The working miner's loop at `t`: how far the drill reaches, whether the bit is biting and its
+// gaze (it stays put; `roll` and `lean` are always 0). Shared by the droid and the boulder it drills.
 function minerWork(t: number) {
   const W = MINER_WORK;
-  const ease = (u: number) => u * u * (3 - 2 * u);
   const wt = ((t % W.loop) + W.loop) % W.loop;
-  const back = -W.travel / 2;
-  if (wt < W.roll) return { roll: back + W.travel * ease(wt / W.roll), reach: 0, bite: false, lean: 0, look: 0, drill: -1 };
-  if (wt < W.roll + W.drill) {
-    const d = (wt - W.roll) / W.drill;
+  if (wt < W.drill) {
+    const d = wt / W.drill;
     // three pushes into the rock, easing in at the start and out at the end
     const reach = (1.4 + 1.8 * Math.abs(Math.sin(d * Math.PI * 3))) * Math.min(1, d * 8, (1 - d) * 8);
-    return { roll: -back, reach, bite: reach > 1.6, lean: 0.08 * Math.min(1, d * 6, (1 - d) * 6), look: 0, drill: d };
+    return { roll: 0, reach, bite: reach > 1.6, lean: 0, look: 0, drill: d };
   }
-  if (wt < W.roll * 2 + W.drill) return { roll: -back - W.travel * ease((wt - W.roll - W.drill) / W.roll), reach: 0, bite: false, lean: 0, look: 0, drill: -1 };
   // glances back towards the cart, then ahead again
-  const u = (wt - W.roll * 2 - W.drill) / (W.loop - W.roll * 2 - W.drill);
-  return { roll: back, reach: 0, bite: false, lean: 0, look: -1.6 * Math.sin(u * Math.PI), drill: -1 };
+  const u = (wt - W.drill) / (W.loop - W.drill);
+  return { roll: 0, reach: 0, bite: false, lean: 0, look: -1.6 * Math.sin(u * Math.PI), drill: -1 };
 }
 
-// The boulder at the rock face: a lit top, a shaded side, cracks and pits, and a pocket in its face
-// where Eon Crystal shows through, glowing, with a hairline crack running off it. While the bit
-// bites it shudders, dust puffs off its face and a crystal chip or two skips away; a scuffed
-// hollow marks where it's drilled.
+// The boulder at the rock face: mottled stone with a lit top, a shaded side, a rusty seam, cracks,
+// pits and flecks of gold and copper ore, a glowing pocket where Eon Crystal shows through and a
+// thin crystal vein low on its shaded side. While the bit bites it shudders, dust puffs off its
+// face and a crystal chip or two skips away; a scuffed hollow marks where it's drilled.
 function mineRock(g: Ctx, t: number, calm: boolean) {
   const R = MINE_ROCK;
   const w = calm ? null : minerWork(t);
@@ -3912,36 +3941,54 @@ function mineRock(g: Ctx, t: number, calm: boolean) {
   g.save();
   g.translate(R.x + shake, R.y);
   shadow(g, 0, R.ry - 1, R.rx + 2, 2.4);
-  const body: [number, number][] = [[-R.rx, 2], [-R.rx + 1, -3], [-5, -R.ry], [2, -R.ry - 1], [R.rx - 1, -4], [R.rx, 3], [R.rx - 3, R.ry - 1], [-R.rx + 3, R.ry - 1]];
+  const body: [number, number][] = [[-R.rx, 2], [-R.rx + 0.5, -2.5], [-7, -6.5], [-4.5, -R.ry], [1, -R.ry - 1], [5.5, -7.5], [R.rx - 0.5, -3.5], [R.rx, 2.5], [R.rx - 2.5, R.ry - 1], [-R.rx + 2.5, R.ry - 1]];
   const outline = new Path2D();
   body.forEach(([px, py], i) => (i ? outline.lineTo(px, py) : outline.moveTo(px, py)));
   outline.closePath();
-  const rg = g.createLinearGradient(0, -R.ry, 0, R.ry);
-  rg.addColorStop(0, '#a89eb6');
-  rg.addColorStop(1, '#6f6680');
+  const rg = g.createLinearGradient(-4, -R.ry, 4, R.ry);
+  rg.addColorStop(0, '#9d92ac');
+  rg.addColorStop(1, '#5c546e');
   g.fillStyle = rg;
   g.fill(outline);
   g.save();
   g.clip(outline);
-  // a shaded right side and a lit top, split along the rock's edges
-  g.fillStyle = 'rgba(29,20,51,0.2)';
+  // mottled stone, a rusty seam of iron ore, a shaded right side and a lit top
+  for (const [mx, my, rx, ry, col] of [[-4.5, 3.5, 3.6, 2.4, 'rgba(60,50,80,0.22)'], [4, -4.5, 2.8, 1.8, 'rgba(255,255,255,0.08)'], [6.2, 4, 3, 2.2, 'rgba(60,50,80,0.2)'], [-6.5, -1.5, 2.4, 1.6, 'rgba(170,160,185,0.22)'], [0.5, 6.5, 3.4, 1.6, 'rgba(60,50,80,0.18)']] as const) {
+    g.fillStyle = col;
+    g.beginPath();
+    g.ellipse(mx, my, rx, ry, 0.3, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = 'rgba(176,98,58,0.3)';
   g.beginPath();
-  g.moveTo(2, -R.ry - 1);
-  g.lineTo(R.rx, -4);
-  g.lineTo(R.rx, R.ry);
-  g.lineTo(2, R.ry);
-  g.lineTo(4.5, 2);
-  g.lineTo(3, -3);
+  g.moveTo(-R.rx, 4.5);
+  g.quadraticCurveTo(-3, 2.2, 3, 5.4);
+  g.quadraticCurveTo(6.5, 7, R.rx, 5);
+  g.lineTo(R.rx, 7.4);
+  g.quadraticCurveTo(5, 9, 0, 7.6);
+  g.quadraticCurveTo(-5, 6.2, -R.rx, 7);
   g.closePath();
   g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.16)';
+  g.fillStyle = 'rgba(29,20,51,0.22)';
   g.beginPath();
-  g.moveTo(-R.rx + 1, -3);
-  g.lineTo(-5, -R.ry);
-  g.lineTo(2, -R.ry - 1);
-  g.lineTo(3, -3);
-  g.lineTo(-1, -6.4);
-  g.lineTo(-7, -5.4);
+  g.moveTo(1, -R.ry - 1);
+  g.lineTo(5.5, -7.5);
+  g.lineTo(R.rx, -3.5);
+  g.lineTo(R.rx, R.ry);
+  g.lineTo(2.5, R.ry);
+  g.lineTo(4.2, 1.5);
+  g.lineTo(2.6, -3.4);
+  g.closePath();
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.15)';
+  g.beginPath();
+  g.moveTo(-R.rx + 0.5, -2.5);
+  g.lineTo(-7, -6.5);
+  g.lineTo(-4.5, -R.ry);
+  g.lineTo(1, -R.ry - 1);
+  g.lineTo(2.6, -3.4);
+  g.lineTo(-1, -6.6);
+  g.lineTo(-6.6, -5.6);
   g.closePath();
   g.fill();
   g.restore();
@@ -3949,28 +3996,55 @@ function mineRock(g: Ctx, t: number, calm: boolean) {
   g.lineWidth = 1.6;
   g.lineJoin = 'round';
   g.stroke(outline);
-  // cracks and pits
-  g.strokeStyle = 'rgba(29,20,51,0.5)';
-  g.lineWidth = 0.8;
+  // the ridge between its faces, cracks and pits
+  g.strokeStyle = 'rgba(255,255,255,0.28)';
+  g.lineWidth = 0.7;
   g.lineCap = 'round';
   g.beginPath();
-  g.moveTo(4.5, -1);
-  g.lineTo(6.5, 2.5);
-  g.lineTo(5.6, 6);
-  g.moveTo(6.5, 2.5);
-  g.lineTo(8.6, 3.4);
-  g.moveTo(-5, 4.2);
-  g.lineTo(-2.4, 6.4);
+  g.moveTo(-7, -6.5);
+  g.lineTo(-4.5, -R.ry + 0.6);
+  g.lineTo(1, -R.ry - 0.4);
+  g.stroke();
+  g.strokeStyle = 'rgba(29,20,51,0.5)';
+  g.lineWidth = 0.8;
+  g.beginPath();
+  g.moveTo(1, -R.ry - 1);
+  g.lineTo(2.6, -3.4);
+  g.lineTo(4.2, 1.5);
+  g.moveTo(6.6, -1.6);
+  g.lineTo(8.4, 1.4);
+  g.moveTo(-5.4, 4.6);
+  g.lineTo(-3, 6.6);
+  g.lineTo(-1.6, 6.2);
   g.stroke();
   g.fillStyle = 'rgba(29,20,51,0.35)';
-  for (const [px, py, r] of [[1.5, 4.5, 0.7], [-1, 1.8, 0.5], [6.4, -3.4, 0.6], [-7.2, 5.4, 0.55]] as const) {
+  for (const [px, py, r] of [[1.5, 3.6, 0.7], [-1.2, 1.4, 0.5], [7.4, -2.6, 0.55], [-7.4, 5.4, 0.5], [5.4, 6.6, 0.45]] as const) {
     g.beginPath();
     g.arc(px, py, r, 0, Math.PI * 2);
     g.fill();
   }
-  // the crystal pocket: a soft glow, a dark hollow and three small crystals catching the light
+  // flecks of gold and copper ore, each with a glint of light, one catching the light now and then
+  const flecks: [number, number, number, string][] = [[-6.6, 1.6, 0.75, '#f3c24f'], [3.6, -5.2, 0.6, '#f3c24f'], [7.2, 1.2, 0.7, '#f3c24f'], [-1.8, 5, 0.55, '#f3c24f'], [0.8, -1.4, 0.5, '#d9824a'], [5.2, 4.4, 0.6, '#d9824a'], [-3.6, -7, 0.5, '#d9824a'], [8, -1.2, 0.45, '#f3c24f']];
+  for (const [fx, fy, r, col] of flecks) {
+    g.fillStyle = 'rgba(29,20,51,0.55)';
+    g.beginPath();
+    g.arc(fx + 0.2, fy + 0.25, r + 0.25, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = col;
+    g.beginPath();
+    g.moveTo(fx, fy - r);
+    g.lineTo(fx + r, fy);
+    g.lineTo(fx, fy + r);
+    g.lineTo(fx - r, fy);
+    g.closePath();
+    g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.8)';
+    g.fillRect(fx - r * 0.45, fy - r * 0.45, r * 0.4, r * 0.4);
+  }
+  // the crystal pocket: a soft glow that swells and fades, a dark hollow and three small crystals
+  const pulse = calm ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.7 + 4);
   const cg = g.createRadialGradient(-3.2, -3.6, 0.5, -3.2, -3.6, 6.5);
-  cg.addColorStop(0, 'rgba(127,227,255,0.45)');
+  cg.addColorStop(0, `rgba(127,227,255,${(0.3 + 0.25 * pulse).toFixed(3)})`);
   cg.addColorStop(1, 'rgba(127,227,255,0)');
   g.fillStyle = cg;
   g.beginPath();
@@ -4017,18 +4091,27 @@ function mineRock(g: Ctx, t: number, calm: boolean) {
   bit(-4.4, -3.2, 1.4, -0.45);
   bit(-2.1, -3.6, 1.2, 0.2);
   bit(-1.5, -2, 0.85, 0.75);
-  // a hairline of crystal running up out of the pocket
+  // a thin vein of crystal low on its shaded side
   inkLine(g, 0.6, '#9ff0ff', () => {
-    g.moveTo(-0.9, -5.4);
-    g.lineTo(0.8, -6.6);
-    g.lineTo(1.6, -6.2);
-    g.lineTo(2.6, -7.4);
+    g.moveTo(3, 3.4);
+    g.lineTo(4.6, 2.6);
+    g.lineTo(5.8, 3.6);
+    g.lineTo(7.6, 2.9);
+    g.moveTo(4.6, 2.6);
+    g.lineTo(5.1, 1.2);
   });
   if (!calm) {
     const u = (t / 4.3) % 1;
     if (u < 0.14) {
       g.globalAlpha = Math.sin((u / 0.14) * Math.PI);
       sparkle(g, -4.4, -5, 1.3, '#ffffff');
+      g.globalAlpha = 1;
+    }
+    const v = ((t + 1.6) / 3.3) % 1;
+    if (v < 0.12) {
+      const [fx, fy] = flecks[(Math.floor((t + 1.6) / 3.3) * 3) % flecks.length];
+      g.globalAlpha = Math.sin((v / 0.12) * Math.PI);
+      sparkle(g, fx, fy, 1, '#fff6d0');
       g.globalAlpha = 1;
     }
   }
@@ -4038,9 +4121,13 @@ function mineRock(g: Ctx, t: number, calm: boolean) {
   g.ellipse(-R.rx + 2.2, -4, 1.8, 2.4, 0, 0, Math.PI * 2);
   g.fill();
   // two crystals breaking out of the top
+  if (!calm) {
+    crystalGlow(g, 1, -R.ry - 0.5, 6, 0.08, 0.5 + 0.5 * Math.sin(t * 1.7 + 2.3));
+    crystalGlow(g, -3.5, -R.ry + 0.5, 4, -0.1, 0.5 + 0.5 * Math.sin(t * 1.7 + 5.1));
+  }
   const shard = mineShard(g);
-  shard(1, -R.ry + 0.5, 6, 0.3);
-  shard(-3.5, -R.ry + 1.5, 4, -0.35);
+  shard(1, -R.ry - 0.5, 6, 0.08);
+  shard(-3.5, -R.ry + 0.5, 4, -0.1);
   g.restore();
   if (!w?.bite) return;
   // dust puffing off the face and crystal chips skipping back to the ground
@@ -4266,19 +4353,20 @@ function cartInDark(g: Ctx, pos: number, depth: number, h: HaulPose, mx: number)
   g.restore();
 }
 
-// A pickaxe from the foot of its handle at (x, y) up to its head, the handle at angle `a`.
+// The resting miner's pickaxe (`PICK` times its drawing's size) from the foot of its handle at
+// (x, y) up to its head, the handle at angle `a`.
 function pickaxe(g: Ctx, x: number, y: number, a: number) {
-  const ux = Math.cos(a);
-  const uy = Math.sin(a);
+  const ux = Math.cos(a) * PICK;
+  const uy = Math.sin(a) * PICK;
   const ex = x + 18.68 * ux;
   const ey = y + 18.68 * uy;
   // across the handle, towards its point
   const at = (along: number, across: number): [number, number] => [ex + along * ux - across * uy, ey + along * uy + across * ux];
-  inkLine(g, 1.4, '#7e4a24', () => {
+  inkLine(g, 1.2, '#7e4a24', () => {
     g.moveTo(x, y);
     g.lineTo(ex, ey);
   });
-  inkLine(g, 1.6, '#8d97a8', () => {
+  inkLine(g, 1.3, '#8d97a8', () => {
     g.moveTo(...at(-0.37, -5.09));
     g.quadraticCurveTo(...at(3.85, -1.07), ...at(1.34, 4.82));
   });
@@ -4355,15 +4443,19 @@ function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean,
     g.stroke();
   };
   // both arms reach from behind its sides (to lift and carry), drawn before the body
+  // turning: body and head narrow as it comes side-on and widen again as its back comes round
+  const sq = 0.78 + 0.22 * Math.abs(Math.cos(face));
   let hands: (readonly [number, number])[] = [];
   if (h?.arms && h.arms.ext > 0.04) {
     const A = h.arms;
-    hands = [arm(-7, -13, A.lx, A.ly, A.ext, -2.5), arm(7, -13, A.rx, A.ry, A.ext, 2.5)];
+    hands = [arm(-7 * sq, -13, A.lx, A.ly, A.ext, -2.5), arm(7 * sq, -13, A.rx, A.ry, A.ext, 2.5)];
   }
   // leaning into the drill, pivoting on the front of the tracks
   g.translate(7, -5);
   g.rotate(lean);
   g.translate(-7, 5);
+  g.save();
+  g.scale(sq, 1);
   const by = -5;
   // how far round it has turned: features on its front slide off one side as its back comes round
   const back = (w: number) => -Math.sign(face) * (Math.PI - Math.abs(face)) * w;
@@ -4462,15 +4554,36 @@ function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean,
   g.strokeStyle = INK;
   g.lineWidth = 1.6;
   g.stroke(dome);
-  // headlamp on top, and its flickering beam while at work
+  // headlamp on top. At work its beam flickers and flares while the bit bites, a shimmer runs
+  // down it, and the lens gleams now and then.
   if (!resting) {
-    g.fillStyle = `rgba(255,240,170,${(0.24 + (calm ? 0 : 0.08 * Math.sin(t * 17) * Math.sin(t * 5.3))).toFixed(3)})`;
+    const fl = calm ? 0 : 0.08 * Math.sin(t * 17) * Math.sin(t * 5.3) + (bite ? 0.08 : 0);
+    const beam = g.createLinearGradient(2, hy - 5, 18, hy - 5);
+    beam.addColorStop(0, `rgba(255,240,170,${(0.42 + fl).toFixed(3)})`);
+    beam.addColorStop(1, 'rgba(255,240,170,0)');
+    g.fillStyle = beam;
     g.beginPath();
-    g.moveTo(2, hy - 6);
-    g.lineTo(16, hy - 10);
-    g.lineTo(16, hy);
+    g.moveTo(2, hy - 6.5);
+    g.lineTo(18, hy - 11);
+    g.lineTo(18, hy + 1);
+    g.lineTo(2, hy - 4.5);
     g.closePath();
     g.fill();
+    if (!calm) {
+      const s = (t * 0.8) % 1;
+      const top = (bx: number) => hy - 6.5 - (bx - 2) * 0.281;
+      const bot = (bx: number) => hy - 4.5 + (bx - 2) * 0.344;
+      const a = 2 + s * 14;
+      const b = a + 2.2;
+      g.fillStyle = `rgba(255,252,225,${(0.4 * Math.sin(s * Math.PI)).toFixed(3)})`;
+      g.beginPath();
+      g.moveTo(a, top(a));
+      g.lineTo(b, top(b));
+      g.lineTo(b, bot(b));
+      g.lineTo(a, bot(a));
+      g.closePath();
+      g.fill();
+    }
   }
   g.fillStyle = lampOn ? '#ffe58a' : '#8d8670';
   g.beginPath();
@@ -4479,6 +4592,15 @@ function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean,
   g.strokeStyle = INK;
   g.lineWidth = 1;
   g.stroke();
+  if (!resting && !calm) {
+    const u = (t / 2.7) % 1;
+    if (u < 0.15) {
+      g.globalAlpha = Math.sin((u / 0.15) * Math.PI);
+      sparkle(g, 2.4, hy - 6.6, 1.2, '#ffffff');
+      g.globalAlpha = 1;
+    }
+  }
+  g.restore();
   if (!resting) {
     // drill arm, pushed forward by the work loop
     g.save();
@@ -4533,14 +4655,14 @@ function minerDroid(g: Ctx, x: number, y: number, dir: number, resting: boolean,
     g.restore();
   } else {
     // the pickaxe: leaning against its side, or in its hand
-    if (!h?.pick) pickaxe(g, -11, by + 5, Math.atan2(-18, 5));
-    else if (h.pickHeld) {
+    if (!h?.pick) pickaxe(g, 10, by + 5, PICK_REST);
+    else {
       const p = h.pick;
       pickaxe(g, lx(p.x - p.gp * Math.cos(p.a)), ly(p.y - p.gp * Math.sin(p.a)), p.a);
     }
     // one arm reaching out in front, for the pickaxe
     if (h?.arm && h.arm.ext > 0.04) {
-      const [hx, hy2] = arm(7, -13, h.arm.x, h.arm.y, h.arm.ext, 0);
+      const [hx, hy2] = arm(7 * sq, -13, h.arm.x, h.arm.y, h.arm.ext, 0);
       hand(hx, hy2);
     }
     // the piece it carries, held up in both hands
