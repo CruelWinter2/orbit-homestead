@@ -1600,25 +1600,37 @@ function figure(out: C, id: string, look: Look, b: Build, head: Views, phase: nu
   }
   const handCol = sp.hand === 'mitten' && !sp.skin ? look.hands ?? '#f4f1ea' : sp.skin ?? look.hands ?? '#f4f1ea';
   const sleeve = look.sleeve ?? '#888888';
+  const behind = side > 0.5 && wave <= 0;
+  // seen from behind the hands are in front of the body, out of sight: the forearms angle in and
+  // pass behind it
+  const backView = cy < -0.3 && wave <= 0;
+  const grip = arms.map((A) => A.wr);
+  if (backView) {
+    const k = Math.min(1, (-cy - 0.3) / 0.4) * 0.85;
+    for (const A of arms) A.wr = { x: lerp(A.wr.x, A.sh.x * 0.2, k), y: A.wr.y };
+  }
   const drawArm = (i: number) => {
     const A = arms[i];
     const col = far(sleeve, i);
     limb(c, [A.sh, A.el, A.wr], A.ws, col, b.ink, hexOf(sleeve) === '#888888' ? undefined : mix(hexOf(col), -35));
-    hand(c, A.wr, A.dir, hr, sp.hand, far(handCol, i));
+    if (!backView) hand(c, A.wr, A.dir, hr, sp.hand, far(handCol, i));
   };
-  const behind = side > 0.5 && wave <= 0;
-  // the staff stays in the left hand, which is the near one when the figure is mirrored; it goes
-  // behind the body with the far arm only while the front is still turned towards you
+  // the staff stays in the left hand, which is the near one when the figure is mirrored; while
+  // that hand is out of sight (the far side, or from behind) the staff stands behind the body
+  // where it was gripped, its shaft and orb showing beside it
   const sArm = mirror && wave <= 0 ? 0 : 1;
-  const staffBack = look.staff && sArm === 1 && behind && cy > 0.2;
+  const staffBack = look.staff && (backView || (sArm === 1 && behind));
   const staffIn = () => {
     const A = arms[sArm];
     staff(c, A.wr);
     hand(c, A.wr, A.dir, hr, sp.hand, far(handCol, sArm));
   };
-  if (behind) {
-    drawArm(1);
-    if (staffBack) staffIn();
+  // side-on, the far arm stays hidden behind the body even as it swings
+  const profile = side > 0.85;
+  if (behind || backView) {
+    if (!profile) drawArm(1);
+    if (backView) drawArm(0);
+    if (staffBack) staff(c, grip[sArm]);
   }
 
   // the torso in its outfit, turned to face the same way
@@ -1630,7 +1642,7 @@ function figure(out: C, id: string, look: Look, b: Build, head: Views, phase: nu
   drawTurned(c, mirror ? forLeft(tv) : tv, Y, TORSO_BOX.x, TORSO_BOX.y, TORSO_BOX.w, TORSO_BOX.h, TORSO_DEEP);
   c.restore();
 
-  const front = behind ? [0] : [0, 1];
+  const front = backView ? [] : behind ? [0] : [0, 1];
   for (const i of front) drawArm(i);
   // shoulder caps so the arm joins the torso cleanly
   for (const i of front) {
