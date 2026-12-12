@@ -519,6 +519,7 @@ A painted colony welcome picture (the Greenhouse District under its shield with 
   - The colony's painted scenery is reused on every later visit, unless the screen size changes.
   - Pictures the game is done with are freed at once rather than left for the phone to reclaim: debris chunks as they fade, planets as they leave, the sky, clouds, ship and colony scenery from an old screen size, the opening show once it ends, the scratch canvases used for measuring, and menu pictures a while after their menu redraws (`onPage` in canvasCache.ts, used for every picture a screen puts on the page). Warm-ups fill the picture store without making copies. Phones reclaim dropped pictures slowly, and left alone they pile up and slow drawing more the longer a session runs.
   - The banner re-lays the screen out only when its height really changes, not each time it loads a new ad.
+  - Colony residents are painted once per pose into small pictures and stamped after that, instead of being drawn shape by shape every frame, which phone graphics chips handle slowly. Poses are rounded to fine steps so they come round again (32 per walking stride, 16 through each idle loop, tenths of a turn or wave), and the 128 most recently used are kept (`POSE_STEPS` and `POSE_CAP` in colonyScene.ts).
 - Packaged for both stores with Capacitor.
 - iPhone builds on GitHub's Mac runners (same setup as the owner's other iOS apps), uploaded to TestFlight. Android builds here or on GitHub.
 - Saves on the device, with cloud saves through Game Center and Google Play Games.

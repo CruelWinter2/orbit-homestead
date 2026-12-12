@@ -1050,13 +1050,13 @@ function legPose(b: Build, i: number, u: number, turn: number, bob: number, shif
   return { hip, knee: r.joint, ankle: r.end, ground: r.end.y - L.ankle.y, pitch: pitch * turn, toe: turn > 0.5 ? 1 : side };
 }
 
-function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement, phase: number, turn: number, wave: number, time: number) {
+function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement, phase: number, turn: number, wave: number, idle: IdlePhase) {
   const sp = SPECIES[id];
   const gown = !!look.noLegs;
   const t = Math.max(0, Math.min(1, turn));
   // the body rises over each planted foot and leans its weight a little forward
   const still = 1 - t;
-  const breath = (0.5 - 0.5 * Math.cos((time * TAU) / 2.9)) * MOTION.breathe * still;
+  const breath = (0.5 - 0.5 * Math.cos(idle.breath * TAU)) * MOTION.breathe * still;
   const bob = -Math.abs(Math.sin(phase)) * WALK.bob * t - breath;
   const shift = WALK.lead * t;
   const squash = 1 - WALK.turn * t;
@@ -1102,7 +1102,7 @@ function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement,
   }
 
   // the upper body leans into the walk and rocks over each step; standing, it sways slowly
-  const tilt = (MOTION.lean + Math.sin(phase * 2) * MOTION.rock) * t + Math.sin((time * TAU) / 7) * MOTION.sway * still;
+  const tilt = (MOTION.lean + Math.sin(phase * 2) * MOTION.rock) * t + Math.sin(idle.sway * TAU) * MOTION.sway * still;
   const pivot = { x: shift, y: b.legs[0].hip.y + bob };
   c.save();
   c.translate(pivot.x, pivot.y);
@@ -1186,7 +1186,7 @@ function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement,
   const hs = b.headSize;
   const hx = shift * 1.6;
   const hy = b.head + hb + (72 - hs) * 0.3;
-  const nod = Math.sin(phase - 0.35) * MOTION.headTilt * t + Math.sin((time * TAU) / 5.3 + 1) * MOTION.look * still;
+  const nod = Math.sin(phase - 0.35) * MOTION.headTilt * t + Math.sin(idle.look * TAU) * MOTION.look * still;
   c.save();
   c.translate(hx, hy + hs * 0.3);
   c.rotate(nod);
@@ -1245,5 +1245,18 @@ export function hasOutfit(id: string) {
 // `time` (seconds) drives breathing and idle sway; give each resident its own offset so they
 // don't move in step.
 export function drawResident(c: C, id: string, head: HTMLCanvasElement, phase: number, turn: number, wave: number, time = 0) {
-  figure(c, id, LOOKS[id], build(id), head, phase, turn, wave, time);
+  figure(c, id, LOOKS[id], build(id), head, phase, turn, wave, idlePhase(time));
+}
+
+// Where a standing resident is in each idle loop, 0 to 1: one breath every 2.9 seconds, a side
+// to side sway every 7 and a head tilt every 5.3.
+export interface IdlePhase { breath: number; sway: number; look: number }
+const frac = (v: number) => v - Math.floor(v);
+export function idlePhase(time: number): IdlePhase {
+  return { breath: frac(time / 2.9), sway: frac(time / 7), look: frac(time / 5.3 + 1 / TAU) };
+}
+
+// The same figure from idle loop positions instead of a time, so a pose can be painted once and reused.
+export function drawResidentAt(c: C, id: string, head: HTMLCanvasElement, phase: number, turn: number, wave: number, idle: IdlePhase) {
+  figure(c, id, LOOKS[id], build(id), head, phase, turn, wave, idle);
 }

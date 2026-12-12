@@ -2,7 +2,7 @@
 // districts wide (leisure, greenhouse, trade). The world is painted once; the sky
 // scrolls slower than the ground for depth; residents, lights, steam and water animate on top.
 import { drawPilot } from './art';
-import { drawResident, hasOutfit, strideOf } from './residents';
+import { drawResidentAt, hasOutfit, idlePhase, strideOf } from './residents';
 import { INK, freeCanvas, offscreen, rng, sparkle } from './sprites';
 import { SHUTTLE_SIZE, paintShuttle, paintShuttleFlames, paintShuttleLights } from './shuttleArt';
 
@@ -224,6 +224,8 @@ export class ColonyScene {
         this.dpr = dpr;
         this.band = band;
         for (const p of this.parts.values()) freeCanvas(p);
+        for (const p of this.poses.values()) freeCanvas(p);
+        this.poses.clear();
         this.parts.clear();
         const district = this.w ? this.district() : 1;
         this.w = r.width;
@@ -1773,20 +1775,103 @@ export class ColonyScene {
   // How big an outfitted resident is drawn relative to `size`: the fuller body stands a little taller.
   private static readonly OUTFIT_SIZE = 0.9;
 
+  // Each pose is painted once into a small picture and stamped after that: drawing a whole
+  // figure shape by shape every frame is slow on phone graphics chips. Poses are rounded to
+  // POSE_STEPS so the same ones come round again; the least recently used go past POSE_CAP.
+  private poses = new Map<string, HTMLCanvasElement>();
+  private static readonly POSE_STEPS = { walk: 32, idle: 16, turn: 10, wave: 10, hand: 8 };
+  private static readonly POSE_CAP = 128;
+  // room around the feet a pose picture covers, in screen points at size 1.35
+  private static readonly POSE_BOX = { side: 44, up: 104, down: 12 };
   private person(x: number, y: number, suit: string, step: number, wave: number, faceId: string, size: number, flip = false, turn = 0) {
+    const N = ColonyScene.POSE_STEPS;
+    const loop = (v: number, n: number) => (Math.round((v - Math.floor(v)) * n) % n) / n;
+    const outfit = hasOutfit(faceId);
+    const moving = step !== 0;
+    let key: string;
+    let paint: (g: Ctx) => void;
+    if (outfit) {
+      const raw = Math.max(0, Math.min(1, turn));
+      const t = raw < 0.03 ? 0 : raw > 0.97 ? 1 : Math.round(raw * N.turn) / N.turn;
+      const w = Math.round(wave * N.wave) / N.wave;
+      const ph = loop(step / (Math.PI * 2), N.walk) * Math.PI * 2;
+      const idle = t >= 1 ? { breath: 0, sway: 0, look: 0 } : idlePhase(this.reduceMotion ? 0 : this.time + x * 0.013);
+      const q = { breath: loop(idle.breath, N.idle), sway: loop(idle.sway, N.idle), look: loop(idle.look, N.idle) };
+      key = `${faceId}|${size}|${ph.toFixed(3)}|${t}|${w}|${q.breath},${q.sway},${q.look}`;
+      const k = size * ColonyScene.PERSON_SIZE * ColonyScene.OUTFIT_SIZE;
+      paint = (g) => {
+        g.scale(k, k);
+        drawResidentAt(g, faceId, this.head(faceId), ph, t, w, q);
+      };
+    } else {
+      // the plain suit reads the scene clock for its breathing and waving hand
+      const ph = moving ? loop(step / (Math.PI * 2), N.walk) * Math.PI * 2 : 0;
+      const w = Math.round(wave * N.wave) / N.wave;
+      const clock = w > 0 ? (loop((this.time * 12) / (Math.PI * 2), N.hand) * Math.PI * 2) / 12
+        : moving ? 0 : (loop((this.time * 2.2) / (Math.PI * 2), N.idle) * Math.PI * 2) / 2.2;
+      key = `${faceId}|${size}|${suit}|${ph.toFixed(3)}|${w}|${clock.toFixed(3)}|${moving}`;
+      const k = size * ColonyScene.PERSON_SIZE;
+      paint = (g) => {
+        g.scale(k, k);
+        const keep = this.time;
+        this.time = clock;
+        try {
+          this.body(0, 0, suit, moving ? ph || 1e-6 : 0, w, faceId, moving);
+        } finally {
+          this.time = keep;
+        }
+      };
+    }
+    const img = this.pose(key, size, paint);
+    const B = ColonyScene.POSE_BOX;
+    const sz = size / 1.35;
     const c = this.c;
-    const scale = size * ColonyScene.PERSON_SIZE;
     c.save();
     c.translate(x, y);
-    if (hasOutfit(faceId)) {
-      const k = scale * ColonyScene.OUTFIT_SIZE;
-      c.scale(flip ? -k : k, k);
-      drawResident(c, faceId, this.head(faceId), step, turn, wave, this.reduceMotion ? 0 : this.time + x * 0.013);
-    } else {
-      c.scale(flip ? -scale : scale, scale);
-      this.body(0, 0, suit, step, wave, faceId, step !== 0);
-    }
+    if (flip) c.scale(-1, 1);
+    c.drawImage(img, -B.side * sz, -B.up * sz, B.side * 2 * sz, (B.up + B.down) * sz);
     c.restore();
+  }
+
+  private pose(key: string, size: number, paint: (g: Ctx) => void): HTMLCanvasElement {
+    let img = this.poses.get(key);
+    if (img) {
+      // most recently used goes to the back, so the front is always the stalest
+      this.poses.delete(key);
+      this.poses.set(key, img);
+      return img;
+    }
+    const B = ColonyScene.POSE_BOX;
+    const sz = size / 1.35;
+    const w = Math.ceil(B.side * 2 * sz * this.dpr);
+    const h = Math.ceil((B.up + B.down) * sz * this.dpr);
+    if (this.poses.size >= ColonyScene.POSE_CAP) {
+      const [oldKey, old] = this.poses.entries().next().value!;
+      this.poses.delete(oldKey);
+      // reused when it's the same size, which is nearly always
+      if (old.width === w && old.height === h) img = old;
+      else freeCanvas(old);
+    }
+    if (!img) {
+      img = document.createElement('canvas');
+      img.width = w;
+      img.height = h;
+    }
+    const g = img.getContext('2d')!;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.setTransform(this.dpr, 0, 0, this.dpr, B.side * sz * this.dpr, B.up * sz * this.dpr);
+    g.lineJoin = 'round';
+    g.lineCap = 'round';
+    const real = this.c;
+    this.c = g;
+    try {
+      paint(g);
+    } finally {
+      this.c = real;
+    }
+    this.poses.set(key, img);
+    return img;
   }
 
   private drawOndra() {
