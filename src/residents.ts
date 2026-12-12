@@ -1,6 +1,7 @@
 // Residents' bodies in the colony: an athletic build with jointed, tapered limbs, a shaped
 // torso and hands and feet to suit each pilot, wearing that pilot's outfit, with a walk cycle.
 import { INK } from './sprites';
+import { drawTurned, forLeft, type Views } from './turning';
 
 type C = CanvasRenderingContext2D;
 type P = { x: number; y: number };
@@ -107,7 +108,8 @@ export interface Look {
   under?: (c: C) => void; // behind the body (capes, hoods, backpacks)
   body: (c: C) => void;
   over?: (c: C) => void; // after the head (mantles over the hood)
-  collar?: (c: C) => void; // after the arms, under the head
+  collar?: (c: C) => void; // over the body, under the head
+  back?: (c: C) => void; // the body seen from behind, in place of `body` when turned away
   staff?: boolean; // a staff with a glowing orb, held in the right hand
   noLegs?: boolean; armW?: number; shoulderX?: number; handY?: number;
 }
@@ -144,6 +146,27 @@ const scarf = (c: C, col: string, tail = 1) => {
   }
 };
 
+const scarfBack = (c: C, col: string, tail = 1) => {
+  fillPath(c, () => {
+    c.ellipse(0, -39, 8, 3.4, 0, 0, Math.PI * 2);
+  }, col, 1.5);
+  fillPath(c, () => {
+    c.moveTo(tail * 1.5, -37.5);
+    c.quadraticCurveTo(tail * 4.5, -31, tail * 3.4, -25);
+    c.lineTo(tail * 0.2, -25.6);
+    c.quadraticCurveTo(tail * 1.2, -31, tail * -1.5, -37);
+    c.closePath();
+  }, col, 1.4);
+  c.strokeStyle = shade(col, -50);
+  c.lineWidth = 0.7;
+  for (const yy of [-27, -28.5]) {
+    c.beginPath();
+    c.moveTo(tail * 0.6, yy);
+    c.lineTo(tail * 3.6, yy + 0.4);
+    c.stroke();
+  }
+};
+
 const LOOKS: Record<string, Look> = {
   zib: {
     legs: '#4b4f73', boots: '#f4f1ea', sole: '#ff6b6b', sleeve: '#ff9f43', hands: '#f4f1ea',
@@ -171,6 +194,34 @@ const LOOKS: Record<string, Look> = {
       });
       // drawstrings
       for (const s of [-1, 1]) tube(c, s * 2, -38, s * 2.3, -32, 0.6, '#f4f1ea');
+    },
+    back: (c) => {
+      fillPath(c, () => torsoPath(c, 1, 1), hgrad(c, '#ff9f43', -11, 11));
+      clipTo(c, () => torsoPath(c, 1, 1), () => {
+        c.fillStyle = shade('#ff9f43', -35);
+        c.fillRect(-11, -17, 22, 3);
+        // a centre seam and one star on the back
+        c.strokeStyle = shade('#ff9f43', -30);
+        c.lineWidth = 0.6;
+        c.beginPath();
+        c.moveTo(0, -32);
+        c.lineTo(0, -17);
+        c.stroke();
+        star(c, 3.5, -24, 1.4, '#fff3c4');
+      });
+      // the hood lying over the shoulders
+      fillPath(c, () => {
+        c.moveTo(-8.5, -40);
+        c.quadraticCurveTo(-9, -31, 0, -29);
+        c.quadraticCurveTo(9, -31, 8.5, -40);
+        c.closePath();
+      }, shade('#ff9f43', -18), 1.4);
+      c.strokeStyle = shade('#ff9f43', -45);
+      c.lineWidth = 0.6;
+      c.beginPath();
+      c.moveTo(-6, -38);
+      c.quadraticCurveTo(0, -32.4, 6, -38);
+      c.stroke();
     },
   },
   pip: {
@@ -206,6 +257,33 @@ const LOOKS: Record<string, Look> = {
       tube(c, -7.5, -19, -8, -25, 1.3, '#c7ced8');
       tube(c, 7.5, -19, 7.5, -24, 1.2, '#ff6b6b');
     },
+    back: (c) => {
+      const box = () => c.roundRect(-11, -40, 22, 25, 4);
+      fillPath(c, box, hgrad(c, '#4ecdc4', -11, 11));
+      clipTo(c, box, () => {
+        c.strokeStyle = shade('#4ecdc4', -50);
+        c.lineWidth = 0.8;
+        c.beginPath();
+        c.moveTo(-11, -22);
+        c.lineTo(11, -22);
+        c.moveTo(0, -40);
+        c.lineTo(0, -22);
+        c.stroke();
+      });
+      // the power pack: a battery hatch with a charge gauge and two vents
+      fillPath(c, () => c.roundRect(-5.5, -37, 11, 12, 1.6), shade('#4ecdc4', -25), 1.1);
+      for (let i = 0; i < 3; i++) {
+        fillPath(c, () => c.roundRect(-3.6, -35.2 + i * 1.6, 7.2, 0.8, 0.4), '#16324a', 0);
+      }
+      for (let i = 0; i < 3; i++) dot(c, -2 + i * 2, -28.2, 0.65, i < 2 ? '#8dff8a' : '#16324a', 0.5);
+      for (const [rx, ry] of [[-9, -38], [9, -38], [-9, -24], [9, -24]]) dot(c, rx, ry, 0.8, '#c7ced8', 0.6);
+      // the tool belt going round, its pouches at the sides
+      belt(c, -21, '#6b4a2a', '#6b4a2a', 11.5);
+      fillPath(c, () => c.roundRect(-10, -19, 5, 4.5, 1), '#8a5a3a', 1);
+      fillPath(c, () => c.roundRect(5, -19, 5, 4.5, 1), '#8a5a3a', 1);
+      tube(c, -7.5, -19, -7.5, -24, 1.2, '#ff6b6b');
+      tube(c, 7.5, -19, 8, -25, 1.3, '#c7ced8');
+    },
   },
   mason: {
     legs: '#2a2f45', boots: '#1e1a24', sole: '#000', sleeve: '#2f3f6e', hands: '#f4f1ea',
@@ -236,6 +314,40 @@ const LOOKS: Record<string, Look> = {
       }, '#f4f1ea', 1);
       for (const yy of [-30, -26, -22]) for (const s of [-1, 1]) dot(c, s * 3.6, yy, 0.95, '#ffd166', 0.7);
       belt(c, -19, '#1e1a24', '#ffd166', 11.2);
+    },
+    back: (c) => {
+      // the coat's back: a centre seam to a vent, two buttons over the belt, the epaulettes and
+      // the standing collar
+      fillPath(c, () => {
+        c.moveTo(-6, -40);
+        c.lineTo(6, -40);
+        c.quadraticCurveTo(11, -40, 11, -35);
+        c.lineTo(11.5, -8);
+        c.lineTo(-11.5, -8);
+        c.lineTo(-11, -35);
+        c.quadraticCurveTo(-11, -40, -6, -40);
+        c.closePath();
+      }, hgrad(c, '#2f3f6e', -11, 11));
+      c.strokeStyle = shade('#2f3f6e', -40);
+      c.lineWidth = 0.8;
+      c.beginPath();
+      c.moveTo(0, -38);
+      c.lineTo(0, -8.5);
+      c.stroke();
+      belt(c, -19, '#1e1a24', '#1e1a24', 11.2);
+      for (const s of [-1, 1]) dot(c, s * 3, -21.4, 0.95, '#ffd166', 0.7);
+      fillPath(c, () => c.roundRect(-6.5, -41.5, 13, 3.4, 1.2), '#24305a', 1.2);
+      for (const s of [-1, 1]) {
+        fillPath(c, () => c.ellipse(s * 9.5, -38.5, 4.2, 2, 0, 0, Math.PI * 2), '#ffd166', 1.2);
+        c.strokeStyle = '#e0a93a';
+        c.lineWidth = 0.7;
+        for (let k = -2; k <= 2; k++) {
+          c.beginPath();
+          c.moveTo(s * 9.5 + k * 1.4, -36.8);
+          c.lineTo(s * 9.5 + k * 1.5, -34.8);
+          c.stroke();
+        }
+      }
     },
     collar: (c) => {
       // epaulettes with fringe
@@ -284,6 +396,37 @@ const LOOKS: Record<string, Look> = {
       c.stroke();
       belt(c, -18.5, '#6b4a2a', '#c7ced8', 11.4);
     },
+    back: (c) => {
+      // the diving suit's back: the breastplate's straps, an air tank with brass caps and the
+      // hose looping round from its valve
+      fillPath(c, () => torsoPath(c, 1.5, 0), hgrad(c, '#c8ab78', -12, 12));
+      fillPath(c, () => {
+        c.moveTo(-10, -39);
+        c.quadraticCurveTo(0, -41.5, 10, -39);
+        c.lineTo(9, -35);
+        c.quadraticCurveTo(0, -33, -9, -35);
+        c.closePath();
+      }, hgrad(c, '#e0a93a', -10, 10), 1.4);
+      belt(c, -18.5, '#6b4a2a', '#6b4a2a', 11.4);
+      fillPath(c, () => c.roundRect(-4, -36, 8, 18, 3.6), hgrad(c, '#b8c2cf', -4, 4), 1.4);
+      for (const yy of [-36.4, -19.6]) fillPath(c, () => c.roundRect(-3, yy - 0.6, 6, 1.8, 0.8), '#e0a93a', 0.8);
+      c.strokeStyle = 'rgba(255,255,255,0.5)';
+      c.lineWidth = 0.8;
+      c.beginPath();
+      c.moveTo(-2, -33);
+      c.lineTo(-2, -22);
+      c.stroke();
+      c.strokeStyle = INK;
+      c.lineWidth = 3.6;
+      c.beginPath();
+      c.moveTo(0, -37);
+      c.quadraticCurveTo(10, -40, 12, -30);
+      c.stroke();
+      c.strokeStyle = '#4a4f5c';
+      c.lineWidth = 1.8;
+      c.stroke();
+      dot(c, 0, -37.4, 1.2, '#e0a93a', 0.7);
+    },
   },
   grizz: {
     legs: '#4a4f73', boots: '#3a2418', sole: '#1e1a24', sleeve: '#7a4a2a', hands: '#3a2418',
@@ -319,6 +462,33 @@ const LOOKS: Record<string, Look> = {
         c.closePath();
       }, '#f1e3c8', 1.4);
       scarf(c, '#f4f1ea', 1);
+    },
+    back: (c) => {
+      // the flight jacket's back: a round squadron patch with wings, the waistband, the
+      // shearling collar folded down and the scarf's tail hanging behind
+      fillPath(c, () => torsoPath(c, 1, 0), hgrad(c, '#8a5530', -11, 11));
+      clipTo(c, () => torsoPath(c, 1, 0), () => {
+        c.fillStyle = '#5a3a22';
+        c.fillRect(-12, -18.5, 24, 3.5);
+      });
+      for (const s of [-1, 1]) {
+        fillPath(c, () => {
+          c.moveTo(s * 2.6, -29);
+          c.quadraticCurveTo(s * 7, -32, s * 9.4, -30.4);
+          c.quadraticCurveTo(s * 7, -28.6, s * 2.6, -26.6);
+          c.closePath();
+        }, '#ffd166', 0.8);
+      }
+      dot(c, 0, -28, 3.4, '#2f3f6e', 1);
+      star(c, 0, -28, 1.8, '#ffd166');
+      fillPath(c, () => {
+        c.moveTo(-9.5, -41);
+        c.quadraticCurveTo(0, -43.5, 9.5, -41);
+        c.quadraticCurveTo(9, -36, 0, -35);
+        c.quadraticCurveTo(-9, -36, -9.5, -41);
+        c.closePath();
+      }, '#f1e3c8', 1.4);
+      scarfBack(c, '#f4f1ea', -1);
     },
   },
   fenn: {
@@ -359,6 +529,45 @@ const LOOKS: Record<string, Look> = {
       c.lineTo(9, -11);
       c.stroke();
     },
+    back: (c) => {
+      // the vest's back panel with a big patched pocket and a coil of wire clipped to it, the
+      // belt going round with the spanner on the other side, and the scarf's tail
+      fillPath(c, () => torsoPath(c, 1, 0), hgrad(c, '#d8b47a', -11, 11));
+      clipTo(c, () => torsoPath(c, 1, 0), () => {
+        c.fillStyle = '#6b7046';
+        c.beginPath();
+        c.moveTo(-13, -36);
+        c.quadraticCurveTo(0, -38, 13, -36);
+        c.lineTo(13, -15);
+        c.lineTo(-13, -15);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#4a4f30';
+        c.fillRect(-6, -30, 12, 8);
+        c.strokeStyle = 'rgba(255,255,255,0.35)';
+        c.lineWidth = 0.6;
+        c.setLineDash([0.8, 0.7]);
+        c.strokeRect(-5.2, -29.2, 10.4, 6.4);
+        c.setLineDash([]);
+        c.fillStyle = '#e07a3a';
+        c.fillRect(-8.5, -34, 3, 3);
+      });
+      c.strokeStyle = '#c87a3a';
+      c.lineWidth = 0.9;
+      for (const r of [2.2, 1.5]) {
+        c.beginPath();
+        c.arc(4.5, -26, r, 0, Math.PI * 2);
+        c.stroke();
+      }
+      belt(c, -18.5, '#5a3a22', '#5a3a22', 11.4);
+      c.strokeStyle = '#9aa3b0';
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.moveTo(-7.5, -17);
+      c.lineTo(-9, -11);
+      c.stroke();
+      scarfBack(c, '#2a9d8f', -1);
+    },
     collar: (c) => scarf(c, '#2a9d8f', 1),
   },
   lumi: {
@@ -392,6 +601,30 @@ const LOOKS: Record<string, Look> = {
         c.stroke();
       });
       dot(c, 0, -30, 2.4, '#7fd6ff', 1.1);
+    },
+    back: (c) => {
+      // the tunic's back with its gold sash and the comet tail scarf streaming out the other way
+      fillPath(c, () => torsoPath(c, 0.5, -2), hgrad(c, '#f7f2ff', -11, 11));
+      clipTo(c, () => torsoPath(c, 0.5, -2), () => {
+        c.strokeStyle = '#ffd166';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(-10, -18.5);
+        c.lineTo(10, -18.5);
+        c.stroke();
+        star(c, 0, -29, 2.4, '#ffd166');
+      });
+      const g = c.createLinearGradient(26, -38, 0, -38);
+      g.addColorStop(0, 'rgba(127,214,255,0)');
+      g.addColorStop(1, '#7fd6ff');
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(0, -41);
+      c.quadraticCurveTo(14, -46, 28, -38);
+      c.quadraticCurveTo(14, -38, 0, -35);
+      c.closePath();
+      c.fill();
+      for (const [sx, sy] of [[13, -40], [8, -40.5]]) star(c, sx, sy, 1.2, '#ffffff');
     },
     over: (c) => {
       for (const [sx, sy] of [[13, -44], [-12, -48], [15, -30]]) star(c, sx, sy, 1.6, '#fff6c4');
@@ -438,6 +671,36 @@ const LOOKS: Record<string, Look> = {
       }
       scarf(c, '#d63a3a', -1);
     },
+    back: (c) => {
+      // the flight jacket's back: a red lightning stripe across the shoulders, the popped
+      // collar standing up and the scarf's tail flying behind
+      fillPath(c, () => torsoPath(c, 0.5, 0), hgrad(c, '#2a2430', -11, 11));
+      clipTo(c, () => torsoPath(c, 0.5, 0), () => {
+        c.fillStyle = '#d63a3a';
+        c.beginPath();
+        c.moveTo(-12, -33);
+        c.lineTo(-1, -33);
+        c.lineTo(-3, -29.6);
+        c.lineTo(12, -31);
+        c.lineTo(12, -28.4);
+        c.lineTo(1, -27.4);
+        c.lineTo(3, -30.8);
+        c.lineTo(-12, -30.4);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#3a3240';
+        c.fillRect(-12, -18, 24, 3);
+      });
+      fillPath(c, () => {
+        c.moveTo(-9.5, -38);
+        c.quadraticCurveTo(-10, -44, -6, -44.5);
+        c.quadraticCurveTo(0, -42.5, 6, -44.5);
+        c.quadraticCurveTo(10, -44, 9.5, -38);
+        c.quadraticCurveTo(0, -40.5, -9.5, -38);
+        c.closePath();
+      }, '#3a3240', 1.2);
+      scarfBack(c, '#d63a3a', 1);
+    },
   },
   // Ela the gardener: green bib overalls over a cream shirt, a trowel in the bib pocket.
   ela: {
@@ -470,6 +733,31 @@ const LOOKS: Record<string, Look> = {
         }, '#c8ced8', 0.7);
       });
       for (const sd of [-1, 1]) dot(c, sd * 5.2, -31.6, 0.9, '#ffd166', 0.6);
+    },
+    back: (c) => {
+      fillPath(c, () => torsoPath(c, 0.5, 0), hgrad(c, '#f4ead2', -11, 11));
+      clipTo(c, () => torsoPath(c, 0.5, 0), () => {
+        // the overalls' seat and the straps crossing on her back
+        c.fillStyle = '#4fae5a';
+        c.fillRect(-14, -22, 28, 8);
+        for (const sd of [-1, 1]) {
+          c.save();
+          c.translate(0, -28);
+          c.rotate(sd * 0.55);
+          c.fillRect(-1.4, -12, 2.8, 15);
+          c.restore();
+        }
+        c.strokeStyle = INK;
+        c.lineWidth = 0.9;
+        c.beginPath();
+        c.moveTo(-14, -22);
+        c.lineTo(14, -22);
+        c.stroke();
+        fillPath(c, () => c.rect(-1.6, -29.6, 3.2, 3.2), '#3f8f4e', 0.8);
+        // a back pocket with a seed packet
+        fillPath(c, () => c.rect(2.5, -21, 5.5, 4.6), '#3f8f4e', 0.8);
+        fillPath(c, () => c.rect(4, -23, 2.6, 2.8), '#ffd166', 0.6);
+      });
     },
     collar: (c) => {
       // the shirt's open collar
@@ -511,6 +799,33 @@ const LOOKS: Record<string, Look> = {
       tube(c, 7.2, -16, 7.6, -10, 1, '#8a5530');
       fillPath(c, () => c.rect(5.6, -11.4, 4.4, 2), '#9aa3b0', 0.8);
     },
+    back: (c) => {
+      // the jumpsuit's back: a yoke seam over the shoulders, a big workshop patch, a grease
+      // smudge, the collar, and the tool belt going round with the hammer on the other side
+      fillPath(c, () => torsoPath(c, 1, 1), hgrad(c, '#f08a3e', -11, 11));
+      clipTo(c, () => torsoPath(c, 1, 1), () => {
+        c.strokeStyle = 'rgba(60,30,10,0.5)';
+        c.lineWidth = 0.8;
+        c.beginPath();
+        c.moveTo(-12, -34);
+        c.quadraticCurveTo(0, -31.6, 12, -34);
+        c.stroke();
+        c.fillStyle = 'rgba(40,30,30,0.3)';
+        c.beginPath();
+        c.ellipse(-5.5, -22.5, 2, 1.1, -0.4, 0, Math.PI * 2);
+        c.fill();
+      });
+      fillPath(c, () => c.roundRect(-5.5, -30.5, 11, 6.4, 1.4), '#f4f1ea', 0.9);
+      c.fillStyle = '#e84a5f';
+      c.fillRect(-4, -28.8, 8, 1.4);
+      c.fillStyle = '#3a3550';
+      c.fillRect(-4, -26.6, 5.4, 0.9);
+      fillPath(c, () => c.roundRect(-6.4, -41, 12.8, 2.8, 1), '#d0682a', 1);
+      belt(c, -19, '#5a3a22', '#5a3a22', 11.6);
+      fillPath(c, () => c.rect(5, -16.4, 4.6, 4), '#7a4a2a', 0.9);
+      tube(c, -7.2, -16, -7.6, -10, 1, '#8a5530');
+      fillPath(c, () => c.rect(-10, -11.4, 4.4, 2), '#9aa3b0', 0.8);
+    },
     collar: (c) => {
       for (const sd of [-1, 1]) {
         fillPath(c, () => {
@@ -549,6 +864,40 @@ const LOOKS: Record<string, Look> = {
       fillPath(c, () => c.roundRect(5, -20, 7, 2.6, 1), '#8a5530', 0.8);
       dot(c, 8.5, -17.6, 0.7, '#ffd166', 0.5);
     },
+    back: (c) => {
+      // the poncho's back with a woven diamond, the gold zigzag border, and the satchel strap
+      // crossing the other way to the satchel at the other hip
+      const poncho = () => gownPath(c, -14, 14);
+      fillPath(c, poncho, hgrad(c, '#36b5a6', -14, 14));
+      clipTo(c, poncho, () => {
+        c.fillStyle = '#ffd166';
+        c.fillRect(-16, -19.5, 32, 3);
+        c.strokeStyle = '#e84a5f';
+        c.lineWidth = 0.8;
+        c.beginPath();
+        for (let k = -16; k <= 16; k += 2) c.lineTo(k, k % 4 ? -19.2 : -17);
+        c.stroke();
+        c.fillStyle = '#ffd166';
+        c.beginPath();
+        c.moveTo(0, -35);
+        c.lineTo(5, -29);
+        c.lineTo(0, -23);
+        c.lineTo(-5, -29);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#e84a5f';
+        c.beginPath();
+        c.moveTo(0, -32);
+        c.lineTo(2.5, -29);
+        c.lineTo(0, -26);
+        c.lineTo(-2.5, -29);
+        c.closePath();
+        c.fill();
+      });
+      tube(c, 8, -38, -8, -18, 1.2, '#8a5530');
+      fillPath(c, () => c.roundRect(-12, -20, 7, 6, 1.5), '#b77b46', 1);
+      fillPath(c, () => c.roundRect(-12, -20, 7, 2.6, 1), '#8a5530', 0.8);
+    },
   },
   navigator: {
     noLegs: true, boots: '#2a2148', sleeve: '#3a2460', hands: '#c9faff', armW: 7, shoulderX: 11.5,
@@ -575,6 +924,50 @@ const LOOKS: Record<string, Look> = {
           c.stroke();
         }
       });
+    },
+    back: (c) => {
+      // the robe's back with the rune band going round, and the mantle over the shoulders
+      // falling to a point with its glowing trim
+      const g = c.createLinearGradient(-16, 0, 16, 0);
+      g.addColorStop(0, '#5a3a90');
+      g.addColorStop(0.45, '#3a2460');
+      g.addColorStop(1, '#1c1036');
+      fillPath(c, () => gownPath(c, -1.5, 16), g);
+      clipTo(c, () => gownPath(c, -1.5, 16), () => {
+        c.fillStyle = 'rgba(127,227,255,0.18)';
+        c.fillRect(-18, -12, 36, 5);
+        c.strokeStyle = '#7fe3ff';
+        c.lineWidth = 0.8;
+        for (let k = -14; k <= 14; k += 4) {
+          c.beginPath();
+          c.moveTo(k - 1, -8);
+          c.lineTo(k, -11);
+          c.lineTo(k + 1.2, -8);
+          c.moveTo(k - 0.6, -9.3);
+          c.lineTo(k + 0.8, -9.3);
+          c.stroke();
+        }
+      });
+      fillPath(c, () => {
+        c.moveTo(-15, -44);
+        c.quadraticCurveTo(-17, -39, -14, -33);
+        c.lineTo(0, -22);
+        c.lineTo(14, -33);
+        c.quadraticCurveTo(17, -39, 15, -44);
+        c.closePath();
+      }, '#24163f', 1.7);
+      c.strokeStyle = '#7fe3ff';
+      c.lineWidth = 0.9;
+      c.beginPath();
+      c.moveTo(-13, -34);
+      c.lineTo(0, -24);
+      c.lineTo(13, -34);
+      c.stroke();
+      c.save();
+      c.shadowColor = '#7fe3ff';
+      c.shadowBlur = 3;
+      star(c, 0, -33, 2, '#7fe3ff');
+      c.restore();
     },
     // the mantle sits on the shoulders, under the hood
     collar: (c) => {
@@ -1023,9 +1416,9 @@ interface Leg { hip: P; knee: P; ankle: P; ground: number; pitch: number; toe: n
 
 // One leg at walk phase u (0 to 2π): planted from 0 to π, sliding back under the body at the
 // walking speed; then lifted and swung forward, heel first off the ground, toe up to land.
-function legPose(b: Build, i: number, u: number, turn: number, bob: number, shift: number): Leg {
+function legPose(b: Build, i: number, u: number, turn: number, bob: number, shift: number, cy: number, side: number): Leg {
   const L = b.legs[i];
-  const side = i ? 1 : -1;
+  const out = (i ? 1 : -1) * (cy < 0 ? -1 : 1);
   const S = b.legLen * WALK.stride;
   let fx: number;
   let lift = 0;
@@ -1040,63 +1433,132 @@ function legPose(b: Build, i: number, u: number, turn: number, bob: number, shif
     lift = Math.sin(s * Math.PI) * b.legLen * WALK.lift;
     pitch = 0.4 * (1 - s) * (1 - s) - 0.25 * s * s;
   }
-  const hipW = { x: L.hip.x * (1 - 0.65 * turn) + shift, y: L.hip.y + bob };
-  const hip = lerpP(L.hip, hipW, turn);
+  // turned, the hips and feet close up towards the middle as one leg comes in front of the other
+  const hip0 = { x: L.hip.x * cy, y: L.hip.y };
+  const hipW = { x: L.hip.x * cy + shift, y: L.hip.y + bob };
+  const hip = lerpP(hip0, hipW, turn);
   const ankleW = { x: hipW.x + fx, y: L.ankle.y - lift };
-  const ankle0 = lerpP(L.ankle, ankleW, turn);
+  const ankle0 = lerpP({ x: L.ankle.x * cy, y: L.ankle.y }, ankleW, turn);
   const l1 = Math.hypot(L.knee.x - L.hip.x, L.knee.y - L.hip.y);
   const l2 = Math.hypot(L.ankle.x - L.knee.x, L.ankle.y - L.knee.y);
-  const r = reach(hip, ankle0, l1, l2, turn > 0.35 ? 1 : side);
-  return { hip, knee: r.joint, ankle: r.end, ground: r.end.y - L.ankle.y, pitch: pitch * turn, toe: turn > 0.5 ? 1 : side };
+  const r = reach(hip, ankle0, l1, l2, side > 0.35 ? 1 : out);
+  return { hip, knee: r.joint, ankle: r.end, ground: r.end.y - L.ankle.y, pitch: pitch * turn, toe: side > 0.5 ? 1 : out };
 }
 
-function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement, phase: number, turn: number, wave: number, idle: IdlePhase) {
+// The torso's outfit (whatever goes under it, the body and the collar, with its shading)
+// painted flat once per resident from the front and from the back, in outfit space, so it can
+// be turned (see turning.ts). TORSO_BOX is the outfit-space area painted, TORSO_PX pixels per unit.
+const TORSO_BOX = { x: -18, y: -50, w: 36, h: 54 };
+const TORSO_PX = 4;
+const torsos = new Map<string, Views>();
+function torsoViews(id: string, look: Look, b: Build): Views {
+  let v = torsos.get(id);
+  if (!v) {
+    const gown = !!look.noLegs;
+    const paint = (back: boolean) => {
+      const cv = document.createElement('canvas');
+      cv.width = TORSO_BOX.w * TORSO_PX;
+      cv.height = TORSO_BOX.h * TORSO_PX;
+      const c = cv.getContext('2d')!;
+      c.scale(TORSO_PX, TORSO_PX);
+      c.translate(-TORSO_BOX.x, -TORSO_BOX.y);
+      c.lineJoin = 'round';
+      c.lineCap = 'round';
+      if (!back && look.under) look.under(c);
+      (back && look.back ? look.back : look.body)(c);
+      // shading: a shadow down the right side, light on the left
+      c.save();
+      c.beginPath();
+      gown ? gownShape(c) : organicTorso(b)(c, 0, 0);
+      c.clip();
+      const sh = c.createLinearGradient(-12, 0, 12, 0);
+      sh.addColorStop(0, 'rgba(255,255,255,0.16)');
+      sh.addColorStop(0.35, 'rgba(255,255,255,0)');
+      sh.addColorStop(0.62, 'rgba(29,20,51,0)');
+      sh.addColorStop(1, 'rgba(29,20,51,0.36)');
+      c.fillStyle = sh;
+      c.fillRect(-20, -45, 40, 50);
+      // shade under the chest (or the shoulder blades) and a fold at each side of the waist
+      c.strokeStyle = 'rgba(29,20,51,0.25)';
+      c.lineWidth = 0.8;
+      for (const s of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(s * 7.5, -29);
+        c.quadraticCurveTo(s * 5.5, -25.5, s * 6.5, -21.5);
+        c.stroke();
+      }
+      c.restore();
+      if (!back && look.collar) look.collar(c);
+      return cv;
+    };
+    setTorso(organicTorso(b));
+    v = { front: paint(false), back: paint(true) };
+    setTorso(null);
+    torsos.set(id, v);
+  }
+  return v;
+}
+
+// How deep a torso is for its width, as it turns side-on.
+const TORSO_DEEP = 0.62;
+
+// One resident. `turn` is how far into the walk they are (0 standing, 1 striding); `yaw` is the
+// way they face: 0 towards you, PI/2 to the right, -PI/2 to the left, PI away from you.
+function figure(c: C, id: string, look: Look, b: Build, head: Views, phase: number, turn: number, wave: number, idle: IdlePhase, yaw = 0) {
   const sp = SPECIES[id];
   const gown = !!look.noLegs;
   const t = Math.max(0, Math.min(1, turn));
+  let Y = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+  const mirror = Y < 0;
+  Y = Math.abs(Y);
+  const cy = Math.cos(Y);
+  const side = Math.sin(Y);
+  c.save();
+  if (mirror) c.scale(-1, 1);
+  setTorso(organicTorso(b));
   // the body rises over each planted foot and leans its weight a little forward
   const still = 1 - t;
   const breath = (0.5 - 0.5 * Math.cos(idle.breath * TAU)) * MOTION.breathe * still;
   const bob = -Math.abs(Math.sin(phase)) * WALK.bob * t - breath;
   const shift = WALK.lead * t;
-  const squash = 1 - WALK.turn * t;
   const top = b.top + bob;
   const bottom = b.bottom + bob;
   // outfit space (shoulders ±10.5, y -39.5 to -15) mapped onto this build's torso
-  const sx = (b.half / 10.5) * squash;
+  const sx = b.half / 10.5;
   const sy = gown ? (-2 - top) / 37.5 : (bottom - top) / 24.5;
   const inOutfit = (f: () => void) => {
     c.save();
     c.translate(shift, top);
-    c.scale(sx, sy);
+    c.scale(sx * (side > 0.5 ? 0.8 : 1), sy);
     c.translate(0, 39.5);
     f();
     c.restore();
   };
-  setTorso(organicTorso(b));
   c.lineJoin = 'round';
   c.fillStyle = 'rgba(20,40,30,0.25)';
   c.beginPath();
   c.ellipse(0, 0.5, b.half + 3, 3.4, 0, 0, Math.PI * 2);
   c.fill();
-  if (look.under) inOutfit(() => look.under!(c));
 
   // legs and feet; turned, the far leg (drawn first) is in shadow
-  const legs = [0, 1].map((i) => legPose(b, i, (((phase + (i ? 0 : Math.PI)) % TAU) + TAU) % TAU, t, bob, shift));
+  const legs = [0, 1].map((i) => legPose(b, i, (((phase + (i ? 0 : Math.PI)) % TAU) + TAU) % TAU, t, bob, shift, cy, side));
+  const order = side > 0.3 ? [1, 0] : [0, 1];
   const footKind = sp.feet === 'robot' ? 'robot' : sp.feet === 'paw' ? 'paw' : 'boot';
-  const far = (col: string, i: number) => (i === 0 && t > 0.3 ? mix(hexOf(col), -30 * t) : col);
+  const far = (col: string, i: number) => (i === 1 && side > 0.3 ? mix(hexOf(col), -30 * side) : col);
   if (!gown) {
-    if (sp.feet === 'tentacles') tentacles(c, b.legs[0].hip.y + 2 + bob, sp.skin!, b.half * 0.62 * squash, phase * 2);
+    if (sp.feet === 'tentacles') tentacles(c, b.legs[0].hip.y + 2 + bob, sp.skin!, b.half * 0.62 * (0.6 + 0.4 * Math.abs(cy)), phase * 2);
     else {
-      for (const [i, Lg] of legs.entries()) {
+      for (const i of order) {
+        const Lg = legs[i];
         limb(c, [Lg.hip, Lg.knee, Lg.ankle], b.legs[i].ws, far(look.legs ?? '#3a3f5c', i), b.ink);
         foot(c, { x: Lg.ankle.x, y: Lg.ground }, Lg.toe, b.footSize, footKind, far(look.boots ?? '#4a3328', i), look.sole ?? '', Lg.pitch);
       }
     }
   } else {
     // only the toes peek out under a gown, taking half-length steps
-    for (const [i, Lg] of legs.entries()) {
-      const x = lerp(b.legs[i].ankle.x * 0.8, shift + (Lg.ankle.x - shift) * 0.5, t);
+    for (const i of order) {
+      const Lg = legs[i];
+      const x = lerp(b.legs[i].ankle.x * 0.8 * cy, shift + (Lg.ankle.x - shift) * 0.5, t);
       foot(c, { x, y: Lg.ground * 0.5 }, Lg.toe, b.footSize * 0.85, 'boot', far(look.boots ?? '#2a2148', i), '', Lg.pitch * 0.5);
     }
   }
@@ -1109,21 +1571,22 @@ function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement,
   c.rotate(tilt);
   c.translate(-pivot.x, -pivot.y);
 
-  // arms: each swings opposite its own leg; turned, the far arm goes behind the body
+  // arms: each swings opposite its own leg; turned, the shoulders close in and the far arm
+  // goes behind the body
   const hr = b.handR * (sp.handR ?? 1);
   const arms = b.arms.map((A, i) => {
     const u = phase + (i ? 0 : Math.PI);
     const swing = -Math.cos(u) * WALK.armSwing * t;
-    // shoulders stay at the turned torso's edges, the far one tucked a little further in
-    const sh = { x: lerp(A.sh.x, A.sh.x * squash * (i ? 0.92 : 0.7) + shift, t), y: A.sh.y + bob };
+    const sh = { x: A.sh.x * cy + shift * t, y: A.sh.y + bob };
     const lu = Math.hypot(A.el.x - A.sh.x, A.el.y - A.sh.y);
     const ll = Math.hypot(A.wr.x - A.el.x, A.wr.y - A.el.y);
     const elW = { x: sh.x + Math.sin(swing) * lu, y: sh.y + Math.cos(swing) * lu };
     const fore = swing * 1.2 + 0.5 * t;
     const wrW = { x: elW.x + Math.sin(fore) * ll, y: elW.y + Math.cos(fore) * ll };
-    const el0 = { x: A.el.x, y: A.el.y + bob };
-    const wr0 = { x: A.wr.x, y: A.wr.y + bob };
-    return { ...A, sh, el: lerpP(el0, elW, t), wr: lerpP(wr0, wrW, t), dir: lerp(A.dir, -fore, t) };
+    const el0 = { x: sh.x + (A.el.x - A.sh.x) * cy, y: A.el.y + bob };
+    const wr0 = { x: sh.x + (A.wr.x - A.sh.x) * cy, y: A.wr.y + bob };
+    const dir0 = cy >= 0 ? A.dir : Math.PI - A.dir;
+    return { ...A, sh, el: lerpP(el0, elW, t), wr: lerpP(wr0, wrW, t), dir: lerp(dir0, -fore, t) };
   });
   if (wave > 0) {
     const w = Math.sin(wave * 9) * 2.5;
@@ -1138,40 +1601,33 @@ function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement,
     limb(c, [A.sh, A.el, A.wr], A.ws, col, b.ink, hexOf(sleeve) === '#888888' ? undefined : mix(hexOf(col), -35));
     hand(c, A.wr, A.dir, hr, sp.hand, far(handCol, i));
   };
-  const behind = t > 0.5 && wave <= 0;
-  if (behind) drawArm(0);
+  const behind = side > 0.5 && wave <= 0;
+  // the staff stays in its hand, so it goes behind the body with the far arm
+  const staffIn = () => {
+    const A = arms[1];
+    staff(c, A.wr);
+    hand(c, A.wr, A.dir, hr, sp.hand, far(handCol, 1));
+  };
+  if (behind) {
+    drawArm(1);
+    if (look.staff) staffIn();
+  }
 
-  // torso in the outfit, then shading over it: a shadow down the right side, light on the left
-  inOutfit(() => {
-    look.body(c);
-    c.save();
-    c.beginPath();
-    gown ? gownShape(c) : organicTorso(b)(c, 0, 0);
-    c.clip();
-    const sh = c.createLinearGradient(-12, 0, 12, 0);
-    sh.addColorStop(0, 'rgba(255,255,255,0.16)');
-    sh.addColorStop(0.35, 'rgba(255,255,255,0)');
-    sh.addColorStop(0.62, 'rgba(29,20,51,0)');
-    sh.addColorStop(1, `rgba(29,20,51,${(0.3 + 0.12 * t).toFixed(3)})`);
-    c.fillStyle = sh;
-    c.fillRect(-20, -45, 40, 50);
-    // shade under the chest and a fold at each side of the waist
-    c.strokeStyle = 'rgba(29,20,51,0.25)';
-    c.lineWidth = 0.8;
-    for (const s of [-1, 1]) {
-      c.beginPath();
-      c.moveTo(s * 7.5, -29);
-      c.quadraticCurveTo(s * 5.5, -25.5, s * 6.5, -21.5);
-      c.stroke();
-    }
-    c.restore();
-  });
+  // the torso in its outfit, turned to face the same way
+  c.save();
+  c.translate(shift, top);
+  c.scale(sx, sy);
+  c.translate(0, 39.5);
+  const tv = torsoViews(id, look, b);
+  drawTurned(c, mirror ? forLeft(tv) : tv, Y, TORSO_BOX.x, TORSO_BOX.y, TORSO_BOX.w, TORSO_BOX.h, TORSO_DEEP);
+  c.restore();
 
-  for (const i of behind ? [1] : [0, 1]) drawArm(i);
+  const front = behind ? [0] : [0, 1];
+  for (const i of front) drawArm(i);
   // shoulder caps so the arm joins the torso cleanly
-  for (const i of behind ? [1] : [0, 1]) {
+  for (const i of front) {
     const A = arms[i];
-    c.fillStyle = sleeve;
+    c.fillStyle = far(sleeve, i);
     c.strokeStyle = INK;
     c.lineWidth = 1.4;
     c.beginPath();
@@ -1179,7 +1635,6 @@ function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement,
     c.fill();
     c.stroke();
   }
-  if (look.collar) inOutfit(() => look.collar!(c));
   // the head turns with the body a little ahead of it, and lags the bob slightly
   const hb = -Math.abs(Math.sin(phase - 0.35)) * WALK.bob * t;
   // a smaller head drops a little so its chin still meets the collar
@@ -1190,17 +1645,14 @@ function figure(c: C, id: string, look: Look, b: Build, head: HTMLCanvasElement,
   c.save();
   c.translate(hx, hy + hs * 0.3);
   c.rotate(nod);
-  c.drawImage(head, -hs / 2, -hs * 0.8, hs, hs);
+  drawTurned(c, mirror ? forLeft(head) : head, Y, -hs / 2, -hs * 0.8, hs, hs);
   c.restore();
   if (look.over) inOutfit(() => look.over!(c));
-  // the staff and the hand gripping it go over the mantle
-  if (look.staff) {
-    const A = arms[1];
-    staff(c, A.wr);
-    hand(c, A.wr, A.dir, hr, sp.hand, handCol);
-  }
+  // in front, the staff and the hand gripping it go over the mantle
+  if (look.staff && !behind) staffIn();
   c.restore();
   setTorso(null);
+  c.restore();
 }
 
 // A wooden staff gripped at p, its foot near the ground and a glowing orb above the hand.
@@ -1244,8 +1696,8 @@ export function hasOutfit(id: string) {
 }
 // `time` (seconds) drives breathing and idle sway; give each resident its own offset so they
 // don't move in step.
-export function drawResident(c: C, id: string, head: HTMLCanvasElement, phase: number, turn: number, wave: number, time = 0) {
-  figure(c, id, LOOKS[id], build(id), head, phase, turn, wave, idlePhase(time));
+export function drawResident(c: C, id: string, head: Views, phase: number, turn: number, wave: number, time = 0, yaw = 0) {
+  figure(c, id, LOOKS[id], build(id), head, phase, turn, wave, idlePhase(time), yaw);
 }
 
 // Where a standing resident is in each idle loop, 0 to 1: one breath every 2.9 seconds, a side
@@ -1257,6 +1709,6 @@ export function idlePhase(time: number): IdlePhase {
 }
 
 // The same figure from idle loop positions instead of a time, so a pose can be painted once and reused.
-export function drawResidentAt(c: C, id: string, head: HTMLCanvasElement, phase: number, turn: number, wave: number, idle: IdlePhase) {
-  figure(c, id, LOOKS[id], build(id), head, phase, turn, wave, idle);
+export function drawResidentAt(c: C, id: string, head: Views, phase: number, turn: number, wave: number, idle: IdlePhase, yaw = 0) {
+  figure(c, id, LOOKS[id], build(id), head, phase, turn, wave, idle, yaw);
 }

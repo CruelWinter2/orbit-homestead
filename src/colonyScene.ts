@@ -2,7 +2,9 @@
 // districts wide (leisure, greenhouse, trade). The world is painted once; the sky
 // scrolls slower than the ground for depth; residents, lights, steam and water animate on top.
 import { drawPilot } from './art';
+import { drawPilotView, hasPilotView } from './pilots';
 import { drawResidentAt, hasOutfit, idlePhase, strideOf } from './residents';
+import { type Views } from './turning';
 import { INK, freeCanvas, offscreen, rng, sparkle } from './sprites';
 import { SHUTTLE_SIZE, paintShuttle, paintShuttleFlames, paintShuttleLights } from './shuttleArt';
 
@@ -22,8 +24,11 @@ export type Hit = 'ondra' | 'greenhouse' | 'depot' | 'cantina' | 'shuttle' | nul
 interface Resident {
   id: string; name: string; suit: string; x: number; dir: number; speed: number;
   pause: number; wave: number; minX: number; maxX: number; lane: number; say: string; sayFor: number;
-  // walk cycle (radians, advanced by distance walked) and how far turned towards the way they walk
+  // walk cycle (radians, advanced by distance walked) and how far into a stride they are
   walk: number; turn: number;
+  // the way they face (0 towards you, PI/2 right, -PI/2 left, PI away) and the way they are
+  // turning to; a turn round at the end of a walk goes by the front or the back at random
+  yaw: number; aim: number;
 }
 interface Lantern { x: number; y: number; phase: number; speed: number; hue: string }
 interface Puff { x: number; y: number; r: number; life: number; max: number; vy: number; vx: number; color: string }
@@ -364,7 +369,7 @@ export class ColonyScene {
       const r: Resident = {
         id, name: NAMES[id] ?? id, suit: SUITS[i % SUITS.length], x: 0, dir: Math.random() < 0.5 ? -1 : 1,
         speed: 18 + Math.random() * 14, pause: Math.random() * 3, wave: 0, minX: 0, maxX: 0,
-        lane: (i % 3) * 10, say: '', sayFor: 0, walk: 0, turn: 0,
+        lane: (i % 3) * 10, say: '', sayFor: 0, walk: 0, turn: 0, yaw: 0, aim: 0,
       };
       this.spread(r, i);
       this.residents.push(r);
@@ -1595,6 +1600,14 @@ export class ColonyScene {
     return this.part('face:' + faceId, 72, 72, (g) => drawPilot(g, faceId, 0, 0, 11));
   }
 
+  // A resident's head from the front and, where drawn, from behind and from the side.
+  private headViews(faceId: string): Views {
+    const v: Views = { front: this.head(faceId) };
+    if (hasPilotView(faceId, 'back')) v.back = this.part('back:' + faceId, 72, 72, (g) => drawPilotView(g, faceId, 'back'));
+    if (hasPilotView(faceId, 'side')) v.side = this.part('side:' + faceId, 72, 72, (g) => drawPilotView(g, faceId, 'side'));
+    return v;
+  }
+
   // A resident, feet at (x, y), facing you: boots, legs from the hips, a tapered torso, an
   // arm at each side swinging opposite the other as they walk, and the head on the collar.
   // The Navigator wears a starry robe instead of a suit (see robe()).
@@ -1780,13 +1793,14 @@ export class ColonyScene {
 
   // Each pose is painted once into a small picture and stamped after that: drawing a whole
   // figure shape by shape every frame is slow on phone graphics chips. Poses are rounded to
-  // POSE_STEPS so the same ones come round again; the least recently used go past POSE_CAP.
+  // POSE_STEPS so the same ones come round again (`yaw` is steps per half turn); the least
+  // recently used go past POSE_CAP.
   private poses = new Map<string, HTMLCanvasElement>();
-  private static readonly POSE_STEPS = { walk: 32, idle: 16, turn: 10, wave: 10, hand: 8 };
+  private static readonly POSE_STEPS = { walk: 32, idle: 16, turn: 10, wave: 10, hand: 8, yaw: 16 };
   private static readonly POSE_CAP = 128;
   // room around the feet a pose picture covers, in screen points at size 1.35
   private static readonly POSE_BOX = { side: 44, up: 104, down: 12 };
-  private person(x: number, y: number, suit: string, step: number, wave: number, faceId: string, size: number, flip = false, turn = 0) {
+  private person(x: number, y: number, suit: string, step: number, wave: number, faceId: string, size: number, flip = false, turn = 0, yaw = 0) {
     const N = ColonyScene.POSE_STEPS;
     const loop = (v: number, n: number) => (Math.round((v - Math.floor(v)) * n) % n) / n;
     const outfit = hasOutfit(faceId);
@@ -1800,11 +1814,13 @@ export class ColonyScene {
       const ph = loop(step / (Math.PI * 2), N.walk) * Math.PI * 2;
       const idle = t >= 1 ? { breath: 0, sway: 0, look: 0 } : idlePhase(this.reduceMotion ? 0 : this.time + x * 0.013);
       const q = { breath: loop(idle.breath, N.idle), sway: loop(idle.sway, N.idle), look: loop(idle.look, N.idle) };
-      key = `${faceId}|${size}|${ph.toFixed(3)}|${t}|${w}|${q.breath},${q.sway},${q.look}`;
+      const a = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+      const yq = Math.round((a / Math.PI) * N.yaw) / N.yaw;
+      key = `${faceId}|${size}|${ph.toFixed(3)}|${t}|${w}|${q.breath},${q.sway},${q.look}|${yq}`;
       const k = size * ColonyScene.PERSON_SIZE * ColonyScene.OUTFIT_SIZE;
       paint = (g) => {
         g.scale(k, k);
-        drawResidentAt(g, faceId, this.head(faceId), ph, t, w, q);
+        drawResidentAt(g, faceId, this.headViews(faceId), ph, t, w, q, yq * Math.PI);
       };
     } else {
       // the plain suit reads the scene clock for its breathing and waving hand
@@ -1914,15 +1930,19 @@ export class ColonyScene {
     // drawn far lane first, so whoever walks nearer the viewer passes in front
     const byDepth = this.residents.slice().sort((a, b) => a.lane - b.lane);
     for (const r of byDepth) {
+      const outfit = hasOutfit(r.id);
+      // outfitted residents turn on the spot before walking off, so they only stride once facing
+      // the way they go
+      const facing = !outfit || Math.abs(r.yaw - r.aim) < 0.05;
       if (r.pause > 0) {
         r.pause -= dt;
         r.wave = Math.max(0, r.wave - dt);
         r.sayFor = Math.max(0, r.sayFor - dt);
-      } else {
-        r.x += r.dir * r.speed * dt;
+      } else if (facing) {
+        r.x += r.dir * r.speed * dt * (outfit ? r.turn : 1);
         // one step (half a cycle) per stride walked, so planted feet stay put on the ground
         const k = 1.35 * ColonyScene.PERSON_SIZE * ColonyScene.OUTFIT_SIZE;
-        r.walk += (Math.PI * r.speed * dt) / (strideOf(r.id) * k);
+        r.walk += (Math.PI * r.speed * dt * (outfit ? r.turn : 1)) / (strideOf(r.id) * k);
         if (r.x < r.minX || r.x > r.maxX) {
           r.dir *= -1;
           r.x = Math.max(r.minX, Math.min(r.maxX, r.x));
@@ -1939,17 +1959,45 @@ export class ColonyScene {
           }
         }
       }
+      if (outfit) this.turnResident(r, dt);
       if (!this.visible(r.x)) continue;
-      // turn to walk, and back to face you when stopping
-      r.turn += ((r.pause > 0 ? 0 : 1) - r.turn) * Math.min(1, dt * 7);
       const yy = py + 8 + r.lane;
-      if (hasOutfit(r.id)) this.person(r.x, yy, r.suit, r.walk, r.wave, r.id, 1.35, r.dir < 0, r.turn);
+      if (outfit) this.person(r.x, yy, r.suit, r.walk, r.wave, r.id, 1.35, false, r.turn, r.yaw);
       else {
+        // turn to walk, and back to face you when stopping
+        r.turn += ((r.pause > 0 ? 0 : 1) - r.turn) * Math.min(1, dt * 7);
         const step = r.pause > 0 ? 0 : this.time * 9;
         this.person(r.x, yy - (r.pause > 0 ? 0 : Math.abs(Math.sin(step)) * 2), r.suit, step, r.wave, r.id, 1.35, r.dir < 0);
       }
       if (r.sayFor > 0) this.bubble(r.x, yy - 100 * ColonyScene.PERSON_SIZE, r.say);
     }
+  }
+
+  // Residents face you while stopped and side-on while walking. They turn at TURN_RATE
+  // (radians a second), easing in and out, and settle into a stride only once facing the way
+  // they walk; a half turn at the end of a walk goes by the front or the back at random.
+  private static readonly TURN_RATE = 6.5;
+  private turnResident(r: Resident, dt: number) {
+    const want = r.pause > 0 ? 0 : (r.dir * Math.PI) / 2;
+    const wrap = (v: number) => Math.atan2(Math.sin(v), Math.cos(v));
+    if (Math.abs(wrap(r.aim - want)) > 1e-3) {
+      let d = wrap(want - r.yaw);
+      // a half turn: pick the way round, by the front or the back
+      if (Math.abs(Math.abs(d) - Math.PI) < 0.3) {
+        const viaBack = !this.reduceMotion && Math.random() < 0.5;
+        d = Math.sign(r.yaw || r.dir) * (viaBack ? Math.PI : -Math.PI);
+      }
+      r.aim = r.yaw + d;
+    }
+    const left = r.aim - r.yaw;
+    const step = ColonyScene.TURN_RATE * dt * Math.min(1, 0.25 + Math.abs(left) * 1.5);
+    r.yaw = Math.abs(left) <= step ? r.aim : r.yaw + Math.sign(left) * step;
+    if (r.yaw === r.aim) {
+      r.yaw = wrap(r.yaw);
+      r.aim = r.yaw;
+    }
+    const facing = Math.abs(r.yaw - r.aim) < 0.05;
+    r.turn += ((r.pause > 0 || !facing ? 0 : 1) - r.turn) * Math.min(1, dt * 7);
   }
 
   private bubble(x: number, y: number, text: string) {
