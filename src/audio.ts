@@ -19,7 +19,7 @@ let lastShot = 0;
 
 // The final output level at 100% Master volume. A limiter after it catches the loudest moments
 // (a giant breaking over music) so they never crackle: LIMIT.threshold in dB, then how hard it holds.
-const OUT_LEVEL = 0.75;
+const OUT_LEVEL = 1.125;
 // The Sounds and Music sliders go past 100% up to this (1.5 = 150%); the limiter catches peaks.
 export const SOUNDS_MAX = 1.5;
 // The sound engine always runs at this rate (Hz). Left to itself it takes the phone's current
