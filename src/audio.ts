@@ -216,9 +216,9 @@ export function sfxShot(tap: boolean, drone = false, weak = false) {
   lastShot = now;
   if (drone ? groups.drone : groups.ship) {
     play(drone ? 'drone-shot' : 'ship-shot', () => {
-      if (drone) tone('triangle', 1600, 700, 0.025, 0.07);
+      if (drone) tone('triangle', 1600, 700, 0.045, 0.07);
       else tone('square', tap ? 1400 : 1100, tap ? 300 : 420, tap ? 0.08 : 0.04, 0.09);
-      burst('bandpass', 2500, 2, 0.03, 0.04);
+      burst('bandpass', 2500, 2, drone ? 0.053 : 0.03, 0.04);
     });
   }
   // Weak-spot hits ring a little higher so they can be heard (an asteroid sound).
@@ -264,7 +264,7 @@ export function buildBreak(a: BaseAudioContext, dest: AudioNode, t: number, type
   comp.attack.value = 0.003;
   comp.release.value = 0.4;
   const level = a.createGain();
-  level.gain.value = boss ? 0.8 : 0.68;
+  level.gain.value = boss ? BREAK_LEVEL.giant : tier >= 2 ? BREAK_LEVEL.big : BREAK_LEVEL.common;
   comp.connect(level).connect(dest);
   const out = a.createGain();
   out.gain.value = 0.9;
@@ -391,6 +391,9 @@ function blastBus(a: BaseAudioContext, dest: AudioNode) {
 // Low-end cut on asteroid breaks: a low shelf at `freq` Hz, `db` decibels down for common and
 // rare asteroids and `bigDb` for epic, legendary and giant ones (-5 dB is about 45% quieter).
 const BREAK_LOW_CUT = { freq: 180, db: -15, bigDb: -5 };
+// Blast loudness for common and rare breaks, epic and legendary ones, and giants. The bigger
+// breaks sit only a couple of decibels above the everyday ones.
+const BREAK_LEVEL = { common: 0.62, big: 0.43, giant: 0.39 };
 
 export function sfxBreak(type: number, boss: boolean, tier = 0) {
   if (!groups.asteroid) return;
@@ -402,7 +405,7 @@ export function sfxBreak(type: number, boss: boolean, tier = 0) {
 export function sfxBossStart() {
   if (!groups.asteroid) return;
   if (beltMuted) return;
-  play('boss-start', () => [0, 0.25].forEach((d) => tone('sawtooth', 440, 330, 0.12, 0.22, d)));
+  play('boss-start', () => [0, 0.25].forEach((d) => tone('sawtooth', 440, 330, 0.225, 0.22, d)));
 }
 
 // The giant's "10 seconds left" jingle is a recorded file (made by scripts/sounds/giant-hurry.py),
@@ -482,7 +485,9 @@ export function buildCloseFail(a: BaseAudioContext, dest: AudioNode, t: number) 
 
 export function sfxCloseWin() {
   if (!groups.asteroid || beltMuted || !ready()) return;
-  buildCloseWin(ctx!, voice('close-win'), ctx!.currentTime + 0.18);
+  const v = voice('close-win');
+  v.gain.value = 0.73;
+  buildCloseWin(ctx!, v, ctx!.currentTime + 0.18);
 }
 
 export function sfxCloseFail() {
@@ -492,7 +497,7 @@ export function sfxCloseFail() {
 
 export function sfxUpgrade() {
   if (!groups.ui) return;
-  play('upgrade', () => tone('triangle', 660, 990, 0.2, 0.12));
+  play('upgrade', () => tone('triangle', 660, 990, 0.25, 0.12));
 }
 
 // An upgrade reaching its top level: a quick rising fanfare that ends on a held chord.
@@ -506,7 +511,7 @@ export function sfxMaxed() {
 
 export function sfxDenied() {
   if (!groups.ui) return;
-  play('denied', () => tone('square', 160, 140, 0.11, 0.12));
+  play('denied', () => tone('square', 160, 140, 0.14, 0.12));
 }
 
 export function sfxCollect() {
@@ -527,8 +532,8 @@ export function sfxCometAppear() {
 export function sfxCometBreak() {
   if (!groups.asteroid || beltMuted) return;
   play('comet-break', () => {
-    burst('highpass', 3500, 0.8, 0.22, 0.25);
-    burst('bandpass', 1800, 1.5, 0.12, 0.12);
+    burst('highpass', 3500, 0.8, 0.17, 0.25);
+    burst('bandpass', 1800, 1.5, 0.09, 0.12);
     for (let i = 0; i < 6; i++) {
       const f = 2000 + Math.random() * 2400;
       tone('sine', f, f * 0.98, 0.04, 0.12, 0.04 + i * 0.035);
@@ -542,8 +547,8 @@ export function sfxCrystal() {
   if (!groups.ui) return;
   const f = 1568 + Math.random() * 200;
   play('crystal', () => {
-    tone('sine', f, f, 0.08, 0.25);
-    tone('triangle', f * 2, f * 2, 0.03, 0.18, 0.02);
+    tone('sine', f, f, 0.095, 0.25);
+    tone('triangle', f * 2, f * 2, 0.036, 0.18, 0.02);
   });
 }
 
@@ -612,7 +617,7 @@ function makeNoise(a: BaseAudioContext) {
 // level, brightness, breathing speed and air all glide between the passive and held settings.
 const LEVELS = {
   passive: { gain: 0.12, cutoff: 420, wob: 1.6, wobDepth: 120, air: 0.012, pitch: 1 },
-  held: { gain: 0.26, cutoff: 750, wob: 3.2, wobDepth: 260, air: 0.035, pitch: 1.06 },
+  held: { gain: 0.18, cutoff: 750, wob: 3.2, wobDepth: 260, air: 0.035, pitch: 1.06 },
 };
 const RISE = 0.25;
 const FALL = 0.35;
