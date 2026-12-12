@@ -1,7 +1,7 @@
 // Residents' bodies in the colony: an athletic build with jointed, tapered limbs, a shaped
 // torso and hands and feet to suit each pilot, wearing that pilot's outfit, with a walk cycle.
 import { INK } from './sprites';
-import { drawTurned, forLeft, type Views } from './turning';
+import { drawRimmed, drawTurned, forLeft, type Views } from './turning';
 
 type C = CanvasRenderingContext2D;
 type P = { x: number; y: number };
@@ -1274,14 +1274,15 @@ function tentacles(c: C, hipY: number, col: string, spread: number, phase = 0) {
 }
 
 // ---------------------------------------------------------------- species and builds
-const SPECIES: Record<string, { hand: HandKind; skin: string | null; feet: FootKind | 'tentacles'; handR?: number }> = {
+// `headDeep` is how round a head is as it turns, 0.9 unless given; a low one turns more like a card.
+const SPECIES: Record<string, { hand: HandKind; skin: string | null; feet: FootKind | 'tentacles'; handR?: number; headDeep?: number }> = {
   zib: { hand: 'claw3', skin: '#8ee07a', feet: 'boot' },
   pip: { hand: 'clamp', skin: '#c7ced8', feet: 'robot' },
   mason: { hand: 'mitten', skin: '#e8b48a', feet: 'boot' },
   quill: { hand: 'tentacle', skin: '#b48be8', feet: 'tentacles' },
   grizz: { hand: 'paw', skin: '#8a5a3a', feet: 'paw', handR: 1.15 },
   fenn: { hand: 'paw', skin: '#e8742c', feet: 'boot' },
-  lumi: { hand: 'glow', skin: '#fff6c4', feet: 'boot' },
+  lumi: { hand: 'glow', skin: '#fff6c4', feet: 'boot', headDeep: 0.15 },
   vex: { hand: 'mitten', skin: null, feet: 'boot' },
   navigator: { hand: 'glow', skin: '#c9faff', feet: 'boot' },
   ela: { hand: 'mitten', skin: '#f0b892', feet: 'boot' },
@@ -1504,7 +1505,7 @@ const TORSO_DEEP = 0.62;
 
 // One resident. `turn` is how far into the walk they are (0 standing, 1 striding); `yaw` is the
 // way they face: 0 towards you, PI/2 to the right, -PI/2 to the left, PI away from you.
-function figure(c: C, id: string, look: Look, b: Build, head: Views, phase: number, turn: number, wave: number, idle: IdlePhase, yaw = 0) {
+function figure(out: C, id: string, look: Look, b: Build, head: Views, phase: number, turn: number, wave: number, idle: IdlePhase, yaw = 0) {
   const sp = SPECIES[id];
   const gown = !!look.noLegs;
   const t = Math.max(0, Math.min(1, turn));
@@ -1513,8 +1514,16 @@ function figure(c: C, id: string, look: Look, b: Build, head: Views, phase: numb
   Y = Math.abs(Y);
   const cy = Math.cos(Y);
   const side = Math.sin(Y);
-  c.save();
-  if (mirror) c.scale(-1, 1);
+  out.save();
+  if (mirror) out.scale(-1, 1);
+  out.fillStyle = 'rgba(20,40,30,0.25)';
+  out.beginPath();
+  out.ellipse(0, 0.5, b.half + 3, 3.4, 0, 0, Math.PI * 2);
+  out.fill();
+  // the body is painted on a layer of its own and goes down over a thicker ink rim, to match the
+  // head's outline
+  const unit = Math.hypot(out.getTransform().a, out.getTransform().b);
+  let c = layer(0, out);
   setTorso(organicTorso(b));
   // the body rises over each planted foot and leans its weight a little forward
   const still = 1 - t;
@@ -1535,10 +1544,6 @@ function figure(c: C, id: string, look: Look, b: Build, head: Views, phase: numb
     c.restore();
   };
   c.lineJoin = 'round';
-  c.fillStyle = 'rgba(20,40,30,0.25)';
-  c.beginPath();
-  c.ellipse(0, 0.5, b.half + 3, 3.4, 0, 0, Math.PI * 2);
-  c.fill();
 
   // legs and feet; turned, the far leg (drawn first) is in shadow
   const legs = [0, 1].map((i) => legPose(b, i, (((phase + (i ? 0 : Math.PI)) % TAU) + TAU) % TAU, t, bob, shift, cy, side));
@@ -1602,15 +1607,18 @@ function figure(c: C, id: string, look: Look, b: Build, head: Views, phase: numb
     hand(c, A.wr, A.dir, hr, sp.hand, far(handCol, i));
   };
   const behind = side > 0.5 && wave <= 0;
-  // the staff stays in its hand, so it goes behind the body with the far arm
+  // the staff stays in the left hand, which is the near one when the figure is mirrored; it goes
+  // behind the body with the far arm only while the front is still turned towards you
+  const sArm = mirror && wave <= 0 ? 0 : 1;
+  const staffBack = look.staff && sArm === 1 && behind && cy > 0.2;
   const staffIn = () => {
-    const A = arms[1];
+    const A = arms[sArm];
     staff(c, A.wr);
-    hand(c, A.wr, A.dir, hr, sp.hand, far(handCol, 1));
+    hand(c, A.wr, A.dir, hr, sp.hand, far(handCol, sArm));
   };
   if (behind) {
     drawArm(1);
-    if (look.staff) staffIn();
+    if (staffBack) staffIn();
   }
 
   // the torso in its outfit, turned to face the same way
@@ -1636,6 +1644,12 @@ function figure(c: C, id: string, look: Look, b: Build, head: Views, phase: numb
     c.stroke();
   }
   // the head turns with the body a little ahead of it, and lags the bob slightly
+  const m = c.getTransform();
+  c.restore();
+  drawRimmed(out, c.canvas, BODY_RIM * unit, 1, THIN * unit);
+  c = out;
+  c.save();
+  c.setTransform(m);
   const hb = -Math.abs(Math.sin(phase - 0.35)) * WALK.bob * t;
   // a smaller head drops a little so its chin still meets the collar
   const hs = b.headSize;
@@ -1645,14 +1659,43 @@ function figure(c: C, id: string, look: Look, b: Build, head: Views, phase: numb
   c.save();
   c.translate(hx, hy + hs * 0.3);
   c.rotate(nod);
-  drawTurned(c, mirror ? forLeft(head) : head, Y, -hs / 2, -hs * 0.8, hs, hs);
+  drawTurned(c, mirror ? forLeft(head) : head, Y, -hs / 2, -hs * 0.8, hs, hs, sp.headDeep);
   c.restore();
-  if (look.over) inOutfit(() => look.over!(c));
-  // in front, the staff and the hand gripping it go over the mantle
-  if (look.staff && !behind) staffIn();
-  c.restore();
+  // the mantle and, in front, the staff and the hand gripping it go over the head, with their own rim
+  const staffFront = look.staff && !staffBack;
+  if (look.over || staffFront) {
+    c = layer(1, out);
+    if (look.over) inOutfit(() => look.over!(c));
+    if (staffFront) staffIn();
+    drawRimmed(out, c.canvas, BODY_RIM * unit, 1, THIN * unit);
+  }
+  out.restore();
   setTorso(null);
-  c.restore();
+  out.restore();
+}
+
+// Extra ink round a figure's body, in figure units, on top of each part's own line.
+const BODY_RIM = 1;
+// Parts narrower than twice this, in figure units, get no extra ink: little sparkles and the like.
+const THIN = 1.5;
+// Two scratch layers the size of the picture being painted, cleared, carrying its current transform.
+const layers: HTMLCanvasElement[] = [];
+function layer(k: number, on: C): C {
+  let cv = layers[k];
+  if (!cv) cv = layers[k] = document.createElement('canvas');
+  const w = on.canvas.width;
+  const h = on.canvas.height;
+  if (cv.width !== w || cv.height !== h) {
+    cv.width = w;
+    cv.height = h;
+  }
+  const g = cv.getContext('2d', { willReadFrequently: true })!;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, w, h);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+  g.setTransform(on.getTransform());
+  return g;
 }
 
 // A wooden staff gripped at p, its foot near the ground and a glowing orb above the hand.

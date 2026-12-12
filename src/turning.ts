@@ -135,7 +135,8 @@ function pad(k: number, w: number, h: number) {
     cv.width = w;
     cv.height = h;
   }
-  const g = cv.getContext('2d')!;
+  // the turned set is read back to draw its rim
+  const g = cv.getContext('2d', { willReadFrequently: k === 1 })!;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
@@ -230,20 +231,120 @@ function paintTurned(v: Views, yaw: number, deep: number): Img {
   const out = document.createElement('canvas');
   out.width = W;
   out.height = H;
-  const g = out.getContext('2d')!;
-  const o = RIM * W;
-  for (let k = 0; k < 8; k++) {
-    const t = (k / 8) * Math.PI * 2;
-    g.drawImage(all, Math.cos(t) * o, Math.sin(t) * o);
-  }
-  g.globalCompositeOperation = 'source-in';
-  g.fillStyle = INK;
-  g.fillRect(0, 0, W, H);
   // the rim fades in over the first few degrees so the untouched front picture eases into it
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = `rgba(0,0,0,${Math.min(1, a / 0.25)})`;
-  g.fillRect(0, 0, W, H);
-  g.globalCompositeOperation = 'source-over';
-  g.drawImage(all, 0, 0);
+  drawRimmed(out.getContext('2d')!, all, RIM * W, Math.min(1, a / 0.25));
   return out;
+}
+
+// Draws `src` onto `g` (the same size, untransformed) over an ink rim `px` wide round its solid
+// paint, the rim at opacity `fade`. Faint paint such as a glow gets no rim, nor with `thin` does
+// any part narrower than twice that many pixels, such as a little sparkle.
+const SOLID = 220;
+let maskCv: HTMLCanvasElement | null = null;
+let dist = new Float32Array(0);
+export function drawRimmed(g: C, src: HTMLCanvasElement, px: number, fade = 1, thin = 0) {
+  const W = src.width;
+  const H = src.height;
+  const all = src.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, W, H).data;
+  // only the box round the solid paint, with room for the rim, is worked on
+  let x0 = W;
+  let y0 = H;
+  let x1 = -1;
+  let y1 = -1;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (all[(y * W + x) * 4 + 3] > SOLID) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  const r = px + thin;
+  const m = Math.ceil(r) + 2;
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  if (x1 >= 0) {
+    x0 = Math.max(0, x0 - m);
+    y0 = Math.max(0, y0 - m);
+    x1 = Math.min(W - 1, x1 + m);
+    y1 = Math.min(H - 1, y1 + m);
+    const w = x1 - x0 + 1;
+    const h = y1 - y0 + 1;
+    const n = w * h;
+    if (dist.length < n) dist = new Float32Array(n);
+    const D = dist;
+    const far = 1e6;
+    // with `thin`, how far each solid pixel is from the nearest empty one, and those within
+    // `thin` of an edge are worn away so narrow bits vanish
+    const [on, off] = thin > 0 ? [far, 0] : [0, far];
+    for (let y = 0; y < h; y++) {
+      const row = ((y0 + y) * W + x0) * 4 + 3;
+      for (let x = 0; x < w; x++) D[y * w + x] = all[row + x * 4] > SOLID ? on : off;
+    }
+    if (thin > 0) {
+      chamfer(D, w, h);
+      for (let i = 0; i < n; i++) D[i] = D[i] > thin ? 0 : far;
+    }
+    // then how far every pixel is from what is left; the rim is everything close enough
+    chamfer(D, w, h);
+    if (!maskCv) maskCv = document.createElement('canvas');
+    if (maskCv.width < w || maskCv.height < h) {
+      maskCv.width = Math.max(maskCv.width, w);
+      maskCv.height = Math.max(maskCv.height, h);
+    }
+    const mg = maskCv.getContext('2d')!;
+    const img = mg.createImageData(w, h);
+    const d = img.data;
+    const ink = parseInt(INK.slice(1), 16);
+    for (let i = 0; i < n; i++) {
+      const e = r + 0.5 - D[i];
+      if (e <= 0) continue;
+      const q = i * 4;
+      d[q] = ink >> 16;
+      d[q + 1] = (ink >> 8) & 255;
+      d[q + 2] = ink & 255;
+      d[q + 3] = e >= 1 ? 255 : e * 255;
+    }
+    mg.putImageData(img, 0, 0);
+    g.globalAlpha = fade;
+    g.drawImage(maskCv, 0, 0, w, h, x0, y0, w, h);
+    g.globalAlpha = 1;
+  }
+  g.drawImage(src, 0, 0);
+  g.restore();
+}
+
+// Distance to the nearest zero, in place, by two sweeps (straight steps 1, diagonal steps 1.41).
+function chamfer(D: Float32Array, w: number, h: number) {
+  const s = Math.SQRT2;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      let v = D[i];
+      if (v === 0) continue;
+      if (x > 0) v = Math.min(v, D[i - 1] + 1);
+      if (y > 0) {
+        v = Math.min(v, D[i - w] + 1);
+        if (x > 0) v = Math.min(v, D[i - w - 1] + s);
+        if (x < w - 1) v = Math.min(v, D[i - w + 1] + s);
+      }
+      D[i] = v;
+    }
+  }
+  for (let y = h - 1; y >= 0; y--) {
+    for (let x = w - 1; x >= 0; x--) {
+      const i = y * w + x;
+      let v = D[i];
+      if (v === 0) continue;
+      if (x < w - 1) v = Math.min(v, D[i + 1] + 1);
+      if (y < h - 1) {
+        v = Math.min(v, D[i + w] + 1);
+        if (x < w - 1) v = Math.min(v, D[i + w + 1] + s);
+        if (x > 0) v = Math.min(v, D[i + w - 1] + s);
+      }
+      D[i] = v;
+    }
+  }
 }
