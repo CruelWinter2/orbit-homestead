@@ -221,7 +221,7 @@ export function initShop(d: ShopDeps) {
     body.replaceChildren();
     if (!LIVE) body.append(el('p', { cls: 'shop-note' }, 'Test build: purchases here are free and nothing is charged. Real payments come with the store release.'));
 
-    // the Starter Pack, until it's bought or its week runs out: a showcase card of everything inside
+    // the Starter Pack, until it's bought or its days run out: a showcase card of everything inside
     const starterLeft = game.s.firstOpenAt + SHOP_STARTER.days * 864e5 - Date.now();
     if (!game.s.purchases[SHOP_STARTER.id] && starterLeft > 0) {
       const credits = SHOP_STARTER.credits;

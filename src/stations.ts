@@ -379,7 +379,7 @@ export function initStations(d: StationDeps) {
         const short = armed === key ? ['Tap to Confirm'] : [price.crystals ? gem() : coin(), price.crystals ? String(price.crystals) : money(price.credits!)];
         const b = button(key, short, `${armed === key ? 'Tap again to confirm: buy' : 'Buy'} ${r.name} for ${cost}. ${r.now}.${r.next ? ` ${r.next}` : ''}${can ? '' : ' Not enough.'}`, can, () => {
           if (!confirmSpend(key, price.crystals ?? 0, r.name)) return;
-          home.buyUpgrade(r.kind);
+          if (!home.buyUpgrade(r.kind)) return;
           d.log('greenhouse-upgrade', { kind: r.kind });
           after(`${r.name} bought. ${upgradeNews(r.kind)}`, `${r.name}!`);
         }, armed === key ? 'mini hot confirming' : 'mini buy');

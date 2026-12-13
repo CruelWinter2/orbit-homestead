@@ -81,7 +81,7 @@ export interface SaveData {
   // (see CRYSTAL_DAY).
   freeCrystals: { day: number; got: number };
   legendaryAt: number;
-  // when this save was first opened (ms); the Starter Pack is on offer for a week from then
+  // when this save was first opened (ms); the Starter Pack is on offer for `SHOP_STARTER.days` from then
   firstOpenAt: number;
   kills: number;
   bossFailed: boolean;
@@ -470,6 +470,7 @@ export class Game {
   respawnIn = 0;
   arriveLeft = 0;
   bossLeft = 0;
+  // how long this giant fight lasts in all, Time Sparks included (seconds)
   private bossTotal = 0;
   // Set by the renderer each frame: whether the fleet is lined up on the weak spot.
   weakAligned = false;
@@ -562,6 +563,12 @@ export class Game {
     const meal = this.s.home.boosts[kind] > now ? 1 + BOOSTS[kind].bonus : 1;
     const shop = this.s.mults[kind] > now ? MULTIPLIERS[kind].mult : 1;
     return Math.max(meal, shop);
+  }
+
+  // Where a meal boost's own time starts: after a running Shop multiplier of the same kind, which
+  // is always at least as strong, so meal time is never spent underneath it.
+  mealStart(kind: BoostKind, now = Date.now()): number {
+    return Math.max(now, this.s.mults[kind]);
   }
 
   // Time left on a Shop multiplier, in milliseconds.
@@ -733,7 +740,7 @@ export class Game {
     if (sh.fx.spark && this.sparks[i] < SPARK.perGiant && Math.random() < 1 - Math.pow(1 - SPARK.chance, shots)) {
       this.sparks[i]++;
       this.bossLeft += SPARK.seconds;
-      this.bossTotal = Math.max(this.bossTotal, this.bossLeft);
+      this.bossTotal += SPARK.seconds;
       this.emit({ kind: 'perkCue', text: `+${SPARK.seconds}s`, said: `Time Spark: plus ${SPARK.seconds} seconds.` });
     }
   }
@@ -1680,7 +1687,8 @@ export class Game {
     if (v.crop) this.s.home.crops[v.crop] = (this.s.home.crops[v.crop] ?? 0) + v.n!;
     if (r.kind === 'boost') {
       const b = this.s.home.boosts;
-      b[r.boost] = Math.min(now + HOMESTEAD.boostMaxMinutes * 60e3, Math.max(now, b[r.boost]) + r.minutes * 60e3);
+      const start = this.mealStart(r.boost, now);
+      b[r.boost] = Math.max(b[r.boost], Math.min(start + HOMESTEAD.boostMaxMinutes * 60e3, Math.max(start, b[r.boost]) + r.minutes * 60e3));
     }
     this.s.daily = { day: this.dayOf(now), claimed: (this.dailyMissed(now) ? 0 : this.s.daily.claimed) + 1 };
     return r;

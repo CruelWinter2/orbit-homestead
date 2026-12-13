@@ -69,12 +69,20 @@ declare const __STORE__: boolean;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 // ---------- saving
+// A save that can't be read is copied here before the new game's autosave replaces it, so it
+// can still be recovered by hand.
+const UNREADABLE_KEY = 'orbit-homestead-save-unreadable';
 function load(): SaveData {
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    raw = localStorage.getItem(SAVE_KEY);
     if (raw) return normalizeSave(JSON.parse(raw) as Partial<SaveData>);
-  } catch {
-    // A missing or unreadable save starts a new game.
+  } catch (e) {
+    // A missing save starts a new game; an unreadable one too, after it is set aside
+    console.error('Save could not be read', e);
+    try {
+      if (raw) localStorage.setItem(UNREADABLE_KEY, raw);
+    } catch { /* storage full or unavailable */ }
   }
   return freshSave();
 }
@@ -1354,7 +1362,7 @@ ecoBtn.addEventListener('click', () => {
   ecoTimer = window.setTimeout(() => {
     applySettings();
     announcer.say(s.eco
-      ? 'Eco Mode on. Saves battery: 30 frames a second, calmer effects, and your fleet fires half as often for double damage.'
+      ? 'Eco Mode on. Saves battery: 30 frames a second, calmer effects, and your fleet fires fewer, stronger shots for the same damage.'
       : 'Eco Mode off. Full speed and full effects.');
     toast(s.eco ? 'Eco Mode on' : 'Eco Mode off');
     log.event('setting', { key: 'eco', on: s.eco });
