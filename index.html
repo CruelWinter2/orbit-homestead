@@ -366,6 +366,12 @@
           <label><input type="radio" name="dmgnum" value="drones"> Drones Only</label>
           <label><input type="radio" name="dmgnum" value="off"> Off</label>
         </fieldset>
+        <fieldset>
+          <legend>Damage Number Style</legend>
+          <label><input type="radio" name="dmgstyle" value="floating" aria-describedby="dmgstyle-hint"> Floating</label>
+          <label><input type="radio" name="dmgstyle" value="clean" aria-describedby="dmgstyle-hint"> Clean</label>
+        </fieldset>
+        <small class="set-hint" id="dmgstyle-hint">Floating shows a number for every hit. Clean shows one counter for the ship and one for the drones, with how many hits the asteroid has taken.</small>
         <label class="toggle"><input type="checkbox" id="set-exact"> <span class="t-text">Exact Coin and Crystal Amounts<small>1,240,512 instead of 1.24M</small></span></label>
       </details>
       <details class="set-sec set-fold" id="set-play">

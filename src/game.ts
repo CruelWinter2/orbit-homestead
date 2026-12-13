@@ -25,6 +25,9 @@ export interface Settings {
   shake: boolean;
   // 'mine' is the ship's numbers only, 'drones' the drones' only
   damageNumbers: 'all' | 'mine' | 'drones' | 'off';
+  // 'floating' sends a number up from every hit; 'clean' keeps one counter each for the ship and
+  // the drones, showing the latest hit and how many hits the asteroid has taken from them
+  damageStyle: 'floating' | 'clean';
   effects: 'full' | 'reduced';
   // 'device' follows the phone's reduced-motion setting, 'reduce' always reduces motion and
   // 'full' never does
@@ -276,7 +279,7 @@ export function freshSave(): SaveData {
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
-      shake: true, damageNumbers: 'all', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1, song: '', songsHeard: [], songPaused: false, musicVolume: 100, soundsVolume: 100, menuSide: 'left', textSize: 'normal', highContrast: false, colourBlind: false, monoAudio: false, captions: false, speechPace: 'normal',
+      shake: true, damageNumbers: 'all', damageStyle: 'floating', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1, song: '', songsHeard: [], songPaused: false, musicVolume: 100, soundsVolume: 100, menuSide: 'left', textSize: 'normal', highContrast: false, colourBlind: false, monoAudio: false, captions: false, speechPace: 'normal',
       music: true, ambience: true, notifications: true,
     },
   };

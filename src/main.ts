@@ -1332,6 +1332,7 @@ function applySettings() {
   renderer.reduceMotion = reduce;
   renderer.opts.shake = s.shake && !reduce;
   renderer.opts.numbers = s.damageNumbers;
+  renderer.opts.clean = s.damageStyle === 'clean';
   renderer.opts.effects = s.effects;
   renderer.opts.swipe = s.swipeSensitivity / 100;
   colony.setReduceMotion(reduce);
@@ -1376,7 +1377,7 @@ const checks: [string, keyof Settings][] = [
   ['set-autoequip', 'autoEquip'], ['set-confirm', 'confirmCrystals'], ['set-haptics', 'haptics'], ['set-exact', 'exactAmounts'],
   ['set-eco', 'eco'], ['set-music', 'music'], ['set-ambience', 'ambience'], ['set-notify', 'notifications'],
 ];
-const radios: [string, keyof Settings][] = [['dmgnum', 'damageNumbers'], ['effects', 'effects'], ['speech', 'speech'], ['menuside', 'menuSide'], ['textsize', 'textSize'], ['speechpace', 'speechPace']];
+const radios: [string, keyof Settings][] = [['dmgnum', 'damageNumbers'], ['dmgstyle', 'damageStyle'], ['effects', 'effects'], ['speech', 'speech'], ['menuside', 'menuSide'], ['textsize', 'textSize'], ['speechpace', 'speechPace']];
 const volume = $<HTMLInputElement>('set-volume');
 const musicVolume = $<HTMLInputElement>('set-music-volume');
 const soundVolume = $<HTMLInputElement>('set-sound-volume');

@@ -69,9 +69,13 @@ interface Chip { x: number; y: number; vx: number; vy: number; rot: number; vr: 
 interface Puff { x: number; y: number; r: number; vr: number; life: number; max: number; color: string; vx?: number; vy?: number; soft?: boolean }
 interface Burst { x: number; y: number; life: number; size: number; color: string }
 // Damage numbers: the ship's are yellow-orange (auto and tapped alike), drones' are white,
-// and weak-spot hits (from anyone) are light red and a size bigger.
+// and weak-spot hits (from anyone) are light red and a size bigger. Clean counters (see TALLY)
+// keep the ship's and drones' colours.
 const STAR_ALPHAS = [0.35, 0.6, 0.9];
 
+// A Clean-style damage counter: the latest hit's number and how many hits this asteroid has taken
+// from that shooter. `pop` counts up from 0 at each hit; `fade` runs out once the asteroid is gone.
+interface Tally { text: string; n: number; pop: number; fade: number }
 interface Floater { x: number; y: number; vy: number; text: string; life: number; kind: 'ship' | 'tap' | 'drone' | 'cash' | 'boss' | 'crystal' | 'cue'; weak?: boolean }
 // A broken-off chunk of rock: a rough, roundish outline (pts, around its own centre) cut from the
 // rock at (cx, cy) from the rock's centre.
@@ -142,6 +146,11 @@ function mixHex(a: string, b: string, t: number) {
   const v = [0, 1, 2].map((i) => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * k).toString(16).padStart(2, '0'));
   return `#${v.join('')}`;
 }
+// Clean counters: how long a hit's pop lasts (s), how much bigger it gets at its peak, the hit
+// count's size next to the number, the gap between the ship's and drones' lines (px), and how far
+// above the rock's centre the lines sit (share of its radius). Lines keep the ship's and drones'
+// colours, weak-spot hits included, so the two never look alike.
+const TALLY = { pop: 0.14, grow: 0.22, countScale: 0.62, gap: 4, lift: 0.12 };
 const FLOAT_SIZE = { ship: 21, tap: 26, drone: 18, cash: 28, boss: 40, crystal: 28, cue: 30 };
 const FLOAT_COLOR = { ship: '#ffd23c', tap: '#ffd23c', drone: '#ffffff', cash: '#8dff8a', boss: '#ffd23c', crystal: '#7fe3ff', cue: '#c9f6ff' };
 // Bolt colours by shooter.
@@ -264,7 +273,11 @@ export class Renderer {
   reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // player settings: screen shake, which damage numbers show, and how many chips fly
   // swipe: how far the ship moves per pixel swiped (1.3 = 30% further than the finger)
-  opts: { shake: boolean; numbers: 'all' | 'mine' | 'drones' | 'off'; effects: 'full' | 'reduced'; swipe: number } = { shake: true, numbers: 'all', effects: 'full', swipe: 1.3 };
+  // clean: one counter each for the ship and drones instead of a floating number per hit
+  opts: { shake: boolean; numbers: 'all' | 'mine' | 'drones' | 'off'; effects: 'full' | 'reduced'; swipe: number; clean: boolean } = { shake: true, numbers: 'all', effects: 'full', swipe: 1.3, clean: false };
+  private tallies: { ship: Tally | null; drone: Tally | null } = { ship: null, drone: null };
+  // where the counters were last drawn, so they fade out in place after the asteroid breaks
+  private tallyAt = { x: 0, y: 0 };
 
   // False while another screen (the colony) covers the field. Nothing is queued for it then,
   // so coming back never plays a backlog of shots and explosions all at once.
@@ -594,6 +607,7 @@ export class Renderer {
     this.sparks = [];
     this.bursts = [];
     this.floaters = [];
+    this.tallies.ship = this.tallies.drone = null;
     for (const s of this.shards) freeCanvas(s.img);
     this.shards = [];
     this.crystals = [];
@@ -1215,6 +1229,53 @@ export class Renderer {
 
   spawned() {
     this.swayPhase = Math.random() * 10;
+    this.tallies.ship = this.tallies.drone = null;
+  }
+
+  private tally(drone: boolean, damage: number) {
+    const key = drone ? 'drone' : 'ship';
+    const t = this.tallies[key] ?? (this.tallies[key] = { text: '', n: 0, pop: 0, fade: 1 });
+    t.text = fmt(damage);
+    t.n++;
+    t.pop = 0;
+  }
+
+  // The Clean counters sit in the middle of the rock, the ship's line above the drones'.
+  private drawTallies(dt: number) {
+    // a counter goes as soon as the settings stop showing it
+    if (!this.opts.clean || !this.showNumber(false)) this.tallies.ship = null;
+    if (!this.opts.clean || !this.showNumber(true)) this.tallies.drone = null;
+    const lines = (['ship', 'drone'] as const).filter((k) => this.tallies[k]);
+    if (!lines.length) return;
+    const c = this.c;
+    const live = !!this.game.asteroid;
+    if (live) this.tallyAt = { x: this.ax, y: this.ay - this.ar * TALLY.lift };
+    // the block of lines is centred a little above the rock's middle, clear of the hits along its near edge
+    const lineH = (k: 'ship' | 'drone') => this.numberSprite(this.tallies[k]!.text, k, false).h;
+    let y = this.tallyAt.y - (lines.reduce((h, k) => h + lineH(k), 0) + TALLY.gap * (lines.length - 1)) / 2;
+    for (const k of lines) {
+      const t = this.tallies[k]!;
+      t.pop += dt;
+      if (!live) t.fade -= dt * 2.5;
+      if (t.fade <= 0) {
+        this.tallies[k] = null;
+        continue;
+      }
+      const grow = t.pop < TALLY.pop ? 1 + TALLY.grow * Math.sin((t.pop / TALLY.pop) * Math.PI) : 1;
+      const kind = k === 'drone' ? 'drone' : 'ship';
+      const num = this.numberSprite(t.text, kind, false);
+      const cnt = this.numberSprite('×' + t.n, kind, false);
+      const cw = cnt.w * TALLY.countScale;
+      const ch = cnt.h * TALLY.countScale;
+      // the pair is centred on the rock; the number grows about its own centre on each hit
+      const left = this.tallyAt.x - (num.w + cw) / 2;
+      const mid = y + num.h / 2;
+      c.globalAlpha = Math.max(0, Math.min(1, t.fade));
+      c.drawImage(num.img, left + (num.w - num.w * grow) / 2, mid - (num.h * grow) / 2, num.w * grow, num.h * grow);
+      c.drawImage(cnt.img, left + num.w, mid - ch / 2 + num.h * 0.08, cw, ch);
+      y += num.h + TALLY.gap;
+    }
+    c.globalAlpha = 1;
   }
 
   // Reduced effects and Eco mode both drop about two of every three chips and dust puffs.
@@ -1287,6 +1348,7 @@ export class Renderer {
     c.restore();
     this.drawCrystals(dt);
     // numbers go on top of everything so the flying crystals never hide them
+    this.drawTallies(dt);
     this.drawFloaters(dt);
   }
 
@@ -1895,7 +1957,8 @@ export class Renderer {
     const a = this.game.asteroid;
     const pal = this.chipPal ?? ASTEROID_PALETTES[(a?.type ?? 0) % ASTEROID_PALETTES.length];
     for (let i = 0; i < (b.tap ? 5 : 3); i++) this.chip(b.tx, b.ty, i % 2 ? pal.light : pal.base, 140);
-    if (!b.quiet && this.floaters.length < 40 && this.showNumber(b.drone)) {
+    if (!b.quiet && this.showNumber(b.drone) && this.opts.clean) this.tally(b.drone, b.damage);
+    else if (!b.quiet && this.floaters.length < 40 && this.showNumber(b.drone)) {
       this.floaters.push({
         x: b.tx + (Math.random() - 0.5) * 30, y: b.ty - 10, vy: -55 - Math.random() * 30,
         text: fmt(b.damage), life: 0.8, kind: b.drone ? 'drone' : b.tap ? 'tap' : 'ship', weak: b.weak,
@@ -2395,7 +2458,8 @@ export class Renderer {
       }
       b.accT += dt;
       if (b.accT >= 0.25) {
-        if (this.showNumber(i !== 0)) this.floaters.push({ x: tx + (Math.random() - 0.5) * 20, y: ty - 14, vy: -60, text: fmt(b.acc), life: 0.8, kind: i === 0 ? 'ship' : 'drone', weak: b.weak });
+        if (this.showNumber(i !== 0) && this.opts.clean) this.tally(i !== 0, b.acc);
+        else if (this.showNumber(i !== 0)) this.floaters.push({ x: tx + (Math.random() - 0.5) * 20, y: ty - 14, vy: -60, text: fmt(b.acc), life: 0.8, kind: i === 0 ? 'ship' : 'drone', weak: b.weak });
         b.acc = 0;
         b.accT = 0;
       }
