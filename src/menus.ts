@@ -15,7 +15,7 @@ import { fmt, say, money, sayMoney } from './format';
 import { drawPart, partName, partRarity } from './partArt';
 import type { Game, SkinKind } from './game';
 import { closePopup } from './popups';
-import { keepCopy, onPage, sweepCopies } from './canvasCache';
+import { onPage } from './canvasCache';
 import { facts } from './facts';
 
 export interface MenuDeps {
@@ -105,20 +105,34 @@ export function initMenus(d: MenuDeps) {
   let droneSlot = 1;
   const cache = new Map<string, HTMLCanvasElement>();
 
+  // A rebuild hands the pictures the page was showing straight back out instead of painting new
+  // ones; `lent` holds the ones already handed out during this rebuild. Closing the Hangar frees
+  // them all.
+  const pool = new Map<string, HTMLCanvasElement[]>();
+  let lent: Set<HTMLCanvasElement> | null = null;
   function art(key: string, make: () => HTMLCanvasElement, cls = '') {
     let c = cache.get(key);
     if (!c) {
       c = make();
       cache.set(key, c);
     }
-    sweepCopies();
-    const copy = document.createElement('canvas');
-    keepCopy(copy);
-    copy.width = c.width;
-    copy.height = c.height;
-    copy.getContext('2d')!.drawImage(c, 0, 0);
-    copy.setAttribute('aria-hidden', 'true');
-    if (cls) copy.className = cls;
+    if (!lent) {
+      lent = new Set();
+      queueMicrotask(() => (lent = null));
+    }
+    let list = pool.get(key);
+    if (!list) pool.set(key, (list = []));
+    let copy = list.find((x) => !x.isConnected && !lent!.has(x));
+    if (!copy) {
+      copy = document.createElement('canvas');
+      copy.width = c.width;
+      copy.height = c.height;
+      copy.getContext('2d')!.drawImage(c, 0, 0);
+      copy.setAttribute('aria-hidden', 'true');
+      list.push(copy);
+    }
+    copy.className = cls;
+    lent.add(copy);
     return copy;
   }
   // With "Confirm before spending Eon Crystals" on, a crystal purchase takes a second tap
@@ -965,6 +979,10 @@ export function initMenus(d: MenuDeps) {
   }
 
   dlg.querySelector('.sheet-close')!.addEventListener('click', () => closePopup(dlg));
+  dlg.addEventListener('close', () => {
+    for (const list of pool.values()) for (const c of list) if (!c.isConnected) c.width = c.height = 0;
+    pool.clear();
+  });
 
   return {
     openHangar: (which: Tab = 'ship') => {

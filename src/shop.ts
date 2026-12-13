@@ -9,7 +9,7 @@ import { LIVE, buy, restore } from './billing';
 import { isOnline, netNote } from './net';
 import { makeWeaponIcon } from './weaponArt';
 import { drawPart, partName } from './partArt';
-import { money } from './format';
+import { grouped, money } from './format';
 import type { Game } from './game';
 import { closePopup } from './popups';
 
@@ -314,15 +314,14 @@ export function initShop(d: ShopDeps) {
     for (const it of SHOP_CRYSTALS) {
       // the bonus pack pays its bonus on the first purchase, ribbon or not
       const bonus = it.id === PACK_BONUS.id && !game.s.purchases[it.id];
-      const full = (n: number) => n.toLocaleString('en-US');
-      const ribbon = bonus && game.s.packBonusShown ? `+${full(PACK_BONUS.crystals)} Bonus` : '';
+      const ribbon = bonus && game.s.packBonusShown ? `+${grouped(PACK_BONUS.crystals)} Bonus` : '';
       cr.append(card(it, crystalIcon(36), () => {
         game.s.crystals += it.crystals;
         if (!bonus) return `+${money(it.crystals)} Eon Crystals`;
         game.s.crystals += ribbon ? PACK_BONUS.crystals : PACK_BONUS.gift;
         return ribbon
-          ? `+${full(it.crystals + PACK_BONUS.crystals)} Eon Crystals, with the ${full(PACK_BONUS.crystals)} bonus`
-          : `+${full(it.crystals)} Eon Crystals, plus ${full(PACK_BONUS.gift)} more as a thank-you gift`;
+          ? `+${grouped(it.crystals + PACK_BONUS.crystals)} Eon Crystals, with the ${grouped(PACK_BONUS.crystals)} bonus`
+          : `+${grouped(it.crystals)} Eon Crystals, plus ${grouped(PACK_BONUS.gift)} more as a thank-you gift`;
       }, false, RARITY.rare.color, ribbon));
     }
     body.append(cr);

@@ -50,13 +50,17 @@ export function sayDuration(seconds: number): string {
 const EXACT_DIGITS_BELOW = 1e21;
 const EXACT_PRECISION = 8;
 let exactMoney = false;
+// One shared formatter: making one for each number is slow the first time.
+const GROUPED = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+// A whole number with thousands separators, such as 12,500.
+export const grouped = (n: number) => GROUPED.format(n);
 export function setExactMoney(on: boolean) {
   exactMoney = on;
 }
 const precise = (n: number) => n.toExponential(EXACT_PRECISION - 1).replace(/\.?0+e/, 'e').replace('+', '');
 const exact = (n: number) => {
   if (!exactMoney || !isFinite(n)) return null;
-  return n < EXACT_DIGITS_BELOW ? Math.floor(n).toLocaleString('en-US') : precise(n);
+  return n < EXACT_DIGITS_BELOW ? grouped(Math.floor(n)) : precise(n);
 };
 export function money(n: number): string {
   return exact(n) ?? fmt(n);

@@ -1798,11 +1798,6 @@ const BACKS: Record<string, (g: Ctx) => void> = {
       g.arc(x, y, r, 0, Math.PI * 2);
       g.fill();
     }
-    // the nape where the head meets the neck
-    g.beginPath();
-    g.moveTo(-2.4, 6.6);
-    g.quadraticCurveTo(0, 5.4, 2.4, 6.6);
-    stroke(g, 0.6, 'rgba(40,110,50,0.6)');
     g.restore();
     shine(g, -4, -5.4, 2.2, 0.9, -0.45, 0.45);
   },
@@ -2011,10 +2006,9 @@ const BACKS: Record<string, (g: Ctx) => void> = {
     g.beginPath();
     g.moveTo(-9.4, -9);
     g.lineTo(9.4, -9);
-    g.lineTo(9.4, 6.2);
-    g.quadraticCurveTo(5.4, 5.6, 3.4, 7.4);
-    g.quadraticCurveTo(0, 6.6, -3.4, 7.4);
-    g.quadraticCurveTo(-5.4, 5.6, -9.4, 6.2);
+    g.lineTo(9.4, 6.6);
+    g.quadraticCurveTo(4.6, 7.4, 0, 9);
+    g.quadraticCurveTo(-4.6, 7.4, -9.4, 6.6);
     g.closePath();
     g.fillStyle = radial(g, '#c2b9b2', '#978c85', '#665d58', 9, -2, -2);
     g.fill();
@@ -2027,14 +2021,9 @@ const BACKS: Record<string, (g: Ctx) => void> = {
       g.fill();
     }
     soft(g, -3, -1, 4, 3, '255,255,255', 0.18);
-    soft(g, 0, 9.4, 4.4, 2.4, '150,90,60', 0.4);
     g.restore();
     head();
     stroke(g, 1.6);
-    g.beginPath();
-    g.moveTo(-1.6, 7.6);
-    g.quadraticCurveTo(0, 8.4, 1.6, 7.6);
-    stroke(g, 0.45, 'rgba(150,90,60,0.7)');
     // the cap from behind
     g.beginPath();
     g.moveTo(-9.2, -4.2);
@@ -2392,16 +2381,33 @@ const BACKS: Record<string, (g: Ctx) => void> = {
     head();
     g.fillStyle = radial(g, '#ffd9bd', '#e8aa84', '#b5714e', 10);
     g.fill();
+    // the fringe covers the lower back of the head down to the nape
     g.save();
+    head();
     g.clip();
-    soft(g, 0, 8.6, 5, 2.4, '140,70,40', 0.35);
+    g.beginPath();
+    g.moveTo(-10, -2.2);
+    g.quadraticCurveTo(0, 0.6, 10, -2.2);
+    g.lineTo(10, 11);
+    g.lineTo(-10, 11);
+    g.closePath();
+    g.fillStyle = radial(g, '#e6e1da', '#bdb6ae', '#857d76', 9, -2, 2);
+    g.fill();
+    for (let i = 0; i < 40; i++) {
+      const x = ((i * 37) % 17) - 8.5;
+      const y = 1 + ((i * 23) % 9);
+      g.beginPath();
+      g.arc(x, y, 0.28, 0, Math.PI * 2);
+      g.fillStyle = i % 3 ? 'rgba(90,82,78,0.22)' : 'rgba(255,255,255,0.35)';
+      g.fill();
+    }
     g.restore();
     head();
     stroke(g, 1.6);
-    // the fringe: a row of grey tufts round the back of the head from ear to ear
+    // its top edge: a row of grey tufts round the back of the head from ear to ear
     for (let k = -4; k <= 4; k++) {
       const x = k * 1.8;
-      const y = -1.4 + (1 - (x / 8.6) ** 2) * 3.6 + (k % 2 ? 0.7 : 0);
+      const y = -1.6 + (1 - (x / 8.6) ** 2) * 1.6 + (k % 2 ? 0.6 : 0);
       const r = 2 + (k % 2 ? 0 : 0.25);
       g.beginPath();
       g.arc(x, y, r, 0, Math.PI * 2);
@@ -2427,10 +2433,6 @@ const BACKS: Record<string, (g: Ctx) => void> = {
     g.fillStyle = '#9aa3b0';
     g.fill();
     stroke(g, 0.6);
-    g.beginPath();
-    g.moveTo(-1.8, 7.2);
-    g.quadraticCurveTo(0, 7.9, 1.8, 7.2);
-    stroke(g, 0.45, 'rgba(140,70,40,0.6)');
     shine(g, -2.4, -6.4, 2.8, 1.1, -0.3, 0.45);
   },
 

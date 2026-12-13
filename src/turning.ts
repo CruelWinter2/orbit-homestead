@@ -186,18 +186,17 @@ function paintTurned(v: Views, yaw: number, deep: number): Img {
   const a = Math.abs(yaw);
   const back = v.back ?? v.front;
   // [picture, the yaw it was drawn at, opacity], farthest first; between two drawn angles the
-  // nearer picture lies over the other and the two cross-fade over the last few degrees before
-  // halfway
+  // nearer picture lies over the other, solid, and they swap at halfway so two faces never show
+  // at once
   let set: [Img, number, number][];
   if (v.side) {
     const [p, q, c0, c1] = a <= Math.PI / 2 ? [v.front, v.side, 0, Math.PI / 2] : [v.side, back, Math.PI / 2, Math.PI];
     const f = (a - c0) / (c1 - c0);
     const e = f < 0.5 ? f : 1 - f;
-    const top = e < 0.45 ? 1 : 1 - ((e - 0.45) / 0.05) * 0.5;
     // close to a drawn angle that picture covers the head alone; the other comes in underneath
     // from about 17 degrees away, before the top one's edge starts to fade
     const under = Math.max(0, Math.min(1, (e * (c1 - c0) - 0.3) / 0.2));
-    set = f < 0.5 ? [[q, c1, under], [p, c0, top]] : [[p, c0, under], [q, c1, top]];
+    set = f < 0.5 ? [[q, c1, under], [p, c0, 1]] : [[p, c0, under], [q, c1, 1]];
   } else set = [[back, Math.PI, 1], [v.front, 0, 1]];
   const W = v.front.width;
   const H = v.front.height;
@@ -228,6 +227,22 @@ function paintTurned(v: Views, yaw: number, deep: number): Img {
     ag.globalAlpha = op;
     ag.drawImage(one, 0, 0);
   });
+  if (v.side) {
+    // the two pictures' faded edges don't add up to solid paint: inside the top picture's outline the
+    // blend is made as solid as that outline, so nothing behind shows through mid-turn
+    const d = ag.getImageData(0, 0, W, H);
+    const p = d.data;
+    const m = mask.data;
+    for (let y = 0; y < H; y++) {
+      const row = y * W;
+      for (let x = 0; x < W; x++) {
+        const q = (row + x) * 4 + 3;
+        const s = m[(row + (flip ? W - 1 - x : x)) * 4 + 3];
+        if (p[q] < s && p[q] > 0) p[q] = s;
+      }
+    }
+    ag.putImageData(d, 0, 0);
+  }
   const out = document.createElement('canvas');
   out.width = W;
   out.height = H;
