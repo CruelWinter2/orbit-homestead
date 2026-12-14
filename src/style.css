@@ -1354,6 +1354,16 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .row-actions.center { justify-content: center; align-items: center; margin-top: 6px; }
 .daily-dlg .primary { width: auto; flex: 1 1 60%; margin-top: 0; }
 .daily-dlg .row-actions { margin-top: 14px; }
+/* the Quit Game? box the phone's back button brings up */
+.quit-dlg { width: min(340px, calc(var(--view-w, 100vw) - 24px)); padding: 18px 14px; text-align: center; }
+.quit-dlg p { margin: 0 0 4px; color: #5b4f7a; }
+.quit-dlg h2:focus { outline: none; box-shadow: none; }
+.quit-dlg .row-actions { margin-top: 14px; gap: 12px; }
+.quit-dlg .row-actions > * { flex: 1 1 0; min-width: 0; box-sizing: border-box; padding: 0 12px; }
+.quit-dlg .primary { width: auto; margin-top: 0; }
+/* No matches Yes in size, white instead of gold */
+.quit-dlg .mini { min-height: 52px; border-radius: 16px; font-size: 1.3rem; box-shadow: 0 5px 0 var(--ink); }
+.quit-dlg .mini:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 
 /* ---------- docks: regions */
 .st-docks .sheet-head { background: linear-gradient(#c9c2ff, #8a7cf0); }

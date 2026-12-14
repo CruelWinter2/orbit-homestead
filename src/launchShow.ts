@@ -9,10 +9,10 @@ import { SHIP_SKINS } from './balance';
 import { freeCanvas } from './sprites';
 
 // Timings in milliseconds: `rise` from the bottom to the middle, the title popping in `titleAt`
-// after the start, then on leaving: `blast` off the top, the words parting `partAt` into it over
-// `part`, and the purple fading over `fade` once the ship is gone. `hold` is when the ship
-// leaves (the game warms up until then). SHIP_SCALE sizes the ship against its size in play.
-const SHOW = { rise: 1000, titleAt: 900, hold: 2300, blast: 750, partAt: 0, part: 420, fade: 450 };
+// after the start, then on leaving: the words parting `partAt` in, over `part`, the ship waiting
+// `wait` more once they're clear, then `blast` off the top, and the purple fading over `fade`
+// once the ship is gone. `hold` is when the leaving starts (the game warms up until then). SHIP_SCALE sizes the ship against its size in play.
+const SHOW = { rise: 1000, titleAt: 900, hold: 2300, blast: 750, partAt: 0, part: 420, wait: 500, fade: 450 };
 // The clock starts once the phone is drawing smoothly: `frames` frames in a row no more than
 // `gapMs` apart, or after `maxWaitMs` whatever happens. Until then only the purple shows.
 const SETTLE = { frames: 3, gapMs: 60, maxWaitMs: 1500 };
@@ -181,19 +181,22 @@ export function startLaunchShow(root: HTMLElement, skin: string, pilot: string, 
       return ready.then((leaveAt) => risen.then((up) => Math.max(leaveAt, up + SHOW.hold - SHOW.rise))).then((leaveAt) => new Promise<void>((done) => {
         setTimeout(() => {
           leaving = true;
-          burn = 1.5;
           let gone: Animation;
           if (calm) {
+            burn = 1.5;
             gone = root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, fill: 'forwards' });
           } else {
             const up = `calc(-50vh - ${H}px)`;
-            flight.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${up})` }], { duration: SHOW.blast, easing: 'cubic-bezier(0.55, 0, 0.85, 0.35)', fill: 'forwards' });
+            // the ship keeps hovering until the words are clear, then throttles up and goes
+            const lift = SHOW.partAt + SHOW.part + SHOW.wait;
+            setTimeout(() => (burn = 1.5), lift);
+            flight.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${up})` }], { duration: SHOW.blast, delay: lift, easing: 'cubic-bezier(0.55, 0, 0.85, 0.35)', fill: 'forwards' });
             // the words slide apart, out of the ship's way
             words.forEach((w, i) => {
               const side = i === 0 ? -1 : 1;
               w.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${side * 75}vw) rotate(${side * 8}deg)` }], { duration: SHOW.part, delay: SHOW.partAt, easing: 'cubic-bezier(0.4, 0, 0.8, 0.6)', fill: 'forwards' });
             });
-            gone = root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SHOW.fade, delay: SHOW.blast, fill: 'forwards' });
+            gone = root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SHOW.fade, delay: lift + SHOW.blast, fill: 'forwards' });
           }
           gone.finished.then(() => {
             cancelAnimationFrame(raf);

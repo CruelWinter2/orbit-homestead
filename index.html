@@ -304,7 +304,7 @@
     <p class="dlg-coin"><svg aria-hidden="true"><use href="#i-coin"/></svg></p>
     <p id="welcome-text"></p>
     <button id="welcome-double" type="button" class="primary watch-btn" aria-label="Watch an ad to double your coins"><span class="watch-play" aria-hidden="true"><svg><use href="#i-play"/></svg></span><span class="watch-coin" aria-hidden="true"><svg><use href="#i-coin"/></svg><b>x2</b></span></button>
-    <button id="welcome-collect" type="button" class="mini">Collect</button>
+    <button id="welcome-collect" type="button" class="mini" data-back>Collect</button>
   </dialog>
   <dialog id="net-note" class="net-note" role="alertdialog" aria-labelledby="net-title" aria-describedby="net-line">
     <p class="dlg-coin net-icon"><svg aria-hidden="true"><use href="#i-offline"/></svg></p>
@@ -312,7 +312,7 @@
     <p id="net-line" class="net-line"></p>
     <div class="net-btns">
       <button type="button" class="primary net-retry">Try Again</button>
-      <button type="button" class="mini net-ok">OK</button>
+      <button type="button" class="mini net-ok" data-back>OK</button>
     </div>
   </dialog>
   <dialog id="video-stand-in" aria-labelledby="video-stand-in-title">
@@ -325,7 +325,7 @@
     <p class="dlg-coin tip-icon"><svg aria-hidden="true"><use href="#i-coin"/></svg></p>
     <h2 id="tip-title" class="tip-title"></h2>
     <ul class="tip-lines"></ul>
-    <button type="button" class="primary tip-ok">Got It</button>
+    <button type="button" class="primary tip-ok" data-back>Got It</button>
   </dialog>
 
   <dialog id="ranks" class="sheet" aria-labelledby="ranks-title">
@@ -459,7 +459,16 @@
     <ol id="daily-cal" class="cal"></ol>
     <div class="row-actions center">
       <button id="daily-claim" type="button" class="primary">Claim</button>
-      <button id="daily-later" type="button" class="mini">Later</button>
+      <button id="daily-later" type="button" class="mini" data-back>Later</button>
+    </div>
+  </dialog>
+
+  <dialog id="quit" class="quit-dlg" aria-labelledby="quit-title" aria-describedby="quit-text">
+    <h2 id="quit-title" tabindex="-1" autofocus>Quit Game?</h2>
+    <p id="quit-text">Your progress is saved.</p>
+    <div class="row-actions center">
+      <button id="quit-yes" type="button" class="primary">Yes</button>
+      <button id="quit-no" type="button" class="mini" data-back>No</button>
     </div>
   </dialog>
 
