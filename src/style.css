@@ -984,6 +984,15 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .fm-unlock:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .fm-unlock.short { background: #fff1c4; }
 .fm-unlock.locked { background: #d9d2ef; color: #4a3f66; }
+.fm-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.fm-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 12px 14px; text-align: left;
+  background: #fff; border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink);
+}
+.fm-row.far { background: #ece8f7; }
+.fm-row canvas { width: 64px; height: auto; display: block; opacity: 0.45; filter: grayscale(0.8); }
+.fm-row b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; }
+.fm-row p { margin: 2px 0 0; color: #4a3f6b; font-weight: 700; font-size: 1rem; line-height: 1.3; text-align: left; }
 .fm-info { display: grid; justify-items: center; gap: 2px; text-align: center; cursor: pointer; }
 .fm-info .dslot-dmg { font-family: var(--display); font-size: 0.85rem; color: #9effa8; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
 /* Hangar: the fleet's total damage a second, with each ship's share */

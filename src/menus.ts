@@ -907,11 +907,17 @@ export function initMenus(d: MenuDeps) {
     map.append(spots[0], ship, spots[1], actions);
     // the fleet total only means something once a drone is firing beside the ship
     if (game.fleetDamage().parts.length > 1) out.push(fleetPanel());
-    // what a drone does, shown until the first one is bought
-    const about = s.drones === 0 ? [facts([
-      { icon: 'i-hangar', tone: 'gold', title: 'Another Ship', text: 'Flies and fires beside yours' },
-      { icon: 'i-gear', tone: 'purple', title: 'Built Your Way', text: 'Its own weapons to build, upgrade and equip' },
-    ], { label: 'What drones do' })] : [];
+    // a row for each drone not bought yet, saying what it adds; its button sits in the scene above
+    const rows = el('ul', { cls: 'fm-rows' });
+    rows.setAttribute('aria-label', 'Drones to unlock');
+    for (let i = s.drones + 1; i <= 2; i++) {
+      const first = i === s.drones + 1;
+      const text = i === 1
+        ? 'Another ship that flies and fires beside yours, with its own weapons to build, upgrade and equip.'
+        : first ? 'A second wingman, built your way too.' : 'A second wingman, built your way too. Unlock Drone 1 first.';
+      rows.append(el('li', { cls: 'fm-row' + (first ? '' : ' far') }, droneArt(s.droneSkin, 0.8), el('div', {}, el('b', {}, game.droneName(i)), el('p', {}, text))));
+    }
+    const about = s.drones < 2 ? [rows] : [];
     out.push(section('Drones', map, ...about));
     if (s.drones > 0) {
       if (droneSlot > s.drones) droneSlot = 1;
