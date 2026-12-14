@@ -353,7 +353,7 @@ export const CRATES = {
 };
 
 // Drone slots are bought with credits: Drone 1, then Drone 2.
-export const DRONE_SLOT_COSTS = [5e6, 5e12];
+export const DRONE_SLOT_COSTS = [1e9, 1e15];
 
 // ---------------------------------------------------------------- skins and pilots
 
