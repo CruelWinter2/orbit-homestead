@@ -437,7 +437,7 @@ dialog.sheet[open] { display: flex; }
   container-type: inline-size; display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 14px 16px; background: linear-gradient(#ffd08a, #f5a94a); border-bottom: 4px solid var(--ink);
 }
-/* the title wraps, and shrinks when one long word wouldn't fit beside the Close button */
+/* the title wraps, and shrinks when one long word wouldn't fit beside the close button */
 .sheet-head h2 { margin: 0; min-width: 0; color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; font-size: min(2rem, 9cqi); text-wrap: balance; }
 .sheet-head .sheet-close { flex: none; }
 .sheet-close, .mini {
@@ -445,6 +445,9 @@ dialog.sheet[open] { display: flex; }
   border: 3px solid var(--ink); border-radius: 12px; padding: 6px 12px; min-height: 40px; box-shadow: 0 3px 0 var(--ink);
 }
 .sheet-close:active, .mini:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+/* a menu's close button: a big square with a bold X */
+.sheet-close { width: 43px; height: 43px; padding: 0; display: grid; place-items: center; }
+.sheet-close svg { width: 25px; height: 25px; }
 .mini { display: inline-flex; align-items: center; gap: 4px; justify-content: center; align-self: center; white-space: nowrap; }
 .mini svg { width: 20px; height: 20px; }
 .mini.hot { background: #ffc93c; }
