@@ -875,7 +875,7 @@ export function initMenus(d: MenuDeps) {
         const btn = el('button', { type: 'button', cls: 'fm-unlock' + (s.credits < cost ? ' short' : '') });
         btn.dataset.fk = `dslot-${i}`;
         btn.innerHTML = `Unlock <span class="fm-price"><svg aria-hidden="true"><use href="#i-coin"/></svg>${money(cost)}</span>`;
-        btn.setAttribute('aria-label', `${game.droneName(i)}, empty. A drone fires beside your ship with a basic weapon of its own, and adds up to 100% more damage once its weapon matches your ship's. Unlock for ${sayMoney(cost)} coins.${s.credits < cost ? ' Not enough coins.' : ''}`);
+        btn.setAttribute('aria-label', `${game.droneName(i)}, empty. A drone is like another ship flying beside yours, with its own weapons to build, upgrade and equip. Unlock for ${sayMoney(cost)} coins.${s.credits < cost ? ' Not enough coins.' : ''}`);
         btn.onclick = () => {
           if (s.credits < cost) {
             d.sound.no();
@@ -909,8 +909,8 @@ export function initMenus(d: MenuDeps) {
     if (game.fleetDamage().parts.length > 1) out.push(fleetPanel());
     // what a drone does, shown until the first one is bought
     const about = s.drones === 0 ? [facts([
-      { icon: 'i-bolt', tone: 'gold', title: 'Wingman', text: 'Fires beside your ship with a basic weapon of its own' },
-      { icon: 'i-hangar', tone: 'purple', title: 'Up to +100% Damage', text: 'Once its weapon matches your ship\'s' },
+      { icon: 'i-hangar', tone: 'gold', title: 'Another Ship', text: 'Flies and fires beside yours' },
+      { icon: 'i-gear', tone: 'purple', title: 'Built Your Way', text: 'Its own weapons to build, upgrade and equip' },
     ], { label: 'What drones do' })] : [];
     out.push(section('Drones', map, ...about));
     if (s.drones > 0) {
