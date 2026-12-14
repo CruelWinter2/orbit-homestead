@@ -833,71 +833,86 @@ export function initMenus(d: MenuDeps) {
   function droneTab() {
     const s = game.s;
     const out: Node[] = [];
-    const slots = el('div', { cls: 'dslots' });
+    // The fleet as a scene: the ship in the middle and a spot for each drone either side, empty
+    // and faded until bought. Bought drones are buttons that pick which one is shown below.
+    const map = el('div', { cls: 'fleet-map' });
+    map.setAttribute('role', 'group');
+    map.setAttribute('aria-label', 'Your fleet');
+    const ship = el('div', { cls: 'fm-ship' }, shipArt(s.shipSkin, 0.9));
+    const actions = el('div', { cls: 'fm-actions' });
+    map.append(el('p', { cls: 'fm-title' }, s.drones < 2 ? 'Grow Your Fleet' : 'Your Fleet'));
+    const spots: HTMLElement[] = [];
     for (let i = 1; i <= 2; i++) {
       const unlocked = i <= s.drones;
-      const card = el('button', { type: 'button', cls: 'dslot' + (unlocked && droneSlot === i ? ' on' : '') + (unlocked ? '' : ' locked') });
-      card.dataset.fk = `dslot-${i}`;
+      const tag = el('span', { cls: 'fm-tag' }, game.droneName(i));
       if (unlocked) {
-        card.append(droneArt(s.droneSkin, 0.8), el('b', { cls: 'dname' }, game.droneName(i)));
+        const spot = el('button', { type: 'button', cls: 'fm-spot' + (droneSlot === i ? ' on' : '') }, tag, droneArt(s.droneSkin, 0.8));
+        spot.dataset.fk = `dslot-${i}`;
         const w = s.slots[i];
-        if (w !== null) {
-          const tag = el('span', { cls: 'dslot-w' }, weaponName(w));
-          tag.style.background = RARITY[weaponRarity(w)].deep;
-          card.append(tag);
-        } else card.append(el('span', { cls: 'dslot-w' }, 'No weapon'));
         const mine = game.fleetDamage().parts.find((p) => p.index === i)?.dps ?? 0;
-        card.append(el('span', { cls: 'dslot-dmg' }, w !== null ? `+${fmt(mine)} dmg/s` : 'Equip a weapon'));
-        card.setAttribute('aria-pressed', String(droneSlot === i));
-        card.setAttribute('aria-label', `${game.droneName(i)}: ${w !== null ? `${weaponName(w)}, adds ${say(mine)} damage a second` : 'no weapon, so it deals no damage yet'}. Select to equip weapons on it.`);
-        card.onclick = () => {
+        const info = el('span', { cls: 'fm-info' });
+        const wt = el('span', { cls: 'dslot-w' }, w !== null ? weaponName(w) : 'No weapon');
+        if (w !== null) wt.style.background = RARITY[weaponRarity(w)].deep;
+        info.append(wt, el('span', { cls: 'dslot-dmg' }, w !== null ? `+${fmt(mine)} dmg/s` : 'Equip a weapon'));
+        info.setAttribute('aria-hidden', 'true');
+        spot.setAttribute('aria-pressed', String(droneSlot === i));
+        spot.setAttribute('aria-label', `${game.droneName(i)}: ${w !== null ? `${weaponName(w)}, adds ${say(mine)} damage a second` : 'no weapon, so it deals no damage yet'}. Select to equip weapons on it.`);
+        const pick = () => {
           droneSlot = i;
           render();
         };
-      } else {
-        const cost = i === s.drones + 1 ? game.nextDroneCost() : null;
-        // a drone is a second gun: with the same weapon it adds as much damage as the ship again
-        card.append(el('b', {}, game.droneName(i)), el('span', { cls: 's-lock' }, cost ? 'Unlock' : 'Locked'), el('span', { cls: 'dslot-dmg' }, '+100% damage'));
-        if (cost) {
-          const pr = el('span', { cls: 'price' });
-          pr.innerHTML = `<svg aria-hidden="true"><use href="#i-coin"/></svg>${money(cost)}`;
-          if (s.credits < cost) pr.classList.add('short');
-          card.append(pr);
-          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Adds about 100% more damage: it fires beside your ship with its own weapon. Unlock for ${sayMoney(cost)} coins.${s.credits < cost ? ' Not enough coins.' : ''}`);
-          card.onclick = () => {
-            if (s.credits < cost) {
-              d.sound.no();
-              d.speak(`You need ${sayMoney(cost - s.credits)} more coins to unlock ${game.droneName(i)}.`);
-              return;
-            }
-            if (game.unlockDrone()) {
-              d.log('drone-unlocked', { drones: s.drones });
-              d.sound.ok();
-              d.speak(`${game.droneName(i)} unlocked. It flies beside your ship. You can rename it here.`);
-              d.toast(`${game.droneName(i)} joined the fleet!`);
-              droneSlot = i;
-              d.save();
-            } else {
-              d.sound.no();
-              d.speak(`You need ${sayMoney(cost - s.credits)} more coins.`);
-            }
-            render();
-          };
-        } else {
-          // where the price would be, what has to happen first
-          card.append(el('span', { cls: 'price req' }, `Unlock ${game.droneName(i - 1)} first`));
-          card.setAttribute('aria-disabled', 'true');
-          card.setAttribute('aria-label', `${game.droneName(i)}, locked. Adds about 100% more damage. Unlock ${game.droneName(i - 1)} first.`);
-        }
+        spot.onclick = pick;
+        info.onclick = pick;
+        spots.push(spot);
+        actions.append(info);
+        continue;
       }
-      slots.append(card);
+      const next = i === s.drones + 1;
+      const art = droneArt(s.droneSkin, 0.8);
+      spots.push(el('div', { cls: 'fm-spot empty' + (next ? '' : ' far') }, tag, art));
+      const cost = next ? game.nextDroneCost() : null;
+      if (cost) {
+        const btn = el('button', { type: 'button', cls: 'fm-unlock' + (s.credits < cost ? ' short' : '') });
+        btn.dataset.fk = `dslot-${i}`;
+        btn.innerHTML = `Unlock <span class="fm-price"><svg aria-hidden="true"><use href="#i-coin"/></svg>${money(cost)}</span>`;
+        btn.setAttribute('aria-label', `${game.droneName(i)}, empty. A drone fires beside your ship with a basic weapon of its own, and adds up to 100% more damage once its weapon matches your ship's. Unlock for ${sayMoney(cost)} coins.${s.credits < cost ? ' Not enough coins.' : ''}`);
+        btn.onclick = () => {
+          if (s.credits < cost) {
+            d.sound.no();
+            d.speak(`You need ${sayMoney(cost - s.credits)} more coins to unlock ${game.droneName(i)}.`);
+            return;
+          }
+          if (game.unlockDrone()) {
+            d.log('drone-unlocked', { drones: s.drones });
+            d.sound.ok();
+            d.speak(`${game.droneName(i)} unlocked. It flies beside your ship. You can rename it here.`);
+            d.toast(`${game.droneName(i)} joined the fleet!`);
+            droneSlot = i;
+            d.save();
+          } else {
+            d.sound.no();
+            d.speak(`You need ${sayMoney(cost - s.credits)} more coins.`);
+          }
+          render();
+        };
+        actions.append(btn);
+      } else {
+        const lock = el('span', { cls: 'fm-unlock locked' });
+        lock.innerHTML = '<svg aria-hidden="true"><use href="#i-lock"/></svg>Locked';
+        lock.setAttribute('role', 'note');
+        lock.setAttribute('aria-label', `${game.droneName(i)}, locked. Unlock ${game.droneName(i - 1)} first.`);
+        actions.append(lock);
+      }
     }
+    map.append(spots[0], ship, spots[1], actions);
     // the fleet total only means something once a drone is firing beside the ship
     if (game.fleetDamage().parts.length > 1) out.push(fleetPanel());
-    out.push(section('Drones', facts([
-      { icon: 'i-bolt', tone: 'gold', title: 'Wingman', text: 'Fires beside your ship' },
-      { icon: 'i-hangar', tone: 'purple', title: '+100% Damage', text: 'With a weapon as good as the ship\'s' },
-    ], { label: 'What drones do' }), slots));
+    // what a drone does, shown until the first one is bought
+    const about = s.drones === 0 ? [facts([
+      { icon: 'i-bolt', tone: 'gold', title: 'Wingman', text: 'Fires beside your ship with a basic weapon of its own' },
+      { icon: 'i-hangar', tone: 'purple', title: 'Up to +100% Damage', text: 'Once its weapon matches your ship\'s' },
+    ], { label: 'What drones do' })] : [];
+    out.push(section('Drones', map, ...about));
     if (s.drones > 0) {
       if (droneSlot > s.drones) droneSlot = 1;
       const skins = droneSkinsOpen ? [el('p', { cls: 'hint' }, 'One skin for all your drones, including any you unlock later.'), skinGrid('drone')] : [];

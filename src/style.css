@@ -950,17 +950,42 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .crate { background: linear-gradient(90deg, color-mix(in srgb, var(--rar, #7ee8c9) 45%, #a6f5dc), #7ee8c9); }
 
 /* drone slots */
-.dslots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.dslot {
-  display: grid; justify-items: center; gap: 4px; padding: 10px 6px; min-height: 140px; border: 3px solid var(--ink);
-  border-radius: 16px; background: #e8f6ff; box-shadow: 0 4px 0 var(--ink); color: var(--ink); font-family: var(--body);
+/* Hangar: the fleet as a scene, the ship between a spot for each drone; empty spots show a faded
+   drone, with the unlock button (or what has to come first) along the bottom under it */
+.fleet-map {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: auto 1fr auto;
+  align-items: center; gap: 6px 4px; min-height: 330px; padding: 12px 12px 14px; position: relative;
+  background: radial-gradient(1.5px 1.5px at 12% 22%, #fffa, transparent), radial-gradient(1.5px 1.5px at 72% 12%, #fffa, transparent),
+    radial-gradient(1px 1px at 40% 74%, #fff8, transparent), radial-gradient(1.5px 1.5px at 90% 58%, #fff9, transparent),
+    radial-gradient(1px 1px at 22% 88%, #fff7, transparent), radial-gradient(1px 1px at 58% 36%, #fff8, transparent),
+    radial-gradient(ellipse at 50% 62%, #43328a, #1b1450 72%);
+  border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink);
 }
-.dslot canvas { width: 72px; height: 72px; }
-.dslot b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; }
-.dslot.on { background: #ffe9a8; outline: 3px solid #ff9f43; outline-offset: 2px; }
-.dslot.locked { background: #d9d4ec; }
-.dslot-dmg { font-family: var(--display); font-size: 0.85rem; color: #1f8a4a; }
-.dslot.locked .dslot-dmg { color: #4a3f6b; }
+.fm-title { grid-column: 1 / -1; margin: 0; text-align: center; font-family: var(--display); font-size: 1.35rem; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+.fm-ship canvas { width: min(132px, 34cqi); height: auto; display: block; }
+.fm-spot { display: grid; justify-items: center; gap: 4px; margin-top: 44px; padding: 6px 2px; border: 0; border-radius: 16px; background: none; color: #fff; font: inherit; }
+.fm-spot canvas { width: min(92px, 24cqi); height: auto; display: block; }
+.fm-spot.empty canvas { opacity: 0.4; filter: grayscale(0.7) brightness(1.2); }
+.fm-spot.empty.far canvas { opacity: 0.25; }
+.fm-spot.on { background: radial-gradient(circle, #ffd23c55, #ffd23c11 70%); outline: 3px solid #ff9f43; outline-offset: -2px; }
+.fm-tag { font-family: var(--display); font-size: 0.95rem; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+.fm-actions { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: stretch; gap: 8px; }
+.fm-actions > * { max-width: calc(50% - 4px); }
+/* the unlock and locked buttons are always the same size as each other */
+.fm-actions > .fm-unlock { flex: 0 0 calc(50% - 4px); box-sizing: border-box; }
+.fm-actions > .fm-info { align-self: end; }
+.fm-unlock {
+  display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px 5px; min-height: 40px; padding: 4px 12px;
+  background: linear-gradient(#ffe08a, var(--gold)); border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 3px 0 var(--ink);
+  font-family: var(--display); font-size: 1rem; color: var(--ink); text-align: center;
+}
+.fm-unlock svg { width: 20px; height: 20px; flex: none; }
+.fm-price { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.fm-unlock:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.fm-unlock.short { background: #fff1c4; }
+.fm-unlock.locked { background: #d9d2ef; color: #4a3f66; }
+.fm-info { display: grid; justify-items: center; gap: 2px; text-align: center; cursor: pointer; }
+.fm-info .dslot-dmg { font-family: var(--display); font-size: 0.85rem; color: #9effa8; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
 /* Hangar: the fleet's total damage a second, with each ship's share */
 .fleet-dmg {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 12px 18px 14px;
@@ -1003,14 +1028,6 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 }
 @keyframes start-pulse { 50% { opacity: 0.45; transform: scale(0.96); } }
 @media (prefers-reduced-motion: reduce) { .start-tap { animation: none; } .start-screen { transition: none; } }
-
-/* Locked drone cards: name at the top, status in the middle, price at the bottom, so both
-   cards line up whether or not they show a price. */
-/* name, status and damage on the same lines in every locked card; the price or what to unlock first sits at the bottom */
-.dslot.locked { grid-template-rows: auto auto auto 1fr; align-content: stretch; }
-.dslot.locked .s-lock { margin: 8px 0 6px; }
-.dslot.locked .price { align-self: end; padding-bottom: 4px; min-height: 1.6em; display: flex; align-items: center; justify-content: center; }
-.dslot.locked .price.req { font-size: 0.72rem; line-height: 1.2; color: #5b4f7a; white-space: normal; text-align: center; }
 
 /* Settings sheet */
 .settings-body { gap: 14px; }
@@ -1500,7 +1517,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
    see-through panels go solid, outlines get thicker and greyed-out items stay readable. */
 .hc { --hc-line: 4px; }
 .hc .hint, .hc .empty, .hc .s-dmg, .hc .s-lock, .hc .w-info small, .hc .dev-stats, .hc .h-hero-text small,
-.hc .h-stats dt, .hc .w-dmg small, .hc .fleet-rows, .hc .dslot.locked .price.req,
+.hc .h-stats dt, .hc .w-dmg small, .hc .fleet-rows, 
 .hc .set-sec .toggle small, .hc .set-hint, .hc .plot-status, .hc .seed-text small,
 .hc .craft .chip small, .hc .craft-text small, .hc .shop-text small, .hc .shop-restore small, .hc .shop-perks-head p,
 .hc .scout-hint, .hc .scout-odds .odd-name, .hc #daily-text b, .hc .region-text small, .hc .region-state,
