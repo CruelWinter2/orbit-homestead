@@ -149,6 +149,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stage-pill.two-line { white-space: normal; text-align: center; text-wrap: balance; line-height: 1.05; }
 
 .wallet { display: grid; gap: 6px; justify-items: end; }
+/* the counters lit above an open menu's dimmed screen (litWallet.ts), drawn over the real ones */
+#lit-wallet { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; color: inherit; }
+#lit-wallet .pill { position: fixed; }
+dialog.sheet.lit { height: min(calc(var(--view-h, 100vh) - var(--lit-top, 8vh)), 900px); }
 .pill {
   margin: 0; display: flex; align-items: center; gap: 6px; min-width: 88px; justify-content: flex-end;
   background: var(--pill); border: 3px solid var(--ink); border-radius: 999px; padding: 1px 12px 1px 24px;

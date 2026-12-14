@@ -595,6 +595,8 @@ A leaf "Eco" switch sits beside the settings gear, between it and the sector met
 
 ## Settings
 
+Menus that spend or show money (Shop, Profile, Hangar, Greenhouse, Supply Depot, Cantina and Docks) keep the coin and crystal counters lit while the rest of the screen dims behind them. The lit counters lie exactly over the real ones, in orbit or in the colony, follow every change, and are read out after the menu's title by screen readers. These menus reach up to 8 px below the counters (`litWallet.ts`). Every menu has a Close button in its title bar (Settings calls it Done), and each small pop-up has its own button that closes it; only the test ad stand-in closes by itself.
+
 In menus, a heading that starts a new group sits about twice as far from the group above it as from its own items, so it reads with what follows. Titles, headings, section names, setting names, tabs and banners are written in title case (Daily Supplies, Trading Post, Heading Home), with short joining words lower case mid-title (and, of, the, to, for, in). Buttons that do something (Got it, Claim) and sentences stay in sentence case.
 
 

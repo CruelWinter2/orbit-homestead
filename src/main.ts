@@ -40,6 +40,7 @@ import { songsUnlocked } from './tracks';
 import { initTips } from './tips';
 import { initTutorial } from './tutorial';
 import { closePopup, initPopups } from './popups';
+import { initLitWallet } from './litWallet';
 import { tidyWrapping } from './keepTogether';
 import { evenGrids } from './evenGrid';
 
@@ -1650,6 +1651,7 @@ $('daily-later').addEventListener('click', () => closePopup(dailyDlg));
 // ---------- one-time pop-ups
 // They wait for the Offline Earnings box and daily supplies; daily supplies wait for them in turn.
 initPopups();
+initLitWallet();
 tidyWrapping();
 evenGrids();
 initNet({ speak: (t) => announcer.say(t), toast: (t) => toast(t) });
