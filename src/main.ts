@@ -22,6 +22,7 @@ import { initDevPanel } from './devpanel';
 import { endAds, showRewarded, startBanner } from './ads';
 import { initNet, needsNet, netNote } from './net';
 import { initLeaderboard } from './leaderboard';
+import { initCloud, type Cloud } from './cloud';
 import { initColony } from './colony';
 import { Homestead } from './homestead';
 import { PIC, dailyText, dayCell, initStations, withCoin } from './stations';
@@ -63,6 +64,8 @@ function caption(text: string) {
   captionTimer = window.setTimeout(() => (c.hidden = true), CAPTION_MS);
 }
 const SAVE_KEY = 'orbit-homestead-save';
+// the game saved to the player's account, set up once the screens are
+let cloud: Cloud | undefined;
 // true when this device had a save before the game opened
 const hadSave = (() => { try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; } })();
 declare const __APP_VERSION__: string;
@@ -95,6 +98,7 @@ function save() {
   game.s.lastSeen = Math.max(game.s.lastSeen, Date.now());
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(game.s));
+    cloud?.saved();
   } catch {
     // Storage can be unavailable in private browsing; the game still runs.
   }
@@ -1190,7 +1194,23 @@ const shop = initShop({
 });
 const ranksDlg = $<HTMLDialogElement>('ranks');
 const ranks = initLeaderboard({
-  game, dlg: ranksDlg, save, speak: (t) => announcer.say(t),
+  game, dlg: ranksDlg, save, speak: (t) => announcer.say(t), cloud: () => cloud!,
+});
+cloud = initCloud({
+  game, save,
+  apply: (s) => {
+    // the account's game takes over; the time since it was last played counts as time away
+    const away = Math.max(0, (Date.now() - s.lastSeen) / 1000);
+    if (welcome.open) welcome.close();
+    awaySeconds = 0;
+    storageFull = false;
+    game.loadSave(s, true);
+    applyAway(away);
+    save();
+  },
+  speak: (t) => announcer.say(t),
+  toast,
+  lost: () => ranks.lost(),
 });
 $('open-ranks').addEventListener('click', () => {
   sfx.unlockAudio();
@@ -1377,7 +1397,7 @@ const checks: [string, keyof Settings][] = [
   ['set-sound', 'sound'], ['set-snd-ship', 'soundShip'], ['set-snd-drone', 'soundDrone'], ['set-snd-asteroid', 'soundAsteroid'],
   ['set-snd-ui', 'soundUi'], ['set-shake', 'shake'], ['set-contrast', 'highContrast'], ['set-colourblind', 'colourBlind'], ['set-mono', 'monoAudio'], ['set-captions', 'captions'], ['set-autoboss', 'autoBoss'],
   ['set-autoequip', 'autoEquip'], ['set-confirm', 'confirmCrystals'], ['set-haptics', 'haptics'], ['set-exact', 'exactAmounts'],
-  ['set-eco', 'eco'], ['set-music', 'music'], ['set-ambience', 'ambience'], ['set-notify', 'notifications'],
+  ['set-eco', 'eco'], ['set-music', 'music'], ['set-ambience', 'ambience'], ['set-notify', 'notifications'], ['set-offline', 'startOffline'],
 ];
 const radios: [string, keyof Settings][] = [['dmgnum', 'damageNumbers'], ['dmgstyle', 'damageStyle'], ['effects', 'effects'], ['speech', 'speech'], ['menuside', 'menuSide'], ['textsize', 'textSize'], ['speechpace', 'speechPace']];
 const volume = $<HTMLInputElement>('set-volume');
@@ -1443,6 +1463,7 @@ for (const [id, key] of checks) {
     (st() as unknown as Record<string, unknown>)[key] = (e.target as HTMLInputElement).checked;
     if (key === 'autoEquip') game.tidy();
     if (key === 'notifications' && st().notifications) void notify.askOnce();
+    if (key === 'startOffline') cloud?.offlineChanged();
     applySettings();
     fillSettings();
     log.event('setting', { key, on: (e.target as HTMLInputElement).checked });
@@ -1951,6 +1972,8 @@ function watchForFrames() {
 
 afterLaunch(() => {
   applyAway(awayAtStart);
+  // then match this device's game with the account's
+  cloud?.start();
   setTimeout(offerDaily, 800);
   tips.pump();
 });

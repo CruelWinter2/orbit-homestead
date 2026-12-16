@@ -27,6 +27,10 @@ const SUBMIT_GAP = 20;        // seconds between submissions from one player
 const JOINS_PER_HOUR = 5;     // new names per address per hour
 const MIN_PASSWORD = 8;       // shortest password allowed
 const CODE_MINUTES = 15;      // how long an emailed reset code lasts
+const MAX_DEVICES = 2;        // devices signed in to one account at once
+const LEASE = 90;             // seconds a device stays the one playing without checking in
+const HANDOFF_WAIT = 10;      // seconds a device taking over waits for the other to save first
+const SAVE_MAX = 262144;      // largest game save accepted, in bytes
 // attempts allowed per window: [count, seconds]
 const LIMITS = [
     'login_name' => [10, 900],  // wrong passwords for one account
@@ -117,14 +121,24 @@ function db(): PDO {
     $pdo->exec('CREATE TABLE IF NOT EXISTS attempts (kind TEXT NOT NULL, who TEXT NOT NULL, at INTEGER NOT NULL)');
     // account columns, added to databases made before accounts had passwords
     $have = array_column($pdo->query('PRAGMA table_info(players)')->fetchAll(PDO::FETCH_ASSOC), 'name');
-    foreach (['pass_hash TEXT', 'email TEXT', 'recovery_hash TEXT', 'reset_hash TEXT', 'reset_expires INTEGER NOT NULL DEFAULT 0'] as $col) {
+    foreach (['pass_hash TEXT', 'email TEXT', 'recovery_hash TEXT', 'reset_hash TEXT', 'reset_expires INTEGER NOT NULL DEFAULT 0',
+        'active_hash TEXT', 'active_at INTEGER NOT NULL DEFAULT 0', 'handoff_hash TEXT', 'handoff_at INTEGER NOT NULL DEFAULT 0'] as $col) {
         if (!in_array(explode(' ', $col)[0], $have, true)) $pdo->exec("ALTER TABLE players ADD COLUMN $col");
     }
+    // each sign-in key is one device: what it is and when it last checked in
+    $have = array_column($pdo->query('PRAGMA table_info(tokens)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+    foreach (["device TEXT NOT NULL DEFAULT ''", 'last_seen INTEGER NOT NULL DEFAULT 0'] as $col) {
+        if (!in_array(explode(' ', $col)[0], $have, true)) $pdo->exec("ALTER TABLE tokens ADD COLUMN $col");
+    }
+    // one game save per account, with the one it replaced kept as a spare
+    $pdo->exec('CREATE TABLE IF NOT EXISTS saves (
+        player INTEGER PRIMARY KEY, data TEXT NOT NULL, summary TEXT NOT NULL, version INTEGER NOT NULL, updated INTEGER NOT NULL,
+        prev_data TEXT, prev_updated INTEGER)');
     return $pdo;
 }
 
-function body(): array {
-    $raw = file_get_contents('php://input', false, null, 0, 4096);
+function body(int $max = 4096): array {
+    $raw = file_get_contents('php://input', false, null, 0, $max);
     $j = json_decode($raw ?: '', true);
     return is_array($j) ? $j : [];
 }
@@ -152,10 +166,72 @@ function addr(): string {
 }
 
 // A fresh sign-in key for a player (one per device).
-function new_token(PDO $pdo, int $player): string {
+function new_token(PDO $pdo, int $player, string $device = ''): string {
     $token = bin2hex(random_bytes(32));
-    $pdo->prepare('INSERT INTO tokens (token_hash, player, created) VALUES (?, ?, ?)')->execute([hash('sha256', $token), $player, time()]);
+    $pdo->prepare('INSERT INTO tokens (token_hash, player, created, device, last_seen) VALUES (?, ?, ?, ?, ?)')
+        ->execute([hash('sha256', $token), $player, time(), $device, time()]);
     return $token;
+}
+
+// What the device calls itself ("Android phone"), kept short and plain.
+function device_label($raw): string {
+    $d = is_string($raw) ? trim(preg_replace('/[^A-Za-z0-9 ()\-]/', '', $raw)) : '';
+    return mb_substr($d, 0, 40);
+}
+
+// A device's id as other devices see it: the start of its key's hash.
+function device_id(string $hash): string {
+    return substr($hash, 0, 16);
+}
+
+// The devices signed in to an account, newest first.
+function devices(PDO $pdo, int $player, string $mine = ''): array {
+    $q = $pdo->prepare('SELECT token_hash, device, last_seen, created FROM tokens WHERE player = ? ORDER BY last_seen DESC');
+    $q->execute([$player]);
+    $out = [];
+    foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $t) {
+        $out[] = ['id' => device_id($t['token_hash']), 'device' => $t['device'] ?: 'Unknown device',
+            'lastSeen' => (int)($t['last_seen'] ?: $t['created']), 'this' => $t['token_hash'] === $mine];
+    }
+    return $out;
+}
+
+// Signs a device in, keeping an account to MAX_DEVICES: past that, the player picks a device to
+// sign out (sent back as `replace`), or gets the list to pick from.
+function sign_in(PDO $pdo, int $player, array $b): string {
+    $list = devices($pdo, $player);
+    if (count($list) >= MAX_DEVICES) {
+        $drop = is_string($b['replace'] ?? null) ? $b['replace'] : '';
+        $hit = array_values(array_filter($list, fn($d) => $d['id'] === $drop));
+        if (!$hit) out(409, ['error' => 'devices', 'devices' => $list]);
+        $pdo->prepare("DELETE FROM tokens WHERE player = ? AND substr(token_hash, 1, 16) = ?")->execute([$player, $drop]);
+    }
+    return new_token($pdo, $player, device_label($b['device'] ?? ''));
+}
+
+// The player and their key's hash, or a 401.
+function signed(PDO $pdo, $token): array {
+    $p = player($pdo, $token);
+    if (!$p) out(401, ['error' => 'unknown_player']);
+    $h = hash('sha256', $token);
+    $pdo->prepare('UPDATE tokens SET last_seen = ? WHERE token_hash = ?')->execute([time(), $h]);
+    return [$p, $h];
+}
+
+// The account's save, without its data.
+function save_info(PDO $pdo, int $player): array {
+    $q = $pdo->prepare('SELECT summary, version, updated FROM saves WHERE player = ?');
+    $q->execute([$player]);
+    $s = $q->fetch(PDO::FETCH_ASSOC);
+    return $s ? ['version' => (int)$s['version'], 'updated' => (int)$s['updated'], 'summary' => json_decode($s['summary'], true)]
+        : ['version' => 0, 'updated' => 0, 'summary' => null];
+}
+
+// The label of the device holding an account's play, for "in use on your iPhone".
+function holder_label(PDO $pdo, string $hash): string {
+    $q = $pdo->prepare('SELECT device FROM tokens WHERE token_hash = ?');
+    $q->execute([$hash]);
+    return (string)($q->fetchColumn() ?: '') ?: 'another device';
 }
 
 // Counts attempts of a kind; refuses with 429 once the window's limit is reached.
@@ -272,7 +348,7 @@ try {
         }
         $id = (int)$pdo->lastInsertId();
         $pdo->prepare('INSERT INTO joins (addr, at) VALUES (?, ?)')->execute([$addr, $now]);
-        out(200, ['name' => $name, 'token' => new_token($pdo, $id), 'recovery' => new_recovery($pdo, $id)]);
+        out(200, ['name' => $name, 'token' => new_token($pdo, $id, device_label($b['device'] ?? '')), 'recovery' => new_recovery($pdo, $id)]);
     }
 
     if ($a === 'login' && $post) {
@@ -288,7 +364,7 @@ try {
             attempt($pdo, 'login_name', $nameKey);
             out(401, ['error' => $p && !$p['pass_hash'] ? 'no_password' : 'wrong']);
         }
-        out(200, ['name' => $p['name'], 'token' => new_token($pdo, (int)$p['id'])]);
+        out(200, ['name' => $p['name'], 'token' => sign_in($pdo, (int)$p['id'], $b)]);
     }
 
     if ($a === 'set_password' && $post) {
@@ -348,7 +424,7 @@ try {
         $pdo->prepare('DELETE FROM tokens WHERE player = ?')->execute([$p['id']]);
         $pdo->prepare('UPDATE players SET pass_hash = ?, reset_hash = NULL, reset_expires = 0, token_hash = ? WHERE id = ?')
             ->execute([password_hash($pw, PASSWORD_DEFAULT), hash('sha256', bin2hex(random_bytes(32))), $p['id']]);
-        $res = ['name' => $p['name'], 'token' => new_token($pdo, (int)$p['id'])];
+        $res = ['name' => $p['name'], 'token' => new_token($pdo, (int)$p['id'], device_label($b['device'] ?? ''))];
         // a used recovery code is spent: a new one replaces it
         if ($byRecovery) $res['recovery'] = new_recovery($pdo, (int)$p['id']);
         out(200, $res);
@@ -365,7 +441,7 @@ try {
         $p = player($pdo, body()['token'] ?? null);
         if (!$p) out(401, ['error' => 'unknown_player']);
         $pdo->beginTransaction();
-        foreach (['DELETE FROM scores WHERE player = ?', 'DELETE FROM tokens WHERE player = ?', 'DELETE FROM players WHERE id = ?'] as $sql) {
+        foreach (['DELETE FROM scores WHERE player = ?', 'DELETE FROM tokens WHERE player = ?', 'DELETE FROM saves WHERE player = ?', 'DELETE FROM players WHERE id = ?'] as $sql) {
             $pdo->prepare($sql)->execute([$p['id']]);
         }
         $pdo->commit();
@@ -410,6 +486,92 @@ try {
         }
         $pdo->prepare('UPDATE players SET last_submit = ? WHERE id = ?')->execute([$now, $p['id']]);
         out(200, ['ok' => true]);
+    }
+
+    // ---- the game save and which device is playing
+    // the devices signed in to the account
+    if ($a === 'devices') {
+        [$p, $h] = signed($pdo, $_GET['token'] ?? null);
+        out(200, ['devices' => devices($pdo, (int)$p['id'], $h)]);
+    }
+
+    // signs another of the account's devices out
+    if ($a === 'drop_device' && $post) {
+        $b = body();
+        [$p, $h] = signed($pdo, $b['token'] ?? null);
+        $id = is_string($b['id'] ?? null) ? $b['id'] : '';
+        if ($id === device_id($h)) out(400, ['error' => 'this_device']);
+        $pdo->prepare('DELETE FROM tokens WHERE player = ? AND substr(token_hash, 1, 16) = ?')->execute([$p['id'], $id]);
+        out(200, ['devices' => devices($pdo, (int)$p['id'], $h)]);
+    }
+
+    // Becomes the device playing. Held by another device that checked in lately: refused with
+    // that device's name, or with `force`, that device is asked to save and let go, and this
+    // one gets it once it does, or after HANDOFF_WAIT seconds.
+    if ($a === 'claim' && $post) {
+        $b = body();
+        [$p, $h] = signed($pdo, $b['token'] ?? null);
+        $now = time();
+        $active = (string)($p['active_hash'] ?? '');
+        $busy = $active !== '' && $active !== $h && $now - (int)$p['active_at'] < LEASE;
+        if ($busy && empty($b['force'])) out(409, ['error' => 'in_use', 'device' => holder_label($pdo, $active)]);
+        if ($busy) {
+            if (($p['handoff_hash'] ?? '') !== $h) {
+                $pdo->prepare('UPDATE players SET handoff_hash = ?, handoff_at = ? WHERE id = ?')->execute([$h, $now, $p['id']]);
+                out(202, ['waiting' => true]);
+            }
+            if ($now - (int)$p['handoff_at'] < HANDOFF_WAIT) out(202, ['waiting' => true]);
+        }
+        $pdo->prepare('UPDATE players SET active_hash = ?, active_at = ?, handoff_hash = NULL, handoff_at = 0 WHERE id = ?')->execute([$h, $now, $p['id']]);
+        out(200, save_info($pdo, (int)$p['id']));
+    }
+
+    // The playing device checking in. `handoff` asks it to save and let go; `held` false means
+    // another device took over.
+    if ($a === 'ping' && $post) {
+        [$p, $h] = signed($pdo, body()['token'] ?? null);
+        if (($p['active_hash'] ?? '') !== $h) out(200, ['held' => false, 'device' => $p['active_hash'] ? holder_label($pdo, $p['active_hash']) : '']);
+        $pdo->prepare('UPDATE players SET active_at = ? WHERE id = ?')->execute([time(), $p['id']]);
+        $hand = ($p['handoff_hash'] ?? '') !== '' && $p['handoff_hash'] !== $h;
+        out(200, ['held' => true, 'handoff' => $hand, 'version' => save_info($pdo, (int)$p['id'])['version']]);
+    }
+
+    // the playing device stepping away (closed, or handing over)
+    if ($a === 'release' && $post) {
+        [$p, $h] = signed($pdo, body()['token'] ?? null);
+        $pdo->prepare('UPDATE players SET active_hash = NULL, active_at = 0 WHERE id = ? AND active_hash = ?')->execute([$p['id'], $h]);
+        out(200, ['ok' => true]);
+    }
+
+    if ($a === 'pull') {
+        [$p] = signed($pdo, $_GET['token'] ?? null);
+        $q = $pdo->prepare('SELECT data FROM saves WHERE player = ?');
+        $q->execute([$p['id']]);
+        $data = $q->fetchColumn();
+        out(200, save_info($pdo, (int)$p['id']) + ['data' => $data === false ? null : $data]);
+    }
+
+    // Stores the game. Only the playing device may, and only over the version it last saw, so a
+    // device that fell behind can't write an older game over a newer one.
+    if ($a === 'push' && $post) {
+        if ((int)($_SERVER['CONTENT_LENGTH'] ?? 0) > SAVE_MAX + 4096) out(413, ['error' => 'too_big']);
+        $b = body(SAVE_MAX + 4096);
+        [$p, $h] = signed($pdo, $b['token'] ?? null);
+        if (($p['active_hash'] ?? '') !== $h) out(409, ['error' => 'not_playing']);
+        $data = $b['data'] ?? null;
+        if (!is_string($data) || strlen($data) > SAVE_MAX || !is_array(json_decode($data, true))) out(400, ['error' => 'bad_save']);
+        $sum = is_array($b['summary'] ?? null) ? $b['summary'] : [];
+        $keep = [];
+        foreach (['sector', 'coins', 'crystals', 'playtime'] as $k) if (is_int($sum[$k] ?? null) || is_float($sum[$k] ?? null)) $keep[$k] = $sum[$k];
+        $info = save_info($pdo, (int)$p['id']);
+        if ((int)($b['base'] ?? -1) !== $info['version']) out(409, ['error' => 'stale', 'version' => $info['version']]);
+        $now = time();
+        $pdo->prepare('INSERT INTO saves (player, data, summary, version, updated) VALUES (?, ?, ?, 1, ?)
+            ON CONFLICT (player) DO UPDATE SET prev_data = saves.data, prev_updated = saves.updated,
+            data = excluded.data, summary = excluded.summary, version = saves.version + 1, updated = excluded.updated')
+            ->execute([$p['id'], $data, json_encode($keep), $now]);
+        $pdo->prepare('UPDATE players SET active_at = ? WHERE id = ?')->execute([$now, $p['id']]);
+        out(200, ['version' => $info['version'] + 1, 'updated' => $now]);
     }
 
     if ($a === 'top') {

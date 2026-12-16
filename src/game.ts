@@ -63,6 +63,9 @@ export interface Settings {
   // Music volume and Sounds volume, 0 to 100, each under the Master volume
   musicVolume: number;
   soundsVolume: number;
+  // signed in: start each session without connecting to the account (no saving to it, no
+  // online play) until this is turned off
+  startOffline: boolean;
 }
 
 export type SkinKind = 'ship' | 'drone' | 'pilot';
@@ -280,7 +283,7 @@ export function freshSave(): SaveData {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
       shake: true, damageNumbers: 'all', damageStyle: 'floating', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1, song: '', songsHeard: [], songPaused: false, musicVolume: 100, soundsVolume: 100, menuSide: 'left', textSize: 'normal', highContrast: false, colourBlind: false, monoAudio: false, captions: false, speechPace: 'normal',
-      music: true, ambience: true, notifications: true,
+      music: true, ambience: true, notifications: true, startOffline: false,
     },
   };
 }

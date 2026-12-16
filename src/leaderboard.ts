@@ -1,6 +1,7 @@
 // The Profile screen: the player's account, their stats, then the online leaderboards. An account
-// is a unique username and a password (an email is optional); the server hands back a key that is
-// kept in the save and proves the scores are theirs. A forgotten password is reset with a code
+// is a unique username and a password (an email is optional); the server hands back a key for
+// this device that proves the scores are theirs, and the game itself is saved to the account
+// (see cloud.ts). An account can be signed in on two devices at once. A forgotten password is reset with a code
 // emailed to the account's address, or with the recovery code shown once when the account was
 // made. Scores go up when the screen is opened and every few minutes while playing. Saves changed
 // with the developer panel never post.
@@ -9,6 +10,8 @@ import { fmt, say, sayDuration } from './format';
 import { weaponName, wTier } from './balance';
 import { closePopup } from './popups';
 import { isOnline, netNote } from './net';
+import type { Cloud } from './cloud';
+import { deviceLabel } from './cloud';
 
 const API = 'https://cruelwinter.org/orbit-api/index.php';
 const SUBMIT_EVERY = 5 * 60 * 1000;
@@ -22,6 +25,17 @@ const BOARDS: { id: BoardId; tab: string; title: string; unit: (n: number) => st
 ];
 
 interface Row { rank: number | null; name: string; value: number }
+interface Device { id: string; device: string; lastSeen: number; this: boolean }
+
+// "2 days ago" for a device's last use.
+function ago(secs: number): string {
+  const m = Math.max(0, Math.floor((Date.now() / 1000 - secs) / 60));
+  if (m < 2) return 'just now';
+  if (m < 60) return `${m} minutes ago`;
+  const h = Math.floor(m / 60);
+  if (h < 48) return `${h} hour${h === 1 ? '' : 's'} ago`;
+  return `${Math.floor(h / 24)} days ago`;
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') {
   const e = document.createElement(tag);
@@ -30,10 +44,12 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') 
   return e;
 }
 
-async function call(action: string, init?: { body?: unknown; query?: Record<string, string> }) {
+// One request to the account server. `keepalive` lets a request finish as the game closes
+// (bodies up to 64 KB).
+export async function call(action: string, init?: { body?: unknown; query?: Record<string, string> }, keepalive = false) {
   const q = new URLSearchParams({ a: action, ...(init?.query ?? {}) });
   const res = await fetch(`${API}?${q}`, init?.body === undefined ? { cache: 'no-store' } : {
-    method: 'POST', cache: 'no-store', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(init.body),
+    method: 'POST', cache: 'no-store', keepalive, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(init.body),
   });
   const data = await res.json().catch(() => ({}));
   return { status: res.status, data };
@@ -44,6 +60,7 @@ export function initLeaderboard(o: {
   dlg: HTMLDialogElement;
   save: () => void;
   speak: (t: string) => void;
+  cloud: () => Cloud;
 }) {
   const { game, dlg } = o;
   const body = dlg.querySelector<HTMLElement>('.sheet-body')!;
@@ -60,6 +77,10 @@ export function initLeaderboard(o: {
   let note = '';
   // the optional Add an Email form, folded away until asked for
   let emailOpen = false;
+  // signing in with two devices already on the account: the details typed, and those devices
+  let devicePick: { name: string; password: string; devices: Device[] } | null = null;
+  // the devices signed in to this account, once loaded
+  let devices: Device[] | null = null;
 
   const stats = () => {
     const s = game.s;
@@ -86,8 +107,10 @@ export function initLeaderboard(o: {
   }
 
   function signedOut(why = '') {
+    o.cloud().forget();
     game.s.board = { name: '', token: '' };
     account = null;
+    devices = null;
     mode = 'signin';
     note = why;
     o.save();
@@ -96,9 +119,11 @@ export function initLeaderboard(o: {
   async function loadAccount() {
     if (!game.s.board.token) return;
     try {
-      const r = await call('me', { query: { token: game.s.board.token } });
+      const token = game.s.board.token;
+      const [r, d] = await Promise.all([call('me', { query: { token } }), call('devices', { query: { token } }).catch(() => null)]);
       if (r.status === 401) signedOut('You were signed out. Sign in again to keep posting scores.');
       else if (r.status === 200) account = r.data;
+      if (d?.status === 200) devices = d.data.devices;
     } catch {
       account = null;
     }
@@ -188,9 +213,11 @@ export function initLeaderboard(o: {
   // the player's name as typed, tidied the way the server tidies it
   const tidy = (v: string) => v.trim().replace(/\s+/g, ' ');
 
-  async function signedIn(name: string, token: string, code?: string) {
+  async function signedIn(name: string, token: string, code?: string, isNew = false) {
     game.s.board = { name, token };
+    devicePick = null;
     o.save();
+    await o.cloud().signedIn(isNew);
     if (code) recovery = code;
     o.speak(code ? `Signed in as ${name}. Your recovery code is on screen: save it somewhere safe.` : `Signed in as ${name}.`);
     await submit(true);
@@ -244,13 +271,13 @@ export function initLeaderboard(o: {
       n.input.oninput = () => (draft.name = n.input.value);
       m.input.oninput = () => (draft.email = m.input.value);
       return [
-        el('p', 'hint', 'Make an account to join the leaderboards and keep your name on any phone.'),
+        el('p', 'hint', 'Make an account to save your game, play it on another device and join the leaderboards.'),
         form([...n.parts, ...p.parts, ...m.parts], 'Create Account', 'pf-create', async () => {
           const name = tidy(n.input.value);
           if (!/^[A-Za-z0-9_ ]{3,16}$/.test(name)) return said('bad_name', 400);
           if (p.input.value.length < 8) return said('bad_password', 400);
-          const r = await call('register', { body: { name, password: p.input.value, email: m.input.value.trim() } });
-          if (r.status === 200 && r.data.token) return void (await signedIn(r.data.name, r.data.token, r.data.recovery));
+          const r = await call('register', { body: { name, password: p.input.value, email: m.input.value.trim(), device: deviceLabel() } });
+          if (r.status === 200 && r.data.token) return void (await signedIn(r.data.name, r.data.token, r.data.recovery, true));
           return said(r.data.error, r.status);
         }, [linkBtn('Have an Account? Sign In', 'pf-to-signin', swap('signin', 'pf-name'))]),
       ];
@@ -283,7 +310,7 @@ export function initLeaderboard(o: {
         const name = tidy(n.input.value);
         if (!name || !c.input.value.trim()) return 'Type your username and the code.';
         if (p.input.value.length < 8) return said('bad_password', 400);
-        const r = await call('reset', { body: { name, code: c.input.value, password: p.input.value } });
+        const r = await call('reset', { body: { name, code: c.input.value, password: p.input.value, device: deviceLabel() } });
         if (r.status === 200 && r.data.token) return void (await signedIn(r.data.name, r.data.token, r.data.recovery));
         return said(r.data.error, r.status);
       }, [linkBtn('Email Me a New Code', 'pf-to-forgot', swap('forgot', 'pf-name')), linkBtn('Back to Sign In', 'pf-to-signin', swap('signin', 'pf-name'))])];
@@ -291,16 +318,96 @@ export function initLeaderboard(o: {
     const n = field('Username', 'text', 'name', 'username', draft.name);
     const p = field('Password', 'password', 'pw', 'current-password');
     n.input.oninput = () => (draft.name = n.input.value);
-    return [
-      el('p', 'hint', 'Sign in to join the leaderboards and keep your name on any phone.'),
+    const out: HTMLElement[] = [
+      el('p', 'hint', 'Sign in to load your saved game, keep it saved as you play and join the leaderboards.'),
       form([...n.parts, ...p.parts], 'Sign In', 'pf-signin', async () => {
         const name = tidy(n.input.value);
         if (!name || !p.input.value) return 'Type your username and password.';
-        const r = await call('login', { body: { name, password: p.input.value } });
+        const r = await call('login', { body: { name, password: p.input.value, device: deviceLabel() } });
         if (r.status === 200 && r.data.token) return void (await signedIn(r.data.name, r.data.token));
+        if (r.status === 409 && r.data.error === 'devices') {
+          devicePick = { name, password: p.input.value, devices: r.data.devices };
+          render();
+          body.querySelector<HTMLElement>('[data-fk="pf-pick-0"]')?.focus();
+          o.speak('This account is already signed in on 2 devices. Sign one out to use this one.');
+          return;
+        }
         return said(r.data.error, r.status);
       }, [linkBtn('Forgot Your Password?', 'pf-to-forgot', swap('forgot', 'pf-name')), linkBtn('New Here? Create an Account', 'pf-to-create', swap('create', 'pf-name'))]),
     ];
+    if (devicePick) out.splice(1, 0, devicePicker());
+    return out;
+  }
+
+  // Signing in with two devices already on the account: pick one to sign out.
+  function devicePicker() {
+    const box = el('div', 'lb-devices pick');
+    box.append(el('h4', 'p-sub', 'Two Devices Already Signed In'), el('p', 'hint', 'An account can be signed in on 2 devices. Sign one out to use this one. Its last saved game stays on your account.'));
+    const msg = el('p', 'lb-msg');
+    msg.setAttribute('role', 'status');
+    devicePick!.devices.forEach((d, i) => {
+      const row = el('div', 'lb-device');
+      row.append(el('span', 'lb-dev-name', d.device), el('small', 'lb-dev-when', `Last used ${ago(d.lastSeen)}`));
+      const b = el('button', 'mini', 'Sign Out');
+      b.type = 'button';
+      b.dataset.fk = `pf-pick-${i}`;
+      b.setAttribute('aria-label', `Sign out the ${d.device}, last used ${ago(d.lastSeen)}, and sign in here`);
+      b.onclick = async () => {
+        const pick = devicePick!;
+        b.disabled = true;
+        msg.textContent = 'One moment…';
+        try {
+          const r = await call('login', { body: { name: pick.name, password: pick.password, device: deviceLabel(), replace: d.id } });
+          if (r.status === 200 && r.data.token) return void (await signedIn(r.data.name, r.data.token));
+          msg.textContent = said(r.data.error, r.status);
+        } catch {
+          msg.textContent = said('', 0);
+        }
+        b.disabled = false;
+        o.speak(msg.textContent ?? '');
+      };
+      row.append(b);
+      box.append(row);
+    });
+    const cancel = linkBtn('Cancel', 'pf-pick-cancel', () => {
+      devicePick = null;
+      render();
+      body.querySelector<HTMLElement>('[data-fk="pf-signin"]')?.focus();
+    });
+    box.append(msg, cancel);
+    return box;
+  }
+
+  // The account's devices, with Sign Out for the other one.
+  function devicesList() {
+    const box = el('div', 'lb-devices');
+    box.append(el('h4', 'p-sub', `Your Devices (${devices!.length} of 2)`));
+    for (const d of devices!) {
+      const row = el('div', 'lb-device');
+      row.append(el('span', 'lb-dev-name', d.device), el('small', 'lb-dev-when', d.this ? 'This device' : `Last used ${ago(d.lastSeen)}`));
+      if (!d.this) {
+        const b = el('button', 'mini', 'Sign Out');
+        b.type = 'button';
+        b.dataset.fk = `pf-drop-${d.id}`;
+        b.setAttribute('aria-label', `Sign out the ${d.device}`);
+        b.onclick = async () => {
+          b.disabled = true;
+          const r = await call('drop_device', { body: { token: game.s.board.token, id: d.id } }).catch(() => null);
+          if (r?.status === 200) {
+            devices = r.data.devices;
+            o.speak(`${d.device} signed out.`);
+            render();
+            body.querySelector<HTMLElement>('[data-fk="pf-out"]')?.focus();
+          } else {
+            b.disabled = false;
+            o.speak(said(r?.data?.error ?? '', r?.status ?? 0));
+          }
+        };
+        row.append(b);
+      }
+      box.append(row);
+    }
+    return box;
   }
 
   function accountSection() {
@@ -320,6 +427,8 @@ export function initLeaderboard(o: {
     out.dataset.fk = 'pf-out';
     out.onclick = async () => {
       const token = b.token;
+      out.disabled = true;
+      await o.cloud().signingOut();
       signedOut();
       o.speak('Signed out.');
       render();
@@ -328,6 +437,9 @@ export function initLeaderboard(o: {
     };
     who.append(out);
     sec.append(who);
+    const saved = el('p', 'hint lb-saved', o.cloud().status());
+    sec.append(saved);
+    if (devices) sec.append(devicesList());
     if (game.s.devUsed) sec.append(el('p', 'hint', 'This save was changed with developer tools, so its scores aren’t posted.'));
     if (account && !account.hasPassword) {
       const p = field('Password', 'password', 'pw', 'new-password', '', 'At least 8 characters.');
@@ -367,8 +479,9 @@ export function initLeaderboard(o: {
     return sec;
   }
 
-  // Deleting the account: a second tap within a few seconds confirms. The name, password, email
-  // and every leaderboard score go from the server for good; the game on this phone is kept.
+  // Deleting the account: a second tap within a few seconds confirms. The name, password, email,
+  // every leaderboard score and the saved game go from the server for good; the game on this
+  // phone is kept.
   let deleteArmed = 0;
   function deleteAccount() {
     const wrap = el('div', 'p-delete');
@@ -382,7 +495,7 @@ export function initLeaderboard(o: {
       const b = game.s.board;
       if (Date.now() - deleteArmed >= 5000) {
         deleteArmed = Date.now();
-        o.speak(`Tap again to delete ${b.name} for good: its password, email and leaderboard scores. Your game on this phone stays. This can't be undone.`);
+        o.speak(`Tap again to delete ${b.name} for good: its password, email, leaderboard scores and the game saved to it. Your game on this phone stays. This can't be undone.`);
         render();
         body.querySelector<HTMLElement>('[data-fk="pf-delete"]')?.focus();
         setTimeout(() => { if (deleteArmed && Date.now() - deleteArmed >= 5000) { deleteArmed = 0; render(); } }, 5100);
@@ -399,7 +512,7 @@ export function initLeaderboard(o: {
       }
       status.textContent = said(r.data?.error ?? '', r.status);
     };
-    wrap.append(btn, el('small', 'hint', 'Removes your name, password, email and scores from the leaderboards. Your game on this phone stays.'), status);
+    wrap.append(btn, el('small', 'hint', 'Removes your name, password, email, your scores on the leaderboards and the game saved to your account. Your game on this phone stays.'), status);
     return wrap;
   }
 
@@ -536,6 +649,12 @@ export function initLeaderboard(o: {
         await loadAccount();
         if (dlg.open) render();
       }
+    },
+    // the server doesn't know this device's key (signed out from the other device, or a
+    // password reset)
+    lost() {
+      signedOut('This device was signed out of your account. Sign in again to keep your game saved to it.');
+      if (dlg.open) render();
     },
   };
 }
