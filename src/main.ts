@@ -14,7 +14,7 @@ import { startLaunchShow } from './launchShow';
 import { weaponWarmups } from './weaponArt';
 import { makePilotPortrait, portraitWarmups } from './pilotPortrait';
 import { regionPreview } from './regionArt';
-import { fmt, say, sayDuration, money, sayMoney, setExactMoney } from './format';
+import { fmt, say, money, sayMoney, setExactMoney, shortSpan, saySpan } from './format';
 import { Game, GameEvent, SaveData, Settings, freshSave, normalizeSave } from './game';
 import { initMenus } from './menus';
 import { PlayLog } from './playlog';
@@ -1536,8 +1536,9 @@ $('settings-close').addEventListener('click', () => {
 
 // ---------- offline earnings
 const welcome = $<HTMLDialogElement>('welcome');
-// what the box last said about storage filling up
-let cappedNote = '';
+// how long the player was really away, and whether storage filled before they came back
+let awaySeconds = 0;
+let storageFull = false;
 
 function applyAway(seconds: number) {
   const r = game.offlineEarnings(seconds);
@@ -1549,8 +1550,8 @@ function applyAway(seconds: number) {
   }
   game.s.pendingOffline = (game.s.pendingOffline ?? 0) + r.credits;
   game.s.pendingSeconds = (game.s.pendingSeconds ?? 0) + r.seconds;
-  const hrs = game.offlineHours();
-  cappedNote = seconds > r.seconds ? ` Storage fills after ${hrs % 24 === 0 ? `${hrs / 24} day${hrs === 24 ? '' : 's'}` : `${hrs} hours`}.` : '';
+  awaySeconds += seconds;
+  storageFull ||= seconds > r.seconds;
   save();
   showOffline();
 }
@@ -1559,9 +1560,14 @@ function applyAway(seconds: number) {
 function showOffline() {
   const coins = game.s.pendingOffline ?? 0;
   if (coins <= 0) return;
-  const secs = game.s.pendingSeconds ?? 0;
-  $('welcome-text').replaceChildren('Your fleet earned ', ...withCoin(money(coins)), ` in ${sayDuration(secs)}.${cappedNote}`);
-  $('welcome-text').setAttribute('aria-label', `Your fleet earned ${sayMoney(coins)} coins in ${sayDuration(secs)}.${cappedNote}`);
+  // after a reload only the paid time is known, so that stands in for the time away
+  const away = Math.max(awaySeconds, game.s.pendingSeconds ?? 0);
+  const cap = game.offlineHours() * 3600;
+  // no-break spaces keep "filled at 12h" on one line
+  const full = storageFull ? ` before storage filled\u00a0at\u00a0${shortSpan(cap).replace(/ /g, '\u00a0')}` : '';
+  const sayFull = storageFull ? ` before storage filled at ${saySpan(cap)}` : '';
+  $('welcome-text').replaceChildren(`Away for ${shortSpan(away)}.`, document.createElement('br'), 'Earned ', ...withCoin(money(coins)), `${full}.`);
+  $('welcome-text').setAttribute('aria-label', `Away for ${saySpan(away)}. Earned ${sayMoney(coins)} coins${sayFull}.`);
   if (!welcome.open) welcome.showModal();
 }
 
@@ -1572,6 +1578,8 @@ function collectOffline(mult: number) {
   log.event('offline-collect', { credits: Math.round(paid), doubled: mult > 1 });
   game.s.pendingOffline = 0;
   game.s.pendingSeconds = 0;
+  awaySeconds = 0;
+  storageFull = false;
   closePopup(welcome);
   sfx.sfxCollect();
   save();

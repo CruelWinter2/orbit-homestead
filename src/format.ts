@@ -44,6 +44,24 @@ export function sayDuration(seconds: number): string {
   return parts.join(' ');
 }
 
+// A span of time, short for the screen (1d 4h, 3h 20m, 45m) or long for screen readers
+// (1 day 4 hours). Days show from 24 hours up; minutes only below a day.
+function spanParts(seconds: number) {
+  const d = Math.floor(seconds / 86400);
+  const h = Math.floor((seconds % 86400) / 3600);
+  const m = d ? 0 : Math.floor((seconds % 3600) / 60);
+  return { d, h, m: !d && !h ? Math.max(m, 1) : m };
+}
+export function shortSpan(seconds: number): string {
+  const { d, h, m } = spanParts(seconds);
+  return [d && `${d}d`, h && `${h}h`, m && `${m}m`].filter(Boolean).join(' ');
+}
+export function saySpan(seconds: number): string {
+  const { d, h, m } = spanParts(seconds);
+  const unit = (n: number, w: string) => n && `${n} ${w}${n === 1 ? '' : 's'}`;
+  return [unit(d, 'day'), unit(h, 'hour'), unit(m, 'minute')].filter(Boolean).join(' ');
+}
+
 // Coin and crystal amounts: compact (1.24M) or, with the "Exact amounts" setting, the full
 // number with commas (1,240,512). From EXACT_DIGITS_BELOW up, too long to fit in full,
 // the setting shows the exponent form with EXACT_PRECISION significant digits (1.2345678e45).
