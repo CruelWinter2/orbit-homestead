@@ -115,6 +115,9 @@ export function initColony(d: ColonyDeps) {
     const g = d.game;
     const ready = g.rationReadyIn() === 0;
     scene.rationReady = ready;
+    // the depot, or the Command Center at its stage; its forcefield shows faint while it is down
+    if (!scene.building()) scene.setStage(g.s.cc.stage);
+    scene.shield = g.shieldDown() ? 0.3 : 1;
     if (shuttleBtn.hidden === ready) shuttleBtn.hidden = !ready;
     // the villagers, and every owned pilot but the one away flying the ship
     scene.setResidents(residentIds(g));
@@ -125,7 +128,8 @@ export function initColony(d: ColonyDeps) {
     put('colony-credits', money(g.s.credits));
     put('colony-crystals', money(g.s.crystals));
     put('colony-income', `+${money(g.incomePerSecond())}/s`);
-    const depotText = ready ? 'Supply Depot: trading post and rewards. Ondra has a crystal ration ready' : `Supply Depot: trading post and rewards. Next crystal ration in ${wait(g.rationReadyIn())}`;
+    const place = g.s.cc.stage ? 'Command Center: supplies, shield, raids and rewards' : 'Supply Depot: trading post and rewards';
+    const depotText = ready ? `${place}. Ondra has a crystal ration ready` : `${place}. Next crystal ration in ${wait(g.rationReadyIn())}`;
     if (depotBtn.textContent !== depotText) depotBtn.textContent = depotText;
   }
 

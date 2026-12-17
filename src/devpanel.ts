@@ -22,6 +22,8 @@ export interface DevDeps {
   comet: () => void;
   // starts the first-time tutorial over for the current save
   resetTutorial: () => void;
+  // the Command Center: play its construction, fly a practice raid, land a raid on this colony
+  command: () => { replayBuild: (stage: number) => void; practiceRaid: (fort: number) => void; fakeRaided: () => void } | null;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { cls?: string } = {}, ...kids: (Node | string)[]) {
@@ -174,6 +176,29 @@ export function initDevPanel(d: DevDeps) {
       row(
         btn('Open the colony now', () => { s.bestSector = Math.max(s.bestSector, 10); s.maxSector = Math.max(s.maxSector, 10); done('colony', 'Colony unlocked.'); }),
         btn("Make Ondra's ration ready", () => { s.rationClaimedAt = 0; done('ration', 'Ration ready to claim.'); }),
+      ),
+    ));
+
+    // the Command Center and raids, without waiting for other players
+    const shut = () => dlg.close();
+    body.append(section('Command Center and Raids',
+      row(
+        btn('Play the Reveal', () => {
+          s.bestSector = Math.max(s.bestSector, 100);
+          s.maxSector = Math.max(s.maxSector, 100);
+          s.cc.stage = 0;
+          done('cc-reveal', 'Signals will come in shortly.');
+          shut();
+        }),
+        btn('Build Stage 1', () => { done('cc-stage', 'Building the Command Post.'); shut(); d.command()?.replayBuild(1); }),
+        btn('Build Stage 2', () => { s.cc.stage = Math.max(1, s.cc.stage); done('cc-stage', 'Building Fortified Command.'); shut(); d.command()?.replayBuild(2); }),
+        btn('Build Stage 3', () => { s.cc.stage = Math.max(1, s.cc.stage); done('cc-stage', 'Building the Shield Citadel.'); shut(); d.command()?.replayBuild(3); }),
+      ),
+      row(
+        btn('Fly a Practice Raid (Easy)', () => { s.cc.stage = Math.max(1, s.cc.stage); done('raid-practice', 'Practice raid.'); shut(); d.command()?.practiceRaid(0); }),
+        btn('Fly a Practice Raid (Hard)', () => { s.cc.stage = Math.max(1, s.cc.stage); done('raid-practice', 'Practice raid.'); shut(); d.command()?.practiceRaid(25); }),
+        btn('Get Raided Now', () => { s.cc.stage = Math.max(1, s.cc.stage); done('raided', 'A raid has landed on your colony.'); shut(); d.command()?.fakeRaided(); }),
+        btn('Clear Raid Damage', () => { s.cc.hits = []; s.cc.log = []; done('raid-clear', 'Raid damage cleared.'); }),
       ),
     ));
 

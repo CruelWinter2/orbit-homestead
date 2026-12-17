@@ -478,6 +478,24 @@
   <p id="cloud-busy-text" aria-live="polite"></p>
   <div class="row-actions center"><button id="cloud-here" type="button" class="primary">Play Here</button>
   <button id="cloud-offline" type="button" class="mini">Play Offline</button></div></dialog>
+<dialog id="cc-pop" class="quit-dlg cc-pop" aria-labelledby="cc-pop-title" aria-describedby="cc-pop-text">
+    <div class="cc-pop-art" aria-hidden="true"></div>
+    <h2 id="cc-pop-title" tabindex="-1" autofocus></h2>
+    <div id="cc-pop-text"></div>
+    <div class="row-actions center"></div>
+  </dialog>
+  <dialog id="raid" class="sheet raid-dlg" aria-labelledby="raid-title">
+    <div class="sheet-head"><h2 id="raid-title">Raid</h2><button type="button" class="sheet-close" aria-label="Retreat and give up this raid"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="raid-body">
+      <p id="raid-target" class="raid-target"></p>
+      <div class="raid-bars">
+        <div id="raid-hp" class="raid-bar" role="progressbar" aria-label="Forcefield strength" aria-valuemin="0" aria-valuemax="100"><span></span><b></b></div>
+        <div id="raid-time" class="raid-time" role="timer" aria-label="Time left"></div>
+      </div>
+      <canvas id="raid-canvas" aria-hidden="true"></canvas>
+      <button id="raid-fire" type="button" class="primary">Fire!</button>
+    </div>
+  </dialog>
 <dialog id="quit" class="quit-dlg" aria-labelledby="quit-title" aria-describedby="quit-text">
     <h2 id="quit-title" tabindex="-1" autofocus>Quit Game?</h2>
     <p id="quit-text">Your progress is saved.</p>

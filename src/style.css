@@ -1636,3 +1636,54 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .lb-dev-name { font-weight: 700; overflow-wrap: anywhere; }
 .lb-dev-when { grid-column: 1; color: #5b4f7a; }
 .lb-device .mini { grid-column: 2; grid-row: 1 / span 2; }
+
+/* ---- the Command Center menu, its pop-ups and the raid */
+.st-command .sheet-head { background: linear-gradient(#c3cbdb, #7d8aa6); }
+.cc-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cc-tabs .tab { min-width: 0; padding: 8px 4px; overflow-wrap: anywhere; }
+.cc-track, .cc-outpost, .cc-status, .cc-stage, .cc-order { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.cc-order > .seed-text, .cc-track > .seed-text, .cc-outpost > .seed-text, .cc-status > .seed-text, .cc-stage > .seed-text { flex: 1 1 11em; }
+.cc-order > .mini, .cc-track > .mini, .cc-outpost > .mini, .cc-status > .mini, .cc-stage > .mini { flex: 0 1 auto; max-width: 100%; }
+.cc-status.down { background: #ffe1dc; }
+.cc-stage.next { background: #eafaf6; }
+.cc-name { display: flex; flex-wrap: wrap; gap: 8px; }
+.cc-name input {
+  flex: 1 1 10em; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 6px 12px; font: inherit; font-weight: 700;
+  color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 12px;
+}
+.cc-note { font-weight: 700; }
+.cc-record { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.lb-name small { display: block; font-weight: 400; font-size: 0.8rem; color: #5b4f7a; }
+.cc-pop { width: min(380px, calc(var(--view-w, 100vw) - 24px)); }
+.cc-pop-art:empty { display: none; }
+.cc-pop-art { display: flex; justify-content: center; margin-bottom: 6px; }
+.cc-pop-art canvas { border: 3px solid var(--ink); border-radius: 16px; background: #dff6f3; }
+.cc-pop #cc-pop-text { display: grid; gap: 8px; text-align: left; }
+.cc-pop #cc-pop-text p { margin: 0; }
+.cc-pop .row-actions { flex-wrap: wrap; }
+.cc-pop .row-actions > * { flex: 1 1 8em; }
+.raid-dlg .sheet-head { background: linear-gradient(#ffb4a2, #e76f51); }
+.raid-body { flex: 1; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 14px 20px; color: var(--ink); }
+.raid-target { margin: 0; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
+.raid-bars { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.raid-bar { position: relative; height: 30px; border: 3px solid var(--ink); border-radius: 12px; background: #2a2460; overflow: hidden; }
+.raid-bar span { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#bff6ff, #5ae0ff); }
+.raid-bar b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--display); font-weight: 400; color: #fff; text-shadow: 0 1px 0 var(--ink), 0 -1px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink); }
+.raid-time { min-width: 3.2em; text-align: center; font-family: var(--display); font-size: 1.3rem; font-variant-numeric: tabular-nums; padding: 2px 8px; border: 3px solid var(--ink); border-radius: 12px; background: #fff; }
+#raid-canvas { width: 100%; height: 100%; min-height: 200px; border: 3px solid var(--ink); border-radius: 16px; touch-action: manipulation; }
+.raid-body .primary { margin-top: 0; }
+.cc-order.done { opacity: 0.65; }
+.cc-bar { display: block; height: 10px; border: 2px solid var(--ink); border-radius: 6px; background: #e8e2d2; overflow: hidden; }
+.cc-bar span { display: block; height: 100%; background: #4ecdc4; }
+.lb-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tabs.small.lb-tabs .tab { min-width: 0; padding: 8px 4px; overflow-wrap: anywhere; font-size: min(0.95rem, 3.7vw); }
+.lb-holder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.lb-row.has-open { display: block; padding: 0; }
+.lb-open {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 44px;
+  padding: 6px 12px; box-sizing: border-box; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 9px;
+}
+.lb-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; background: #eafaf6; border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink); }
+.lb-card h4 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.2rem; overflow-wrap: anywhere; }
+.lb-card h4:focus { outline: none; }
+.lb-card .p-stats { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }

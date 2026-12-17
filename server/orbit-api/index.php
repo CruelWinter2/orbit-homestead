@@ -10,7 +10,13 @@
 //   GET  ?a=me&token=...                                    -> {"name", "hasPassword", "hasEmail", "ranks": {board: {rank, players}}}
 //   POST ?a=join     {"name"}                              -> {"name", "token"} (older versions of the game)
 //   POST ?a=submit   {"token", "stats": {board: value}}    -> {"ok": true}
-//   GET  ?a=top&board=sector[&token=...]                   -> {"rows": [...], "me": {...}|null}
+//   GET  ?a=top&board=sector[&week=1][&token=...]          -> {"rows": [...], "me": {...}|null}
+//   GET  ?a=card&name=...                                   -> a player's colony card
+//   POST ?a=colony   {"token", "name", "fort", "green", "civ", "stage", "sector"} -> {"name"}
+//   GET  ?a=outposts&token=...                              -> {"outposts": [...], "left", "limit", "nextAt"}
+//   POST ?a=raid_start {"token", "target"}                 -> {"raid", "target": {...}}
+//   POST ?a=raid_end {"token", "raid", "won"}              -> {"ok": true, "won": total}
+//   POST ?a=inbox    {"token"}                             -> {"raids": [...]} (raids lost since last asked)
 // Boards and their sanity caps are listed in BOARDS. Names are unique ignoring case. Reset emails go
 // out through the site's own mail settings (the email block of ../core/config.php).
 
@@ -21,7 +27,21 @@ const BOARDS = [
     'credits' => 1e300, // credits earned in total
     'weapon' => 1000,  // strongest weapon rank owned
     'crops' => 1e9,    // crops harvested
+    'fortitude' => 50, // Fortitude level
+    'raids' => 1e7,    // raids won, counted here as they are reported
 ];
+const SERVER_BOARDS = ['raids'];        // boards the game can't post to
+const WEEKLY = ['sector', 'raids'];     // boards that also rank this week's gain
+const RAIDS_PER_DAY = 5;      // raids one colony may fly in 24 hours, before its stage's extra
+const STAGE_RAIDS = [0, 0, 1, 2];
+const RAID_MIN = 3;           // a raid reported sooner than this many seconds after it began is refused
+const RAID_MAX = 180;
+const PROTECT = 8 * 3600;     // seconds a broken colony is left alone
+const OUTPOSTS = 5;
+const OUTPOST_WINDOW = 6 * 3600; // how often the drifting outposts change
+const COMMAND_SECTOR = 100;
+const DRIFT_A = ['Amber', 'Cobalt', 'Drift', 'Ember', 'Frost', 'Halo', 'Iron', 'Jade', 'Lumen', 'Nova', 'Onyx', 'Quartz', 'Rust', 'Solar', 'Tidal', 'Umbra', 'Vesper', 'Zephyr'];
+const DRIFT_B = ['Haven', 'Reach', 'Hollow', 'Station', 'Outpost', 'Landing', 'Rest', 'Harbor', 'Point', 'Ridge', 'Works', 'Garden'];
 const TOP = 50;
 const SUBMIT_GAP = 20;        // seconds between submissions from one player
 const JOINS_PER_HOUR = 5;     // new names per address per hour
@@ -134,7 +154,81 @@ function db(): PDO {
     $pdo->exec('CREATE TABLE IF NOT EXISTS saves (
         player INTEGER PRIMARY KEY, data TEXT NOT NULL, summary TEXT NOT NULL, version INTEGER NOT NULL, updated INTEGER NOT NULL,
         prev_data TEXT, prev_updated INTEGER)');
+    // each player's colony as others see it, and the raids flown between them
+    $pdo->exec('CREATE TABLE IF NOT EXISTS colonies (
+        player INTEGER PRIMARY KEY, name TEXT NOT NULL DEFAULT \'\', fort INTEGER NOT NULL DEFAULT 0, green INTEGER NOT NULL DEFAULT 0,
+        civ INTEGER NOT NULL DEFAULT 0, stage INTEGER NOT NULL DEFAULT 1, sector INTEGER NOT NULL DEFAULT 1,
+        updated INTEGER NOT NULL DEFAULT 0, safe_until INTEGER NOT NULL DEFAULT 0, won INTEGER NOT NULL DEFAULT 0,
+        hidden INTEGER NOT NULL DEFAULT 0)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS colonies_sector ON colonies (sector)');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS raids (
+        id INTEGER PRIMARY KEY, attacker INTEGER NOT NULL, target INTEGER, target_key TEXT NOT NULL, fort INTEGER NOT NULL DEFAULT 0,
+        started INTEGER NOT NULL, ended INTEGER NOT NULL DEFAULT 0, won INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS raids_attacker ON raids (attacker, started)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS raids_target ON raids (target, seen)');
+    // this week's gain on the weekly boards; `base` is where the player stood when the week began
+    $pdo->exec('CREATE TABLE IF NOT EXISTS week_scores (
+        player INTEGER NOT NULL, board TEXT NOT NULL, week TEXT NOT NULL, value REAL NOT NULL, base REAL NOT NULL DEFAULT 0,
+        updated INTEGER NOT NULL, PRIMARY KEY (player, board, week))');
     return $pdo;
+}
+
+// The week the weekly boards are counting, Monday to Sunday (UTC).
+function week(): string {
+    return gmdate('o-W');
+}
+
+function colony_of(PDO $pdo, int $player): ?array {
+    $q = $pdo->prepare('SELECT * FROM colonies WHERE player = ?');
+    $q->execute([$player]);
+    return $q->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
+// The name a colony goes by: its own, or its owner's.
+function colony_name(?array $c, string $owner): string {
+    return $c && $c['name'] !== '' ? $c['name'] : "$owner's Colony";
+}
+
+// A drifting outpost nobody owns, the same for everyone in one window: fills the list when
+// there are too few colonies near a player's sector.
+function drifter(int $window, int $slot, int $sector): array {
+    mt_srand(crc32("$window:$slot"));
+    // the slot steps the first word on, so no two outposts in one window share a name
+    $name = DRIFT_A[(crc32("w$window") + $slot * 5) % count(DRIFT_A)] . ' ' . DRIFT_B[mt_rand(0, count(DRIFT_B) - 1)];
+    $near = max(COMMAND_SECTOR, (int)round($sector * (0.9 + mt_rand(0, 20) / 100)));
+    $fort = min(50, (int)floor($near / 60) + mt_rand(0, 4));
+    $stage = [1, 1, 1, 2, 2, 3][mt_rand(0, 5)];
+    mt_srand();
+    return ['id' => "npc-$window-$slot", 'name' => $name, 'owner' => '', 'fort' => $fort, 'stage' => $stage, 'sector' => $near];
+}
+
+// Raids a player has begun in the last 24 hours, and when the earliest of them stops counting.
+function raids_flown(PDO $pdo, int $player): array {
+    $q = $pdo->prepare('SELECT started FROM raids WHERE attacker = ? AND started > ? ORDER BY started');
+    $q->execute([$player, time() - 86400]);
+    $at = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+    return [count($at), $at ? $at[0] + 86400 : 0];
+}
+
+function raid_limit(?array $colony): int {
+    return RAIDS_PER_DAY + (STAGE_RAIDS[(int)($colony['stage'] ?? 1)] ?? 0);
+}
+
+// Adds to a weekly board. With `$total` the value is that total's gain since the week began.
+function week_add(PDO $pdo, int $player, string $board, float $by, ?float $total = null): void {
+    $w = week();
+    $now = time();
+    if ($total === null) {
+        $pdo->prepare('INSERT INTO week_scores (player, board, week, value, updated) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT (player, board, week) DO UPDATE SET value = week_scores.value + excluded.value, updated = excluded.updated')
+            ->execute([$player, $board, $w, $by, $now]);
+        return;
+    }
+    // the first report of a week sets the base: the last total reported before it
+    $pdo->prepare('INSERT OR IGNORE INTO week_scores (player, board, week, value, base, updated) VALUES (?, ?, ?, 0, ?, ?)')
+        ->execute([$player, $board, $w, $by, $now]);
+    $pdo->prepare('UPDATE week_scores SET value = ? - base, updated = ? WHERE player = ? AND board = ? AND week = ? AND ? - base > value')
+        ->execute([$total, $now, $player, $board, $w, $total]);
 }
 
 function body(int $max = 4096): array {
@@ -441,7 +535,9 @@ try {
         $p = player($pdo, body()['token'] ?? null);
         if (!$p) out(401, ['error' => 'unknown_player']);
         $pdo->beginTransaction();
-        foreach (['DELETE FROM scores WHERE player = ?', 'DELETE FROM tokens WHERE player = ?', 'DELETE FROM saves WHERE player = ?', 'DELETE FROM players WHERE id = ?'] as $sql) {
+        foreach (['DELETE FROM scores WHERE player = ?', 'DELETE FROM tokens WHERE player = ?', 'DELETE FROM saves WHERE player = ?',
+            'DELETE FROM colonies WHERE player = ?', 'DELETE FROM raids WHERE attacker = ?', 'DELETE FROM week_scores WHERE player = ?',
+            'DELETE FROM players WHERE id = ?'] as $sql) {
             $pdo->prepare($sql)->execute([$p['id']]);
         }
         $pdo->commit();
@@ -478,10 +574,17 @@ try {
         $up = $pdo->prepare('INSERT INTO scores (player, board, value, updated) VALUES (?, ?, ?, ?)
             ON CONFLICT (player, board) DO UPDATE SET value = excluded.value, updated = excluded.updated
             WHERE excluded.value > scores.value');
+        $had = $pdo->prepare('SELECT value FROM scores WHERE player = ? AND board = ?');
         foreach (BOARDS as $board => $cap) {
+            if (in_array($board, SERVER_BOARDS, true)) continue;
             $v = $stats[$board] ?? null;
             if (!is_int($v) && !is_float($v)) continue;
             if (!is_finite((float)$v) || $v < 0 || $v > $cap) continue;
+            if (in_array($board, WEEKLY, true)) {
+                $had->execute([$p['id'], $board]);
+                $before = $had->fetchColumn();
+                week_add($pdo, (int)$p['id'], $board, $before === false ? (float)$v : (float)$before, (float)$v);
+            }
             $up->execute([$p['id'], $board, (float)$v, $now]);
         }
         $pdo->prepare('UPDATE players SET last_submit = ? WHERE id = ?')->execute([$now, $p['id']]);
@@ -577,25 +680,174 @@ try {
     if ($a === 'top') {
         $board = (string)($_GET['board'] ?? '');
         if (!isset(BOARDS[$board])) out(400, ['error' => 'bad_board']);
-        $q = $pdo->prepare('SELECT p.name, s.value FROM scores s JOIN players p ON p.id = s.player
-            WHERE s.board = ? AND s.value > 0 ORDER BY s.value DESC, s.updated ASC LIMIT ' . TOP);
-        $q->execute([$board]);
+        $weekly = !empty($_GET['week']) && in_array($board, WEEKLY, true);
+        // the weekly boards read this week's rows of week_scores in place of the all-time scores
+        $from = $weekly ? 'week_scores s' : 'scores s';
+        $where = $weekly ? 's.board = ? AND s.week = ? AND s.value > 0' : 's.board = ? AND s.value > 0';
+        $args = $weekly ? [$board, week()] : [$board];
+        $q = $pdo->prepare("SELECT p.name, s.value, c.name AS colony FROM $from JOIN players p ON p.id = s.player
+            LEFT JOIN colonies c ON c.player = s.player WHERE $where ORDER BY s.value DESC, s.updated ASC LIMIT " . TOP);
+        $q->execute($args);
         $rows = [];
-        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $i => $r) $rows[] = ['rank' => $i + 1, 'name' => $r['name'], 'value' => (float)$r['value']];
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $i => $r) {
+            $rows[] = ['rank' => $i + 1, 'name' => $r['name'], 'value' => (float)$r['value'], 'colony' => (string)($r['colony'] ?? '')];
+        }
         $me = null;
         $p = player($pdo, $_GET['token'] ?? null);
         if ($p) {
-            $q = $pdo->prepare('SELECT value, updated FROM scores WHERE player = ? AND board = ?');
-            $q->execute([$p['id'], $board]);
+            $q = $pdo->prepare("SELECT s.value, s.updated FROM $from WHERE s.player = ? AND $where");
+            $q->execute(array_merge([$p['id']], $args));
             if ($s = $q->fetch(PDO::FETCH_ASSOC)) {
-                $q = $pdo->prepare('SELECT COUNT(*) FROM scores WHERE board = ? AND (value > ? OR (value = ? AND updated < ?))');
-                $q->execute([$board, $s['value'], $s['value'], $s['updated']]);
+                $q = $pdo->prepare("SELECT COUNT(*) FROM $from WHERE $where AND (s.value > ? OR (s.value = ? AND s.updated < ?))");
+                $q->execute(array_merge($args, [$s['value'], $s['value'], $s['updated']]));
                 $me = ['rank' => (int)$q->fetchColumn() + 1, 'name' => $p['name'], 'value' => (float)$s['value']];
             } else $me = ['rank' => null, 'name' => $p['name'], 'value' => 0];
         }
-        $total = $pdo->prepare('SELECT COUNT(*) FROM scores WHERE board = ? AND value > 0');
-        $total->execute([$board]);
+        $total = $pdo->prepare("SELECT COUNT(*) FROM $from WHERE $where");
+        $total->execute($args);
         out(200, ['rows' => $rows, 'me' => $me, 'players' => (int)$total->fetchColumn()]);
+    }
+
+    // ---- colonies and raids
+    // a player's colony card, for anyone to read
+    if ($a === 'card') {
+        $p = by_name($pdo, $_GET['name'] ?? null);
+        if (!$p) out(404, ['error' => 'unknown_player']);
+        $c = colony_of($pdo, (int)$p['id']);
+        $q = $pdo->prepare('SELECT board, value FROM scores WHERE player = ?');
+        $q->execute([$p['id']]);
+        $sc = $q->fetchAll(PDO::FETCH_KEY_PAIR);
+        out(200, [
+            'name' => $p['name'], 'colony' => colony_name($c, $p['name']), 'since' => (int)$p['created'],
+            'sector' => max((int)($sc['sector'] ?? 0), $c && !(int)$c['hidden'] ? (int)$c['sector'] : 0), 'weapon' => (int)($sc['weapon'] ?? 0), 'crops' => (float)($sc['crops'] ?? 0),
+            'built' => (bool)$c, 'stage' => (int)($c['stage'] ?? 0), 'fort' => (int)($c['fort'] ?? 0), 'green' => (int)($c['green'] ?? 0),
+            'civ' => (int)($c['civ'] ?? 0), 'won' => (int)($c['won'] ?? 0), 'safe' => $c && (int)$c['safe_until'] > time(),
+        ]);
+    }
+
+    // The game reporting its colony. A blank name keeps "<player>'s Colony".
+    if ($a === 'colony' && $post) {
+        $b = body();
+        [$p] = signed($pdo, $b['token'] ?? null);
+        $name = preg_replace('/\s+/', ' ', trim((string)($b['name'] ?? '')));
+        if ($name !== '') {
+            if (!preg_match('/^[A-Za-z0-9_\' ]{3,20}$/', $name)) out(400, ['error' => 'bad_name']);
+            if (rude(strtolower(str_replace("'", '', $name)))) out(400, ['error' => 'blocked_name']);
+        }
+        $n = fn(string $k, int $max) => max(0, min($max, (int)($b[$k] ?? 0)));
+        // a hidden colony (a save changed with the game's testing tools) meets only drifting
+        // outposts, is never listed for others and stays off the boards
+        $pdo->prepare('INSERT INTO colonies (player, name, fort, green, civ, stage, sector, updated, hidden) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (player) DO UPDATE SET name = excluded.name, fort = excluded.fort, green = excluded.green, civ = excluded.civ,
+            stage = excluded.stage, sector = excluded.sector, updated = excluded.updated, hidden = excluded.hidden')
+            ->execute([$p['id'], $name, $n('fort', 50), $n('green', 50), $n('civ', 50), max(1, $n('stage', 3)), max(1, $n('sector', 1000000)), time(), empty($b['hidden']) ? 0 : 1]);
+        out(200, ['name' => $name, 'colony' => colony_name(['name' => $name], $p['name'])]);
+    }
+
+    // Colonies to raid: the nearest by sector that aren't being left alone and that this player
+    // hasn't raided in the last day, topped up with drifting outposts.
+    if ($a === 'outposts') {
+        [$p] = signed($pdo, $_GET['token'] ?? null);
+        $mine = colony_of($pdo, (int)$p['id']);
+        if (!$mine) out(409, ['error' => 'no_colony']);
+        $now = time();
+        $q = $pdo->prepare('SELECT target_key FROM raids WHERE attacker = ? AND started > ?');
+        $q->execute([$p['id'], $now - 86400]);
+        $done = array_flip($q->fetchAll(PDO::FETCH_COLUMN));
+        $q = $pdo->prepare('SELECT c.*, p.name AS owner FROM colonies c JOIN players p ON p.id = c.player
+            WHERE c.player != ? AND c.safe_until < ? AND c.updated > ? AND c.hidden = 0 ORDER BY ABS(c.sector - ?) LIMIT 20');
+        $q->execute([$p['id'], $now, $now - 30 * 86400, $mine['sector']]);
+        $list = [];
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $c) {
+            if (count($list) >= OUTPOSTS || (int)$mine['hidden']) break;
+            if (isset($done['p' . $c['player']])) continue;
+            $list[] = ['id' => 'p' . $c['player'], 'name' => colony_name($c, $c['owner']), 'owner' => $c['owner'],
+                'fort' => (int)$c['fort'], 'stage' => (int)$c['stage'], 'sector' => (int)$c['sector']];
+        }
+        $window = intdiv($now, OUTPOST_WINDOW);
+        for ($slot = 0; count($list) < OUTPOSTS && $slot < OUTPOSTS * 3; $slot++) {
+            $d = drifter($window, $slot, (int)$mine['sector']);
+            if (!isset($done[$d['id']])) $list[] = $d;
+        }
+        [$flown, $next] = raids_flown($pdo, (int)$p['id']);
+        $limit = raid_limit($mine);
+        out(200, ['outposts' => $list, 'left' => max(0, $limit - $flown), 'limit' => $limit, 'nextAt' => $flown >= $limit ? $next : 0,
+            'changeAt' => ($window + 1) * OUTPOST_WINDOW, 'won' => (int)$mine['won']]);
+    }
+
+    // Begins a raid and hands back the forcefield to break, as it stands now.
+    if ($a === 'raid_start' && $post) {
+        $b = body();
+        [$p] = signed($pdo, $b['token'] ?? null);
+        $mine = colony_of($pdo, (int)$p['id']);
+        if (!$mine) out(409, ['error' => 'no_colony']);
+        $key = is_string($b['target'] ?? null) ? $b['target'] : '';
+        $now = time();
+        [$flown] = raids_flown($pdo, (int)$p['id']);
+        if ($flown >= raid_limit($mine)) out(429, ['error' => 'no_raids_left']);
+        $q = $pdo->prepare('SELECT COUNT(*) FROM raids WHERE attacker = ? AND target_key = ? AND started > ?');
+        $q->execute([$p['id'], $key, $now - 86400]);
+        if ((int)$q->fetchColumn() > 0) out(409, ['error' => 'raided_today']);
+        $target = null;
+        if (preg_match('/^npc-(\d+)-(\d+)$/', $key, $m)) {
+            $window = intdiv($now, OUTPOST_WINDOW);
+            if ((int)$m[1] < $window - 1 || (int)$m[1] > $window || (int)$m[2] >= OUTPOSTS * 3) out(404, ['error' => 'gone']);
+            $t = drifter((int)$m[1], (int)$m[2], (int)$mine['sector']);
+        } elseif (preg_match('/^p(\d+)$/', $key, $m) && (int)$m[1] !== (int)$p['id']) {
+            $q = $pdo->prepare('SELECT c.*, p.name AS owner FROM colonies c JOIN players p ON p.id = c.player WHERE c.player = ?');
+            $q->execute([(int)$m[1]]);
+            $c = $q->fetch(PDO::FETCH_ASSOC);
+            if (!$c || (int)$c['hidden'] || (int)$mine['hidden']) out(404, ['error' => 'gone']);
+            if ((int)$c['safe_until'] > $now) out(409, ['error' => 'protected', 'until' => (int)$c['safe_until']]);
+            $target = (int)$c['player'];
+            $t = ['id' => $key, 'name' => colony_name($c, $c['owner']), 'owner' => $c['owner'], 'fort' => (int)$c['fort'],
+                'stage' => (int)$c['stage'], 'sector' => (int)$c['sector']];
+        } else out(400, ['error' => 'bad_target']);
+        $pdo->prepare('INSERT INTO raids (attacker, target, target_key, fort, started) VALUES (?, ?, ?, ?, ?)')
+            ->execute([$p['id'], $target, $key, $t['fort'], $now]);
+        out(200, ['raid' => (int)$pdo->lastInsertId(), 'target' => $t]);
+    }
+
+    // The raid's result. A win leaves the broken colony alone for a while and goes on the boards.
+    if ($a === 'raid_end' && $post) {
+        $b = body();
+        [$p] = signed($pdo, $b['token'] ?? null);
+        $q = $pdo->prepare('SELECT * FROM raids WHERE id = ? AND attacker = ? AND ended = 0');
+        $q->execute([(int)($b['raid'] ?? 0), $p['id']]);
+        $r = $q->fetch(PDO::FETCH_ASSOC);
+        if (!$r) out(404, ['error' => 'unknown_raid']);
+        $now = time();
+        $took = $now - (int)$r['started'];
+        $won = !empty($b['won']) && $took >= RAID_MIN && $took <= RAID_MAX;
+        $mine = colony_of($pdo, (int)$p['id']);
+        $counts = $won && empty($mine['hidden']);
+        $pdo->beginTransaction();
+        $pdo->prepare('UPDATE raids SET ended = ?, won = ? WHERE id = ?')->execute([$now, $won ? 1 : 0, $r['id']]);
+        if ($counts) {
+            if ($r['target'] !== null) $pdo->prepare('UPDATE colonies SET safe_until = ? WHERE player = ?')->execute([$now + PROTECT, $r['target']]);
+            $pdo->prepare('UPDATE colonies SET won = won + 1 WHERE player = ?')->execute([$p['id']]);
+            $pdo->prepare('INSERT INTO scores (player, board, value, updated) VALUES (?, \'raids\', 1, ?)
+                ON CONFLICT (player, board) DO UPDATE SET value = scores.value + 1, updated = excluded.updated')->execute([$p['id'], $now]);
+            week_add($pdo, (int)$p['id'], 'raids', 1);
+        }
+        $pdo->commit();
+        $mine = colony_of($pdo, (int)$p['id']);
+        out(200, ['ok' => true, 'counted' => $won, 'won' => (int)($mine['won'] ?? 0)]);
+    }
+
+    // Raids this colony has lost since the game last asked, oldest first.
+    if ($a === 'inbox' && $post) {
+        [$p] = signed($pdo, body()['token'] ?? null);
+        $q = $pdo->prepare('SELECT r.id, r.attacker, r.ended, p.name AS by, c.name AS colony FROM raids r JOIN players p ON p.id = r.attacker
+            LEFT JOIN colonies c ON c.player = r.attacker WHERE r.target = ? AND r.won = 1 AND r.seen = 0 ORDER BY r.ended LIMIT 10');
+        $q->execute([$p['id']]);
+        $rows = [];
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $rows[] = ['by' => $r['by'], 'colony' => colony_name(['name' => (string)($r['colony'] ?? '')], $r['by']), 'at' => (int)$r['ended'], 'id' => 'p' . $r['attacker']];
+        }
+        $pdo->prepare('UPDATE raids SET seen = 1 WHERE target = ? AND won = 1 AND seen = 0')->execute([$p['id']]);
+        $mine = colony_of($pdo, (int)$p['id']);
+        out(200, ['raids' => $rows, 'safeUntil' => (int)($mine['safe_until'] ?? 0)]);
     }
     out(404, ['error' => 'unknown_action']);
 } catch (Throwable $e) {

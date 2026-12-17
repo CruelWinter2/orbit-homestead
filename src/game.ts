@@ -6,7 +6,7 @@ import { HIDDEN_SKINS,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
   LANDMARKS, GOLDEN, CRYSTAL_DAY, BLITZ, NOVA, FINISHER, SURGE, SPARK, LOCK, finisherGain, JOURNEY, journeyStars, landmarkAt,
   REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, PART_WORTH, roundParts, UNLOCK_SHARE, ECO,
-  MULTIPLIERS, MULTIPLIER_MAX_HOURS,
+  MULTIPLIERS, MULTIPLIER_MAX_HOURS, COMMAND, SHIELD, RAID, ShieldTrack, tidyPrice, ORDERS, OrderDef,
 } from './balance';
 
 export interface Settings {
@@ -153,7 +153,26 @@ export interface SaveData {
   // Names this run: a new game or a loaded save gets a new, later one, so every other open copy
   // of the game can tell its own run has been replaced.
   run: string;
+  // The Command Center and the forcefield (see COMMAND, SHIELD and RAID in balance.ts).
+  cc: CommandData;
   settings: Settings;
+}
+
+// `stage` is 0 until the Command Center is built, then 1 to 3. `hits` holds when each lost raid
+// landed (ms) and `log` the raids against this colony, newest first.
+export interface RaidNote { by: string; colony: string; at: number; id: string }
+export interface CommandData {
+  stage: number;
+  name: string;
+  tracks: Record<ShieldTrack, number>;
+  hits: number[];
+  won: number;
+  log: RaidNote[];
+  // today's orders (ORDERS): their ids, how far along each is, which are claimed, and the bonus
+  orders: { day: number; ids: string[]; done: number[]; claimed: boolean[]; bonus: boolean };
+}
+export function freshCommand(): CommandData {
+  return { stage: 0, name: '', tracks: { green: 0, civ: 0, fort: 0 }, hits: [], won: 0, log: [], orders: { day: 0, ids: [], done: [], claimed: [], bonus: false } };
 }
 
 // The colony's greenhouse, trading post and cantina. Times are ms since 1970.
@@ -202,7 +221,7 @@ export interface Asteroid {
   golden?: boolean;
 }
 
-export type PartSource = 'crate' | 'drop' | 'scout' | 'trade' | 'friend' | 'shop' | 'daily' | 'landmark' | 'golden';
+export type PartSource = 'crate' | 'drop' | 'scout' | 'trade' | 'friend' | 'shop' | 'daily' | 'landmark' | 'golden' | 'raid';
 
 export type GameEvent =
   | { kind: 'shot'; shooter: number; tap: boolean; damage: number; bolts: number; weak: boolean; split?: boolean }
@@ -279,6 +298,7 @@ export function freshSave(): SaveData {
     playSeconds: 0,
     devUsed: false,
     run: newRun(),
+    cc: freshCommand(),
     settings: {
       sound: true, haptics: true, speech: 'key', autoBoss: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
@@ -408,6 +428,7 @@ function normalizeSaveData(raw: Partial<SaveData>): SaveData {
     legendaryAt: data.legendaryAt ?? 0,
     purchases: { ...data.purchases },
     seen: [...(data.seen ?? [])],
+    cc: { ...base.cc, ...data.cc, tracks: { ...base.cc.tracks, ...data.cc?.tracks }, hits: [...(data.cc?.hits ?? [])], log: [...(data.cc?.log ?? [])], orders: { ...base.cc.orders, ...data.cc?.orders } },
   };
 }
 
@@ -1636,6 +1657,169 @@ export class Game {
   // ---- colony
   colonyOpen(): boolean {
     return this.s.maxSector >= COLONY.unlockSector;
+  }
+
+  // ---- the Command Center, the forcefield and raids
+  // Signals have come in but the Command Center isn't built yet.
+  commandWaiting(): boolean {
+    return this.s.cc.stage === 0 && this.s.maxSector >= COMMAND.fromSector;
+  }
+
+  // What an ordinary asteroid paid at the furthest sector reached, which colony prices follow.
+  bigPay(): number {
+    return asteroidReward(this.s.maxSector, false) * this.priceMult();
+  }
+
+  stagePrice(): number | null {
+    const next = COMMAND.stages[this.s.cc.stage];
+    return this.s.cc.stage >= 1 && next ? tidyPrice(next.pays * this.bigPay()) : null;
+  }
+
+  buildStage(): boolean {
+    const price = this.stagePrice();
+    if (price === null || price > this.s.credits) return false;
+    this.s.credits -= price;
+    this.s.cc.stage++;
+    return true;
+  }
+
+  // How much of the Greenhouse and Civilization buffs raids have knocked off right now (0 to
+  // SHIELD.dayCap): each hit fades evenly to nothing over SHIELD.healHours.
+  shieldDent(now = Date.now()): number {
+    const span = SHIELD.healHours * 3600e3;
+    let sum = 0;
+    for (const at of this.s.cc.hits) sum += SHIELD.hit * Math.max(0, 1 - (now - at) / span);
+    return Math.min(SHIELD.dayCap, sum);
+  }
+
+  // A track's buff as a multiplier, 1 with no levels. Fortitude never takes a dent.
+  trackBuff(k: ShieldTrack, now = Date.now()): number {
+    const full = SHIELD.perLevel * this.s.cc.tracks[k];
+    return 1 + (k === 'fort' ? full : full * (1 - this.shieldDent(now)));
+  }
+
+  trackPrice(k: ShieldTrack): number | null {
+    const lv = this.s.cc.tracks[k];
+    return lv >= SHIELD.maxLevel ? null : tidyPrice(SHIELD.basePays * Math.pow(SHIELD.growth, lv) * this.bigPay());
+  }
+
+  buyTrack(k: ShieldTrack): boolean {
+    const price = this.trackPrice(k);
+    if (this.s.cc.stage < 1 || price === null || price > this.s.credits) return false;
+    this.s.credits -= price;
+    this.s.cc.tracks[k]++;
+    return true;
+  }
+
+  repairPrice(now = Date.now()): number | null {
+    return this.shieldDent(now) > 0 ? tidyPrice(SHIELD.repairPays * this.bigPay()) : null;
+  }
+
+  repairShield(): boolean {
+    const price = this.repairPrice();
+    if (price === null || price > this.s.credits) return false;
+    this.s.credits -= price;
+    this.s.cc.hits = [];
+    return true;
+  }
+
+  // A lost raid lands: the buffs take a dent and the raid goes in the log.
+  raided(note: RaidNote) {
+    const span = SHIELD.healHours * 3600e3;
+    this.s.cc.hits = [...this.s.cc.hits.filter((at) => note.at - at < span), note.at];
+    this.s.cc.log = [note, ...this.s.cc.log].slice(0, 10);
+  }
+
+  // The forcefield is down for RAID.protectHours after a lost raid.
+  shieldDown(now = Date.now()): boolean {
+    const last = this.s.cc.log[0]?.at ?? 0;
+    return this.s.cc.hits.length > 0 && now - last < RAID.protectHours * 3600e3;
+  }
+
+  // A forcefield's strength in a raid: RAID.rocks asteroids of the raider's own furthest sector,
+  // made tougher by the colony's Fortitude and stage. So the raider's fleet is measured against
+  // its own frontier, and Fortitude is what makes one colony harder to break than another.
+  raidHp(fort: number, stage: number): number {
+    const st = COMMAND.stages[Math.max(1, Math.min(COMMAND.stages.length, stage)) - 1];
+    return Math.ceil(asteroidHp(Math.max(1, this.s.maxSector), false) * RAID.rocks * (1 + SHIELD.fortPerLevel * fort) * st.shield);
+  }
+
+  // ---- daily orders
+  // Today's three orders, drawn afresh each local day: one from each group of ORDERS.pool.
+  orders(now = Date.now()): { def: OrderDef; done: number; claimed: boolean }[] {
+    const day = this.dayOf(now);
+    const o = this.s.cc.orders;
+    if (o.day !== day || o.ids.length !== 3) {
+      const pick = (group: OrderDef['group'], salt: number) => {
+        const of = ORDERS.pool.filter((d) => d.group === group);
+        return of[(day * 7 + salt) % of.length].id;
+      };
+      this.s.cc.orders = { day, ids: [pick('fleet', 0), pick('colony', 3), pick('command', 1)], done: [0, 0, 0], claimed: [false, false, false], bonus: false };
+    }
+    const cur = this.s.cc.orders;
+    return cur.ids.map((id, i) => ({ def: ORDERS.pool.find((d) => d.id === id) ?? ORDERS.pool[0], done: cur.done[i] ?? 0, claimed: !!cur.claimed[i] }));
+  }
+
+  // Counts a game event towards today's orders. Returns the orders it has just finished.
+  orderNote(key: string, data: Record<string, unknown> = {}, now = Date.now()): OrderDef[] {
+    if (this.s.cc.stage < 1) return [];
+    const out: OrderDef[] = [];
+    this.orders(now).forEach((o, i) => {
+      if (o.def.key !== key || o.done >= o.def.need || (o.def.when && !data[o.def.when])) return;
+      const by = o.def.field ? Math.max(0, Number(data[o.def.field]) || 0) : 1;
+      this.s.cc.orders.done[i] = Math.min(o.def.need, o.done + by);
+      if (this.s.cc.orders.done[i] >= o.def.need) out.push(o.def);
+    });
+    return out;
+  }
+
+  orderPay(): number {
+    return tidyPrice(ORDERS.pays * this.bigPay());
+  }
+
+  claimOrder(i: number, now = Date.now()): number {
+    const o = this.orders(now)[i];
+    if (!o || o.claimed || o.done < o.def.need) return 0;
+    this.s.cc.orders.claimed[i] = true;
+    const pay = this.orderPay();
+    this.addCredits(pay);
+    return pay;
+  }
+
+  // The bonus for finishing and claiming all three.
+  ordersBonusReady(now = Date.now()): boolean {
+    return !this.s.cc.orders.bonus && this.orders(now).every((o) => o.claimed);
+  }
+
+  claimOrdersBonus(now = Date.now()): { crystals: number; part: Rarity } | null {
+    if (!this.ordersBonusReady(now)) return null;
+    this.s.cc.orders.bonus = true;
+    const crystals = Math.min(ORDERS.bonusCrystals, this.crystalRoom(now));
+    if (crystals) this.grantFree(crystals, now);
+    const part = this.partRarity();
+    this.addPart(part, ORDERS.bonusParts, 'daily');
+    return { crystals, part };
+  }
+
+  // What a won raid pays: coins by the other colony's Fortitude, and Eon Crystals while
+  // today's free crystal limit has room.
+  raidLoot(fort: number, now = Date.now()): { coins: number; crystals: number; part: Rarity } {
+    const loot = COMMAND.stages[this.s.cc.stage - 1]?.loot ?? 1;
+    return {
+      coins: tidyPrice(RAID.winPays * this.bigPay() * (1 + 0.05 * fort) * loot),
+      crystals: Math.min(RAID.crystals, this.crystalRoom(now)),
+      part: this.partRarity(),
+    };
+  }
+
+  // A won raid also brings home RAID.parts crafting parts for the Hangar.
+  raidWon(fort: number, now = Date.now()): { coins: number; crystals: number; part: Rarity } {
+    const loot = this.raidLoot(fort, now);
+    this.addCredits(loot.coins);
+    if (loot.crystals) this.grantFree(loot.crystals, now);
+    this.addPart(loot.part, RAID.parts, 'raid');
+    this.s.cc.won++;
+    return loot;
   }
 
   // ---- regions

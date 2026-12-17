@@ -16,6 +16,7 @@ import { facts } from './facts';
 import { regionPreview } from './regionArt';
 
 // A chunky five-pointed star for the friendship rows.
+import { COMMAND_TABS, type Command } from './command';
 const STAR_PATH = 'M12 1.8l3.1 6.4 7 1-5.1 4.9 1.2 7-6.2-3.3-6.2 3.3 1.2-7L1.9 9.2l7-1z';
 
 export type Station = 'greenhouse' | 'depot' | 'cantina' | 'docks';
@@ -34,6 +35,8 @@ export interface StationDeps {
   changed: () => void;
   // Called after the player picks a new region in Regions.
   travelled: (region: number) => void;
+  // The Command Center, once it stands where the depot was: its menu sections join the depot's.
+  command: () => Command | null;
 }
 
 // One day of the daily supplies calendar: its number, an icon and what it gives.
@@ -794,6 +797,7 @@ export function initStations(d: StationDeps) {
       CROPS.map((c) => game.s.credits >= home.seedPrice(c.id)).join(','),
       JSON.stringify(h.upgrades), (['plot', 'soil', 'sprinkler'] as const).map((k) => { const p = home.upgradePrice(k); return p ? game.canAfford(p) : 'max'; }).join(','),
       game.dailyReady(now), game.s.daily.claimed, game.s.region, game.s.maxSector,
+      open === 'depot' ? d.command()?.signature() ?? '' : '',
     ].join('|');
   }
 
@@ -810,7 +814,35 @@ export function initStations(d: StationDeps) {
     const openStories = [...body.querySelectorAll('details.story[open] summary')].map((n) => (n as HTMLElement).dataset.key);
     timers = [];
     body.replaceChildren();
+    const cmd = open === 'depot' ? d.command() : null;
+    const built = !!cmd?.active();
+    if (open === 'depot') {
+      // the depot's menu becomes the Command Center's, with the depot as its Supplies section
+      const title = dlg.querySelector('h2') as HTMLElement;
+      const name = built ? 'Command Center' : 'Supply Depot';
+      if (title.textContent !== name) title.textContent = name;
+      dlg.classList.toggle('st-command', built);
+    }
+    if (cmd && built) {
+      const bar = el('div', { cls: 'tabs small cc-tabs' });
+      bar.setAttribute('role', 'tablist');
+      for (const t of COMMAND_TABS) {
+        const b = el('button', { type: 'button', cls: 'tab' }, t.name);
+        b.dataset.key = `cc-tab-${t.id}`;
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-label', `${t.name}: ${t.about}`);
+        b.setAttribute('aria-selected', String(cmd.tab() === t.id));
+        b.onclick = () => {
+          cmd.setTab(t.id);
+          body.scrollTop = 0;
+          render(true);
+        };
+        bar.append(b);
+      }
+      body.append(bar);
+    }
     if (open === 'greenhouse') greenhouse(body);
+    else if (cmd && built && cmd.tab() !== 'supplies') cmd.render(body, { el, button, after, coins: withCoin, rerender: () => render(true) });
     else if (open === 'depot') depot(body);
     else if (open === 'docks') docks(body);
     else cantina(body);

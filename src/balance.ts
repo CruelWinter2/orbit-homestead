@@ -762,3 +762,80 @@ export function journeyStars(bestSector: number, finished: boolean): number {
   if (bestSector < JOURNEY.minSector) return 0;
   return Math.floor(bestSector / JOURNEY.starSectors) + (finished ? JOURNEY.finishStars : 0);
 }
+
+// A price that follows progress, rounded to a whole or a half of the unit it shows in
+// (1,500, 15.5B), and to a whole coin below 1,000.
+export function tidyPrice(n: number): number {
+  if (!isFinite(n) || n < 1000) return Math.max(1, Math.ceil(n));
+  const unit = Math.pow(1000, Math.floor(Math.log10(n) / 3 + 1e-9));
+  // nudged up a hair so a whole number never shows as one just under it
+  return Math.max(0.5, Math.round((n / unit) * 2) / 2) * unit * (1 + 1e-12);
+}
+
+// The Command Center: the Supply Depot rebuilt once signals from other colonies come in.
+// `stagePays` is each stage's price in ordinary asteroids of the furthest sector reached (the
+// first stage is free). Later stages strengthen the forcefield in raids (`shield`), add raids a
+// day (`raids`) and raise what a won raid pays (`loot`).
+export const COMMAND = {
+  fromSector: 100,
+  buildSeconds: 10,
+  stages: [
+    { name: 'Command Post', pays: 0, shield: 1, raids: 0, loot: 1 },
+    { name: 'Fortified Command', pays: 300, shield: 1.1, raids: 1, loot: 1 },
+    { name: 'Shield Citadel', pays: 1000, shield: 1.25, raids: 2, loot: 1.25 },
+  ],
+  nameMax: 20,
+};
+
+// The forcefield's three tracks. Each level adds `perLevel` to its buff; a level costs
+// `basePays` asteroids' worth, growing by `growth` a level. A lost raid takes `hit` of the
+// Greenhouse and Civilization buffs (never more than `dayCap` in all), which heals evenly over
+// `healHours`; a repair costs `repairPays` asteroids' worth.
+export type ShieldTrack = 'green' | 'civ' | 'fort';
+export const SHIELD = {
+  perLevel: 0.02,
+  maxLevel: 50,
+  basePays: 20,
+  growth: 1.18,
+  fortPerLevel: 0.1,
+  visitFloor: 1 / 3,
+  hit: 0.05,
+  dayCap: 0.15,
+  healHours: 24,
+  repairPays: 10,
+  tracks: {
+    green: { name: 'Greenhouse', gives: 'plant growth speed and harvest value' },
+    civ: { name: 'Civilization', gives: 'pay from trades, and residents ask again sooner' },
+    fort: { name: 'Fortitude', gives: 'forcefield strength against raids' },
+  } as Record<ShieldTrack, { name: string; gives: string }>,
+};
+
+// Raids: `seconds` to break a forcefield as strong as `rocks` ordinary asteroids of the raider's
+// own furthest sector, times the other colony's Fortitude and Command Center stage. `perDay`
+// raids a day; a win pays `winPays` asteroids' worth, `crystals` Eon Crystals and `parts`
+// crafting parts. A broken colony is left alone for `protectHours`.
+export const RAID = { seconds: 60, rocks: 8, perDay: 5, winPays: 30, crystals: 3, parts: 2, protectHours: 8, outposts: 5 };
+
+// Daily orders from the Command Center: one for the fleet, one for the colony and one for the
+// forcefield or raids each local day, so every part of the game gets a visit. `key` is the
+// game event that counts towards it (`field` names a number in the event to add in place of 1,
+// `when` a flag it must carry). Each order pays `pays` asteroids' worth; finishing all three
+// pays `bonusCrystals` Eon Crystals and `bonusParts` crafting parts.
+export interface OrderDef { id: string; group: 'fleet' | 'colony' | 'command'; key: string; need: number; text: string; field?: string; when?: string }
+export const ORDERS = {
+  pays: 10,
+  bonusCrystals: 5,
+  bonusParts: 3,
+  pool: [
+    { id: 'giants', group: 'fleet', key: 'giant-won', need: 3, text: 'Break 3 giants' },
+    { id: 'sectors', group: 'fleet', key: 'sector', need: 5, text: 'Clear 5 sectors' },
+    { id: 'upgrades', group: 'fleet', key: 'upgrade', need: 10, text: 'Buy 10 fleet upgrades', field: 'count' },
+    { id: 'crates', group: 'fleet', key: 'crate', need: 2, text: 'Open 2 supply crates' },
+    { id: 'sell', group: 'colony', key: 'sell', need: 20, text: 'Sell 20 crops at the trading post', field: 'count' },
+    { id: 'plant', group: 'colony', key: 'plant', need: 6, text: 'Plant 6 seeds' },
+    { id: 'requests', group: 'colony', key: 'request', need: 2, text: 'Bring 2 residents what they ask for' },
+    { id: 'cook', group: 'colony', key: 'cook', need: 1, text: 'Cook a meal at the Cantina' },
+    { id: 'raid', group: 'command', key: 'raid-end', need: 1, text: 'Win a raid', when: 'won' },
+    { id: 'track', group: 'command', key: 'shield-track', need: 1, text: 'Raise a shield track a level' },
+  ] as OrderDef[],
+};

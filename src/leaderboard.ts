@@ -16,15 +16,20 @@ import { deviceLabel } from './cloud';
 const API = 'https://cruelwinter.org/orbit-api/index.php';
 const SUBMIT_EVERY = 5 * 60 * 1000;
 
-type BoardId = 'sector' | 'credits' | 'weapon' | 'crops';
+type BoardId = 'sector' | 'credits' | 'weapon' | 'crops' | 'fortitude' | 'raids';
+// boards that also rank this week's gain
+const WEEKLY: BoardId[] = ['sector', 'raids'];
 const BOARDS: { id: BoardId; tab: string; title: string; unit: (n: number) => string; spoken: (n: number) => string }[] = [
   { id: 'sector', tab: 'Sector', title: 'Furthest Sector', unit: (n) => `Sector ${fmt(n)}`, spoken: (n) => `sector ${say(n)}` },
   { id: 'credits', tab: 'Coins', title: 'Coins Earned', unit: (n) => fmt(n), spoken: (n) => `${say(n)} coins` },
   { id: 'weapon', tab: 'Weapon', title: 'Strongest Weapon', unit: (n) => `Rank ${n}`, spoken: (n) => `weapon rank ${n}` },
   { id: 'crops', tab: 'Crops', title: 'Crops Harvested', unit: (n) => fmt(n), spoken: (n) => `${say(n)} crops` },
+  { id: 'fortitude', tab: 'Fortitude', title: 'Fortitude', unit: (n) => `Level ${n}`, spoken: (n) => `Fortitude level ${n}` },
+  { id: 'raids', tab: 'Raids', title: 'Raids Won', unit: (n) => fmt(n), spoken: (n) => `${say(n)} raids won` },
 ];
 
-interface Row { rank: number | null; name: string; value: number }
+interface Row { rank: number | null; name: string; value: number; colony?: string }
+interface Card { name: string; colony: string; since: number; sector: number; weapon: number; built: boolean; stage: number; fort: number; green: number; civ: number; won: number; safe: boolean }
 interface Device { id: string; device: string; lastSeen: number; this: boolean }
 
 // "2 days ago" for a device's last use.
@@ -65,6 +70,10 @@ export function initLeaderboard(o: {
   const { game, dlg } = o;
   const body = dlg.querySelector<HTMLElement>('.sheet-body')!;
   let board: BoardId = 'sector';
+  // this week's gain in place of the all-time totals, on the boards that have one
+  let weekly = false;
+  // the colony card opened from a row, shown above the list
+  let card: Card | 'loading' | 'failed' | null = null;
   let lastSubmit = 0;
   // which account form is showing while signed out
   let mode: 'signin' | 'create' | 'forgot' | 'reset' = 'signin';
@@ -89,6 +98,7 @@ export function initLeaderboard(o: {
       credits: Math.floor(s.totalEarned),
       weapon: game.bestWeaponTier() + 1,
       crops: Object.values(s.home.grown).reduce((a, b) => a + b, 0),
+      fortitude: s.cc.tracks.fort,
     };
   };
 
@@ -570,6 +580,7 @@ export function initLeaderboard(o: {
       k.setAttribute('aria-selected', String(board === b.id));
       k.onclick = () => {
         board = b.id;
+        card = null;
         const holder = body.querySelector<HTMLElement>('.lb-holder');
         t.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', String(x === k)));
         if (holder) list(holder);
@@ -579,35 +590,119 @@ export function initLeaderboard(o: {
     return t;
   }
 
-  function rowEl(r: Row, b: (typeof BOARDS)[number], me: boolean) {
+  // A row is a button: it opens that player's colony card above the list.
+  function rowEl(r: Row, b: (typeof BOARDS)[number], me: boolean, holder?: HTMLElement) {
     const li = el('li', 'lb-row' + (me ? ' me' : ''));
-    li.append(el('span', 'lb-rank', r.rank ? `#${r.rank}` : '–'), el('span', 'lb-name', r.name), el('span', 'lb-val', b.unit(r.value)));
-    li.setAttribute('aria-label', `${r.rank ? `Rank ${r.rank}` : 'Not ranked yet'}, ${r.name}${me ? ' (you)' : ''}, ${b.spoken(r.value)}`);
+    const name = el('span', 'lb-name', r.name);
+    if (r.colony) name.append(el('small', '', r.colony));
+    const val = weekly && WEEKLY.includes(b.id) ? `+${fmt(r.value)}` : b.unit(r.value);
+    const said = `${r.rank ? `Rank ${r.rank}` : 'Not ranked yet'}, ${r.name}${me ? ' (you)' : ''}${r.colony ? `, ${r.colony}` : ''}, ${b.spoken(r.value)}${weekly && WEEKLY.includes(b.id) ? ' this week' : ''}`;
+    if (!holder) {
+      li.append(el('span', 'lb-rank', r.rank ? `#${r.rank}` : '–'), name, el('span', 'lb-val', val));
+      li.setAttribute('aria-label', said);
+      return li;
+    }
+    const open = el('button', 'lb-open');
+    open.type = 'button';
+    open.append(el('span', 'lb-rank', r.rank ? `#${r.rank}` : '–'), name, el('span', 'lb-val', val));
+    open.setAttribute('aria-label', `${said}. Show colony card`);
+    open.onclick = () => showCard(r.name, holder);
+    li.classList.add('has-open');
+    li.append(open);
     return li;
+  }
+
+  async function showCard(name: string, holder: HTMLElement) {
+    card = 'loading';
+    list(holder);
+    try {
+      const r = await call('card', { query: { name } });
+      card = r.status === 200 ? (r.data as Card) : 'failed';
+    } catch {
+      card = 'failed';
+    }
+    await list(holder);
+    holder.querySelector<HTMLElement>('.lb-card h4')?.focus();
+  }
+
+  function cardEl(holder: HTMLElement): HTMLElement | null {
+    if (!card) return null;
+    const box = el('div', 'lb-card');
+    if (card === 'loading') box.append(el('p', 'hint', 'Loading the colony card…'));
+    else if (card === 'failed') box.append(el('p', 'lb-error', 'Couldn’t load that colony card.'));
+    else {
+      const c = card;
+      const h = el('h4', '', c.colony);
+      h.tabIndex = -1;
+      box.append(h, el('p', 'hint', `${c.name} · playing since ${new Date(c.since * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'long' })}`));
+      const dl = el('dl', 'p-stats');
+      const stages = ['No Command Center yet', 'Command Post', 'Fortified Command', 'Shield Citadel'];
+      const rows: [string, string][] = [
+        ['Furthest Sector', fmt(c.sector)],
+        ['Command Center', c.built ? stages[c.stage] ?? stages[1] : stages[0]],
+        ['Fortitude', `Level ${c.fort}`],
+        ['Greenhouse', `Level ${c.green}`],
+        ['Civilization', `Level ${c.civ}`],
+        ['Raids Won', fmt(c.won)],
+      ];
+      for (const [k, v] of rows) {
+        const row = el('div', 'p-stat');
+        row.append(el('dt', '', k), el('dd', '', v));
+        dl.append(row);
+      }
+      box.append(dl);
+      if (c.safe) box.append(el('p', 'hint', 'Its forcefield was broken lately, so raiders are leaving it alone for now.'));
+    }
+    const close = el('button', 'mini', 'Close Card');
+    close.type = 'button';
+    close.onclick = () => {
+      card = null;
+      list(holder);
+    };
+    box.append(close);
+    return box;
   }
 
   async function list(holder: HTMLElement) {
     const b = BOARDS.find((x) => x.id === board)!;
-    holder.replaceChildren(el('p', 'hint lb-wait', 'Loading…'));
+    const week = weekly && WEEKLY.includes(board);
+    // All Time or This Week, on the boards that keep both
+    const pick = el('div', 'tabs small lb-span');
+    if (WEEKLY.includes(board)) {
+      pick.setAttribute('role', 'tablist');
+      for (const [label, on] of [['All Time', false], ['This Week', true]] as const) {
+        const k = el('button', 'tab', label);
+        k.type = 'button';
+        k.setAttribute('role', 'tab');
+        k.setAttribute('aria-selected', String(weekly === on));
+        k.onclick = () => {
+          weekly = on;
+          list(holder);
+        };
+        pick.append(k);
+      }
+    }
+    const lead = [...(WEEKLY.includes(board) ? [pick] : []), ...(cardEl(holder) ? [cardEl(holder)!] : [])];
+    holder.replaceChildren(...lead, el('p', 'hint lb-wait', 'Loading…'));
     try {
-      const r = await call('top', { query: { board, ...(game.s.board.token ? { token: game.s.board.token } : {}) } });
+      const r = await call('top', { query: { board, ...(week ? { week: '1' } : {}), ...(game.s.board.token ? { token: game.s.board.token } : {}) } });
       if (r.status !== 200 || !Array.isArray(r.data.rows)) throw new Error(String(r.status));
       if (board !== b.id) return;
       const rows = r.data.rows as Row[];
       const me = r.data.me as Row | null;
-      const out: Node[] = [];
+      const out: Node[] = [...lead];
       // your own row on top when you're outside the top list
       if (me && !rows.some((x) => x.name === me.name)) {
         const mine = el('div', 'lb-you');
         mine.append(el('h4', '', 'You'), rowEl(me, b, true));
         out.push(mine);
       }
-      if (!rows.length) out.push(el('p', 'hint', 'No scores here yet. Be the first!'));
+      if (!rows.length) out.push(el('p', 'hint', week ? 'Nothing on this board yet this week. Be the first!' : 'No scores here yet. Be the first!'));
       else {
         out.push(el('h4', 'lb-head', `Top ${rows.length === 1 ? 'Player' : `${rows.length} Players`}`));
         const ol = el('ol', 'lb-list');
         ol.setAttribute('aria-label', `${b.title}, top ${rows.length} of ${r.data.players} players`);
-        for (const row of rows) ol.append(rowEl(row, b, !!me && row.name === me.name));
+        for (const row of rows) ol.append(rowEl(row, b, !!me && row.name === me.name, holder));
         out.push(ol);
       }
       holder.replaceChildren(...out);
@@ -616,7 +711,7 @@ export function initLeaderboard(o: {
       const again = el('button', 'mini', 'Try Again');
       again.type = 'button';
       again.onclick = () => list(holder);
-      holder.replaceChildren(p, again);
+      holder.replaceChildren(...lead, p, again);
     }
   }
 

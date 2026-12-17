@@ -3,7 +3,7 @@
 // (residents' requests and meals that boost the fleet). All state lives in save.home.
 import {
   BOOSTS, VILLAGERS, CROPS, GREENHOUSE, CropDef, HOMESTEAD, MEALS, MealDef, PARTS, PILOTS, RARITY, Rarity, WEAPON_TRADES,
-  asteroidReward,
+  asteroidReward, SHIELD,
 } from './balance';
 import type { Game, Plot } from './game';
 import { rng } from './sprites';
@@ -63,8 +63,9 @@ export class Homestead {
     return this.growMsOf(p.crop!);
   }
 
+  // the forcefield's Greenhouse track makes plants grow faster
   growMsOf(id: string): number {
-    return crop(id).growMinutes * 60e3;
+    return (crop(id).growMinutes * 60e3) / this.game.trackBuff('green');
   }
 
   // 0 to 1 through the plant's growth.
@@ -202,7 +203,8 @@ export class Homestead {
   }
 
   sellPrice(id: string, now = Date.now()): number {
-    return Math.ceil(crop(id).sellPays * this.pay() * this.swing(id, now));
+    // the Greenhouse track raises what a harvest is worth, and Civilization what traders pay
+    return Math.ceil(crop(id).sellPays * this.pay() * this.swing(id, now) * this.game.trackBuff('green', now) * this.game.trackBuff('civ', now));
   }
 
   sell(id: string, n: number, now = Date.now()): number {
@@ -277,10 +279,17 @@ export class Homestead {
     this.game.s.crystals += gift;
     const r = rng(now % 1e9);
     const can = this.unlocked();
-    this.h.requests[id] = { crop: can[Math.floor(r() * can.length)].id, n: 3 + Math.floor(r() * 4), readyAt: now + HOMESTEAD.requestCooldownMinutes * 60e3 };
+    this.h.requests[id] = { crop: can[Math.floor(r() * can.length)].id, n: 3 + Math.floor(r() * 4), readyAt: now + this.requestGapMs(now) };
     // each new friendship star tells the next chapter of the resident's story
     const story = level > before ? chapters(id)[level - 1] ?? null : null;
     return { part: q.part, parts: q.parts, level, gift, story };
+  }
+
+  // How long a resident waits before asking again: the Civilization track shortens it, down to
+  // SHIELD.visitFloor of the usual wait.
+  requestGapMs(now = Date.now()): number {
+    const cut = Math.max(SHIELD.visitFloor, 2 - this.game.trackBuff('civ', now));
+    return HOMESTEAD.requestCooldownMinutes * 60e3 * cut;
   }
 
   // Story chapters a resident has told (one per friendship star), and how many of them are still unread.

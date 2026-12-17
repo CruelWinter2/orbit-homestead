@@ -39,6 +39,7 @@ import * as music from './music';
 import { Jukebox } from './jukebox';
 import { songsUnlocked } from './tracks';
 import { initTips } from './tips';
+import { initCommand, type Command } from './command';
 import { initTutorial } from './tutorial';
 import { closePopup, initPopups } from './popups';
 import { initLitWallet } from './litWallet';
@@ -205,6 +206,12 @@ renderer.onCrystalLanded = () => {
   sfx.sfxCrystal();
 };
 const log = new PlayLog(game);
+// every logged game event also counts towards the Command Center's daily orders
+const logEvent = log.event.bind(log);
+log.event = (k, data) => {
+  logEvent(k, data);
+  command?.note(k, data);
+};
 let bossStartedAt = 0;
 
 // levels bought per tap on an upgrade card (0 buys as many as you can afford), kept in settings
@@ -1221,6 +1228,7 @@ $('open-shop').addEventListener('click', () => {
   shop.open();
   tips.show('shop');
 });
+let command: Command | null = null;
 const home = new Homestead(game);
 const notify = initNotify(game, home);
 notify.clear();
@@ -1242,6 +1250,7 @@ const stations = initStations({
     colony.refresh();
     menus.refresh();
   },
+  command: () => command,
   // the fleet warps out of the colony into the region just picked
   travelled: (i) => {
     const name = REGIONS[i].name;
@@ -1296,6 +1305,29 @@ const colony = initColony({
     (colonyBtn.offsetParent && getComputedStyle(colonyBtn).visibility !== 'hidden' ? colonyBtn : $('fire')).focus();
   },
 });
+// The Command Center: its reveal, its menu sections and raids.
+command = initCommand({
+  game,
+  scene: () => colony.scene,
+  speak: (t) => announcer.say(t),
+  toast,
+  sound: { ok: sfx.sfxUpgrade, no: sfx.sfxDenied, claim: sfx.sfxCollect, crate: sfx.sfxCrate, hit: () => sfx.sfxShot(true) },
+  save,
+  changed: () => {
+    refreshHud();
+    colony.refresh();
+    menus.refresh();
+  },
+  log: (k, data) => log.event(k, data),
+  calm: reduceMotionNow,
+  busy: () => welcome.open || dailyDlg.open || tips.isOpen() || tutorial.active() || launching || !!document.querySelector('dialog[open]'),
+  inColony: () => colony.isActive(),
+  enterColony: () => colony.enter(),
+  openMenu: () => stations.open('depot'),
+  closeMenu: () => document.querySelectorAll<HTMLDialogElement>('dialog.sheet[open]').forEach((dl) => dl.close()),
+  openProfile: () => ranks.open(),
+});
+setInterval(() => command?.pump(), 3000);
 // Regions: the list of regions of space to travel to.
 $('open-regions').addEventListener('click', () => {
   sfx.unlockAudio();
@@ -1518,6 +1550,7 @@ let overlayOn = false;
 const dev = initDevPanel({
   game,
   comet: () => sendComet(),
+  command: () => command,
   resetTutorial: () => tutorial.reset(),
   renderer,
   save,
@@ -1996,7 +2029,7 @@ refreshUpgrades(true);
 nextFrame();
 
 // Exposed for testing in the browser console.
-(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony, jukebox, stations, tips };
+(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony, jukebox, stations, tips, command, ranks };
 // the web version reloads itself when a newer build is published
 watchForUpdates({
   save,

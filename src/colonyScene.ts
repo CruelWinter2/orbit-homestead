@@ -115,6 +115,12 @@ export class ColonyScene {
   private shieldTex: HTMLCanvasElement | null = null;
   // Forcefield strength: 1 is a healthy shield; a colony broken in a raid shows it faint.
   shield = 1;
+  // The Command Center's stage: 0 while the Supply Depot still stands, then 1 to 3 (setStage).
+  stage = 0;
+  // Seconds into the Command Center going up, or -1 when nothing is being built (startBuild).
+  private buildT = -1;
+  private buildTo = 1;
+  private buildDone: () => void = () => {};
   private sky: HTMLCanvasElement | null = null;
   private time = 0;
   private residents: Resident[] = [];
@@ -791,19 +797,28 @@ export class ColonyScene {
     const dx = sw * DEPOT.x;
     const dw = sw * DEPOT.w;
     const db = gy + 4 + DEPOT.drop;
-    building(g, dx, db, dw, '#f2e3c6', '#4ecdc4', 'SUPPLY DEPOT', '#9ff0ff');
+    const ccv = this.stage;
+    if (ccv) commandCenter(g, dx, db, dw, ccv);
+    else building(g, dx, db, dw, '#f2e3c6', '#4ecdc4', 'SUPPLY DEPOT', '#9ff0ff');
     // crates stacked on the ground beside the depot: a small one sitting on the big one, a little
     // left of centre, and another beside them on the ground
     const kx = dx + dw / 2 + 16;
-    shadow(g, kx + 11, db, 32, 5);
-    crate(g, kx, db - 1, 20, false);
-    crate(g, kx - 1.5, db - 21, 14, true);
-    crate(g, kx + 20, db - 1, 15, true);
-    // grass tucked against the foot of the stack
-    clump(g, kx - 10, db + 1.5, 8, 71);
-    clump(g, kx + 27.5, db + 1, 5, 74);
-    // notice board
-    noticeBoard(g, sw * 2.02 + 30, gy + 12);
+    if (ccv) propGen(g, kx + 18, db, dx + dw / 2);
+    else {
+      shadow(g, kx + 11, db, 32, 5);
+      crate(g, kx, db - 1, 20, false);
+      crate(g, kx - 1.5, db - 21, 14, true);
+      crate(g, kx + 20, db - 1, 15, true);
+      // grass tucked against the foot of the stack
+      clump(g, kx - 10, db + 1.5, 8, 71);
+      clump(g, kx + 27.5, db + 1, 5, 74);
+    }
+    // the notice board, or the Command Center's signal tower in its place
+    if (ccv) {
+      propTower(g, sw * 2.02 + 16, gy + 9, ccv !== 2);
+      // stage 2 mounts the box in the middle of the left side armour block
+      if (ccv === 2) ccBox(g, dx - dw / 2 - 10, db - dw * 0.62 * 0.25, 3);
+    } else noticeBoard(g, sw * 2.02 + 30, gy + 12);
     // plaza with fountain
     const f = this.spots.fountain;
     g.fillStyle = '#d9cdb8';
@@ -958,6 +973,7 @@ export class ColonyScene {
     this.drawShield();
     this.drawSlice(this.world, this.h);
     this.drawWindows();
+    this.drawCcGlobe();
     this.drawFountain(dt);
     this.drawPond(dt);
     this.drawLanterns();
@@ -968,6 +984,7 @@ export class ColonyScene {
     this.drawResidents(dt);
     this.drawDroid(dt);
     this.drawPuffs(dt);
+    this.drawBuild(dt);
     c.restore();
   }
 
@@ -1360,6 +1377,156 @@ export class ColonyScene {
     return this.part('sign:' + text, 160 * SIGN_SCALE, 32 * SIGN_SCALE, (g) => sign(g, 0, 0, text, color));
   }
 
+  // Shows the depot (0) or a Command Center stage, repainting the colony if it changed.
+  setStage(n: number) {
+    if (n === this.stage) return;
+    this.stage = n;
+    this.paintedFor = '';
+    this.resize();
+  }
+
+  building(): boolean {
+    return this.buildT >= 0;
+  }
+
+  // Plays the Command Center going up to stage `to` over `seconds`, then calls `done`. A holo
+  // cage rises over the site, the new building is printed from the ground up behind a bright
+  // scan line, and the cage lets go with a pulse of light. With reduced motion the cage fades in
+  // and out over the swap.
+  startBuild(to: number, seconds: number, done: () => void) {
+    this.buildT = 0;
+    this.buildTo = to;
+    this.buildSeconds = seconds;
+    this.buildDone = done;
+  }
+
+  private buildSeconds = 10;
+
+  private drawBuild(dt: number) {
+    if (this.buildT < 0) return;
+    this.buildT += dt;
+    const T = this.buildSeconds;
+    const k = this.buildT / T;
+    const cover = 0.25;
+    const print = 0.85;
+    // the swap happens once the cage hides the site
+    if (k >= cover && this.stage !== this.buildTo) this.setStage(this.buildTo);
+    if (k >= 1) {
+      this.buildT = -1;
+      this.buildDone();
+      return;
+    }
+    const c = this.c;
+    const sw = this.w;
+    const dx = sw * DEPOT.x;
+    const dw = sw * DEPOT.w;
+    // the site: from the notice board to the crates, and from the lawn in front of Ondra's
+    // counter up past the tallest stage's roof
+    const base = this.groundY() + 50;
+    const x0 = sw * 2.02 - 18;
+    const x1 = dx + dw / 2 + 62;
+    const top = this.groundY() + 4 + DEPOT.drop - dw * 0.62 - (this.buildTo >= 3 ? 112 : 62);
+    const ease = (v: number) => v * v * (3 - 2 * v);
+    let from = base;
+    let to = base;
+    let alpha = 1;
+    if (this.reduceMotion) {
+      from = top;
+      alpha = k < cover ? k / cover : k < print ? 1 : 1 - (k - print) / (1 - print);
+    } else if (k < cover) from = base - (base - top) * ease(k / cover);
+    else if (k < print) {
+      from = top;
+      to = base - (base - top) * ease((k - cover) / (print - cover));
+    } else return this.buildPulse((k - print) / (1 - print), (x0 + x1) / 2, (top + base) / 2, x1 - x0);
+    if (to <= from) return;
+    c.save();
+    c.globalAlpha = alpha;
+    c.beginPath();
+    c.rect(x0, from, x1 - x0, to - from);
+    c.clip();
+    const pg = c.createLinearGradient(0, top, 0, base);
+    pg.addColorStop(0, '#162048');
+    pg.addColorStop(1, '#0d1430');
+    c.fillStyle = pg;
+    c.fillRect(x0, top, x1 - x0, base - top);
+    // holo grid drifting upwards
+    c.strokeStyle = 'rgba(125,242,213,0.35)';
+    c.lineWidth = 1;
+    const drift = this.reduceMotion ? 0 : (this.time * 14) % 16;
+    c.beginPath();
+    for (let gx = x0 + 8; gx < x1; gx += 16) {
+      c.moveTo(gx, top);
+      c.lineTo(gx, base);
+    }
+    for (let gy = base - drift; gy > top; gy -= 16) {
+      c.moveTo(x0, gy);
+      c.lineTo(x1, gy);
+    }
+    c.stroke();
+    // caution band along the foot
+    for (let hx = x0 - 12; hx < x1; hx += 12) {
+      c.fillStyle = Math.round((hx - x0) / 12) % 2 ? '#ffd166' : '#1d1433';
+      c.beginPath();
+      c.moveTo(hx, base);
+      c.lineTo(hx + 6, base - 7);
+      c.lineTo(hx + 18, base - 7);
+      c.lineTo(hx + 12, base);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
+    c.save();
+    c.globalAlpha = alpha;
+    // the cage's frame
+    c.strokeStyle = '#7df2d5';
+    c.lineWidth = 2.5;
+    c.strokeRect(x0, from, x1 - x0, to - from);
+    // the scan line the building is printed behind, and its sparks
+    if (!this.reduceMotion && k >= cover) {
+      c.drawImage(this.glow('rgba(159,240,255,0.9)', 'rgba(159,240,255,0)', 0.2), x0 - 10, to - 14, x1 - x0 + 20, 28);
+      c.fillStyle = '#eaffff';
+      c.fillRect(x0, to - 1.5, x1 - x0, 3);
+      for (let i = 0; i < 9; i++) {
+        const ph = (this.time * (1.3 + i * 0.21) + i * 0.37) % 1;
+        const sx = x0 + ((i * 97 + Math.floor(this.time * 3 + i) * 53) % (x1 - x0));
+        c.globalAlpha = alpha * (1 - ph);
+        c.fillStyle = i % 2 ? '#ffd166' : '#ffffff';
+        c.beginPath();
+        c.arc(sx, to + ph * 16, 1.6, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    c.restore();
+  }
+
+  // The cage letting go: a ring of light spreading from the new building.
+  private buildPulse(k: number, cx: number, cy: number, w: number) {
+    const c = this.c;
+    c.save();
+    c.globalAlpha = (1 - k) * 0.8;
+    c.strokeStyle = '#bff6ff';
+    c.lineWidth = 6 * (1 - k) + 1;
+    c.beginPath();
+    c.ellipse(cx, cy, (w / 2) * (0.4 + k * 1.2), (w / 3) * (0.4 + k * 1.2), 0, 0, Math.PI * 2);
+    c.stroke();
+    c.globalAlpha = (1 - k) * 0.35;
+    c.fillStyle = '#eaffff';
+    c.fill();
+    c.restore();
+  }
+
+  private drawCcGlobe() {
+    const v = this.stage;
+    const dx = this.w * DEPOT.x;
+    if (!v || !this.visible(dx)) return;
+    const dw = this.w * DEPOT.w;
+    const dy = this.groundY() + 4 + DEPOT.drop - dw * 0.62 - 12;
+    const { gr, gy } = ccGlobeSpot(dy, dw * CC_DOME[v - 1][1]);
+    ccGlobe(this.c, dx, gy, gr, this.reduceMotion ? 0 : this.time);
+    ccGlass(this.c, dx, dy, dw * CC_DOME[v - 1][0], dw * CC_DOME[v - 1][1]);
+    ccSpark(this.c, dx + dw / 2 + 34, this.groundY() + 4 + DEPOT.drop - 17.5, this.time, this.reduceMotion);
+  }
+
   private drawBeacon() {
     const dk = this.spots.docks;
     const x = dk.x - this.w * MAST_IN;
@@ -1710,6 +1877,64 @@ export class ColonyScene {
     });
   }
 
+  // Ondra's command console: the same counter in steel, with a lit deck, a small screen and
+  // a star map projector pad. Kept as low as the counter so she shows above it.
+  private console() {
+    return this.part('console', 80, 60, (g) => {
+      g.translate(0, 26);
+      const ink = '#1d1433';
+      const front = g.createLinearGradient(0, -20, 0, 4);
+      front.addColorStop(0, '#c3cbdb');
+      front.addColorStop(1, '#7d8799');
+      g.fillStyle = front;
+      g.beginPath(); g.roundRect(-34, -20, 68, 24, 4); g.fill();
+      g.save(); g.clip();
+      // kick strip and panel seams
+      g.fillStyle = '#4a4f6b'; g.fillRect(-34, -1, 68, 5);
+      for (const px of [-14, 14]) {
+        g.strokeStyle = 'rgba(29,20,51,0.35)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(px, -18); g.lineTo(px, -1); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(px + 1.2, -18); g.lineTo(px + 1.2, -1); g.stroke();
+      }
+      g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(-34, -18, 68, 1.6);
+      g.restore();
+      // vents on the side panels
+      g.strokeStyle = 'rgba(29,20,51,0.55)'; g.lineWidth = 1.4;
+      for (const sx of [-24, 24]) for (const vy of [-12, -9, -6]) { g.beginPath(); g.moveTo(sx - 5, vy); g.lineTo(sx + 5, vy); g.stroke(); }
+      // lit emblem panel in the middle
+      g.fillStyle = '#263055'; g.beginPath(); g.roundRect(-9, -14, 18, 9, 2); g.fill();
+      g.strokeStyle = ink; g.lineWidth = 1.4; g.stroke();
+      g.fillStyle = '#7df2d5'; g.beginPath(); g.roundRect(-6, -10.6, 12, 2.2, 1.1); g.fill();
+      g.fillStyle = 'rgba(125,242,213,0.25)'; g.beginPath(); g.roundRect(-8, -12.6, 16, 6.2, 2); g.fill();
+      rivets(g, [-30, 30], -15, '#4a5266');
+      g.strokeStyle = ink; g.lineWidth = 2.5;
+      g.beginPath(); g.roundRect(-34, -20, 68, 24, 4); g.stroke();
+      // console deck overhanging the front, with a light strip along its edge
+      g.fillStyle = '#3d4260';
+      g.beginPath(); g.roundRect(-38, -26, 76, 8, 3); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(-35, -24.6, 70, 1.3);
+      g.fillStyle = '#7df2d5'; g.beginPath(); g.roundRect(-34, -21.6, 68, 1.8, 0.9); g.fill();
+      // small slanted screen at her right hand
+      g.fillStyle = '#4a4f6b'; g.beginPath(); g.moveTo(-34, -26); g.lineTo(-18, -26); g.lineTo(-16.5, -36); g.lineTo(-32.5, -36); g.closePath(); g.fill(); g.lineWidth = 2; g.stroke();
+      const sg = g.createLinearGradient(0, -34.5, 0, -27.5);
+      sg.addColorStop(0, '#bff6ff'); sg.addColorStop(1, '#4fa9c4');
+      g.fillStyle = sg; g.beginPath(); g.moveTo(-31.6, -27.6); g.lineTo(-20.2, -27.6); g.lineTo(-19, -34.4); g.lineTo(-30.4, -34.4); g.closePath(); g.fill();
+      g.strokeStyle = '#ffffff'; g.lineWidth = 1; g.beginPath(); g.moveTo(-29, -29.5); g.lineTo(-26.5, -32); g.lineTo(-24, -30.3); g.lineTo(-21.5, -32.6); g.stroke();
+      // star map projector pad at her left hand, lighting the map drawn live above it
+      const mx = 24, my = -27;
+      const lg = g.createLinearGradient(0, my, 0, my - 24);
+      lg.addColorStop(0, 'rgba(120,220,255,0.55)'); lg.addColorStop(1, 'rgba(120,220,255,0)');
+      g.fillStyle = lg; g.beginPath(); g.moveTo(mx - 6, my); g.lineTo(mx + 6, my); g.lineTo(mx + 13, my - 24); g.lineTo(mx - 13, my - 24); g.closePath(); g.fill();
+      g.strokeStyle = ink; g.lineWidth = 1.5;
+      g.fillStyle = '#5f6878'; g.beginPath(); g.ellipse(mx, my + 0.8, 9, 2.6, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = '#263055'; g.beginPath(); g.ellipse(mx, my - 0.6, 9, 2.6, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.strokeStyle = '#7df2d5'; g.lineWidth = 1; g.beginPath(); g.ellipse(mx, my - 0.6, 6.5, 1.6, 0, 0, Math.PI * 2); g.stroke();
+      // key lights on the deck
+      for (const [kx, col] of [[-10, '#ffd166'], [-5, '#7df2d5'], [0, '#ff6b6b'], [5, '#7df2d5'], [10, '#bff6ff']] as [number, string][]) {
+        g.fillStyle = col; g.beginPath(); g.roundRect(kx - 1.5, -24.4, 3, 1.8, 0.6); g.fill();
+      }
+    });
+  }
+
   private head(faceId: string) {
     return this.part('face:' + faceId, 72, 72, (g) => drawPilot(g, faceId, 0, 0, 11));
   }
@@ -2043,7 +2268,11 @@ export class ColonyScene {
     c.beginPath();
     c.ellipse(x + 2, y + 4, 40, 5, 0, 0, Math.PI * 2);
     c.fill();
-    c.drawImage(this.stall(), x - 40, y - 40, 80, 44);
+    if (this.stage) {
+      c.drawImage(this.console(), x - 40, y - 56, 80, 60);
+      ccStarMap(c, x + 24, y - 27, this.reduceMotion ? 0 : this.time);
+    }
+    else c.drawImage(this.stall(), x - 40, y - 40, 80, 44);
     if (this.rationReady) {
       const bob = this.reduceMotion ? 0 : Math.sin(this.time * 4) * 3;
       const by = y - 104 * ColonyScene.PERSON_SIZE + bob;
@@ -5873,4 +6102,590 @@ function shade(color: string, amt: number) {
   } else [r, g, b] = (color.match(/\d+/g) ?? ['0', '0', '0']).map(Number);
   const f = (v: number) => Math.max(0, Math.min(255, v + amt));
   return `rgb(${f(r)},${f(g)},${f(b)})`;
+}
+
+// ---- the Command Center: the depot rebuilt in three stages (Command Post, Fortified Command, Shield Citadel)
+function glow(g: Ctx, x: number, y: number, r: number, color: string, a = 0.55) {
+  const rg = g.createRadialGradient(x, y, 0, x, y, r);
+  rg.addColorStop(0, color.replace('A', String(a)));
+  rg.addColorStop(1, color.replace('A', '0'));
+  g.fillStyle = rg;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+}
+const INK_CC = '#1d1433';
+function blastDoor(g: Ctx, cx: number, base: number, w: number, h: number) {
+  g.fillStyle = '#5f6878';
+  g.beginPath();
+  g.roundRect(cx - w / 2 - 4, base - h - 4, w + 8, h + 4, [8, 8, 0, 0]);
+  g.fill();
+  g.strokeStyle = INK_CC;
+  g.lineWidth = 2.5;
+  g.stroke();
+  const dg = g.createLinearGradient(0, base - h, 0, base);
+  dg.addColorStop(0, '#c3cbd8');
+  dg.addColorStop(1, '#8d97a8');
+  g.fillStyle = dg;
+  g.beginPath();
+  g.roundRect(cx - w / 2, base - h, w, h, [5, 5, 0, 0]);
+  g.fill();
+  g.lineWidth = 1.8;
+  g.stroke();
+  // hazard chevrons along the bottom
+  g.save();
+  g.beginPath();
+  g.rect(cx - w / 2, base - 9, w, 9);
+  g.clip();
+  g.fillStyle = '#ffd166';
+  g.fillRect(cx - w / 2, base - 9, w, 9);
+  g.fillStyle = INK_CC;
+  for (let k = -2; k < w / 7 + 2; k++) {
+    const sx = cx - w / 2 + k * 7;
+    g.beginPath(); g.moveTo(sx, base); g.lineTo(sx + 3.5, base); g.lineTo(sx + 8.5, base - 9); g.lineTo(sx + 5, base - 9); g.closePath(); g.fill();
+  }
+  g.restore();
+  // split line and a lit panel
+  g.strokeStyle = INK_CC;
+  g.lineWidth = 1.6;
+  g.beginPath(); g.moveTo(cx, base - h); g.lineTo(cx, base - 9); g.stroke();
+  rivets(g, [cx - w / 2 + 5, cx - 5, cx + 5, cx + w / 2 - 5], base - h + 6, '#5f6878');
+  g.fillStyle = '#4ecdc4';
+  g.beginPath(); g.roundRect(cx + w / 2 + 6, base - h * 0.6, 6, 9, 2); g.fill(); g.lineWidth = 1.2; g.stroke();
+  glow(g, cx + w / 2 + 9, base - h * 0.6 + 4.5, 10, 'rgba(78,205,196,A)', 0.5);
+}
+function footing(g: Ctx, x: number, w: number, base: number) {
+  g.fillStyle = '#6f7789';
+  g.beginPath(); g.roundRect(x - 3, base - 10, w + 6, 10, 3); g.fill();
+  g.strokeStyle = INK_CC; g.lineWidth = 2.5; g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(x - 1, base - 9, w + 2, 2);
+}
+function beacon(g: Ctx, x: number, y: number) {
+  glow(g, x, y, 16, 'rgba(255,90,90,A)', 0.55);
+  g.fillStyle = '#ff6b6b'; g.beginPath(); g.arc(x, y, 3.5, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = INK_CC; g.lineWidth = 1.5; g.stroke();
+}
+// Armour plating over a rectangle: big panels with bevelled seams and a rivet in each top corner.
+function ccPlates(g: Ctx, x: number, y: number, w: number, h: number, cols: number, rows: number, rivet: string) {
+  const pw = w / cols, ph = h / rows;
+  const seam = (x1: number, y1: number, x2: number, y2: number, ox: number, oy: number) => {
+    g.strokeStyle = 'rgba(29,20,51,0.3)'; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x1 + ox, y1 + oy); g.lineTo(x2 + ox, y2 + oy); g.stroke();
+  };
+  for (let r = 0; r < rows; r++) {
+    const yy = y + r * ph;
+    if (r) seam(x, yy, x + w, yy, 0, 1.3);
+    for (let c = 0; c < cols; c++) {
+      const xx = x + c * pw;
+      if (c) seam(xx, yy + (r ? 1 : 0), xx, yy + ph, 1.3, 0);
+      rivets(g, [xx + 6, xx + pw - 6], yy + 7, rivet);
+    }
+  }
+}
+// The hall itself. `inset` slopes the side walls in toward the roof.
+function ccBody(g: Ctx, x: number, base: number, w: number, h: number, inset: number, col: string, cols: number) {
+  const path = () => {
+    g.beginPath();
+    if (inset) { g.moveTo(x, base); g.lineTo(x + inset, base - h); g.lineTo(x + w - inset, base - h); g.lineTo(x + w, base); g.closePath(); }
+    else g.roundRect(x, base - h, w, h, [8, 8, 0, 0]);
+  };
+  const wg = g.createLinearGradient(x, 0, x + w, 0);
+  wg.addColorStop(0, shade(col, 18)); wg.addColorStop(0.55, col); wg.addColorStop(1, shade(col, -30));
+  g.save();
+  path(); g.fillStyle = wg; g.fill(); g.clip();
+  ccPlates(g, x, base - h, w, h, cols, 3, shade(col, -55));
+  g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(x, base - h, w, 3);
+  g.restore();
+  g.strokeStyle = INK_CC; g.lineWidth = 3; g.lineJoin = 'round';
+  path(); g.stroke();
+}
+// Roof deck with a lit trim line along its front edge.
+function ccRoof(g: Ctx, x: number, y: number, w: number, col: string, trim: string) {
+  g.fillStyle = col; g.beginPath(); g.roundRect(x, y, w, 12, 5); g.fill();
+  g.strokeStyle = INK_CC; g.lineWidth = 3; g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(x + 4, y + 2, w - 8, 1.6);
+  g.fillStyle = trim; g.beginPath(); g.roundRect(x + 7, y + 6.2, w - 14, 2.6, 1.3); g.fill();
+}
+// Where the holo-globe sits inside a dome: centred in the glass above the collar.
+function ccGlobeSpot(dy: number, ry: number) {
+  return { gr: ry * 0.27, gy: dy - 4 - (ry - 4) * 0.5 };
+}
+// Dome size for each stage, as fractions of the building width.
+const CC_DOME = [[0.2, 0.13], [0.25, 0.2], [0.29, 0.2]] as const;
+// Turns per second about the upright axis and the two diagonals.
+const CC_SPIN = [1 / 4, 1 / 12, 1 / 6] as const;
+// The hollow wire globe, tumbling: it spins about the upright axis while that axis leans
+// round both diagonals. Wires on the far side are drawn faint so it reads as a ball.
+function ccGlobe(g: Ctx, cx: number, cy: number, r: number, time: number) {
+  const k = Math.SQRT1_2;
+  const axes = [[0, 1, 0], [k, k, 0], [-k, k, 0]] as const;
+  // rotate a point about a unit axis (Rodrigues)
+  const turn = (p: number[], ax: readonly number[], ang: number) => {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const dot = p[0] * ax[0] + p[1] * ax[1] + p[2] * ax[2];
+    return [
+      p[0] * c + (ax[1] * p[2] - ax[2] * p[1]) * s + ax[0] * dot * (1 - c),
+      p[1] * c + (ax[2] * p[0] - ax[0] * p[2]) * s + ax[1] * dot * (1 - c),
+      p[2] * c + (ax[0] * p[1] - ax[1] * p[0]) * s + ax[2] * dot * (1 - c),
+    ];
+  };
+  const place = (p: number[]) => {
+    let q = turn(p, axes[0], time * CC_SPIN[0] * Math.PI * 2);
+    q = turn(q, axes[1], 0.5 + time * CC_SPIN[1] * Math.PI * 2);
+    return turn(q, axes[2], 0.35 + time * CC_SPIN[2] * Math.PI * 2);
+  };
+  // wires: two rings through the poles, the equator, and a ring toward each pole on the bigger globes
+  const N = 28;
+  const rings: number[][][] = [];
+  for (const lon of [0, Math.PI / 2]) rings.push(Array.from({ length: N + 1 }, (_, i) => { const a = (i / N) * Math.PI * 2; return [Math.sin(a) * Math.cos(lon), Math.cos(a), Math.sin(a) * Math.sin(lon)]; }));
+  for (const lat of r > 7.5 ? [0, 0.72, -0.72] : [0]) rings.push(Array.from({ length: N + 1 }, (_, i) => { const a = (i / N) * Math.PI * 2; return [Math.cos(a) * Math.cos(lat), Math.sin(lat), Math.sin(a) * Math.cos(lat)]; }));
+  const placed = rings.map((ring) => ring.map(place));
+  g.fillStyle = 'rgba(225,255,250,0.5)';
+  g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const front of [false, true]) {
+    g.strokeStyle = front ? '#263055' : 'rgba(38,48,85,0.28)';
+    g.lineWidth = front ? 1.25 : 0.9;
+    g.beginPath();
+    for (const ring of placed) {
+      for (let i = 0; i < N; i++) {
+        const a = ring[i], b = ring[i + 1];
+        if ((a[2] + b[2] >= 0) !== front) continue;
+        g.moveTo(cx + a[0] * r, cy - a[1] * r);
+        g.lineTo(cx + b[0] * r, cy - b[1] * r);
+      }
+    }
+    g.stroke();
+  }
+  g.lineCap = 'butt';
+  g.strokeStyle = '#263055'; g.lineWidth = 1.7;
+  g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+}
+// The star map hanging over the console's projector: the home colony in the middle and its
+// neighbours turning slowly round it. Far stars are drawn smaller and dimmer.
+const CC_MAP_TURN = 1 / 12;
+const CC_MAP_STARS = [[0, -12.5, 0], [-8, -17, 3], [6, -20, -5], [9.5, -10.5, 2], [-4.5, -7.5, -7], [-6, -11.5, 8], [2, -23.5, 5]] as const;
+function ccStarMap(g: Ctx, mx: number, my: number, time: number) {
+  const ang = time * CC_MAP_TURN * Math.PI * 2, ca = Math.cos(ang), sa = Math.sin(ang);
+  const pts = CC_MAP_STARS.map(([x, y, z], i) => ({ x: mx + x * ca + z * sa, y: my + y, z: z * ca - x * sa, home: i === 0 }));
+  g.lineCap = 'round';
+  g.strokeStyle = 'rgba(225,252,255,0.9)'; g.lineWidth = 0.8;
+  g.beginPath();
+  for (const [a, b] of [[0, 1], [0, 2], [0, 3], [0, 4], [1, 5], [2, 6]] as const) { g.moveTo(pts[a].x, pts[a].y); g.lineTo(pts[b].x, pts[b].y); }
+  g.stroke();
+  for (const p of [...pts].sort((a, b) => a.z - b.z)) {
+    const near = 0.5 + 0.5 * Math.max(-1, Math.min(1, p.z / 9));
+    const r = p.home ? 2 : 0.95 + 0.5 * near;
+    g.globalAlpha = p.home ? 1 : 0.6 + 0.4 * near;
+    g.fillStyle = p.home ? 'rgba(255,209,102,0.45)' : 'rgba(120,220,255,0.4)'; g.beginPath(); g.arc(p.x, p.y, r * 2.1, 0, Math.PI * 2); g.fill();
+    g.fillStyle = p.home ? '#ffd166' : '#f2fdff'; g.beginPath(); g.arc(p.x, p.y, r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#1d1433'; g.lineWidth = 0.7; g.stroke();
+  }
+  g.globalAlpha = 1;
+}
+// The front of the dome's glass, drawn over the globe so it sits inside: a cool tint, the ribs,
+// a slanted sheen crossing in front of it and the bright streak near the crown.
+function ccGlass(g: Ctx, cx: number, dy: number, rx: number, ry: number) {
+  g.save();
+  g.beginPath(); g.ellipse(cx, dy - 4, rx - 2.5, ry - 5.5, 0, Math.PI, 0); g.closePath(); g.clip();
+  const tg = g.createLinearGradient(0, dy - ry, 0, dy);
+  tg.addColorStop(0, 'rgba(160,225,245,0.1)'); tg.addColorStop(1, 'rgba(40,110,165,0.14)');
+  g.fillStyle = tg; g.fillRect(cx - rx, dy - ry, rx * 2, ry);
+  g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 1.2;
+  for (const k of [0.4, 0.78]) { g.beginPath(); g.ellipse(cx, dy, rx * k, ry, 0, Math.PI, 0); g.stroke(); }
+  g.beginPath(); g.ellipse(cx, dy, rx, ry * 0.5, 0, Math.PI, 0); g.stroke();
+  for (const [off, wd, al] of [[-0.12, 0.2, 0.2], [0.2, 0.08, 0.14]] as const) {
+    g.fillStyle = `rgba(255,255,255,${al})`;
+    g.beginPath(); g.moveTo(cx + rx * (off - 0.22), dy); g.lineTo(cx + rx * (off - 0.22 + wd), dy); g.lineTo(cx + rx * (off + 0.22 + wd), dy - ry); g.lineTo(cx + rx * (off + 0.22), dy - ry); g.closePath(); g.fill();
+  }
+  g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = Math.min(3, ry * 0.1); g.lineCap = 'round';
+  g.beginPath(); g.ellipse(cx, dy, rx * 0.8, ry * 0.8, 0, Math.PI * 1.12, Math.PI * 1.34); g.stroke();
+  g.restore();
+}
+// Glass dome on a metal collar, ribbed, with the hollow wire globe of the holo-map inside.
+function ccDome(g: Ctx, cx: number, dy: number, rx: number, ry: number) {
+  const arc = () => { g.beginPath(); g.ellipse(cx, dy, rx, ry, 0, Math.PI, 0); g.closePath(); };
+  g.save();
+  arc();
+  // deep glass: pale at the crown, dark inside toward the floor, so what's inside stands out
+  const dg = g.createLinearGradient(0, dy - ry, 0, dy);
+  dg.addColorStop(0, '#bfeefb'); dg.addColorStop(0.45, '#4f9fc4'); dg.addColorStop(1, '#1f4f7a');
+  g.fillStyle = dg; g.fill(); g.clip();
+  const { gr, gy } = ccGlobeSpot(dy, ry);
+  // projector on the floor and its light
+  const pg = g.createLinearGradient(0, gy, 0, dy);
+  pg.addColorStop(0, 'rgba(190,255,245,0)'); pg.addColorStop(1, 'rgba(190,255,245,0.6)');
+  g.fillStyle = pg;
+  g.beginPath(); g.moveTo(cx - gr * 0.9, gy); g.lineTo(cx + gr * 0.9, gy); g.lineTo(cx + 4, dy - 3); g.lineTo(cx - 4, dy - 3); g.closePath(); g.fill();
+  // pool of light the wire globe turns in (the globe itself is drawn live)
+  glow(g, cx, gy, gr * 2.3, 'rgba(200,255,245,A)', 0.95);
+  g.restore();
+  g.strokeStyle = INK_CC; g.lineWidth = 3;
+  arc(); g.stroke();
+  g.fillStyle = '#5f6878'; g.beginPath(); g.roundRect(cx - rx - 5, dy - 4, rx * 2 + 10, 8, 3); g.fill();
+  g.lineWidth = 2.5; g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.28)'; g.fillRect(cx - rx - 2, dy - 2.6, rx * 2 + 4, 1.5);
+}
+// Shield emitter pylon: a tapered post on a foot, with a glowing orb in a cup on top.
+function ccPylon(g: Ctx, px: number, base: number, top: number) {
+  g.strokeStyle = INK_CC; g.lineWidth = 2.5; g.lineJoin = 'round';
+  const sg = g.createLinearGradient(px - 6, 0, px + 6, 0);
+  sg.addColorStop(0, '#b4bdcf'); sg.addColorStop(1, '#6f798e');
+  g.fillStyle = sg;
+  g.beginPath(); g.moveTo(px - 5.5, base - 7); g.lineTo(px - 3.5, top + 8); g.lineTo(px + 3.5, top + 8); g.lineTo(px + 5.5, base - 7); g.closePath(); g.fill(); g.stroke();
+  for (const f of [0.28, 0.6]) {
+    const yy = top + 8 + (base - 15 - top) * f;
+    g.fillStyle = '#4ecdc4'; g.beginPath(); g.rect(px - 5, yy, 10, 3.2); g.fill(); g.lineWidth = 1.4; g.stroke();
+  }
+  g.lineWidth = 2.5;
+  g.fillStyle = '#5f6878'; g.beginPath(); g.roundRect(px - 8, base - 8, 16, 8, 2); g.fill(); g.stroke();
+  g.fillStyle = '#4a4f6b'; g.beginPath(); g.moveTo(px - 7, top + 2); g.lineTo(px + 7, top + 2); g.lineTo(px + 4.5, top + 9); g.lineTo(px - 4.5, top + 9); g.closePath(); g.fill(); g.stroke();
+  glow(g, px, top - 3, 17, 'rgba(120,220,255,A)', 0.6);
+  g.fillStyle = '#bff6ff'; g.beginPath(); g.arc(px, top - 3, 5.5, 0, Math.PI * 2); g.fill(); g.lineWidth = 2; g.stroke();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(px - 1.8, top - 4.8, 1.6, 0, Math.PI * 2); g.fill();
+}
+function ccMast(g: Ctx, mx: number, y: number, hgt: number) {
+  g.strokeStyle = INK_CC; g.lineCap = 'round';
+  g.fillStyle = '#5f6878'; g.beginPath(); g.roundRect(mx - 5, y - 4, 10, 5, 2); g.fill(); g.lineWidth = 2; g.stroke();
+  g.lineWidth = 2.5; g.beginPath(); g.moveTo(mx, y - 4); g.lineTo(mx, y - hgt); g.stroke();
+  g.lineWidth = 1.8;
+  for (const k of [0, 1, 2]) { const yy = y - hgt * 0.38 - k * hgt * 0.2; g.beginPath(); g.moveTo(mx - 6 + k * 1.5, yy); g.lineTo(mx + 6 - k * 1.5, yy); g.stroke(); }
+  g.lineCap = 'butt';
+  beacon(g, mx, y - hgt - 2);
+}
+function ccDish(g: Ctx, rx: number, y: number, dir = 1) {
+  g.strokeStyle = INK_CC; g.lineWidth = 2.5; g.lineJoin = 'round';
+  g.fillStyle = '#5f6878'; g.beginPath(); g.roundRect(rx - 5, y - 4, 10, 5, 2); g.fill(); g.lineWidth = 2; g.stroke();
+  g.lineWidth = 2.5; g.beginPath(); g.moveTo(rx, y - 4); g.lineTo(rx, y - 15); g.stroke();
+  g.save(); g.translate(rx, y - 19); g.scale(dir, 1); g.rotate(-0.55);
+  const bg = g.createLinearGradient(0, 0, 0, 9); bg.addColorStop(0, '#eef0fa'); bg.addColorStop(1, '#a9b1c9');
+  g.fillStyle = bg; g.beginPath(); g.ellipse(0, 0, 15, 8, 0, 0, Math.PI); g.closePath(); g.fill(); g.stroke();
+  g.lineWidth = 1.6; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -11); g.stroke();
+  g.fillStyle = '#ff6b6b'; g.beginPath(); g.arc(0, -12, 2.6, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.restore();
+}
+// Window band with operations screens lit behind the glass.
+function ccScreens(g: Ctx, x: number, y: number, w: number, h: number, n: number) {
+  g.fillStyle = '#243a5e'; g.beginPath(); g.roundRect(x, y, w, h, 4); g.fill();
+  g.save(); g.clip();
+  const pw = w / n;
+  for (let k = 0; k < n; k++) {
+    const px = x + k * pw;
+    const sg = g.createLinearGradient(0, y, 0, y + h);
+    sg.addColorStop(0, k % 3 === 1 ? '#7df2d5' : '#8fe6ff'); sg.addColorStop(1, k % 3 === 1 ? '#2f9f95' : '#3f93c4');
+    g.fillStyle = sg; g.fillRect(px + 1.5, y + 1.5, pw - 3, h - 3);
+    g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = k === 3 ? 2.2 : 1.2; g.lineJoin = 'round';
+    g.beginPath();
+    const mx = px + pw / 2, my = y + h / 2;
+    if (k === 0) { g.moveTo(mx - 7, my + 2.5); g.lineTo(mx - 2.5, my - 2); g.lineTo(mx + 1.5, my + 1.5); g.lineTo(mx + 7, my - 3); }
+    else if (k === 1) { g.arc(mx, my, 3.4, 0, Math.PI * 2); g.moveTo(mx, my - 3.4); g.lineTo(mx, my + 3.4); }
+    else if (k === 2) { for (const [f, half] of [[-3, 6], [0, 4], [3, 6]] as const) { g.moveTo(mx - half, my + f); g.lineTo(mx + half, my + f); } }
+    else if (k === 3) { for (const [bx, bh] of [[-5, 3], [0, 6.5], [5, 4.5]] as const) { g.moveTo(mx + bx, my + 3.5); g.lineTo(mx + bx, my + 3.5 - bh); } }
+    else if (k === 4) { g.moveTo(mx, my - 3.8); g.lineTo(mx + 3.2, my); g.lineTo(mx, my + 3.8); g.lineTo(mx - 3.2, my); g.closePath(); }
+    else { g.moveTo(mx, my - 3.6); g.lineTo(mx + 4.4, my + 3.2); g.lineTo(mx - 4.4, my + 3.2); g.closePath(); }
+    g.stroke();
+  }
+  g.restore();
+  g.strokeStyle = INK_CC; g.lineWidth = 2;
+  g.beginPath(); g.roundRect(x, y, w, h, 4); g.stroke();
+  g.lineWidth = 1.6;
+  for (let k = 1; k < n; k++) { g.beginPath(); g.moveTo(x + k * pw, y); g.lineTo(x + k * pw, y + h); g.stroke(); }
+}
+function ccSlit(g: Ctx, wx: number, wy: number) {
+  glow(g, wx, wy, 20, 'rgba(120,220,255,A)', 0.35);
+  g.fillStyle = '#3b4258'; g.beginPath(); g.roundRect(wx - 16, wy - 6.5, 32, 13, 3); g.fill(); g.strokeStyle = INK_CC; g.lineWidth = 2; g.stroke();
+  const sg = g.createLinearGradient(0, wy - 4, 0, wy + 4); sg.addColorStop(0, '#d9f9ff'); sg.addColorStop(1, '#6fd0ea');
+  g.fillStyle = sg; g.beginPath(); g.roundRect(wx - 12.5, wy - 3.2, 25, 6.4, 2); g.fill(); g.lineWidth = 1.4; g.stroke();
+}
+// The shield crystal: a cut gem hanging in the air inside two tilted energy rings.
+function ccCrystal(g: Ctx, cx: number, cy: number) {
+  const ring = (rot: number, from: number, to: number) => {
+    for (const [col, lw] of [['rgba(120,220,255,0.3)', 6], ['rgba(190,246,255,0.95)', 2.2], ['#ffffff', 0.9]] as const) {
+      g.strokeStyle = col; g.lineWidth = lw;
+      g.beginPath(); g.ellipse(cx, cy + 1, 24, 7.5, rot, from, to); g.stroke();
+    }
+  };
+  glow(g, cx, cy, 50, 'rgba(120,220,255,A)', 0.6);
+  ring(0.32, Math.PI, Math.PI * 2);
+  ring(-0.32, Math.PI, Math.PI * 2);
+  const P = (px: number, py: number) => [cx + px, cy + py] as const;
+  const T = P(0, -21), B = P(0, 21), UL = P(-10.5, -7), UR = P(10.5, -7), LL = P(-10.5, 6), LR = P(10.5, 6);
+  const ul = P(-3.8, -7), ur = P(3.8, -7), ll = P(-3.8, 6), lr = P(3.8, 6);
+  const facet = (col: string, ...pts: (readonly [number, number])[]) => {
+    g.fillStyle = col; g.beginPath(); pts.forEach((p, k) => g[k ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 0.8; g.stroke();
+  };
+  facet('#c9f7ff', T, UL, ul); facet('#f6feff', T, ul, ur); facet('#7fd3ea', T, ur, UR);
+  facet('#8fe6fa', UL, ul, ll, LL); facet('#dffbff', ul, ur, lr, ll); facet('#4fb4d6', ur, UR, LR, lr);
+  facet('#5cc3e0', B, LL, ll); facet('#8fe6fa', B, ll, lr); facet('#2f8fb3', B, lr, LR);
+  g.strokeStyle = INK_CC; g.lineWidth = 2.2; g.lineJoin = 'round';
+  g.beginPath(); [T, UR, LR, B, LL, UL].forEach((p, k) => g[k ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.stroke();
+  ring(0.32, 0, Math.PI);
+  ring(-0.32, 0, Math.PI);
+  // glint
+  g.fillStyle = '#ffffff';
+  const sx = cx - 6, sy = cy - 11;
+  g.beginPath(); g.moveTo(sx, sy - 5); g.lineTo(sx + 1.3, sy - 1.3); g.lineTo(sx + 5, sy); g.lineTo(sx + 1.3, sy + 1.3); g.lineTo(sx, sy + 5); g.lineTo(sx - 1.3, sy + 1.3); g.lineTo(sx - 5, sy); g.lineTo(sx - 1.3, sy - 1.3); g.closePath(); g.fill();
+}
+// One side's crystal arm: a tapered post at the foot of the wall with a jointed boom that
+// reaches in level with the middle of the crystal and feeds it a beam.
+function ccArm(g: Ctx, cx: number, s: number, half: number, base: number, top: number, coreY: number) {
+  const px = cx + s * (half + 9);
+  const ey = top - 26;
+  const tx = cx + s * 41, ty = coreY;
+  g.lineJoin = 'round';
+  // beam into the crystal
+  for (const [col, lw] of [['rgba(120,220,255,0.35)', 6], ['rgba(215,250,255,0.95)', 1.8]] as const) {
+    g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(tx, ty); g.lineTo(cx + s * 10, ty); g.stroke();
+  }
+  // brace back to the wall
+  const by = base - (base - top) * 0.62;
+  g.strokeStyle = INK_CC; g.lineWidth = 6.5; g.beginPath(); g.moveTo(px, by); g.lineTo(px - s * 16, by); g.stroke();
+  g.strokeStyle = '#6f798e'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(px, by); g.lineTo(px - s * 16, by); g.stroke();
+  const steel = g.createLinearGradient(px - 6, 0, px + 6, 0);
+  steel.addColorStop(0, '#b4bdcf'); steel.addColorStop(1, '#6f798e');
+  // boom
+  const dxb = tx - px, dyb = ty - ey, len = Math.hypot(dxb, dyb), nx = -dyb / len, ny = dxb / len;
+  g.fillStyle = '#97a1b6'; g.strokeStyle = INK_CC; g.lineWidth = 2.5;
+  g.beginPath(); g.moveTo(px + nx * 4.4, ey + ny * 4.4); g.lineTo(tx + nx * 2.8, ty + ny * 2.8); g.lineTo(tx - nx * 2.8, ty - ny * 2.8); g.lineTo(px - nx * 4.4, ey - ny * 4.4); g.closePath(); g.fill(); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.4)'; g.lineWidth = 1.2;
+  g.beginPath(); g.moveTo(px + dxb * 0.15, ey + dyb * 0.15 - 1.6); g.lineTo(px + dxb * 0.85, ey + dyb * 0.85 - 1.2); g.stroke();
+  // post
+  g.fillStyle = steel; g.strokeStyle = INK_CC; g.lineWidth = 2.5;
+  g.beginPath(); g.moveTo(px - 6, base - 7); g.lineTo(px - 4.4, ey); g.lineTo(px + 4.4, ey); g.lineTo(px + 6, base - 7); g.closePath(); g.fill(); g.stroke();
+  for (const f of [0.3, 0.82]) {
+    const yy = base - (base - top) * f;
+    g.fillStyle = '#4ecdc4'; g.beginPath(); g.rect(px - 5.2, yy, 10.4, 3.2); g.fill(); g.lineWidth = 1.4; g.stroke();
+  }
+  g.lineWidth = 2.5;
+  g.fillStyle = '#5f6878'; g.beginPath(); g.roundRect(px - 8, base - 8, 16, 8, 2); g.fill(); g.stroke();
+  // elbow joint
+  g.fillStyle = '#4a4f6b'; g.beginPath(); g.arc(px, ey, 6.5, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.fillStyle = '#7df2d5'; g.beginPath(); g.arc(px, ey, 2.2, 0, Math.PI * 2); g.fill();
+  // emitter head
+  g.save(); g.translate(tx, ty); g.rotate(s > 0 ? Math.PI : 0);
+  g.fillStyle = '#4a4f6b'; g.beginPath(); g.moveTo(-6, -6.5); g.lineTo(2, -4.5); g.lineTo(2, 4.5); g.lineTo(-6, 6.5); g.closePath(); g.fill(); g.lineWidth = 2.2; g.stroke();
+  g.restore();
+  const ox = tx - s * 5;
+  glow(g, ox, ty, 14, 'rgba(120,220,255,A)', 0.75);
+  g.fillStyle = '#bff6ff'; g.beginPath(); g.arc(ox, ty, 4.6, 0, Math.PI * 2); g.fill(); g.lineWidth = 2; g.stroke();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ox - 1.4, ty - 1.5, 1.3, 0, Math.PI * 2); g.fill();
+}
+function commandCenter(g: Ctx, cx: number, base: number, w: number, v: number) {
+  const x = cx - w / 2;
+  const h = w * 0.62;
+  const top = base - h - 9;
+  shadow(g, cx, base + 4, w * 0.66, 10);
+  const front = (bandX: number, bandW: number, foot: number) => {
+    ccScreens(g, bandX, base - h + 38.5, bandW, 12, 6);
+    blastDoor(g, cx, base - foot, 36, 27);
+    sign(g, cx, base - h + 19, 'COMMAND CENTER', '#9ff0ff');
+  };
+  if (v === 1) {
+    // Stage 1, Command Post: armoured hall, a band of operations screens, a small glass dome with the holo-map
+    for (const px of [x - 8, x + w + 8]) ccPylon(g, px, base, base - h - 12);
+    ccBody(g, x, base, w, h, 0, '#b9c3d6', 4);
+    ccMast(g, x + w * 0.86, top, 38);
+    ccDome(g, cx, top - 3, w * CC_DOME[0][0], w * CC_DOME[0][1]);
+    ccRoof(g, x - 6, top, w + 12, '#4a4f6b', '#7df2d5');
+    footing(g, x, w, base);
+    front(x + 12, w - 24, 10);
+  } else if (v === 2) {
+    // Stage 2, Fortified: everything from stage 1, plus side armour, taller emitters, a bigger dome and a radar dish
+    for (const s of [-1, 1]) {
+      const ex = cx + s * (w / 2);
+      const by = base - h * 0.5;
+      ccPylon(g, ex + s * 9, by + 6, base - h - 30);
+      // side armour block the emitter stands on
+      const bg = g.createLinearGradient(ex, 0, ex + s * 26, 0); bg.addColorStop(0, '#9aa4b9'); bg.addColorStop(1, '#69728a');
+      g.fillStyle = bg; g.strokeStyle = INK_CC; g.lineWidth = 3; g.lineJoin = 'round';
+      g.beginPath(); g.moveTo(ex - s * 4, base); g.lineTo(ex - s * 4, by); g.lineTo(ex + s * 17, by); g.lineTo(ex + s * 27, base); g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = 'rgba(29,20,51,0.3)'; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(ex + s * 2, by + h * 0.22); g.lineTo(ex + s * 21, by + h * 0.22); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(ex + s * 2, by + 2); g.lineTo(ex + s * 16, by + 2); g.stroke();
+      rivets(g, [ex + s * 6, ex + s * 14], by + 8, '#4a5266');
+      rivets(g, [ex + s * 6, ex + s * 19], by + h * 0.22 + 8, '#4a5266');
+    }
+    ccBody(g, x, base, w, h, 0, '#aab5ca', 4);
+    ccMast(g, x + w * 0.86, top, 38);
+    ccDome(g, cx, top - 3, w * CC_DOME[1][0], w * CC_DOME[1][1]);
+    ccDish(g, x + w * 0.11, top, -1);
+    ccRoof(g, x - 6, top, w + 12, '#3d4260', '#7df2d5');
+    for (const wx of [x + w * 0.19, x + w * 0.81]) ccSlit(g, wx, base - h * 0.3);
+    footing(g, x, w, base);
+    front(x + 12, w - 24, 10);
+  } else {
+    // Stage 3, Shield Citadel: everything from stage 2 with full sloped armour, the biggest dome,
+    // and the emitters grown into arms that hold the shield crystal in the air above it
+    const inset = 12;
+    const rx = w * CC_DOME[2][0], ry = w * CC_DOME[2][1], dTop = top - 3 - ry;
+    const coreY = dTop - 37;
+    for (const s of [-1, 1]) ccArm(g, cx, s, w / 2, base, top, coreY);
+    ccBody(g, x, base, w, h, inset, '#8d97ad', 4);
+    // light rising from the dome to the crystal
+    const lg = g.createLinearGradient(0, dTop + 4, 0, coreY + 10);
+    lg.addColorStop(0, 'rgba(190,246,255,0.7)'); lg.addColorStop(1, 'rgba(190,246,255,0)');
+    g.fillStyle = lg;
+    g.beginPath(); g.moveTo(cx - 12, dTop + 4); g.lineTo(cx + 12, dTop + 4); g.lineTo(cx + 4, coreY + 10); g.lineTo(cx - 4, coreY + 10); g.closePath(); g.fill();
+    ccMast(g, cx + w * 0.4, top, 30);
+    ccDome(g, cx, top - 3, rx, ry);
+    ccDish(g, cx - w * 0.4, top, -1);
+    ccRoof(g, x + inset - 6, top, w - inset * 2 + 12, '#3d4260', '#7df2d5');
+    ccCrystal(g, cx, coreY);
+    // small shards drifting round it
+    for (const [hx, hy, hs] of [[-33, -14, 1], [34, -20, 0.8], [-30, 13, 0.7], [31, 12, 0.6]] as const) {
+      const px = cx + hx, py = coreY + hy;
+      g.fillStyle = '#bff6ff'; g.strokeStyle = INK_CC; g.lineWidth = 1.3;
+      g.beginPath(); g.moveTo(px, py - 5 * hs); g.lineTo(px + 3 * hs, py); g.lineTo(px, py + 5 * hs); g.lineTo(px - 3 * hs, py); g.closePath(); g.fill(); g.stroke();
+    }
+    for (const wx of [x + w * 0.19, x + w * 0.81]) ccSlit(g, wx, base - h * 0.3);
+    footing(g, x, w, base);
+    front(x + 18, w - 36, 10);
+  }
+}
+// The arc inside the shield generator's core window. It never settles: every few moments it
+// snaps to a new shape (jagged, a smooth wave, hard square steps, or nearly flat and buzzing),
+// sometimes holds a shape and shivers, sometimes cuts out for an instant.
+function ccSpark(g: Ctx, x: number, cy: number, time: number, still: boolean) {
+  // repeatable random number from a whole-number seed
+  const rnd = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  const tick = Math.floor(time * 16);
+  // how long the current shape is held: 1, 1, 2 or 5 ticks, chosen per stretch of 5 ticks
+  const hold = [1, 1, 2, 5][Math.floor(rnd(Math.floor(tick / 5) + 900) * 4)];
+  const seed = still ? 7 : tick - (tick % hold);
+  const mode = Math.floor(rnd(seed) * 4);
+  if (!still && rnd(seed + 50) < 0.09) return;
+  const amp = 1.6 + rnd(seed + 1) * 3;
+  const N = 12, pts: [number, number][] = [];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N;
+    let yy: number;
+    if (mode === 0) yy = i % 2 ? (rnd(seed + i * 3) - 0.5) * 2 * amp : (rnd(seed + i * 7) - 0.5) * amp;
+    else if (mode === 1) yy = Math.sin(u * Math.PI * 2 * (1 + Math.floor(rnd(seed + 2) * 3)) + (still ? 0 : time * 22)) * amp;
+    else if (mode === 2) yy = (Math.floor(rnd(seed + Math.floor(u * 4.999) * 11) * 3) - 1) * amp * 0.9;
+    else yy = (rnd(seed + i * 5 + (still ? 0 : tick)) - 0.5) * 1.6;
+    // a shiver on top of whatever shape is held
+    if (!still) yy += (rnd(tick * 13 + i) - 0.5) * 0.9;
+    pts.push([x - 5.4 + u * 10.8, cy + Math.max(-4.4, Math.min(4.4, yy))]);
+  }
+  g.lineJoin = mode === 1 ? 'round' : 'miter'; g.lineCap = 'round';
+  const bright = still ? 1 : 0.7 + rnd(tick + 400) * 0.3;
+  for (const [col, lw] of [[`rgba(120,220,255,${0.45 * bright})`, 3.2], [`rgba(255,255,255,${bright})`, 1.15]] as const) {
+    g.strokeStyle = col; g.lineWidth = lw;
+    g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.stroke();
+  }
+  g.lineJoin = 'round';
+}
+// ---- beside the Command Center: a signal tower on its left and a shield generator on its right
+function propTower(g: Ctx, x: number, base: number, ownBox: boolean) {
+  shadow(g, x, base + 1, 26, 5);
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  const topY = base - 58;
+  // tapered steel column
+  const sg = g.createLinearGradient(x - 8, 0, x + 8, 0);
+  sg.addColorStop(0, '#c3cbdb'); sg.addColorStop(0.5, '#9aa4b9'); sg.addColorStop(1, '#69728a');
+  g.fillStyle = sg; g.strokeStyle = INK_CC; g.lineWidth = 2.8;
+  g.beginPath(); g.moveTo(x - 8, base - 8); g.lineTo(x - 4.5, topY + 4); g.lineTo(x + 4.5, topY + 4); g.lineTo(x + 8, base - 8); g.closePath(); g.fill(); g.stroke();
+  // collars with a lit band, and a seam down the middle section
+  for (const f of [0.3, 0.66]) {
+    const yy = base - 8 - (base - 12 - topY) * f, hw = 8 - 3.5 * f + 1.6;
+    g.fillStyle = '#4a4f6b'; g.beginPath(); g.roundRect(x - hw, yy - 3, hw * 2, 6, 2); g.fill(); g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#7df2d5'; g.beginPath(); g.roundRect(x - hw + 2.4, yy - 0.9, hw * 2 - 4.8, 1.8, 0.9); g.fill();
+  }
+  rivets(g, [x - 3, x + 3], base - 14, '#4a5266');
+  rivets(g, [x - 2.4, x + 2.4], topY + 9, '#4a5266');
+  // foot
+  g.fillStyle = '#5f6878'; g.lineWidth = 2.5;
+  g.beginPath(); g.moveTo(x - 15, base); g.lineTo(x - 11, base - 9); g.lineTo(x + 11, base - 9); g.lineTo(x + 15, base); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x - 9.5, base - 7.6, 19, 1.4);
+  // head platform
+  g.fillStyle = '#4a4f6b'; g.beginPath(); g.roundRect(x - 10, topY - 1, 20, 6, 2.5); g.fill(); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(x - 8, topY + 0.2, 16, 1.3);
+  // dish on a yoke, aimed up and away from the building, with signal arcs leaving it
+  const dxc = x - 3, dyc = topY - 13, aim = -1.95;
+  g.strokeStyle = INK_CC; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 3, topY - 1); g.lineTo(dxc, dyc + 3); g.stroke();
+  for (const [r, a] of [[17, 0.95], [23, 0.65], [29, 0.4]] as const) {
+    g.strokeStyle = `rgba(120,220,255,${a * 0.35})`; g.lineWidth = 5.5; g.beginPath(); g.arc(dxc, dyc, r, aim - 0.5, aim + 0.5); g.stroke();
+    g.strokeStyle = `rgba(220,251,255,${a})`; g.lineWidth = 2; g.beginPath(); g.arc(dxc, dyc, r, aim - 0.5, aim + 0.5); g.stroke();
+  }
+  g.save(); g.translate(dxc, dyc); g.rotate(aim + Math.PI / 2);
+  // bowl seen from the side: rim line on top, belly behind
+  const bg = g.createLinearGradient(0, 0, 0, 9); bg.addColorStop(0, '#f1f3fb'); bg.addColorStop(1, '#9aa4b9');
+  g.fillStyle = bg; g.strokeStyle = INK_CC; g.lineWidth = 2.5;
+  g.beginPath(); g.moveTo(-13, 0); g.quadraticCurveTo(0, 15, 13, 0); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#f4f6fd'; g.beginPath(); g.ellipse(0, 0, 13, 4, 0, 0, Math.PI * 2); g.fill(); g.lineWidth = 2; g.stroke();
+  g.fillStyle = 'rgba(29,20,51,0.16)'; g.beginPath(); g.ellipse(0, 0.6, 9, 2.4, 0, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 1.8; g.beginPath(); g.moveTo(-6, 0); g.lineTo(0, -10); g.lineTo(6, 0); g.stroke();
+  glow(g, 0, -11, 9, 'rgba(120,220,255,A)', 0.85);
+  g.fillStyle = '#bff6ff'; g.beginPath(); g.arc(0, -11, 2.8, 0, Math.PI * 2); g.fill(); g.lineWidth = 1.5; g.stroke();
+  g.restore();
+  // with nowhere on the building to mount it, the control box sits on the tower's own base section
+  if (ownBox) ccBox(g, x, base - 14.5, 2);
+}
+// The signal tower's control box: a small panel of status lights, centred on (cx, cy).
+function ccBox(g: Ctx, cx: number, cy: number, lights: number) {
+  const h = 3 + lights * 3.5;
+  g.fillStyle = '#8d97ad'; g.strokeStyle = INK_CC; g.lineWidth = 2;
+  g.beginPath(); g.roundRect(cx - 6, cy - h / 2, 12, h, 2); g.fill(); g.stroke();
+  for (let k = 0; k < lights; k++) {
+    g.fillStyle = k % 2 ? '#ffd166' : '#7df2d5';
+    g.beginPath(); g.roundRect(cx - 3, cy - h / 2 + 2.3 + k * 3.5, 6, 1.8, 0.9); g.fill();
+  }
+}
+function propGen(g: Ctx, x: number, base: number, wallX: number) {
+  shadow(g, x, base + 1, 26, 5);
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.lineCap = 'butt';
+  const w = 34, h = 36;
+  const bg = g.createLinearGradient(x - w / 2, 0, x + w / 2, 0); bg.addColorStop(0, '#c3cbdb'); bg.addColorStop(0.55, '#9aa4b9'); bg.addColorStop(1, '#69728a');
+  g.fillStyle = bg; g.strokeStyle = INK_CC; g.lineWidth = 2.8;
+  g.beginPath(); g.roundRect(x - w / 2, base - h, w, h, 5); g.fill(); g.stroke();
+  // bands top and bottom
+  for (const by of [base - h + 3, base - 9]) { g.fillStyle = '#4a4f6b'; g.beginPath(); g.roundRect(x - w / 2 - 2, by, w + 4, 6, 2); g.fill(); g.lineWidth = 2.2; g.stroke(); }
+  rivets(g, [x - 13, x - 4.5, x + 4.5, x + 13], base - h + 6, '#8d97ad');
+  rivets(g, [x - 13, x - 4.5, x + 4.5, x + 13], base - 6, '#8d97ad');
+  // core window
+  glow(g, x, base - h / 2, 24, 'rgba(120,220,255,A)', 0.6);
+  g.fillStyle = '#16284a'; g.beginPath(); g.roundRect(x - 9, base - h + 11, 18, 15, 4); g.fill(); g.lineWidth = 2.2; g.stroke();
+  const cg = g.createRadialGradient(x, base - h + 18.5, 1, x, base - h + 18.5, 9);
+  cg.addColorStop(0, '#ffffff'); cg.addColorStop(0.45, '#9ff0ff'); cg.addColorStop(1, 'rgba(58,167,201,0.2)');
+  g.fillStyle = cg; g.beginPath(); g.roundRect(x - 7, base - h + 13, 14, 11, 3); g.fill();
+  // emitter cap
+  g.strokeStyle = INK_CC; g.lineWidth = 2.5;
+  g.fillStyle = '#5f6878'; g.beginPath(); g.ellipse(x, base - h, 11, 6, 0, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
+  glow(g, x, base - h - 8, 11, 'rgba(120,220,255,A)', 0.8);
+  g.fillStyle = '#bff6ff'; g.beginPath(); g.arc(x, base - h - 8, 3.6, 0, Math.PI * 2); g.fill(); g.lineWidth = 1.8; g.stroke();
+  // power feed: a port low on the drum, a socket on the wall footing, and two cables that run
+  // square between them (out, down, along the ground, up), side by side round every bend
+  const px = x - w / 2, sx = wallX - 9, gap = 3.6;
+  g.fillStyle = '#3d4260'; g.strokeStyle = INK_CC; g.lineWidth = 1.8;
+  g.beginPath(); g.roundRect(px - 3.5, base - 15.5, 5, 9, 1.5); g.fill(); g.stroke();
+  g.beginPath(); g.roundRect(sx - 4.5, base - 15, 9, 9.5, 2); g.fill(); g.stroke();
+  g.fillStyle = '#7df2d5'; g.beginPath(); g.arc(sx, base - 12.6, 1.1, 0, Math.PI * 2); g.fill();
+  g.lineCap = 'round';
+  const run = (k: number) => {
+    const y0 = base - 13.3 + k * gap, xv = px - 7 - (1 - k) * gap, yg = base + 0.4 + k * gap, xs = sx + gap / 2 - k * gap;
+    g.beginPath(); g.moveTo(px - 3, y0);
+    g.arcTo(xv, y0, xv, yg, 2.6);
+    g.arcTo(xv, yg, xs, yg, 2.6);
+    g.arcTo(xs, yg, xs, base - 6, 2.6);
+    g.lineTo(xs, base - 6);
+  };
+  g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(20,40,30,0.22)'; g.lineWidth = 4.4;
+  g.beginPath(); g.moveTo(px - 9, base + 6); g.lineTo(sx - 2, base + 6); g.stroke();
+  for (const k of [0, 1]) {
+    g.strokeStyle = INK_CC; g.lineWidth = 3.4; run(k); g.stroke();
+    g.strokeStyle = k ? '#494f66' : '#5a6078'; g.lineWidth = 1.6; run(k); g.stroke();
+  }
+  // clamps pinning the pair to the ground
+  for (const f of [0.3, 0.72]) {
+    const cxm = sx + (px - 11 - sx) * f;
+    g.fillStyle = '#8d97ad'; g.strokeStyle = INK_CC; g.lineWidth = 1.4;
+    g.beginPath(); g.roundRect(cxm - 2, base - 1.6, 4, gap + 4.2, 1.2); g.fill(); g.stroke();
+  }
+  g.lineCap = 'butt';
 }
