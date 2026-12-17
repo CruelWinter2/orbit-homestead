@@ -60,8 +60,8 @@ const hours = (ms: number) => {
   const h = Math.floor(m / 60);
   const mm = m % 60;
   return {
-    short: h ? `${h}h ${String(mm).padStart(2, '0')}m` : `${mm}m`,
-    spoken: h ? `${h} hour${h === 1 ? '' : 's'} ${mm} minute${mm === 1 ? '' : 's'}` : `${mm} minute${mm === 1 ? '' : 's'}`,
+    short: h ? (mm ? `${h}h ${String(mm).padStart(2, '0')}m` : `${h}h`) : `${mm}m`,
+    spoken: h ? `${h} hour${h === 1 ? '' : 's'}${mm ? ` ${mm} minute${mm === 1 ? '' : 's'}` : ''}` : `${mm} minute${mm === 1 ? '' : 's'}`,
   };
 };
 const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;

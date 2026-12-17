@@ -1074,9 +1074,12 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .bulk-actions > button { width: 100%; min-width: 0; white-space: nowrap; padding-inline: 4px; font-size: min(1rem, 5.6cqi); }
 .plots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .plot {
-  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 3px; padding: 6px 4px 8px; text-align: center;
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; justify-items: center; align-items: start; gap: 3px; padding: 6px 4px 8px; text-align: center;
   background: linear-gradient(#f0fff4, #d6f5e0); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink);
 }
+/* a pot's button sits on the card's bottom edge, so the buttons in a row line up however many
+   lines a name or timer takes */
+.plot > button { align-self: end; margin-top: 3px; }
 .plot.thirsty { background: linear-gradient(#fff6e0, #ffe3b0); }
 .plot.ready { background: linear-gradient(#fffbe0, #ffe98a); }
 .plot-art { width: 88px; max-width: 100%; height: auto; aspect-ratio: 88 / 84; }

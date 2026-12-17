@@ -529,7 +529,7 @@ export function initLeaderboard(o: {
   // Playtime as hours and minutes.
   const played = (sec: number) => {
     const m = Math.floor(sec / 60);
-    return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
+    return m < 60 ? `${m}m` : m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 60)}h`;
   };
 
   function statsSection() {

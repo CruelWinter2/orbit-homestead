@@ -38,14 +38,14 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
 function left(ms: number) {
   const m = Math.max(0, Math.floor(ms / 60e3));
   const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), min = m % 60;
-  return d ? `${d}d ${h}h` : h ? `${h}h ${min}m` : `${min}m`;
+  return d ? (h ? `${d}d ${h}h` : `${d}d`) : h ? (min ? `${h}h ${min}m` : `${h}h`) : `${min}m`;
 }
 
 // time left on a multiplier, written and spoken
 function runLeft(ms: number) {
   const m = Math.ceil(ms / 60e3), h = Math.floor(m / 60), min = m % 60;
   const spoken = [h ? `${h} hour${h === 1 ? '' : 's'}` : '', min ? `${min} minute${min === 1 ? '' : 's'}` : ''].filter(Boolean).join(' ');
-  return { short: h ? `${h}h ${min}m` : `${min}m`, spoken };
+  return { short: h ? (min ? `${h}h ${min}m` : `${h}h`) : `${min}m`, spoken };
 }
 
 // each multiplier's icon: the same pictures as the upgrade it speeds up
