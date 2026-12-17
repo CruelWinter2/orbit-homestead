@@ -54,6 +54,12 @@ const NAMES: Record<string, string> = {
 // drop: how far below the ground line the building's footing sits, so it settles into a dip.
 const CANTINA = { x: 0.4, w: 0.4, drop: 4 };
 const DEPOT = { x: 2.385, w: 0.4, drop: 8 };
+// The Command Center's construction, as fractions of its length: tarps start rolling down at
+// `tarp`, the building is swapped at `cover`, work runs from `work` until the tarps drop at
+// `drop` (each bay's own tarp comes off at its time in `drops`, the last of them at `drop`),
+// and the scaffolding comes down from `down`. Hammer blows land every `blowEvery`
+// seconds and the hoist makes a lift every `liftEvery` seconds, both until the first tarp drops.
+const BUILD = { tarp: 0.13, cover: 0.27, work: 0.29, drops: [0.77, 0.71, 0.8, 0.74], drop: 0.8, down: 0.89, blowEvery: 0.55, liftEvery: 2.1 };
 // Street lamps stand this far above the path line. The lantern string between two of them is
 // tied to the sides of the lamp roofs and sags ROPE_SAG in the middle.
 const LAMP_LIFT = 26;
@@ -1389,28 +1395,33 @@ export class ColonyScene {
     return this.buildT >= 0;
   }
 
-  // Plays the Command Center going up to stage `to` over `seconds`, then calls `done`. A holo
-  // cage rises over the site, the new building is printed from the ground up behind a bright
-  // scan line, and the cage lets go with a pulse of light. With reduced motion the cage fades in
-  // and out over the swap.
-  startBuild(to: number, seconds: number, done: () => void) {
+  // Plays the Command Center going up to stage `to` over `seconds`, then calls `done`; `hit` is
+  // called on every hammer blow. Scaffolding goes up around the site, tarps roll down over it,
+  // the building is swapped behind them while a hoist lifts girders in, welders throw sparks
+  // and dust rolls out, then the tarps drop and the scaffolding comes down. With reduced motion
+  // the covered scaffolding fades in and out over the swap and nothing on it moves.
+  startBuild(to: number, seconds: number, done: () => void, hit: () => void = () => {}) {
     this.buildT = 0;
     this.buildTo = to;
     this.buildSeconds = seconds;
     this.buildDone = done;
+    this.buildHit = hit;
+    this.buildHits = -1;
   }
 
   private buildSeconds = 10;
+  private buildHit: () => void = () => {};
+  private buildHits = -1;
 
   private drawBuild(dt: number) {
     if (this.buildT < 0) return;
     this.buildT += dt;
     const T = this.buildSeconds;
-    const k = this.buildT / T;
-    const cover = 0.25;
-    const print = 0.85;
-    // the swap happens once the cage hides the site
-    if (k >= cover && this.stage !== this.buildTo) this.setStage(this.buildTo);
+    const t = this.buildT;
+    const k = t / T;
+    const B = BUILD;
+    // the swap happens once the tarps hide the site
+    if (k >= B.cover && this.stage !== this.buildTo) this.setStage(this.buildTo);
     if (k >= 1) {
       this.buildT = -1;
       this.buildDone();
@@ -1426,92 +1437,413 @@ export class ColonyScene {
     const x0 = sw * 2.02 - 18;
     const x1 = dx + dw / 2 + 62;
     const top = this.groundY() + 4 + DEPOT.drop - dw * 0.62 - (this.buildTo >= 3 ? 112 : 62);
+    const W = x1 - x0;
+    const H = base - top;
+    const still = this.reduceMotion;
+    const span = (a: number, b: number) => Math.max(0, Math.min(1, (k - a) / (b - a)));
     const ease = (v: number) => v * v * (3 - 2 * v);
-    let from = base;
-    let to = base;
-    let alpha = 1;
-    if (this.reduceMotion) {
-      from = top;
-      alpha = k < cover ? k / cover : k < print ? 1 : 1 - (k - print) / (1 - print);
-    } else if (k < cover) from = base - (base - top) * ease(k / cover);
-    else if (k < print) {
-      from = top;
-      to = base - (base - top) * ease((k - cover) / (print - cover));
-    } else return this.buildPulse((k - print) / (1 - print), (x0 + x1) / 2, (top + base) / 2, x1 - x0);
-    if (to <= from) return;
+    const hash = (n: number) => {
+      const v = Math.sin(n * 127.1 + 3.7) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    const alpha = still ? Math.min(span(0, B.cover), 1 - span(B.drop, 1)) : 1;
+    // the scaffolding sinks back into the ground at the end
+    const sink = still ? 0 : ease(span(B.down, 1));
+    const lift = (y: number) => base - (base - y) * (1 - sink);
+    const bays = 4;
+    const bw = W / bays;
+    const working = !still && k >= B.work && k < B.drop;
+    // crews work until the first tarp comes off; the dust keeps rolling until the last
+    const busy = working && k < Math.min(...B.drops);
+    const wt = t - B.work * T;
+
+    // hammer blows: each jolts the tarps, throws a star, chips and dust
+    const blow = busy ? Math.floor(wt / B.blowEvery) : -1;
+    const blowAge = busy ? wt - blow * B.blowEvery : 9;
+    if (blow > this.buildHits) {
+      this.buildHits = blow;
+      this.buildHit();
+    }
+    const jolt = blowAge < 0.25 ? Math.sin(blowAge * 70) * 2.2 * (1 - blowAge / 0.25) : 0;
+    const blowX = x0 + (0.12 + hash(blow * 3 + 1) * 0.76) * W;
+    const blowY = top + (0.25 + hash(blow * 3 + 2) * 0.55) * H;
+
+    const tube = (ax: number, ay: number, bx: number, by: number, w: number, col: string) => {
+      c.lineCap = 'round';
+      c.strokeStyle = INK;
+      c.lineWidth = w + 2.4;
+      c.beginPath();
+      c.moveTo(ax, ay);
+      c.lineTo(bx, by);
+      c.stroke();
+      c.strokeStyle = col;
+      c.lineWidth = w;
+      c.stroke();
+    };
+    const puff = (px: number, py: number, r: number, a: number) => {
+      if (a <= 0) return;
+      c.globalAlpha = alpha * a;
+      c.fillStyle = '#f1e3c8';
+      c.beginPath();
+      c.arc(px - r * 0.55, py + r * 0.15, r * 0.62, 0, Math.PI * 2);
+      c.arc(px + r * 0.5, py + r * 0.2, r * 0.58, 0, Math.PI * 2);
+      c.arc(px, py - r * 0.2, r * 0.8, 0, Math.PI * 2);
+      c.fill();
+      c.globalAlpha = alpha;
+    };
+
     c.save();
     c.globalAlpha = alpha;
-    c.beginPath();
-    c.rect(x0, from, x1 - x0, to - from);
-    c.clip();
-    const pg = c.createLinearGradient(0, top, 0, base);
-    pg.addColorStop(0, '#162048');
-    pg.addColorStop(1, '#0d1430');
-    c.fillStyle = pg;
-    c.fillRect(x0, top, x1 - x0, base - top);
-    // holo grid drifting upwards
-    c.strokeStyle = 'rgba(125,242,213,0.35)';
-    c.lineWidth = 1;
-    const drift = this.reduceMotion ? 0 : (this.time * 14) % 16;
-    c.beginPath();
-    for (let gx = x0 + 8; gx < x1; gx += 16) {
-      c.moveTo(gx, top);
-      c.lineTo(gx, base);
-    }
-    for (let gy = base - drift; gy > top; gy -= 16) {
-      c.moveTo(x0, gy);
-      c.lineTo(x1, gy);
-    }
-    c.stroke();
-    // caution band along the foot
-    for (let hx = x0 - 12; hx < x1; hx += 12) {
-      c.fillStyle = Math.round((hx - x0) / 12) % 2 ? '#ffd166' : '#1d1433';
+    c.lineJoin = 'round';
+
+    // how far up each pole stands, the right-hand one last
+    const poleUp = (i: number) => (still ? 1 : ease(span(i * 0.015, 0.07 + i * 0.015)));
+    const mastUp = poleUp(bays);
+    const mastX = x1;
+    const jibY = lift(base - (H + 34) * mastUp);
+
+    // the hoist on the right-hand pole: a jib over the site with a trolley, hook and girder
+    const jibOut = still ? 1 : ease(span(0.1, 0.19));
+    if (mastUp >= 1 && jibOut > 0 && sink < 0.6) {
+      const jl = mastX - (W * 0.62) * jibOut;
+      const jr = mastX + 22 * jibOut;
+      tube(mastX, jibY - 16, jl + 6, jibY - 2, 1.2, '#3b3160');
+      tube(mastX, jibY - 16, jr - 3, jibY - 2, 1.2, '#3b3160');
+      tube(jl, jibY, jr, jibY, 4.5, '#ffc94d');
+      c.strokeStyle = INK;
+      c.lineWidth = 1.2;
       c.beginPath();
-      c.moveTo(hx, base);
-      c.lineTo(hx + 6, base - 7);
-      c.lineTo(hx + 18, base - 7);
-      c.lineTo(hx + 12, base);
+      for (let zx = jl + 4; zx < jr - 6; zx += 12) {
+        c.moveTo(zx, jibY + 2);
+        c.lineTo(zx + 6, jibY - 2);
+        c.lineTo(zx + 12, jibY + 2);
+      }
+      c.stroke();
+      tube(mastX, jibY, mastX, jibY - 16, 3.5, '#ffc94d');
+      // the lift cycle: a girder comes up from behind the tarps on the left, crosses over and
+      // goes down behind them on the right, and the hook travels back for the next
+      const fromX = x0 + W * 0.46;
+      const toX = x0 + W * 0.84;
+      const high = jibY + 20;
+      const low = top + 46;
+      let tx = fromX;
+      let hy = high;
+      let load = false;
+      if (busy && jibOut >= 1) {
+        const cy = (wt / B.liftEvery) % 1;
+        const seg = (a: number, b: number) => ease(Math.max(0, Math.min(1, (cy - a) / (b - a))));
+        if (cy < 0.25) {
+          hy = low + (high - low) * seg(0, 0.25);
+          load = true;
+        } else if (cy < 0.45) {
+          tx = fromX + (toX - fromX) * seg(0.25, 0.45);
+          load = true;
+        } else if (cy < 0.65) {
+          tx = toX;
+          hy = high + (low - high) * seg(0.45, 0.65);
+          load = true;
+        } else if (cy < 0.75) {
+          tx = toX;
+          hy = low + (high - low) * seg(0.65, 0.75);
+        } else if (cy < 0.9) tx = toX + (fromX - toX) * seg(0.75, 0.9);
+        else hy = high + (low - high) * seg(0.9, 1);
+      }
+      // the load swings a little as the trolley moves
+      const swing = busy ? Math.sin(t * 5) * 1.5 : 0;
+      c.save();
+      // whatever hangs below the top rail is behind the tarps
+      c.beginPath();
+      c.rect(x0 - 40, top - 200, W + 120, 200);
+      c.clip();
+      c.strokeStyle = INK;
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.moveTo(tx, jibY + 4);
+      c.lineTo(tx + swing, hy);
+      c.stroke();
+      if (load) {
+        c.beginPath();
+        c.moveTo(tx + swing, hy);
+        c.lineTo(tx + swing - 13, hy + 9);
+        c.moveTo(tx + swing, hy);
+        c.lineTo(tx + swing + 13, hy + 9);
+        c.stroke();
+        c.fillStyle = '#b9c6da';
+        c.strokeStyle = INK;
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.rect(tx + swing - 17, hy + 9, 34, 7);
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#8492ad';
+        c.fillRect(tx + swing - 16, hy + 13, 32, 2);
+      } else {
+        c.strokeStyle = INK;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(tx + swing, hy + 3, 3, -0.4, Math.PI * 1.1);
+        c.stroke();
+      }
+      c.restore();
+      c.fillStyle = '#e8573f';
+      c.strokeStyle = INK;
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.rect(tx - 5, jibY + 1, 10, 5);
+      c.fill();
+      c.stroke();
+      // the counterweight on the short end
+      c.fillStyle = '#8492ad';
+      c.beginPath();
+      c.rect(jr - 11, jibY + 2, 10, 8);
+      c.fill();
+      c.stroke();
+    }
+
+    // the tarps, one a bay: they roll down from the top rail and drop off at the end
+    for (let b = 0; b < bays; b++) {
+      const roll = still ? 1 : ease(span(B.tarp + b * 0.02, B.tarp + 0.07 + b * 0.02));
+      const fall = still ? 0 : Math.pow(span(B.drops[b], B.drops[b] + 0.07), 2);
+      if (roll <= 0 || fall >= 1 || sink > 0) continue;
+      const l = x0 + b * bw + (b ? 0 : 1) + jolt * (b % 2 ? 1 : -1) * 0.5;
+      const r = x0 + (b + 1) * bw;
+      const ty = top + fall * H;
+      const by = top + roll * (H - 4) - (roll < 1 ? 4 : 0);
+      const sway = still ? 0 : Math.sin(t * 2.6 + b * 1.7) * 1.6 + jolt;
+      c.fillStyle = b % 2 ? '#f6a24a' : '#f08d38';
+      c.strokeStyle = INK;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(l, ty);
+      c.lineTo(r, ty);
+      c.lineTo(r, by);
+      const third = (r - l) / 3;
+      for (let q = 0; q < 3; q++) c.quadraticCurveTo(r - third * (q + 0.5) + sway, by + (roll < 1 ? 0 : 4), r - third * (q + 1), by);
       c.closePath();
       c.fill();
-    }
-    c.restore();
-    c.save();
-    c.globalAlpha = alpha;
-    // the cage's frame
-    c.strokeStyle = '#7df2d5';
-    c.lineWidth = 2.5;
-    c.strokeRect(x0, from, x1 - x0, to - from);
-    // the scan line the building is printed behind, and its sparks
-    if (!this.reduceMotion && k >= cover) {
-      c.drawImage(this.glow('rgba(159,240,255,0.9)', 'rgba(159,240,255,0)', 0.2), x0 - 10, to - 14, x1 - x0 + 20, 28);
-      c.fillStyle = '#eaffff';
-      c.fillRect(x0, to - 1.5, x1 - x0, 3);
-      for (let i = 0; i < 9; i++) {
-        const ph = (this.time * (1.3 + i * 0.21) + i * 0.37) % 1;
-        const sx = x0 + ((i * 97 + Math.floor(this.time * 3 + i) * 53) % (x1 - x0));
-        c.globalAlpha = alpha * (1 - ph);
-        c.fillStyle = i % 2 ? '#ffd166' : '#ffffff';
+      c.stroke();
+      // folds, a pale band and the eyelets along the top
+      c.save();
+      c.clip();
+      c.fillStyle = 'rgba(160,70,10,0.22)';
+      for (let q = 1; q < 4; q++) c.fillRect(l + ((r - l) * q) / 4 + sway * (q / 4) - 1.5, ty, 3, by - ty);
+      c.fillStyle = 'rgba(255,236,190,0.55)';
+      c.fillRect(l, ty + (by - ty) * 0.42, r - l, 7);
+      c.fillStyle = 'rgba(160,70,10,0.3)';
+      c.fillRect(l, by - 6, r - l, 12);
+      c.restore();
+      if (fall <= 0) {
+        c.fillStyle = INK;
+        for (let q = 0; q < 4; q++) {
+          c.beginPath();
+          c.arc(l + ((r - l) * (q + 0.5)) / 4, ty + 5, 1.5, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+      // a warning triangle hangs on every other tarp
+      if (b % 2 && roll >= 1 && fall <= 0) {
+        const sx = (l + r) / 2 + sway * 0.3;
+        const sy = ty + H * 0.2;
+        c.fillStyle = '#ffd166';
+        c.strokeStyle = INK;
+        c.lineWidth = 2;
         c.beginPath();
-        c.arc(sx, to + ph * 16, 1.6, 0, Math.PI * 2);
+        c.moveTo(sx, sy - 11);
+        c.lineTo(sx + 12, sy + 9);
+        c.lineTo(sx - 12, sy + 9);
+        c.closePath();
         c.fill();
+        c.stroke();
+        c.fillStyle = INK;
+        c.fillRect(sx - 1.3, sy - 4, 2.6, 7);
+        c.fillRect(sx - 1.3, sy + 4.5, 2.6, 2.6);
+      }
+      if (roll < 1) {
+        c.fillStyle = '#c96f22';
+        c.strokeStyle = INK;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.rect(l - 1, by - 4, r - l + 2, 8);
+        c.fill();
+        c.stroke();
       }
     }
-    c.restore();
-  }
 
-  // The cage letting go: a ring of light spreading from the new building.
-  private buildPulse(k: number, cx: number, cy: number, w: number) {
-    const c = this.c;
-    c.save();
-    c.globalAlpha = (1 - k) * 0.8;
-    c.strokeStyle = '#bff6ff';
-    c.lineWidth = 6 * (1 - k) + 1;
-    c.beginPath();
-    c.ellipse(cx, cy, (w / 2) * (0.4 + k * 1.2), (w / 3) * (0.4 + k * 1.2), 0, 0, Math.PI * 2);
-    c.stroke();
-    c.globalAlpha = (1 - k) * 0.35;
-    c.fillStyle = '#eaffff';
-    c.fill();
+    // welding: blue-white light flickering through the tarps
+    if (busy) {
+      for (let w = 0; w < 2; w++) {
+        const slot = Math.floor(wt * 1.1 + w * 0.5);
+        if (hash(slot * 5 + w * 11) < 0.4) continue;
+        const wx = x0 + (0.15 + hash(slot * 7 + w) * 0.7) * W;
+        const wy = top + (0.2 + hash(slot * 9 + w) * 0.6) * H;
+        const fl = 0.35 + 0.65 * hash(Math.floor(t * 28) + w * 31);
+        c.globalAlpha = alpha * fl;
+        c.drawImage(this.glow('rgba(235,250,255,0.95)', 'rgba(140,210,255,0)', 0.05), wx - 34, wy - 34, 68, 68);
+      }
+      c.globalAlpha = alpha;
+    }
+
+    // the scaffolding in front: poles, rails, plank decks and braces
+    const levels = 3;
+    const railY = (j: number) => lift(base - (H * (j + 1)) / levels);
+    for (let j = 0; j < levels; j++) {
+      const on = still ? 1 : ease(span(0.07 + j * 0.03, 0.13 + j * 0.03));
+      if (on <= 0) continue;
+      const y = railY(j);
+      const xr = x0 + W * on;
+      c.fillStyle = '#b98a55';
+      c.strokeStyle = INK;
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.rect(x0 - 3, y + 2, xr - x0 + 6, 4.5);
+      c.fill();
+      c.stroke();
+      tube(x0 - 4, y, xr + 4, y, 3, '#c5cedd');
+      if (on >= 1 && sink <= 0) {
+        // a brace in every other bay, leaning the other way on the next level
+        for (let b = j % 2; b < bays; b += 2) {
+          const yb = j ? railY(j - 1) : base - 10;
+          const lean = j % 2 ? 1 : 0;
+          tube(x0 + (b + lean) * bw, y, x0 + (b + 1 - lean) * bw, yb, 1.8, '#9aa6bb');
+        }
+      }
+    }
+    for (let i = 0; i <= bays; i++) {
+      const up = poleUp(i);
+      if (up <= 0) continue;
+      const px = x0 + i * bw;
+      const extra = i === bays ? 34 : 7;
+      tube(px, base, px, lift(base - (H + extra) * up), 3.6, '#c5cedd');
+      // a base plate under every pole
+      c.fillStyle = '#8492ad';
+      c.strokeStyle = INK;
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.rect(px - 5, base - 2, 10, 4);
+      c.fill();
+      c.stroke();
+      // the pole landing kicks up dust
+      if (!still && up < 1 && up > 0.5) puff(px, base - 3, 7 + up * 6, (1 - up) * 1.4);
+    }
+
+    // the striped barrier board along the foot
+    const board = still ? 1 : span(0.1, 0.15) * (1 - span(B.down, B.down + 0.04));
+    if (board > 0) {
+      c.save();
+      c.globalAlpha = alpha * board;
+      c.beginPath();
+      c.rect(x0 + 3, base - 13, W - 6, 8);
+      c.fillStyle = '#ffd166';
+      c.fill();
+      c.save();
+      c.clip();
+      c.fillStyle = '#1d1433';
+      for (let hx = x0 - 12; hx < x1; hx += 16) {
+        c.beginPath();
+        c.moveTo(hx, base - 5);
+        c.lineTo(hx + 8, base - 13);
+        c.lineTo(hx + 16, base - 13);
+        c.lineTo(hx + 8, base - 5);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+      c.strokeStyle = INK;
+      c.lineWidth = 2;
+      c.stroke();
+      c.restore();
+    }
+
+    // an amber warning lamp on top of the hoist's mast
+    if (mastUp >= 1 && jibOut >= 1 && sink <= 0) {
+      const ly = jibY - 18;
+      const lit = still ? 1 : Math.sin(t * 7) > 0 ? 1 : 0.25;
+      c.globalAlpha = alpha * lit * 0.8;
+      c.drawImage(this.glow('rgba(255,190,70,0.9)', 'rgba(255,190,70,0)', 0.1), mastX - 16, ly - 18, 32, 32);
+      c.globalAlpha = alpha;
+      c.fillStyle = lit > 0.5 ? '#ffb52e' : '#b9741c';
+      c.strokeStyle = INK;
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.arc(mastX, ly, 4.5, Math.PI, 0);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    }
+
+    if (working) {
+      // a welder on the top deck throws sparks down the front
+      for (let w = 0; busy && w < 2; w++) {
+        const slot = Math.floor(wt * 0.8 + w * 0.5);
+        if (hash(slot * 13 + w * 5) < 0.35) continue;
+        const sx = x0 + (0.14 + hash(slot * 17 + w) * 0.72) * W;
+        for (let i = 0; i < 9; i++) {
+          const ph = (t * (1.5 + hash(i + w * 20) * 1.2) + hash(i * 3 + w)) % 1;
+          const vx = (hash(i * 7 + w * 3) - 0.5) * 46;
+          c.globalAlpha = alpha * (1 - ph);
+          c.fillStyle = i % 3 ? '#ffd166' : '#ffffff';
+          c.beginPath();
+          c.arc(sx + vx * ph, top + 2 - 10 * ph + 90 * ph * ph, 1.7 - ph * 0.7, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.globalAlpha = alpha * (0.5 + 0.5 * hash(Math.floor(t * 30) + w));
+        sparkle(c, sx, top + 1, 3.2, '#eaffff');
+      }
+      c.globalAlpha = alpha;
+      // dust rolling out along the foot
+      for (let i = 0; i < 7; i++) {
+        const run = wt * 0.55 + i * 0.143;
+        const ph = run % 1;
+        puff(x0 + hash(Math.floor(run) * 7 + i) * W, base - 4 - ph * 16, 7 + ph * 13, (1 - ph) * 0.75 * Math.min(1, ph * 6));
+      }
+      // the blow itself: chips, a burst of dust and a star
+      if (blowAge < 0.7) {
+        c.fillStyle = '#c9a26b';
+        for (let i = 0; i < 6; i++) {
+          const an = -Math.PI * (0.15 + hash(blow * 11 + i) * 0.7);
+          const sp = 60 + hash(blow * 13 + i) * 70;
+          const cxp = blowX + Math.cos(an) * sp * blowAge;
+          const cyp = blowY + Math.sin(an) * sp * blowAge + 260 * blowAge * blowAge;
+          c.globalAlpha = alpha * (1 - blowAge / 0.7);
+          c.save();
+          c.translate(cxp, cyp);
+          c.rotate(blowAge * 9 + i);
+          c.fillRect(-2.2, -1.4, 4.4, 2.8);
+          c.restore();
+        }
+        c.globalAlpha = alpha;
+        puff(blowX, blowY, 8 + blowAge * 26, (1 - blowAge / 0.7) * 0.8);
+      }
+      if (blowAge < 0.16) {
+        const sr = 7 + blowAge * 70;
+        c.fillStyle = '#fff6c9';
+        c.strokeStyle = INK;
+        c.lineWidth = 1.6;
+        c.beginPath();
+        for (let i = 0; i < 16; i++) {
+          const an = (i / 16) * Math.PI * 2 + blow;
+          const rr = i % 2 ? sr * 0.45 : sr;
+          c.lineTo(blowX + Math.cos(an) * rr, blowY + Math.sin(an) * rr);
+        }
+        c.closePath();
+        c.fill();
+        c.stroke();
+      }
+    }
+
+    if (!still) {
+      // the tarps landing throw a wall of dust that thins as the scaffolding comes down
+      const land = span(B.drop + 0.04, 1);
+      if (land > 0 && land < 1) for (let i = 0; i < 9; i++) puff(x0 + ((i + 0.5) / 9) * W + Math.sin(i * 2.3) * 6, base - 6 - land * (14 + hash(i) * 26), 12 + land * 22, (1 - land) * 0.85);
+      // the finished building catches the light
+      const shine = span(B.down, 1);
+      if (shine > 0) for (let i = 0; i < 6; i++) {
+        const ph = Math.max(0, Math.min(1, shine * 1.6 - i * 0.1));
+        if (ph <= 0 || ph >= 1) continue;
+        c.globalAlpha = Math.sin(ph * Math.PI);
+        sparkle(c, dx + (hash(i * 5 + 2) - 0.5) * dw * 0.9, top + H * (0.3 + hash(i * 5 + 3) * 0.45), 2.5 + Math.sin(ph * Math.PI) * 3, '#ffffff');
+      }
+    }
     c.restore();
   }
 
@@ -1525,6 +1857,7 @@ export class ColonyScene {
     ccGlobe(this.c, dx, gy, gr, this.reduceMotion ? 0 : this.time);
     ccGlass(this.c, dx, dy, dw * CC_DOME[v - 1][0], dw * CC_DOME[v - 1][1]);
     ccSpark(this.c, dx + dw / 2 + 34, this.groundY() + 4 + DEPOT.drop - 17.5, this.time, this.reduceMotion);
+    ccRadar(this.c, this.w * 2.02 + 16, this.groundY() + 9 - 58, this.time, this.reduceMotion);
   }
 
   private drawBeacon() {
@@ -6485,7 +6818,8 @@ function commandCenter(g: Ctx, cx: number, base: number, w: number, v: number) {
   };
   if (v === 1) {
     // Stage 1, Command Post: armoured hall, a band of operations screens, a small glass dome with the holo-map
-    for (const px of [x - 8, x + w + 8]) ccPylon(g, px, base, base - h - 12);
+    // the emitter posts pass behind the roof's lip, their cups and bulbs standing clear above it
+    for (const px of [x - 8, x + w + 8]) ccPylon(g, px, base, base - h - 21);
     ccBody(g, x, base, w, h, 0, '#b9c3d6', 4);
     ccMast(g, x + w * 0.86, top, 38);
     ccDome(g, cx, top - 3, w * CC_DOME[0][0], w * CC_DOME[0][1]);
@@ -6571,12 +6905,16 @@ function ccSpark(g: Ctx, x: number, cy: number, time: number, still: boolean) {
     if (!still) yy += (rnd(tick * 13 + i) - 0.5) * 0.9;
     pts.push([x - 5.4 + u * 10.8, cy + Math.max(-4.4, Math.min(4.4, yy))]);
   }
+  // the arc and its glow stay inside the window's glass
+  g.save();
+  g.beginPath(); g.roundRect(x - 7, cy - 5.5, 14, 11, 3); g.clip();
   g.lineJoin = mode === 1 ? 'round' : 'miter'; g.lineCap = 'round';
   const bright = still ? 1 : 0.7 + rnd(tick + 400) * 0.3;
   for (const [col, lw] of [[`rgba(120,220,255,${0.45 * bright})`, 3.2], [`rgba(255,255,255,${bright})`, 1.15]] as const) {
     g.strokeStyle = col; g.lineWidth = lw;
     g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.stroke();
   }
+  g.restore();
   g.lineJoin = 'round';
 }
 // ---- beside the Command Center: a signal tower on its left and a shield generator on its right
@@ -6604,26 +6942,97 @@ function propTower(g: Ctx, x: number, base: number, ownBox: boolean) {
   // head platform
   g.fillStyle = '#4a4f6b'; g.beginPath(); g.roundRect(x - 10, topY - 1, 20, 6, 2.5); g.fill(); g.stroke();
   g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(x - 8, topY + 0.2, 16, 1.3);
-  // dish on a yoke, aimed up and away from the building, with signal arcs leaving it
-  const dxc = x - 3, dyc = topY - 13, aim = -1.95;
-  g.strokeStyle = INK_CC; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 3, topY - 1); g.lineTo(dxc, dyc + 3); g.stroke();
-  for (const [r, a] of [[17, 0.95], [23, 0.65], [29, 0.4]] as const) {
-    g.strokeStyle = `rgba(120,220,255,${a * 0.35})`; g.lineWidth = 5.5; g.beginPath(); g.arc(dxc, dyc, r, aim - 0.5, aim + 0.5); g.stroke();
-    g.strokeStyle = `rgba(220,251,255,${a})`; g.lineWidth = 2; g.beginPath(); g.arc(dxc, dyc, r, aim - 0.5, aim + 0.5); g.stroke();
-  }
-  g.save(); g.translate(dxc, dyc); g.rotate(aim + Math.PI / 2);
-  // bowl seen from the side: rim line on top, belly behind
-  const bg = g.createLinearGradient(0, 0, 0, 9); bg.addColorStop(0, '#f1f3fb'); bg.addColorStop(1, '#9aa4b9');
-  g.fillStyle = bg; g.strokeStyle = INK_CC; g.lineWidth = 2.5;
-  g.beginPath(); g.moveTo(-13, 0); g.quadraticCurveTo(0, 15, 13, 0); g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = '#f4f6fd'; g.beginPath(); g.ellipse(0, 0, 13, 4, 0, 0, Math.PI * 2); g.fill(); g.lineWidth = 2; g.stroke();
-  g.fillStyle = 'rgba(29,20,51,0.16)'; g.beginPath(); g.ellipse(0, 0.6, 9, 2.4, 0, 0, Math.PI * 2); g.fill();
-  g.lineWidth = 1.8; g.beginPath(); g.moveTo(-6, 0); g.lineTo(0, -10); g.lineTo(6, 0); g.stroke();
-  glow(g, 0, -11, 9, 'rgba(120,220,255,A)', 0.85);
-  g.fillStyle = '#bff6ff'; g.beginPath(); g.arc(0, -11, 2.8, 0, Math.PI * 2); g.fill(); g.lineWidth = 1.5; g.stroke();
-  g.restore();
+  // the yoke the radar dish turns on (the dish itself is drawn live, see ccRadar)
+  g.strokeStyle = INK_CC; g.lineWidth = 3; g.beginPath(); g.moveTo(x, topY - 1); g.lineTo(x, topY - RADAR_LIFT + 3); g.stroke();
   // with nowhere on the building to mount it, the control box sits on the tower's own base section
   if (ownBox) ccBox(g, x, base - 14.5, 2);
+}
+// The signal tower's radar dish, centred RADAR_LIFT above the tower's head at (x, topY). It turns
+// about the tower once every RADAR_TURN seconds, tilted up, and sends out radio waves that
+// travel away from it and fade, so the beam sweeps round like a radar. Seen from the front the
+// bowl's face and feed show; from behind, its back. Held still it aims up and away from the
+// building with three waves standing off it.
+const RADAR_LIFT = 13;
+const RADAR_TURN = 6;
+function ccRadar(g: Ctx, x: number, topY: number, time: number, still: boolean) {
+  const cy = topY - RADAR_LIFT;
+  const az = still ? Math.PI : (time / RADAR_TURN) * Math.PI * 2;
+  const el = 0.62;
+  // the way the dish faces: across the screen, up the screen, and towards the viewer
+  const nx = Math.cos(el) * Math.cos(az), ny = -Math.sin(el), nz = Math.cos(el) * Math.sin(az);
+  const m = Math.hypot(nx, ny), ux = nx / m, uy = ny / m;
+  const rot = Math.atan2(uy, ux);
+  const R = 13, thin = Math.max(Math.abs(nz), 0.14);
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  const waves = () => {
+    for (let i = 0; i < 3; i++) {
+      const ph = still ? [0.3, 0.55, 0.8][i] : (time * 0.7 + i / 3) % 1;
+      const d = 13 + ph * 24, rr = 6 + ph * 11;
+      const a = Math.min(1, ph * 5) * (1 - ph);
+      g.save(); g.translate(x + ux * m * d, cy + uy * m * d); g.rotate(rot);
+      for (const [col, lw] of [[`rgba(120,220,255,${a * 0.4})`, 5], [`rgba(220,251,255,${Math.min(1, a * 1.6)})`, 1.9]] as const) {
+        g.strokeStyle = col; g.lineWidth = lw;
+        g.beginPath(); g.ellipse(0, 0, rr * Math.max(thin, 0.3), rr, 0, -1.25, 1.25); g.stroke();
+      }
+      g.restore();
+    }
+  };
+  const feed = () => {
+    const fx = ux * m * 11, fy = uy * m * 11;
+    g.strokeStyle = INK_CC; g.lineWidth = 1.8;
+    g.beginPath(); g.moveTo(-uy * 6, ux * 6); g.lineTo(fx, fy); g.lineTo(uy * 6, -ux * 6); g.stroke();
+    glow(g, fx, fy, 9, 'rgba(120,220,255,A)', 0.85);
+    g.fillStyle = '#bff6ff'; g.beginPath(); g.arc(fx, fy, 2.8, 0, Math.PI * 2); g.fill(); g.lineWidth = 1.5; g.stroke();
+  };
+  // the bowl's belly bulging out behind the rim
+  const belly = (fill: string | CanvasGradient) => {
+    const bd = 10.5 * m;
+    g.fillStyle = fill; g.strokeStyle = INK_CC; g.lineWidth = 2.5;
+    g.beginPath(); g.moveTo(-uy * R, ux * R);
+    g.bezierCurveTo(-uy * R - ux * bd, ux * R - uy * bd, uy * R - ux * bd, -ux * R - uy * bd, uy * R, -ux * R);
+    g.fill(); g.stroke();
+  };
+  // the mounting hub in the middle of the bowl's back
+  const hub = () => {
+    const hd = 7.4 * m * Math.min(1, -nz * 2 + 0.5);
+    g.fillStyle = '#5f6878'; g.strokeStyle = INK_CC; g.lineWidth = 1.6;
+    g.beginPath(); g.ellipse(-ux * hd, -uy * hd, 3.4 * Math.max(thin, 0.45), 3.4, rot, 0, Math.PI * 2); g.fill(); g.stroke();
+  };
+  const rim = (fill: string | CanvasGradient, line: number) => {
+    g.fillStyle = fill; g.strokeStyle = INK_CC; g.lineWidth = line;
+    g.beginPath(); g.ellipse(0, 0, R * thin, R, rot, 0, Math.PI * 2); g.fill(); g.stroke();
+  };
+  g.save();
+  if (nz < 0) {
+    // facing away: the waves and feed are beyond the bowl, and its back is all that shows
+    waves();
+    g.translate(x, cy);
+    const bk = g.createLinearGradient(-R, 0, R, 0);
+    bk.addColorStop(0, '#dfe3f0'); bk.addColorStop(1, '#8690a8');
+    if (nz > -0.3) feed();
+    // rim and belly are one surface from behind: outline both, then fill over the lines between
+    const shapes = () => {
+      g.beginPath(); g.ellipse(0, 0, R * thin, R, rot, 0, Math.PI * 2);
+      const bd = 10.5 * m;
+      g.moveTo(-uy * R, ux * R);
+      g.bezierCurveTo(-uy * R - ux * bd, ux * R - uy * bd, uy * R - ux * bd, -ux * R - uy * bd, uy * R, -ux * R);
+      g.closePath();
+    };
+    g.strokeStyle = INK_CC; g.lineWidth = 4.6; shapes(); g.stroke();
+    g.fillStyle = bk; shapes(); g.fill();
+    hub();
+  } else {
+    g.translate(x, cy);
+    const bk = g.createLinearGradient(-R, 0, R, 0);
+    bk.addColorStop(0, '#c9cfdf'); bk.addColorStop(1, '#8690a8');
+    belly(bk);
+    rim('#f4f6fd', 2.2);
+    g.fillStyle = 'rgba(29,20,51,0.16)'; g.beginPath(); g.ellipse(ux * 0.6, uy * 0.6, R * thin * 0.68, R * 0.68, rot, 0, Math.PI * 2); g.fill();
+    feed();
+    g.translate(-x, -cy);
+    waves();
+  }
+  g.restore();
 }
 // The signal tower's control box: a small panel of status lights, centred on (cx, cy).
 function ccBox(g: Ctx, cx: number, cy: number, lights: number) {
@@ -6649,7 +7058,7 @@ function propGen(g: Ctx, x: number, base: number, wallX: number) {
   rivets(g, [x - 13, x - 4.5, x + 4.5, x + 13], base - 6, '#8d97ad');
   // core window
   glow(g, x, base - h / 2, 24, 'rgba(120,220,255,A)', 0.6);
-  g.fillStyle = '#16284a'; g.beginPath(); g.roundRect(x - 9, base - h + 11, 18, 15, 4); g.fill(); g.lineWidth = 2.2; g.stroke();
+  g.fillStyle = '#16284a'; g.beginPath(); g.roundRect(x - 9, base - h + 11, 18, 15, 4); g.fill(); g.lineWidth = 1.65; g.stroke();
   const cg = g.createRadialGradient(x, base - h + 18.5, 1, x, base - h + 18.5, 9);
   cg.addColorStop(0, '#ffffff'); cg.addColorStop(0.45, '#9ff0ff'); cg.addColorStop(1, 'rgba(58,167,201,0.2)');
   g.fillStyle = cg; g.beginPath(); g.roundRect(x - 7, base - h + 13, 14, 11, 3); g.fill();

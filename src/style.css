@@ -1439,7 +1439,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .chapter p { margin: 2px 0 0; text-align: left; font-size: 0.95rem; line-height: 1.4; }
 
 /* ---------- leaderboards */
-.lb-join { display: grid; gap: 8px; }
+.lb-join { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .lb-label { font-family: var(--display); font-size: 1.05rem; }
 .lb-input {
   font: inherit; font-size: 1.1rem; padding: 10px 12px; border: 3px solid var(--ink); border-radius: 12px;
@@ -1447,6 +1447,10 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 }
 .lb-input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .lb-rules { color: #5b4f7a; }
+/* a password box with its Show Password button beside it, or under it when there is no room */
+.lb-pw { min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lb-pw .lb-input { flex: 1 1 min(12rem, 100%); width: auto; min-width: 0; }
+.lb-pw .lb-show { flex: 0 0 auto; min-height: 48px; margin-bottom: 3px; }
 .lb-go { justify-self: stretch; }
 .lb-msg { margin: 0; font-weight: 700; color: #8a2f3a; }
 .lb-msg:empty { display: none; }

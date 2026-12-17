@@ -167,6 +167,22 @@ export function initLeaderboard(o: {
     input.dataset.fk = id;
     if (type === 'text') input.maxLength = 16;
     const parts: HTMLElement[] = [l, input];
+    // a password can be shown while typing it, and hidden again
+    if (type === 'password') {
+      const show = el('button', 'mini lb-show', 'Show Password');
+      show.type = 'button';
+      show.dataset.fk = `${id}-show`;
+      show.setAttribute('aria-pressed', 'false');
+      show.onclick = () => {
+        const shown = input.type === 'password';
+        input.type = shown ? 'text' : 'password';
+        show.textContent = shown ? 'Hide Password' : 'Show Password';
+        show.setAttribute('aria-pressed', String(shown));
+      };
+      const row = el('div', 'lb-pw');
+      row.append(input, show);
+      parts[1] = row;
+    }
     if (hint) {
       const h = el('small', 'lb-rules', hint);
       h.id = `${id}-hint`;

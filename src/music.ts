@@ -111,6 +111,9 @@ function build(): Graph | null {
 }
 
 // how near the listener is to a place (1 = right there, 0 = a screen and a bit away)
+// A bird sings about every BIRD_EVERY seconds and is heard within BIRD_REACH districts of it.
+const BIRD_EVERY = 16;
+const BIRD_REACH = 0.6;
 const near = (pos: number) => Math.max(0, 1 - Math.abs(pos - listenX) / 1.1) ** 1.5;
 const panTo = (pos: number) => Math.max(-0.9, Math.min(0.9, (pos - listenX) / 0.8));
 
@@ -315,15 +318,15 @@ function tick() {
   g.ambBus.gain.setTargetAtTime(amb ? 1.6 : 0, ctx.currentTime, 0.6);
   if (!amb) return;
   const fn = near(AT.fountain);
-  g.fountain.gain.setTargetAtTime(0.035 * fn + 0.002, ctx.currentTime, 0.3);
+  g.fountain.gain.setTargetAtTime(0.0175 * fn + 0.001, ctx.currentTime, 0.3);
   g.fountainPan.pan.setTargetAtTime(panTo(AT.fountain), ctx.currentTime, 0.3);
   g.wind.gain.setTargetAtTime(0.02 + 0.015 * Math.sin(now / 4000), ctx.currentTime, 1);
-  if (fn > 0.05 && Math.random() < 5 * dt * fn) droplet(0.025 * fn, panTo(AT.fountain));
-  // birds favour the gardens but sing anywhere
-  if (Math.random() < dt / 6) {
-    const where = Math.random() < 0.6 ? AT.garden + (Math.random() - 0.5) : Math.random() * 3;
-    const lv = 0.012 + 0.03 * near(where);
-    chirps(lv, panTo(where));
+  if (fn > 0.05 && Math.random() < 5 * dt * fn) droplet(0.0125 * fn, panTo(AT.fountain));
+  // birds sing over the gardens only, now and then, and can't be heard from the other districts
+  if (Math.random() < dt / BIRD_EVERY) {
+    const where = AT.garden + (Math.random() - 0.5) * 0.5;
+    const lv = 0.04 * Math.max(0, 1 - Math.abs(where - listenX) / BIRD_REACH);
+    if (lv > 0) chirps(lv, panTo(where));
   }
   for (const where of [AT.cantina, AT.depot]) {
     const nr = near(where);

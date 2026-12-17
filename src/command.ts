@@ -41,7 +41,7 @@ export interface CommandDeps {
   scene: () => ColonyScene;
   speak: (t: string) => void;
   toast: (t: ToastPart | ToastPart[]) => void;
-  sound: { ok: () => void; no: () => void; claim: () => void; crate: () => void; hit: () => void };
+  sound: { ok: () => void; no: () => void; claim: () => void; crate: () => void; hit: () => void; hammer: () => void };
   save: () => void;
   changed: () => void;
   log: (k: string, data?: Record<string, unknown>) => void;
@@ -153,7 +153,7 @@ export function initCommand(o: CommandDeps) {
     o.closeMenu();
     scene.goTo(2);
     const first = stage === 1;
-    o.speak(first ? 'Construction crews seal off the Supply Depot. The Command Center is going up.' : `Upgrading to ${stageName(stage)}.`);
+    o.speak(first ? 'Scaffolding goes up around the Supply Depot. Hammering, welding and dust: the Command Center is being built.' : `Upgrading to ${stageName(stage)}.`);
     o.sound.crate();
     scene.startBuild(stage, COMMAND.buildSeconds, () => {
       if (first) game.s.cc.stage = 1;
@@ -172,7 +172,7 @@ export function initCommand(o: CommandDeps) {
         const st = COMMAND.stages[stage - 1];
         show(`${st.name} Complete`, [`Forcefield strength in raids: ${pct(st.shield - 1)} more. Raids a day: ${RAID.perDay + st.raids}.${st.loot > 1 ? ` Raid pay: ${pct(st.loot - 1)} more.` : ''}`], [{ label: 'OK', primary: true }]);
       }
-    });
+    }, o.sound.hammer);
   }
 
   // ---------------------------------------------------------------- the server

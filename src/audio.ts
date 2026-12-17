@@ -241,6 +241,16 @@ export function sfxCrate() {
   });
 }
 
+// A hammer blow on the building site: a dull thud with a short ring of metal.
+export function sfxHammer() {
+  if (!groups.ui) return;
+  play('hammer', () => {
+    burst('lowpass', 520, 1, 0.34, 0.08);
+    tone('square', 1500, 950, 0.05, 0.1);
+    tone('triangle', 2200, 2100, 0.09, 0.08, 0.01);
+  });
+}
+
 export function sfxMerge() {
   if (!groups.ui) return;
   play('merge', () => {

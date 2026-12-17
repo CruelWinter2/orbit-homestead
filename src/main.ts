@@ -1311,7 +1311,7 @@ command = initCommand({
   scene: () => colony.scene,
   speak: (t) => announcer.say(t),
   toast,
-  sound: { ok: sfx.sfxUpgrade, no: sfx.sfxDenied, claim: sfx.sfxCollect, crate: sfx.sfxCrate, hit: () => sfx.sfxShot(true) },
+  sound: { ok: sfx.sfxUpgrade, no: sfx.sfxDenied, claim: sfx.sfxCollect, crate: sfx.sfxCrate, hit: () => sfx.sfxShot(true), hammer: sfx.sfxHammer },
   save,
   changed: () => {
     refreshHud();
