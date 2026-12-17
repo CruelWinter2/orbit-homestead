@@ -1614,7 +1614,6 @@ export class ColonyScene {
   private body(x: number, y: number, suit: string, step: number, wave: number, faceId: string, moving: boolean) {
     const c = this.c;
     const pant = shade(suit, -55);
-    const sleeve = shade(suit, -12);
     const swing = moving ? Math.sin(step) : 0;
     const breathe = moving ? 0 : Math.sin(this.time * 2.2 + x) * 0.02;
     const hip = y - 15;
@@ -1645,14 +1644,41 @@ export class ColonyScene {
         const waving = side > 0 && wave > 0;
         const hx = waving ? x + 18 : x + side * 12.5;
         const hy = waving ? y - 54 - Math.sin(this.time * 12) * 3 : y - 19 + side * swing * 2.5;
-        this.limb(x + side * 9.5, shoulder, hx, hy, 5.2, sleeve);
+        // each sleeve takes the shade of the chest edge beside it, so arm and body read as one
+        const arm = shade(suit, side < 0 ? 18 : -24);
+        // a hanging arm starts a little in and below the shoulder point, so the shoulder slopes into it
+        const ax = x + side * 9.5;
+        const ay = shoulder + (waving ? 0 : 1.2);
+        this.limb(ax, ay, hx, hy, 5.2, arm);
         this.glove(hx, hy);
-        c.fillStyle = sleeve;
-        c.strokeStyle = INK;
-        c.lineWidth = 1.5;
+        // shoulder: the torso's top line slopes down from the neck into the arm's outer edge,
+        // with no line between sleeve and chest
+        const fill = c.createLinearGradient(ax - side * 6, 0, ax - side * 4.1, 0);
+        fill.addColorStop(0, arm.replace('rgb(', 'rgba(').replace(')', ',0)'));
+        fill.addColorStop(1, arm);
+        c.fillStyle = fill;
+        if (waving) {
+          // a raised arm only loses its outline where it lies over the body
+          c.fillRect(ax - 6.6, ay - 2, 6.6, 4);
+          continue;
+        }
+        const top = shoulder - 4.4;
+        const ex = ax + side * 1.45;
+        const ey = ay - 2.8;
         c.beginPath();
-        c.arc(x + side * 9.5, shoulder + 0.5, 3.5, 0, Math.PI * 2);
+        c.moveTo(ax - side * 6, top);
+        c.lineTo(ax - side * 5, top);
+        c.quadraticCurveTo(ax - side * 0.5, top + 0.3, ex, ey);
+        c.lineTo(ax + side * 1.3, ay + 0.3);
+        c.lineTo(ax - side * 6, ay + 0.3);
+        c.closePath();
         c.fill();
+        c.strokeStyle = INK;
+        c.lineWidth = 1.25;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(ax - side * 5, top);
+        c.quadraticCurveTo(ax - side * 0.5, top + 0.3, ex, ey);
         c.stroke();
       }
     }

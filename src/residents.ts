@@ -1275,14 +1275,14 @@ function tentacles(c: C, hipY: number, col: string, spread: number, phase = 0) {
 
 // ---------------------------------------------------------------- species and builds
 // `headDeep` is how round a head is as it turns, 0.9 unless given; a low one turns more like a card.
-const SPECIES: Record<string, { hand: HandKind; skin: string | null; feet: FootKind | 'tentacles'; handR?: number; headDeep?: number }> = {
+const SPECIES: Record<string, { hand: HandKind; skin: string | null; feet: FootKind | 'tentacles'; handR?: number; headDeep?: number; helmet?: boolean }> = {
   zib: { hand: 'claw3', skin: '#8ee07a', feet: 'boot' },
   pip: { hand: 'clamp', skin: '#c7ced8', feet: 'robot' },
   mason: { hand: 'mitten', skin: '#e8b48a', feet: 'boot' },
   quill: { hand: 'tentacle', skin: '#b48be8', feet: 'tentacles' },
   grizz: { hand: 'paw', skin: '#8a5a3a', feet: 'paw', handR: 1.15 },
   fenn: { hand: 'paw', skin: '#e8742c', feet: 'boot' },
-  lumi: { hand: 'glow', skin: '#fff6c4', feet: 'boot', headDeep: 0.15 },
+  lumi: { hand: 'glow', skin: '#fff6c4', feet: 'boot', headDeep: 0.15, helmet: true },
   vex: { hand: 'mitten', skin: null, feet: 'boot' },
   navigator: { hand: 'glow', skin: '#c9faff', feet: 'boot' },
   ela: { hand: 'mitten', skin: '#f0b892', feet: 'boot' },
@@ -1319,7 +1319,7 @@ const SHAPES: Record<string, Shape> = {
   quill: { leg: 13, torso: 23, half: 11, waist: 0.78, hip: 0.85, chest: 1, limb: 0.9 },
   grizz: { leg: 15, torso: 28, half: 15, waist: 1.02, hip: 0.92, chest: 1.1, limb: 1.3, foot: 1.2, hand: 1.15 },
   fenn: { leg: 19, torso: 24, half: 11, waist: 0.66, hip: 0.74, chest: 1.02, limb: 0.85, foot: 0.95 },
-  lumi: { leg: 16, torso: 21, half: 9.6, waist: 0.7, hip: 0.84, chest: 1, limb: 0.8, foot: 0.85, hand: 0.9 },
+  lumi: { leg: 16, torso: 21, half: 9.6, waist: 0.7, hip: 0.84, chest: 1, limb: 0.8, foot: 0.85, hand: 0.9, head: 0.8 },
   vex: { leg: 19, torso: 26, half: 12.3, waist: 0.62, hip: 0.72, chest: 1.07, limb: 1, head: 0.9 },
   navigator: { leg: 19, torso: 27, half: 11.5, waist: 0.75, hip: 0.8, chest: 1, limb: 1 },
   ela: { leg: 16, torso: 23, half: 10.5, waist: 0.8, hip: 0.9, chest: 1, limb: 0.9, foot: 0.95 },
@@ -1609,10 +1609,22 @@ function figure(out: C, id: string, look: Look, b: Build, head: Views, phase: nu
     const k = Math.min(1, (-cy - 0.3) / 0.4) * 0.85;
     for (const A of arms) A.wr = { x: lerp(A.wr.x, A.sh.x * 0.2, k), y: A.wr.y };
   }
+  // each sleeve takes the shade of the chest edge beside it: lit on one side, shaded on the other
+  const armCol = (i: number) => {
+    const col = far(sleeve, i);
+    if (hexOf(sleeve) === '#888888') return col;
+    const lit = (arms[i].sh.x < shift * t ? 16 : -22) * Math.abs(cy);
+    return mix(hexOf(col), lit);
+  };
+  // a hanging arm starts a little in and below the shoulder point, so the shoulder slopes into it
+  const armTop = (A: (typeof arms)[number]) => {
+    const out = Math.sign(A.sh.x - shift * t) || 1;
+    return { x: A.sh.x - out * A.ws[0] * 0.12, y: A.sh.y + A.ws[0] * 0.22 };
+  };
   const drawArm = (i: number) => {
     const A = arms[i];
-    const col = far(sleeve, i);
-    limb(c, [A.sh, A.el, A.wr], A.ws, col, b.ink, hexOf(sleeve) === '#888888' ? undefined : mix(hexOf(col), -35));
+    const col = armCol(i);
+    limb(c, [i === 0 && wave > 0 ? A.sh : armTop(A), A.el, A.wr], A.ws, col, b.ink, hexOf(sleeve) === '#888888' ? undefined : mix(hexOf(col), -35));
     if (!backView) hand(c, A.wr, A.dir, hr, sp.hand, far(handCol, i));
   };
   // the staff stays in the left hand, which is the near one when the figure is mirrored; while
@@ -1644,15 +1656,49 @@ function figure(out: C, id: string, look: Look, b: Build, head: Views, phase: nu
 
   const front = backView ? [] : behind ? [0] : [0, 1];
   for (const i of front) drawArm(i);
-  // shoulder caps so the arm joins the torso cleanly
+  // shoulders: the torso's top line slopes down from the neck into the arm's outer edge, with no
+  // line between sleeve and chest; the sleeve colour fades into the chest
   for (const i of front) {
     const A = arms[i];
-    c.fillStyle = far(sleeve, i);
-    c.strokeStyle = INK;
-    c.lineWidth = 1.4;
+    const out = Math.sign(A.sh.x - shift * t) || (i ? 1 : -1);
+    const r = A.ws[0] / 2;
+    const col = armCol(i);
+    const S = i === 0 && wave > 0 ? A.sh : armTop(A);
+    const n = parseInt(hexOf(col).slice(1), 16);
+    const clear = `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},0)`;
+    // turned, the shoulders close in and the join shortens with them
+    const face = Math.max(0.35, Math.abs(cy));
+    const solid = S.x - out * (r + b.ink / 2 + 0.2);
+    const inner = solid - out * r * 0.4 * face;
+    const fill = c.createLinearGradient(inner, 0, solid, 0);
+    fill.addColorStop(0, clear);
+    fill.addColorStop(1, hexOf(col));
+    c.fillStyle = fill;
+    if (i === 0 && wave > 0) {
+      // a raised arm only loses its outline where it lies over the body
+      c.fillRect(Math.min(inner, S.x), S.y - r * 0.7, Math.abs(S.x - inner), r * 1.5);
+      continue;
+    }
+    const top = A.sh.y - r - b.ink / 4;
+    const from = S.x - out * r * 1.9 * face;
+    const kx = S.x - out * r * 0.2;
+    const ky = top + r * 0.12;
+    const ex = S.x + out * r * 0.55;
+    const ey = S.y - r * 0.84 - b.ink / 4;
     c.beginPath();
-    c.ellipse(A.sh.x, A.sh.y + 0.4, A.ws[0] * 0.62, A.ws[0] * 0.55, 0, 0, Math.PI * 2);
+    c.moveTo(inner, top);
+    c.lineTo(from, top);
+    c.quadraticCurveTo(kx, ky, ex, ey);
+    c.lineTo(S.x + out * r * 0.5, S.y + r * 0.1);
+    c.lineTo(inner, S.y + r * 0.1);
+    c.closePath();
     c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = b.ink / 2;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(from, top);
+    c.quadraticCurveTo(kx, ky, ex, ey);
     c.stroke();
   }
   // the head turns with the body a little ahead of it, and lags the bob slightly
@@ -1671,7 +1717,49 @@ function figure(out: C, id: string, look: Look, b: Build, head: Views, phase: nu
   c.save();
   c.translate(hx, hy + hs * 0.3);
   c.rotate(nod);
+  // a glass bubble helmet sealed to a collar ring on the shoulders: tinted glass behind the head,
+  // then its shine, rim and ring over it
+  const hr2 = hs * 0.238;
+  const hcy = -hs * 0.37;
+  const ring = hcy + hs * 0.192;
+  const bubble = () => {
+    const a0 = Math.asin((ring - hcy) / hr2);
+    c.beginPath();
+    c.arc(0, hcy, hr2, a0, Math.PI - a0, true);
+    c.closePath();
+  };
+  if (sp.helmet) {
+    c.fillStyle = 'rgba(150,215,255,0.28)';
+    bubble();
+    c.fill();
+  }
   drawTurned(c, mirror ? forLeft(head) : head, Y, -hs / 2, -hs * 0.8, hs, hs, sp.headDeep);
+  if (sp.helmet) {
+    c.lineCap = 'round';
+    c.strokeStyle = 'rgba(255,255,255,0.8)';
+    c.lineWidth = hs * 0.016;
+    c.beginPath();
+    c.arc(0, hcy, hr2 * 0.82, Math.PI * 1.08, Math.PI * 1.34);
+    c.stroke();
+    c.beginPath();
+    c.arc(0, hcy, hr2 * 0.82, Math.PI * 1.4, Math.PI * 1.45);
+    c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.35)';
+    c.beginPath();
+    c.arc(0, hcy, hr2 * 0.84, Math.PI * 0.02, Math.PI * 0.16);
+    c.stroke();
+    c.strokeStyle = INK;
+    c.lineWidth = b.ink;
+    bubble();
+    c.stroke();
+    const half = Math.sqrt(hr2 * hr2 - (ring - hcy) ** 2) + hs * 0.012;
+    c.fillStyle = '#ffd166';
+    c.lineWidth = b.ink * 0.7;
+    c.beginPath();
+    c.roundRect(-half, ring - hs * 0.018, half * 2, hs * 0.052, hs * 0.02);
+    c.fill();
+    c.stroke();
+  }
   c.restore();
   // the mantle and, in front, the staff and the hand gripping it go over the head, with their own rim
   const staffFront = look.staff && !staffBack;
