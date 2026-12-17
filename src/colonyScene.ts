@@ -1542,57 +1542,171 @@ export class ColonyScene {
     });
   }
 
-  // Ondra's counter: planked front, a lighter top board and a jar of Eon Crystals.
+  // Ondra's counter: a moulded station service counter in the depot's cream and teal. In its
+  // front, a receipt printer, a roller hatch with a parcel coming through and a keypad; on its
+  // white worktop, a scanner on a stand and a supply canister on a scale.
   private stall() {
     return this.part('stall', 80, 44, (g) => {
       g.translate(0, 18);
-      const front = g.createLinearGradient(0, -22, 0, 4);
-      front.addColorStop(0, '#c49a6c');
-      front.addColorStop(1, '#8a6440');
-      g.fillStyle = front;
+      const body = g.createLinearGradient(0, -20, 0, 4);
+      body.addColorStop(0, '#fbf1dc');
+      body.addColorStop(1, '#d6c39e');
+      g.fillStyle = body;
       g.beginPath();
-      g.roundRect(-34, -20, 68, 24, 4);
+      g.roundRect(-34, -20, 68, 24, 6);
       g.fill();
-      g.strokeStyle = 'rgba(70,40,20,0.45)';
-      g.lineWidth = 1;
-      for (const px of [-17, 0, 17]) {
+      g.save();
+      g.clip();
+      g.fillStyle = '#4ecdc4';
+      g.fillRect(-34, -20, 68, 3.4);
+      g.fillStyle = '#6f7789';
+      g.fillRect(-34, 0.5, 68, 3.5);
+      g.restore();
+      g.strokeStyle = INK;
+      const parcel = (px: number, py: number, w: number, h: number) => {
+        g.fillStyle = '#c99a62';
         g.beginPath();
-        g.moveTo(px, -18);
-        g.lineTo(px, 3);
+        g.roundRect(px, py, w, h, 1.2);
+        g.fill();
+        g.lineWidth = 1.1;
+        g.stroke();
+        g.fillStyle = '#f2e3c6';
+        g.fillRect(px + w / 2 - 1.2, py + 0.6, 2.4, h - 1.2);
+      };
+      // receipt printer with a slip coming out
+      g.lineWidth = 1.3;
+      g.fillStyle = '#4a4f6b';
+      g.beginPath();
+      g.roundRect(-31, -14.4, 15, 4, 1.5);
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.rect(-28, -12.6, 9, 7.6);
+      g.fill();
+      g.lineWidth = 0.9;
+      g.stroke();
+      g.strokeStyle = 'rgba(29,20,51,0.45)';
+      g.lineWidth = 0.7;
+      for (const ly of [-10.4, -8.6, -6.8]) {
+        g.beginPath();
+        g.moveTo(-26.4, ly);
+        g.lineTo(-20.6, ly);
         g.stroke();
       }
-      g.fillStyle = 'rgba(255,255,255,0.15)';
-      g.fillRect(-32, -18, 64, 3);
       g.strokeStyle = INK;
-      g.lineWidth = 2.5;
+      g.fillStyle = '#4ecdc4';
       g.beginPath();
-      g.roundRect(-34, -20, 68, 24, 4);
-      g.stroke();
-      // top board overhanging the front
-      g.fillStyle = '#e0b884';
+      g.roundRect(-26, -3.6, 5, 2, 1);
+      g.fill();
+      // roller hatch
+      g.lineWidth = 1.5;
+      g.fillStyle = '#263055';
       g.beginPath();
-      g.roundRect(-38, -25, 76, 7, 3);
+      g.roundRect(-12, -14.4, 24, 13.6, 3);
       g.fill();
       g.stroke();
-      // crystal jar
-      g.fillStyle = 'rgba(200,240,255,0.55)';
-      g.beginPath();
-      g.roundRect(18, -38, 12, 14, 3);
-      g.fill();
-      g.lineWidth = 1.6;
-      g.stroke();
-      for (const [jx, jy, col] of [[21, -29, '#5ae0ff'], [26, -31, '#b36bff'], [23, -34, '#7fe3ff']] as [number, number, string][]) {
-        g.fillStyle = col;
+      parcel(-6, -10.4, 12, 6.6);
+      g.fillStyle = '#9aa4b9';
+      for (const rx of [-8.4, -4.2, 0, 4.2, 8.4]) {
         g.beginPath();
-        g.moveTo(jx, jy - 3);
-        g.lineTo(jx + 2, jy);
-        g.lineTo(jx, jy + 3);
-        g.lineTo(jx - 2, jy);
-        g.closePath();
+        g.arc(rx, -2.6, 1.3, 0, Math.PI * 2);
         g.fill();
       }
-      g.fillStyle = '#8a6440';
-      g.fillRect(17, -40, 14, 3);
+      g.fillStyle = '#8be36b';
+      g.beginPath();
+      g.arc(0, -18.3, 1.1, 0, Math.PI * 2);
+      g.fill();
+      g.lineWidth = 0.7;
+      g.stroke();
+      // keypad with a little screen
+      g.lineWidth = 1.3;
+      g.fillStyle = '#4a4f6b';
+      g.beginPath();
+      g.roundRect(16, -14.4, 15, 13, 2);
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#9ff0ff';
+      g.beginPath();
+      g.roundRect(18, -12.6, 11, 3.8, 1);
+      g.fill();
+      for (let r = 0; r < 2; r++) {
+        for (let k = 0; k < 3; k++) {
+          g.fillStyle = r === 1 && k === 2 ? '#ffd166' : '#d9dee8';
+          g.beginPath();
+          g.roundRect(18.3 + k * 3.8, -7.2 + r * 2.8, 2.8, 1.8, 0.5);
+          g.fill();
+        }
+      }
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.roundRect(-34, -20, 68, 24, 6);
+      g.stroke();
+      // worktop with a teal edge
+      g.fillStyle = '#fffaf0';
+      g.beginPath();
+      g.roundRect(-38, -25, 76, 7, 3.5);
+      g.fill();
+      g.save();
+      g.clip();
+      g.fillStyle = '#4ecdc4';
+      g.fillRect(-38, -20.4, 76, 2.4);
+      g.restore();
+      g.beginPath();
+      g.roundRect(-38, -25, 76, 7, 3.5);
+      g.stroke();
+      // scanner on a stand
+      g.lineWidth = 1.6;
+      g.fillStyle = '#6f7789';
+      g.beginPath();
+      g.roundRect(-32, -27.6, 11, 2.8, 1.2);
+      g.fill();
+      g.stroke();
+      g.lineWidth = 2.2;
+      g.beginPath();
+      g.moveTo(-26.5, -27.6);
+      g.lineTo(-26.5, -33);
+      g.stroke();
+      g.lineWidth = 1.5;
+      g.fillStyle = '#4a4f6b';
+      g.beginPath();
+      g.roundRect(-32, -37.6, 11, 5.4, 2);
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#ff6b6b';
+      g.beginPath();
+      g.roundRect(-30.4, -33.6, 7.8, 1.3, 0.6);
+      g.fill();
+      // scale: a base with a lit readout, a steel pan and a sealed supply canister on it
+      g.lineWidth = 1.4;
+      g.fillStyle = '#4a4f6b';
+      g.beginPath();
+      g.roundRect(16.5, -29, 15, 4, 1.4);
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#9ff0ff';
+      g.fillRect(19, -27.9, 6, 1.7);
+      g.fillStyle = '#8be36b';
+      g.beginPath();
+      g.arc(28.4, -27, 0.9, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#c3cad8';
+      g.beginPath();
+      g.roundRect(17.5, -31.4, 13, 2.2, 1);
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#eef1f6';
+      g.beginPath();
+      g.roundRect(20.2, -40, 7.6, 8.6, 2);
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#4ecdc4';
+      g.fillRect(20.9, -37, 6.2, 2.2);
+      g.fillStyle = '#4a4f6b';
+      g.beginPath();
+      g.roundRect(21.4, -42, 5.2, 2.4, 0.9);
+      g.fill();
+      g.stroke();
     });
   }
 
