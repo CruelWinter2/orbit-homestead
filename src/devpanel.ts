@@ -23,7 +23,7 @@ export interface DevDeps {
   // starts the first-time tutorial over for the current save
   resetTutorial: () => void;
   // the Command Center: play its construction, fly a practice raid, land a raid on this colony
-  command: () => { replayBuild: (stage: number) => void; practiceRaid: (fort: number) => void; fakeRaided: () => void } | null;
+  command: () => { replayBuild: (stage: number) => void; practiceRaid: (edge: number) => void; fakeRaided: () => void } | null;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { cls?: string } = {}, ...kids: (Node | string)[]) {
@@ -195,8 +195,9 @@ export function initDevPanel(d: DevDeps) {
         btn('Build Stage 3', () => { s.cc.stage = Math.max(1, s.cc.stage); done('cc-stage', 'Building the Shield Citadel.'); shut(); d.command()?.replayBuild(3); }),
       ),
       row(
-        btn('Fly a Practice Raid (Easy)', () => { s.cc.stage = Math.max(1, s.cc.stage); done('raid-practice', 'Practice raid.'); shut(); d.command()?.practiceRaid(0); }),
-        btn('Fly a Practice Raid (Hard)', () => { s.cc.stage = Math.max(1, s.cc.stage); done('raid-practice', 'Practice raid.'); shut(); d.command()?.practiceRaid(25); }),
+        btn('Practice Fight (Weaker Fleet)', () => { s.cc.stage = Math.max(1, s.cc.stage); done('raid-practice', 'Practice fight.'); shut(); d.command()?.practiceRaid(-150); }),
+        btn('Practice Fight (Even Fleet)', () => { s.cc.stage = Math.max(1, s.cc.stage); done('raid-practice', 'Practice fight.'); shut(); d.command()?.practiceRaid(0); }),
+        btn('Practice Fight (Stronger Fleet)', () => { s.cc.stage = Math.max(1, s.cc.stage); done('raid-practice', 'Practice fight.'); shut(); d.command()?.practiceRaid(150); }),
         btn('Get Raided Now', () => { s.cc.stage = Math.max(1, s.cc.stage); done('raided', 'A raid has landed on your colony.'); shut(); d.command()?.fakeRaided(); }),
         btn('Clear Raid Damage', () => { s.cc.hits = []; s.cc.log = []; done('raid-clear', 'Raid damage cleared.'); }),
       ),

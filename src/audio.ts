@@ -519,6 +519,12 @@ export function sfxMaxed() {
   });
 }
 
+// One beat of a countdown.
+export function sfxCount() {
+  if (!groups.ui) return;
+  play('count', () => tone('sine', 660, 660, 0.12, 0.14));
+}
+
 export function sfxDenied() {
   if (!groups.ui) return;
   play('denied', () => tone('square', 160, 140, 0.14, 0.12));

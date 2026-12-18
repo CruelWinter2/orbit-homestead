@@ -16,7 +16,7 @@ import { facts } from './facts';
 import { regionPreview } from './regionArt';
 
 // A chunky five-pointed star for the friendship rows.
-import { COMMAND_TABS, type Command } from './command';
+import type { Command } from './command';
 const STAR_PATH = 'M12 1.8l3.1 6.4 7 1-5.1 4.9 1.2 7-6.2-3.3-6.2 3.3 1.2-7L1.9 9.2l7-1z';
 
 export type Station = 'greenhouse' | 'depot' | 'cantina' | 'docks';
@@ -817,32 +817,18 @@ export function initStations(d: StationDeps) {
     const cmd = open === 'depot' ? d.command() : null;
     const built = !!cmd?.active();
     if (open === 'depot') {
-      // the depot's menu becomes the Command Center's, with the depot as its Supplies section
+      // the depot's menu becomes the Command Center's screen, with the depot as its Supplies view
       const title = dlg.querySelector('h2') as HTMLElement;
       const name = built ? 'Command Center' : 'Supply Depot';
       if (title.textContent !== name) title.textContent = name;
       dlg.classList.toggle('st-command', built);
+      dlg.dataset.view = built ? cmd!.tab() : '';
     }
-    if (cmd && built) {
-      const bar = el('div', { cls: 'tabs small cc-tabs' });
-      bar.setAttribute('role', 'tablist');
-      for (const t of COMMAND_TABS) {
-        const b = el('button', { type: 'button', cls: 'tab' }, t.name);
-        b.dataset.key = `cc-tab-${t.id}`;
-        b.setAttribute('role', 'tab');
-        b.setAttribute('aria-label', `${t.name}: ${t.about}`);
-        b.setAttribute('aria-selected', String(cmd.tab() === t.id));
-        b.onclick = () => {
-          cmd.setTab(t.id);
-          body.scrollTop = 0;
-          render(true);
-        };
-        bar.append(b);
-      }
-      body.append(bar);
-    }
+    const kit = { el, button, after, coins: withCoin, rerender: () => render(true) };
+    // Supplies is the depot's own menu, with the way back to the radar above it
+    if (cmd && built && cmd.tab() === 'supplies') body.append(cmd.backBar(kit));
     if (open === 'greenhouse') greenhouse(body);
-    else if (cmd && built && cmd.tab() !== 'supplies') cmd.render(body, { el, button, after, coins: withCoin, rerender: () => render(true) });
+    else if (cmd && built && cmd.tab() !== 'supplies') cmd.render(body, kit);
     else if (open === 'depot') depot(body);
     else if (open === 'docks') docks(body);
     else cantina(body);

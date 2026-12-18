@@ -6,7 +6,7 @@ import { HIDDEN_SKINS,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
   LANDMARKS, GOLDEN, CRYSTAL_DAY, BLITZ, NOVA, FINISHER, SURGE, SPARK, LOCK, finisherGain, JOURNEY, journeyStars, landmarkAt,
   REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, PART_WORTH, roundParts, UNLOCK_SHARE, ECO,
-  MULTIPLIERS, MULTIPLIER_MAX_HOURS, COMMAND, SHIELD, RAID, ShieldTrack, tidyPrice, ORDERS, OrderDef,
+  MULTIPLIERS, MULTIPLIER_MAX_HOURS, COMMAND, SHIELD, RAID, DUEL, ShieldTrack, tidyPrice, ORDERS, OrderDef,
 } from './balance';
 
 export interface Settings {
@@ -140,6 +140,8 @@ export interface SaveData {
   // closing the app with the Offline Earnings box open doesn't lose them.
   pendingOffline?: number;
   pendingSeconds?: number;
+  // what raiders took out of the offline earnings waiting to be collected
+  pendingRaided?: number;
   // One-time pop-ups already shown (see tips.ts), and when the colony was last visited (for the
   // Colony button's dot).
   seen: string[];
@@ -160,7 +162,10 @@ export interface SaveData {
 
 // `stage` is 0 until the Command Center is built, then 1 to 3. `hits` holds when each lost raid
 // landed (ms) and `log` the raids against this colony, newest first.
-export interface RaidNote { by: string; colony: string; at: number; id: string }
+export interface RaidNote { by: string; colony: string; at: number; id: string; took?: number }
+// A fleet as another colony meets it in a duel: the ship, its pilot, the drones flying and how
+// each of them shoots (ship first).
+export interface FleetLook { skin: string; pilot: string; drone: string; drones: number; methods: string[] }
 export interface CommandData {
   stage: number;
   name: string;
@@ -168,11 +173,13 @@ export interface CommandData {
   hits: number[];
   won: number;
   log: RaidNote[];
+  // coins raiders have taken from the rovers, owed out of the next offline pay-out
+  stolen: number;
   // today's orders (ORDERS): their ids, how far along each is, which are claimed, and the bonus
   orders: { day: number; ids: string[]; done: number[]; claimed: boolean[]; bonus: boolean };
 }
 export function freshCommand(): CommandData {
-  return { stage: 0, name: '', tracks: { green: 0, civ: 0, fort: 0 }, hits: [], won: 0, log: [], orders: { day: 0, ids: [], done: [], claimed: [], bonus: false } };
+  return { stage: 0, name: '', tracks: { green: 0, civ: 0, fort: 0 }, hits: [], won: 0, log: [], stolen: 0, orders: { day: 0, ids: [], done: [], claimed: [], bonus: false } };
 }
 
 // The colony's greenhouse, trading post and cantina. Times are ms since 1970.
@@ -1728,20 +1735,54 @@ export class Game {
     const span = SHIELD.healHours * 3600e3;
     this.s.cc.hits = [...this.s.cc.hits.filter((at) => note.at - at < span), note.at];
     this.s.cc.log = [note, ...this.s.cc.log].slice(0, 10);
+    this.s.cc.stolen += Math.max(0, note.took ?? 0);
+  }
+
+  // What raiders take out of an offline pay-out of `credits`: what they are owed, never more
+  // than DUEL.stealCap of it. The debt is settled either way.
+  payRaiders(credits: number): number {
+    const took = Math.min(this.s.cc.stolen, credits * DUEL.stealCap);
+    this.s.cc.stolen = 0;
+    return took > 0 ? took : 0;
+  }
+
+  // Fleet Power: 100 for every tenfold of the fleet's damage a second, boosts left out.
+  fleetPower(): number {
+    return Math.round(100 * Math.log10(1 + this.dps({}, false)));
+  }
+
+  // The fleet as other colonies meet it.
+  fleetLook(): FleetLook {
+    const sh = this.shooters({}, false);
+    return {
+      skin: this.s.shipSkin, pilot: this.s.pilot, drone: this.s.droneSkin,
+      drones: sh.filter((x) => x.index > 0).length,
+      methods: sh.map((x) => x.method),
+    };
+  }
+
+  // A fleet's health in a duel and the share of damage it shrugs off, from its colony's
+  // Fortitude and Command Center stage.
+  duelBody(fort: number, stage: number): { hp: number; resist: number } {
+    const st = COMMAND.stages[Math.max(1, Math.min(COMMAND.stages.length, stage)) - 1];
+    return { hp: DUEL.hp * (1 + DUEL.fortHp * fort) * st.shield, resist: Math.min(DUEL.resistCap, DUEL.fortResist * fort) };
+  }
+
+  // What the raider brings home of a haul the server reports (`haul`, in coins), or of a
+  // drifting outpost's (`seed` picks where between the two drifterHaul figures it falls).
+  haulFor(haul: number | null, seed = 0): number {
+    const one = this.bigPay();
+    if (haul === null) {
+      const k = Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1;
+      return tidyPrice((DUEL.drifterHaul[0] + (DUEL.drifterHaul[1] - DUEL.drifterHaul[0]) * k) * one);
+    }
+    return tidyPrice(Math.max(DUEL.haulMin * one, Math.min(DUEL.haulMax * one, haul)));
   }
 
   // The forcefield is down for RAID.protectHours after a lost raid.
   shieldDown(now = Date.now()): boolean {
     const last = this.s.cc.log[0]?.at ?? 0;
     return this.s.cc.hits.length > 0 && now - last < RAID.protectHours * 3600e3;
-  }
-
-  // A forcefield's strength in a raid: RAID.rocks asteroids of the raider's own furthest sector,
-  // made tougher by the colony's Fortitude and stage. So the raider's fleet is measured against
-  // its own frontier, and Fortitude is what makes one colony harder to break than another.
-  raidHp(fort: number, stage: number): number {
-    const st = COMMAND.stages[Math.max(1, Math.min(COMMAND.stages.length, stage)) - 1];
-    return Math.ceil(asteroidHp(Math.max(1, this.s.maxSector), false) * RAID.rocks * (1 + SHIELD.fortPerLevel * fort) * st.shield);
   }
 
   // ---- daily orders
@@ -1801,25 +1842,25 @@ export class Game {
     return { crystals, part };
   }
 
-  // What a won raid pays: coins by the other colony's Fortitude, and Eon Crystals while
-  // today's free crystal limit has room.
-  raidLoot(fort: number, now = Date.now()): { coins: number; crystals: number; part: Rarity } {
+  // What a won raid pays before the haul: coins, Eon Crystals while today's free crystal limit
+  // has room, and crafting parts.
+  raidLoot(now = Date.now()): { coins: number; crystals: number; part: Rarity } {
     const loot = COMMAND.stages[this.s.cc.stage - 1]?.loot ?? 1;
     return {
-      coins: tidyPrice(RAID.winPays * this.bigPay() * (1 + 0.05 * fort) * loot),
+      coins: tidyPrice(RAID.winPays * this.bigPay() * loot),
       crystals: Math.min(RAID.crystals, this.crystalRoom(now)),
       part: this.partRarity(),
     };
   }
 
-  // A won raid also brings home RAID.parts crafting parts for the Hangar.
-  raidWon(fort: number, now = Date.now()): { coins: number; crystals: number; part: Rarity } {
-    const loot = this.raidLoot(fort, now);
-    this.addCredits(loot.coins);
+  // A won raid: the pay, the rovers' `haul`, and RAID.parts crafting parts for the Hangar.
+  raidWon(haul: number, now = Date.now()): { coins: number; haul: number; crystals: number; part: Rarity } {
+    const loot = this.raidLoot(now);
+    this.addCredits(loot.coins + haul);
     if (loot.crystals) this.grantFree(loot.crystals, now);
     this.addPart(loot.part, RAID.parts, 'raid');
     this.s.cc.won++;
-    return loot;
+    return { ...loot, haul };
   }
 
   // ---- regions

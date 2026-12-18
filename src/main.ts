@@ -40,6 +40,7 @@ import { Jukebox } from './jukebox';
 import { songsUnlocked } from './tracks';
 import { initTips } from './tips';
 import { initCommand, type Command } from './command';
+import { initDuel } from './duel';
 import { initTutorial } from './tutorial';
 import { closePopup, initPopups } from './popups';
 import { initLitWallet } from './litWallet';
@@ -166,9 +167,11 @@ const awayAtStart = (Date.now() - game.s.lastSeen) / 1000;
 // The scene leaves room for the HUD at the top and the upgrade cards at the bottom.
 const renderer = new Renderer($('space'), game, () => {
   const app = $('app').getBoundingClientRect();
-  const hud = document.querySelector('.hud')!.getBoundingClientRect();
-  const cards = document.querySelector('.upgrades')!.getBoundingClientRect();
-  return { top: hud.bottom - app.top + 30, bottom: cards.top - app.top };
+  // in a duel the field runs between the duel's own two bars
+  const dueling = !$('duel').hidden;
+  const hud = document.querySelector(dueling ? '.duel-top' : '.hud')!.getBoundingClientRect();
+  const cards = document.querySelector(dueling ? '.duel-bottom' : '.upgrades')!.getBoundingClientRect();
+  return { top: hud.bottom - app.top + (dueling ? 10 : 30), bottom: cards.top - app.top - (dueling ? 44 : 0) };
 });
 // the sky of the region the save is in
 renderer.setRegion(game.s.region);
@@ -976,6 +979,13 @@ const touching = new Set<number>();
 canvas.addEventListener('pointerdown', (ev) => {
   ev.preventDefault();
   sfx.unlockAudio();
+  // in a duel a touch picks an enemy or fires; the ship still steers by dragging
+  if (duel.on()) {
+    duel.tap(...local(ev));
+    canvas.setPointerCapture(ev.pointerId);
+    renderer.dragStart(...local(ev), ev.pointerId);
+    return;
+  }
   // a tap on a passing crystal comet catches it instead of firing or steering
   if (renderer.cometAt(...local(ev))) {
     catchComet();
@@ -1305,13 +1315,22 @@ const colony = initColony({
     (colonyBtn.offsetParent && getComputedStyle(colonyBtn).visibility !== 'hidden' ? colonyBtn : $('fire')).focus();
   },
 });
-// The Command Center: its reveal, its menu sections and raids.
+// A raid's duel, flown in the orbit view while mining waits.
+const duel = initDuel({
+  game,
+  renderer,
+  speak: (t) => announcer.say(t),
+  sound: { shot: (tap, drone) => sfx.sfxShot(tap, drone, false), boom: () => sfx.sfxBreak(0, false, 0), count: sfx.sfxCount },
+  myName: () => command?.colonyName() ?? 'Your Fleet',
+});
+// The Command Center: its reveal, its screen and raids.
 command = initCommand({
   game,
   scene: () => colony.scene,
   speak: (t) => announcer.say(t),
   toast,
-  sound: { ok: sfx.sfxUpgrade, no: sfx.sfxDenied, claim: sfx.sfxCollect, crate: sfx.sfxCrate, hit: () => sfx.sfxShot(true), hammer: sfx.sfxHammer },
+  sound: { ok: sfx.sfxUpgrade, no: sfx.sfxDenied, claim: sfx.sfxCollect, crate: sfx.sfxCrate, hammer: sfx.sfxHammer },
+  duel,
   save,
   changed: () => {
     refreshHud();
@@ -1323,6 +1342,7 @@ command = initCommand({
   busy: () => welcome.open || dailyDlg.open || tips.isOpen() || tutorial.active() || launching || !!document.querySelector('dialog[open]'),
   inColony: () => colony.isActive(),
   enterColony: () => colony.enter(),
+  leaveColony: () => colony.leave(),
   openMenu: () => stations.open('depot'),
   closeMenu: () => document.querySelectorAll<HTMLDialogElement>('dialog.sheet[open]').forEach((dl) => dl.close()),
   openProfile: () => ranks.open(),
@@ -1602,7 +1622,10 @@ function applyAway(seconds: number) {
     showOffline();
     return;
   }
-  game.s.pendingOffline = (game.s.pendingOffline ?? 0) + r.credits;
+  // raiders who beat the fleet while away took their share from the rovers
+  const took = game.payRaiders(r.credits);
+  game.s.pendingRaided = (game.s.pendingRaided ?? 0) + took;
+  game.s.pendingOffline = (game.s.pendingOffline ?? 0) + r.credits - took;
   game.s.pendingSeconds = (game.s.pendingSeconds ?? 0) + r.seconds;
   awaySeconds += seconds;
   storageFull ||= seconds > r.seconds;
@@ -1620,8 +1643,10 @@ function showOffline() {
   // no-break spaces keep "filled at 12h" on one line
   const full = storageFull ? ` before storage filled\u00a0at\u00a0${shortSpan(cap).replace(/ /g, '\u00a0')}` : '';
   const sayFull = storageFull ? ` before storage filled at ${saySpan(cap)}` : '';
-  $('welcome-text').replaceChildren(`Away for ${shortSpan(away)}.`, document.createElement('br'), 'Earned ', ...withCoin(money(coins)), `${full}.`);
-  $('welcome-text').setAttribute('aria-label', `Away for ${saySpan(away)}. Earned ${sayMoney(coins)} coins${sayFull}.`);
+  const took = game.s.pendingRaided ?? 0;
+  const raided = took > 0 ? [document.createElement('br'), 'Raiders took ', ...withCoin(money(took)), ' from your rovers.'] : [];
+  $('welcome-text').replaceChildren(`Away for ${shortSpan(away)}.`, document.createElement('br'), 'Earned ', ...withCoin(money(coins)), `${full}.`, ...raided);
+  $('welcome-text').setAttribute('aria-label', `Away for ${saySpan(away)}. Earned ${sayMoney(coins)} coins${sayFull}.${took > 0 ? ` Raiders took ${sayMoney(took)} coins from your rovers.` : ''}`);
   if (!welcome.open) welcome.showModal();
 }
 
@@ -1632,6 +1657,7 @@ function collectOffline(mult: number) {
   log.event('offline-collect', { credits: Math.round(paid), doubled: mult > 1 });
   game.s.pendingOffline = 0;
   game.s.pendingSeconds = 0;
+  game.s.pendingRaided = 0;
   awaySeconds = 0;
   storageFull = false;
   closePopup(welcome);
@@ -1829,9 +1855,12 @@ function step(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   // Developer speed-up runs the game in small steps so nothing is skipped.
-  for (let left = dt * speed; left > 0; left -= 0.05) game.update(Math.min(0.05, left));
+  // Mining waits while the fleet is away at a raid's duel.
+  const fighting = duel.on();
+  if (fighting) duel.step(dt);
+  else for (let left = dt * speed; left > 0; left -= 0.05) game.update(Math.min(0.05, left));
   // The Eon Laser hum follows the beam exactly: silent whenever no laser is firing.
-  sfx.setLaserSound(colony.isActive() ? 'off' : game.laserSoundState(sfx.groups));
+  sfx.setLaserSound(colony.isActive() ? 'off' : fighting ? (duel.laser() ? 'passive' : 'off') : game.laserSoundState(sfx.groups));
   // Only one scene is drawn: the colony while you're home, the asteroid field otherwise.
   if (colony.isActive()) colony.draw(dt);
   else {
@@ -1839,13 +1868,13 @@ function step(now: number) {
     // the giant timer rides just under the giant's health bar
     if (game.inBoss()) bossTimer.style.translate = `${Math.round(renderer.barBelow.x)}px ${Math.round(renderer.barBelow.y)}px`;
     // Comet Magnet perks speed the wait up
-    if (regionHasComets(game.s.region)) cometIn -= dt * game.perks().comets;
+    if (!fighting && regionHasComets(game.s.region)) cometIn -= dt * game.perks().comets;
     if (cometIn <= 0) {
       cometIn = cometWait();
       sendComet();
     }
   }
-  if (game.asteroid && game.arriveLeft <= 0) {
+  if (!fighting && game.asteroid && game.arriveLeft <= 0) {
     log.count('miningSec', dt);
     if (game.weakAligned) log.count('alignedSec', dt);
     else if (renderer.weakDistance <= WEAK_SPOT.hitRadius * 2) log.count('nearMissSec', dt);

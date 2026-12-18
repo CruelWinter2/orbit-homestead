@@ -1646,8 +1646,6 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 
 /* ---- the Command Center menu, its pop-ups and the raid */
 .st-command .sheet-head { background: linear-gradient(#c3cbdb, #7d8aa6); }
-.cc-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.cc-tabs .tab { min-width: 0; padding: 8px 4px; overflow-wrap: anywhere; }
 .cc-track, .cc-outpost, .cc-status, .cc-stage, .cc-order { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .cc-order > .seed-text, .cc-track > .seed-text, .cc-outpost > .seed-text, .cc-status > .seed-text, .cc-stage > .seed-text { flex: 1 1 11em; }
 .cc-order > .mini, .cc-track > .mini, .cc-outpost > .mini, .cc-status > .mini, .cc-stage > .mini { flex: 0 1 auto; max-width: 100%; }
@@ -1669,16 +1667,95 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .cc-pop #cc-pop-text p { margin: 0; }
 .cc-pop .row-actions { flex-wrap: wrap; }
 .cc-pop .row-actions > * { flex: 1 1 8em; }
-.raid-dlg .sheet-head { background: linear-gradient(#ffb4a2, #e76f51); }
-.raid-body { flex: 1; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 14px 20px; color: var(--ink); }
-.raid-target { margin: 0; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
-.raid-bars { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
-.raid-bar { position: relative; height: 30px; border: 3px solid var(--ink); border-radius: 12px; background: #2a2460; overflow: hidden; }
-.raid-bar span { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#bff6ff, #5ae0ff); }
-.raid-bar b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--display); font-weight: 400; color: #fff; text-shadow: 0 1px 0 var(--ink), 0 -1px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink); }
-.raid-time { min-width: 3.2em; text-align: center; font-family: var(--display); font-size: 1.3rem; font-variant-numeric: tabular-nums; padding: 2px 8px; border: 3px solid var(--ink); border-radius: 12px; background: #fff; }
-#raid-canvas { width: 100%; height: 100%; min-height: 200px; border: 3px solid var(--ink); border-radius: 16px; touch-action: manipulation; }
-.raid-body .primary { margin-top: 0; }
+/* The Command Center's radar view is a dark control room: status strip, scope, the picked
+   rival, then the three buttons to the other views. */
+.st-command[data-view="radar"] { background: #101a3c; }
+.st-command[data-view="radar"] .sheet-body { color: #fff; gap: 14px; }
+.cc-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 10px 12px; background: #18224f; border: 3px solid var(--ink); border-radius: 16px; box-shadow: inset 0 0 0 2px rgba(125, 242, 213, 0.35); }
+.cc-strip p { margin: 0; display: grid; gap: 2px; align-content: start; min-width: 0; overflow-wrap: anywhere; text-align: left; }
+.cc-strip b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; line-height: 1.2; color: #7df2d5; }
+.cc-strip small { color: #c3ccf0; font-size: 0.85rem; line-height: 1.25; }
+.cc-scope {
+  container-type: inline-size; position: relative; justify-self: center; width: min(100cqi, 310px); height: min(100cqi, 310px); border-radius: 50%; overflow: hidden;
+  border: 4px solid var(--ink); background: radial-gradient(circle, #123a4a 0, #0b1d33 70%); box-shadow: 0 0 0 3px rgba(125, 242, 213, 0.4), 0 0 30px rgba(125, 242, 213, 0.25);
+}
+.cc-ring { position: absolute; border: 1.5px solid rgba(125, 242, 213, 0.35); border-radius: 50%; }
+.cc-ring.a { inset: 18%; }
+.cc-ring.b { inset: 36%; }
+.cc-cross { position: absolute; inset: 0; background: linear-gradient(rgba(125, 242, 213, 0.3), rgba(125, 242, 213, 0.3)) 50% 0 / 1.5px 100% no-repeat, linear-gradient(rgba(125, 242, 213, 0.3), rgba(125, 242, 213, 0.3)) 0 50% / 100% 1.5px no-repeat; }
+.cc-sweep { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent 290deg, rgba(125, 242, 213, 0.5)); animation: cc-sweep 4s linear infinite; }
+.cc-scope.still .cc-sweep { animation: none; }
+@keyframes cc-sweep { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cc-sweep { animation: none; } }
+.cc-you { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: grid; justify-items: center; gap: 2px; color: #7df2d5; font-weight: 700; font-size: max(11px, 3.6cqi); }
+.cc-you::before { content: ''; width: 5.5cqi; height: 5.5cqi; border-radius: 50%; border: 2px solid var(--ink); background: #7df2d5; }
+.cc-blip {
+  position: absolute; translate: -50% -50%; width: 28cqi; min-height: 44px; padding: 10px 6px 7px; display: grid; justify-items: center; align-content: center; gap: 3px;
+  background: none; border: 0; border-radius: 12px; color: #fff; font: inherit; font-weight: 700; font-size: max(11px, 3.5cqi); line-height: 1.15; text-align: center;
+}
+.cc-blip u { width: 8cqi; height: 8cqi; margin-bottom: 2px; border-radius: 50%; border: 3px solid var(--ink); background: #ffc93c; text-decoration: none; }
+.cc-blip.easy u { background: #7ee8c9; }
+.cc-blip.hard u { background: #ff6b6b; }
+.cc-blip span { max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.cc-blip small { font-size: 1em; font-weight: 400; color: #c3ccf0; font-variant-numeric: tabular-nums; }
+.cc-blip.on { background: rgba(125, 242, 213, 0.18); box-shadow: 0 0 0 2px #7df2d5; }
+.cc-blip.on u { box-shadow: 0 0 0 3px #fff; }
+.cc-rival { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px; background: #18224f; border: 3px solid var(--ink); border-radius: 16px; overflow-wrap: anywhere; }
+.cc-rival p { margin: 0; font-size: 0.95rem; line-height: 1.35; text-align: left; }
+.cc-rival small { color: #c3ccf0; font-size: 0.85rem; line-height: 1.3; }
+.cc-rival-name { font-family: var(--display); font-weight: 400; font-size: 1.3rem; line-height: 1.2; color: #7df2d5; }
+.cc-rival .cc-warn { color: #ffb4a8; font-weight: 700; }
+.cc-rival .mini { justify-self: start; max-width: 100%; white-space: normal; }
+.cc-rival .cc-raid-go { margin: 4px 0 6px; background: linear-gradient(#ff9a8a, #ff6b6b); white-space: normal; overflow-wrap: anywhere; padding: 6px 10px; }
+.cc-rival .cc-raid-go[aria-disabled="true"] { opacity: 0.6; filter: grayscale(0.9); }
+.cc-dock { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.2rem), 1fr)); gap: 10px; }
+.cc-go {
+  min-width: 0; min-height: 60px; padding: 8px 6px; display: grid; gap: 2px; justify-items: center; align-content: center; text-align: center; overflow-wrap: anywhere;
+  border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); color: var(--ink); font-family: var(--display); font-size: 1.1rem;
+}
+.cc-go:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.cc-go small { font-family: var(--body, inherit); font-size: 0.8rem; font-weight: 700; line-height: 1.2; }
+.cc-go.defence { background: linear-gradient(#a8f3ff, #62c9ee); }
+.cc-go.orders { background: linear-gradient(#ffe08a, #ffc93c); }
+.cc-go.supplies { background: linear-gradient(#b6f5df, #7ee8c9); }
+.cc-back { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.cc-back h3 { flex: 1 1 6em; min-width: 0; overflow-wrap: anywhere; }
+
+/* A raid's duel: bars and buttons over the orbit view, with everything else put away. */
+#app.in-duel > :not(#space):not(#sky-bg):not(#clouds-bg):not(#duel):not(#announcer):not(.toast) { visibility: hidden; }
+.duel { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; color: #fff; }
+.duel[hidden] { display: none; }
+.duel-top, .duel-bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 14px; pointer-events: auto; background: rgba(16, 26, 60, 0.82); border: 0 solid var(--ink); }
+.duel-top { padding-top: calc(12px + env(safe-area-inset-top, 0px)); border-bottom-width: 3px; }
+.duel-bottom { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); border-top-width: 3px; }
+/* the bars' text stops growing at these sizes, so the field between them keeps its room */
+.duel-name { margin: 0; min-width: 0; font-family: var(--display); font-size: min(1.05rem, 19px); line-height: 1.2; overflow-wrap: anywhere; }
+.duel-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.duel-time { margin: 0; font-family: var(--display); font-size: min(1.3rem, 23px); line-height: 1.2; font-variant-numeric: tabular-nums; color: #ffe08a; }
+.duel-bar { height: 16px; border: 3px solid var(--ink); border-radius: 10px; background: #2a2460; overflow: hidden; }
+.duel-bar span { display: block; height: 100%; width: 100%; background: linear-gradient(#ffb0a0, #ff6b6b); }
+.duel-bar.mine span { background: linear-gradient(#b6f5df, #4ecdc4); }
+.duel-targets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 3px; }
+.duel-targets[hidden] { display: none; }
+.duel-target { min-width: 0; min-height: 44px; padding: 5px 6px; display: grid; gap: 1px; justify-items: center; align-content: center; font-size: min(0.95rem, 17px, 4.1vw); line-height: 1.15; white-space: normal; overflow-wrap: anywhere; align-self: stretch; }
+.duel-target.on { background: #ffc93c; }
+.duel-target:disabled { opacity: 0.55; box-shadow: 0 1px 0 var(--ink); }
+.duel-acts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: stretch; margin-bottom: 5px; }
+.duel-acts .mini { min-height: 50px; align-self: stretch; font-size: min(1rem, 18px); }
+.duel-acts .primary { width: auto; min-height: 50px; margin: 0; font-size: min(1.3rem, 23px); background: linear-gradient(#ff9a8a, #ff6b6b); }
+.duel-acts .primary:disabled { opacity: 0.55; }
+@media (max-height: 700px) {
+  .duel-top, .duel-bottom { gap: 6px; padding: 9px 12px; }
+  .duel-top { padding-top: calc(9px + env(safe-area-inset-top, 0px)); }
+  .duel-bottom { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .duel-bar { height: 13px; }
+  .duel-acts .mini, .duel-acts .primary { min-height: 46px; }
+}
+.duel-count {
+  position: absolute; left: 0; right: 0; top: 46%; translate: 0 -50%; margin: 0; padding: 0 12px; text-align: center; pointer-events: none; overflow-wrap: anywhere;
+  font-family: var(--display); font-size: min(5rem, 22vw); line-height: 1; color: #fff; -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill;
+}
+.duel-count:empty { display: none; }
 .cc-order.done { opacity: 0.65; }
 .cc-bar { display: block; height: 10px; border: 2px solid var(--ink); border-radius: 6px; background: #e8e2d2; overflow: hidden; }
 .cc-bar span { display: block; height: 100%; background: #4ecdc4; }

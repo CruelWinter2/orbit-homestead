@@ -128,7 +128,7 @@ export function initColony(d: ColonyDeps) {
     put('colony-credits', money(g.s.credits));
     put('colony-crystals', money(g.s.crystals));
     put('colony-income', `+${money(g.incomePerSecond())}/s`);
-    const place = g.s.cc.stage ? 'Command Center: supplies, shield, raids and rewards' : 'Supply Depot: trading post and rewards';
+    const place = g.s.cc.stage ? 'Command Center: radar, raids, defence, orders and supplies' : 'Supply Depot: trading post and rewards';
     const depotText = ready ? `${place}. Ondra has a crystal ration ready` : `${place}. Next crystal ration in ${wait(g.rationReadyIn())}`;
     if (depotBtn.textContent !== depotText) depotBtn.textContent = depotText;
   }

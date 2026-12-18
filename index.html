@@ -257,6 +257,27 @@
     </section>
 
     <!-- The Colony: its own screen. Shown instead of the asteroid field. -->
+    <section id="duel" class="duel" aria-labelledby="duel-heading" hidden>
+      <h2 id="duel-heading" class="sr-only">Raid</h2>
+      <div class="duel-top">
+        <p id="duel-foe" class="duel-name"></p>
+        <div id="duel-foe-hp" class="duel-bar foe" role="progressbar" aria-label="Enemy fleet health" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+        <div id="duel-targets" class="duel-targets" role="group" aria-label="Enemy to focus"></div>
+      </div>
+      <p id="duel-count" class="duel-count" aria-hidden="true"></p>
+      <div class="duel-bottom">
+        <div class="duel-row">
+          <p id="duel-me" class="duel-name"></p>
+          <p id="duel-time" class="duel-time" role="timer" aria-label="Time left"></p>
+        </div>
+        <div id="duel-my-hp" class="duel-bar mine" role="progressbar" aria-label="Your fleet health" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+        <div class="duel-acts">
+          <button id="duel-retreat" type="button" class="mini">Retreat</button>
+          <button id="duel-fire" type="button" class="primary">Fire!</button>
+        </div>
+      </div>
+    </section>
+
     <section id="colony-screen" class="colony-screen" aria-labelledby="colony-heading" hidden>
       <canvas aria-hidden="true"></canvas>
       <header class="colony-hud">
@@ -483,18 +504,6 @@
     <h2 id="cc-pop-title" tabindex="-1" autofocus></h2>
     <div id="cc-pop-text"></div>
     <div class="row-actions center"></div>
-  </dialog>
-  <dialog id="raid" class="sheet raid-dlg" aria-labelledby="raid-title">
-    <div class="sheet-head"><h2 id="raid-title">Raid</h2><button type="button" class="sheet-close" aria-label="Retreat and give up this raid"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
-    <div class="raid-body">
-      <p id="raid-target" class="raid-target"></p>
-      <div class="raid-bars">
-        <div id="raid-hp" class="raid-bar" role="progressbar" aria-label="Forcefield strength" aria-valuemin="0" aria-valuemax="100"><span></span><b></b></div>
-        <div id="raid-time" class="raid-time" role="timer" aria-label="Time left"></div>
-      </div>
-      <canvas id="raid-canvas" aria-hidden="true"></canvas>
-      <button id="raid-fire" type="button" class="primary">Fire!</button>
-    </div>
   </dialog>
 <dialog id="quit" class="quit-dlg" aria-labelledby="quit-title" aria-describedby="quit-text">
     <h2 id="quit-title" tabindex="-1" autofocus>Quit Game?</h2>

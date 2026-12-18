@@ -774,7 +774,7 @@ export function tidyPrice(n: number): number {
 
 // The Command Center: the Supply Depot rebuilt once signals from other colonies come in.
 // `stagePays` is each stage's price in ordinary asteroids of the furthest sector reached (the
-// first stage is free). Later stages strengthen the forcefield in raids (`shield`), add raids a
+// first stage is free). Later stages give the fleet more health in raids (`shield`), add raids a
 // day (`raids`) and raise what a won raid pays (`loot`).
 export const COMMAND = {
   fromSector: 100,
@@ -787,7 +787,8 @@ export const COMMAND = {
   nameMax: 20,
 };
 
-// The forcefield's three tracks. Each level adds `perLevel` to its buff; a level costs
+// The forcefield's three tracks. Each Greenhouse or Civilization level adds `perLevel` to its
+// buff (Fortitude's gifts are DUEL's); a level costs
 // `basePays` asteroids' worth, growing by `growth` a level. A lost raid takes `hit` of the
 // Greenhouse and Civilization buffs (never more than `dayCap` in all), which heals evenly over
 // `healHours`; a repair costs `repairPays` asteroids' worth.
@@ -797,7 +798,6 @@ export const SHIELD = {
   maxLevel: 50,
   basePays: 20,
   growth: 1.18,
-  fortPerLevel: 0.1,
   visitFloor: 1 / 3,
   hit: 0.05,
   dayCap: 0.15,
@@ -806,15 +806,51 @@ export const SHIELD = {
   tracks: {
     green: { name: 'Greenhouse', gives: 'plant growth speed and harvest value' },
     civ: { name: 'Civilization', gives: 'pay from trades, and residents ask again sooner' },
-    fort: { name: 'Fortitude', gives: 'forcefield strength against raids' },
+    fort: { name: 'Fortitude', gives: 'fleet health in raids, and less damage taken' },
   } as Record<ShieldTrack, { name: string; gives: string }>,
 };
 
-// Raids: `seconds` to break a forcefield as strong as `rocks` ordinary asteroids of the raider's
-// own furthest sector, times the other colony's Fortitude and Command Center stage. `perDay`
-// raids a day; a win pays `winPays` asteroids' worth, `crystals` Eon Crystals and `parts`
-// crafting parts. A broken colony is left alone for `protectHours`.
-export const RAID = { seconds: 60, rocks: 8, perDay: 5, winPays: 30, crystals: 3, parts: 2, protectHours: 8, outposts: 5 };
+// Raids: `perDay` duels a day. A win pays `winPays` asteroids' worth, `crystals` Eon Crystals,
+// `parts` crafting parts and the haul the other colony's rovers were carrying. A beaten colony
+// is left alone for `protectHours`.
+export const RAID = { perDay: 5, winPays: 30, crystals: 3, parts: 2, protectHours: 8, outposts: 5 };
+
+// A raid is a duel between two fleets (a ship and up to two drones each).
+// The show: the fleets fly in over `intro` seconds, a countdown runs from `count`, and the fight
+// lasts `seconds` at most. The raider wins by destroying every enemy unit; if the raider's
+// fleet is wiped out, or time runs out, the defender has held.
+// Health: every fleet has `hp` in all, more with Fortitude (`fortHp` a level) and the Command
+// Center's stage; with drones flying the ship holds `shipShare` of it and of the damage, the
+// drones the rest between them. Fortitude also cuts damage taken by `fortResist` a level, up to
+// `resistCap`.
+// Damage: an even fleet strips `hp` (a fleet with no Fortitude) in `kill` seconds, so every
+// bit of extra health is extra time alive. Fleet Power is 100
+// for every tenfold of damage a second; a lead of `gapHalf` Power doubles a fleet's damage, up
+// to `maxEdge` times.
+// The raider's hand: Fire adds `fireVolley` seconds of the ship's damage, every `fireEvery`
+// seconds at most.
+// Classes: every `classWidth` of Fleet Power is a class (CLASS_NAMES, then the same names with a
+// rank number), and rivals come from the raider's own class.
+// The haul: a win takes `steal` of what the other colony earned while away (the server works
+// it out), kept between `haulMin` and `haulMax` asteroids' worth for the raider; a drifting
+// outpost carries between the two `drifterHaul` figures. A colony never loses more than
+// `stealCap` of one offline pay-out.
+export const DUEL = {
+  intro: 1.8, count: 3, seconds: 45,
+  hp: 1000, kill: 20, shipShare: 0.6,
+  fortHp: 0.01, fortResist: 0.004, resistCap: 0.2,
+  gapHalf: 150, maxEdge: 2.5,
+  fireVolley: 0.5, fireEvery: 0.7,
+  classWidth: 300,
+  steal: 0.1, stealCap: 0.3, haulMin: 5, haulMax: 60, drifterHaul: [10, 30],
+};
+export const CLASS_NAMES = ['Scout', 'Ranger', 'Corsair', 'Raider', 'Marauder', 'Vanguard', 'Warlord', 'Admiral'];
+// The class a Fleet Power falls in: its number, name and the Power it runs from and to.
+export function raidClass(power: number): { n: number; name: string; from: number; to: number } {
+  const n = Math.max(0, Math.floor(power / DUEL.classWidth));
+  const rank = Math.floor(n / CLASS_NAMES.length);
+  return { n, name: CLASS_NAMES[n % CLASS_NAMES.length] + (rank ? ` ${rank + 1}` : ''), from: n * DUEL.classWidth, to: (n + 1) * DUEL.classWidth };
+}
 
 // Daily orders from the Command Center: one for the fleet, one for the colony and one for the
 // forcefield or raids each local day, so every part of the game gets a visit. `key` is the

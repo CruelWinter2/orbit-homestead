@@ -159,6 +159,12 @@ const BOLT_COLORS = { ship: '#ff9f2e', drone: '#4bb8ff' };
 const MULTI_SHOT = { startGap: 22, endGap: 18 };
 
 export interface PlayArea { top: number; bottom: number }
+// A fleet to duel: its ship, pilot and how many drones of which kind fly with it.
+export interface DuelFoe { skin: string; pilot: string; drone: string; drones: number }
+interface FoeUnit { ship: ShipSprite | null; drone: DroneSprite | null; x: number; y: number; r: number; hp: number; dead: boolean; recoil: number; flash: number }
+interface FoeShot { x: number; y: number; to: number; t: number; dur: number; drone: boolean }
+// Enemy bolts are tinted this colour, so the two sides' fire can be told apart.
+const FOE_BOLT = '#ff8f7a';
 
 // Width of the open side menu that the ship and asteroids stay clear of.
 const SIDE_INSET = 90;
@@ -432,6 +438,8 @@ export class Renderer {
   // The lowest y a point at x (offset oy below the ship's centre) may sit at so that it keeps
   // `reach` plus the gap clear of the asteroid; -Infinity when it is off to the side of it.
   private clearOfRock(x: number, oy: number, reach: number) {
+    // in a duel the fleet keeps to its own half of the field
+    if (this.duel) return this.duel.floor + reach - oy;
     const R = this.game.asteroid ? this.ar : 0;
     if (!R) return -Infinity;
     const d = R * ROCK_EDGE + reach + ROCK_GAP * this.shipScale();
@@ -1333,6 +1341,20 @@ export class Renderer {
     }
     this.drawSpace(dt);
     this.drawTwinkles();
+    if (this.duel) {
+      // a duel: the other fleet flies where the asteroid would be
+      this.drawFoes(dt);
+      this.drawBolts(dt);
+      this.drawFoeShots(dt);
+      this.drawShip(dt);
+      this.drawPuffs(dt);
+      this.drawChips(dt);
+      this.drawBursts(dt);
+      this.drawDuelBars();
+      c.restore();
+      this.drawFloaters(dt);
+      return;
+    }
     this.placeAsteroid();
     this.drawFleeing(dt);
     this.drawSparks(dt, false);
@@ -1350,6 +1372,245 @@ export class Renderer {
     // numbers go on top of everything so the flying crystals never hide them
     this.drawTallies(dt);
     this.drawFloaters(dt);
+  }
+
+  // ---- duels (raids)
+  // The other fleet takes the asteroid's place at the top of the field, noses down, and the
+  // player's fleet flies and fires exactly as it does in play: its shots go to whichever enemy
+  // is focused. duel.ts runs the fight and tells this what to show.
+  private duel: {
+    units: FoeUnit[]; focus: number; t: number; floor: number; intro: number;
+    mine: number[]; mineDead: boolean[]; mineFlash: number[]; shots: FoeShot[];
+  } | null = null;
+
+  dueling(): boolean {
+    return !!this.duel;
+  }
+
+  // Both fleets fly in over `intro` seconds: the enemy from the top, the player's from below.
+  duelBegin(foe: DuelFoe, intro: number) {
+    this.clearFx();
+    const scale = this.shipScale();
+    const units: FoeUnit[] = [{ ship: makeShip(foe.skin, foe.pilot, scale, this.dpr), drone: null, x: 0, y: 0, r: 26 * scale, hp: 1, dead: false, recoil: 0, flash: 0 }];
+    for (let i = 0; i < Math.min(2, foe.drones); i++) {
+      units.push({ ship: null, drone: makeDrone(foe.drone, scale, this.dpr, i === 0), x: 0, y: 0, r: 17 * scale, hp: 1, dead: false, recoil: 0, flash: 0 });
+    }
+    this.duel = { units, focus: 0, t: 0, floor: 0, intro, mine: [1, 1, 1], mineDead: [false, false, false], mineFlash: [0, 0, 0], shots: [] };
+    this.aimX = this.w / 2;
+    this.aimY = this.homeY();
+    if (!this.reduceMotion) {
+      this.shipX = this.w / 2;
+      this.shipY = this.h + 160;
+      for (const wg of this.wings) wg.x = -1;
+    }
+  }
+
+  duelEnd() {
+    if (!this.duel) return;
+    for (const u of this.duel.units) freeCanvas(u.ship?.canvas ?? u.drone?.canvas);
+    this.duel = null;
+    this.clearFx();
+    this.recentre();
+  }
+
+  // Health left, as fractions: the enemy's units, then the player's ship and two drones.
+  duelHealth(foe: number[], mine: number[]) {
+    if (!this.duel) return;
+    this.duel.units.forEach((u, i) => { u.hp = foe[i] ?? 0; });
+    this.duel.mine = mine;
+  }
+
+  duelFocus(i: number) {
+    if (this.duel && this.duel.units[i] && !this.duel.units[i].dead) this.duel.focus = i;
+  }
+
+  // The enemy unit at a point on the canvas, or -1.
+  duelPick(x: number, y: number): number {
+    if (!this.duel) return -1;
+    let best = -1;
+    let bestD = Infinity;
+    this.duel.units.forEach((u, i) => {
+      const d = Math.hypot(x - u.x, y - u.y);
+      if (!u.dead && d < u.r + 26 && d < bestD) {
+        best = i;
+        bestD = d;
+      }
+    });
+    return best;
+  }
+
+  // Enemy unit `from` fires `bolts` bolts at the player's ship (0) or a drone (1, 2).
+  duelFoeFire(from: number, to: number, bolts: number) {
+    const d = this.duel;
+    const u = d?.units[from];
+    if (!d || !u || u.dead) return;
+    const n = Math.max(1, bolts);
+    for (let i = 0; i < n; i++) {
+      const k = i - (n - 1) / 2;
+      d.shots.push({ x: u.x + k * 9, y: u.y + u.r, to, t: 0, dur: 0.26, drone: !u.ship });
+    }
+    u.recoil = 1;
+  }
+
+  // A unit is destroyed: it goes up in a burst of fire, sparks and smoke.
+  duelDown(side: 'foe' | 'mine', i: number) {
+    const d = this.duel;
+    if (!d) return;
+    const at = side === 'foe' ? d.units[i] : this.minePoint(i);
+    if (!at) return;
+    if (side === 'foe') d.units[i].dead = true;
+    else d.mineDead[i] = true;
+    if (side === 'foe' && d.focus === i) d.focus = Math.max(0, d.units.findIndex((u) => !u.dead));
+    const big = i === 0;
+    for (const [size, color] of [[big ? 46 : 30, '#fff6c9'], [big ? 34 : 22, '#ffb36b'], [big ? 22 : 14, '#ff6b6b']] as const) {
+      this.bursts.push({ x: at.x + (Math.random() - 0.5) * 14, y: at.y + (Math.random() - 0.5) * 14, life: 0.45, size, color });
+    }
+    for (let k = 0; k < (this.lessFx() ? 8 : big ? 26 : 16); k++) this.chip(at.x, at.y, k % 3 ? '#ffb36b' : '#fff6c9', 240);
+    if (!this.reduceMotion) {
+      for (let k = 0; k < (big ? 9 : 5); k++) {
+        this.puff({ x: at.x + (Math.random() - 0.5) * 30, y: at.y + (Math.random() - 0.5) * 30, r: 6 + Math.random() * 8, vr: 16, vx: (Math.random() - 0.5) * 50, vy: 20 + Math.random() * 40, life: 0.9, max: 0.9, color: '#8b84a8', soft: true });
+      }
+    }
+    if (this.opts.shake) this.shake = Math.max(this.shake, big ? 12 : 7);
+  }
+
+  // Where the player's ship (0) or drone (1, 2) is right now.
+  private minePoint(i: number): { x: number; y: number } | null {
+    if (i === 0) return { x: this.shipX, y: this.shipY + this.shipBob() };
+    const wg = this.wings[i - 1];
+    return this.droneSprites[i - 1] && wg.x >= 0 ? { x: wg.x, y: wg.y + this.droneBob(i - 1) } : null;
+  }
+
+  private clearFx() {
+    this.bolts = [];
+    this.chips = [];
+    this.puffs = [];
+    this.bursts = [];
+    this.floaters = [];
+    this.tallies.ship = this.tallies.drone = null;
+    this.shake = this.hitFlash = this.wobble = this.recoil = 0;
+    for (const b of this.beams) Object.assign(b, { until: 0, acc: 0, accT: 0, burstUntil: 0, fat: 1, from: 0 });
+  }
+
+  private drawFoes(dt: number) {
+    const d = this.duel!;
+    const c = this.c;
+    d.t += dt;
+    const a = this.area();
+    const scale = this.shipScale();
+    const span = Math.max(a.bottom - a.top, 160);
+    const k = this.reduceMotion ? 1 : Math.min(1, d.t / d.intro);
+    const ease = 1 - (1 - k) * (1 - k);
+    // far enough down that the flagship's tail, flames and health bar clear the top of the field
+    const lead = Math.max(span * 0.2, (d.units[0].ship?.h ?? 0) * 0.45 + 60 * scale);
+    const top = a.top + lead - (1 - ease) * (a.top + lead + 140);
+    d.floor = a.top + lead + 120 * scale;
+    const sway = this.reduceMotion ? 0 : Math.sin(this.time * 0.9) * this.w * 0.03;
+    d.units.forEach((u, i) => {
+      const side = i === 0 ? 0 : i === 1 ? -1 : 1;
+      u.x = this.w / 2 + sway + side * Math.min(this.w * 0.29, 130);
+      u.y = top + (i ? 30 * scale : 0) + (this.reduceMotion ? 0 : Math.sin(this.time * 2.3 + i * 2) * 3);
+      u.recoil = Math.max(0, u.recoil - dt * 10);
+      u.flash = Math.max(0, u.flash - dt * 6);
+      if (u.dead) return;
+      // noses down, turned a little towards the player's ship
+      const lean = Math.max(-0.5, Math.min(0.5, Math.atan2(u.x - this.shipX, this.shipY - u.y) * 0.6));
+      c.save();
+      c.translate(u.x, u.y);
+      c.rotate(Math.PI + lean);
+      c.translate(0, u.recoil * 4);
+      if (u.ship) {
+        this.flames(u.ship.engines, scale);
+        c.drawImage(u.ship.canvas, -u.ship.w / 2, -u.ship.h * 0.55, u.ship.w, u.ship.h);
+      } else if (u.drone) {
+        this.flames([[-8 * scale, 16 * scale], [8 * scale, 16 * scale]], scale * 0.6);
+        this.podFlames(u.drone.exhausts, scale, i);
+        c.drawImage(u.drone.canvas, -u.drone.w / 2, -u.drone.h / 2, u.drone.w, u.drone.h);
+      }
+      c.restore();
+      if (u.flash > 0) {
+        c.globalAlpha = u.flash * 0.7;
+        c.drawImage(this.glow('#ffffff'), u.x - u.r * 1.6, u.y - u.r * 1.6, u.r * 3.2, u.r * 3.2);
+        c.globalAlpha = 1;
+      }
+    });
+    // the player's shots all go to the focused enemy
+    const f = d.units[d.focus];
+    if (f && !f.dead) {
+      this.ax = f.x;
+      this.ay = f.y;
+      this.ar = f.r;
+      if (k >= 1 && d.units.filter((u) => !u.dead).length > 1) this.drawLock(f.x, f.y, f.r * 1.5, 1, 0);
+    }
+  }
+
+  private drawFoeShots(dt: number) {
+    const d = this.duel!;
+    const c = this.c;
+    const dp = this.dpr;
+    let n = 0;
+    for (const s of d.shots) {
+      s.t += dt;
+      const at = this.minePoint(s.to) ?? this.minePoint(0)!;
+      const k = Math.min(1, s.t / s.dur);
+      const x = s.x + (at.x - s.x) * k;
+      const y = s.y + (at.y - s.y) * k;
+      const ang = Math.atan2(at.y - s.y, at.x - s.x);
+      const spr = this.boltSprite(false, s.drone, FOE_BOLT);
+      const cos = Math.cos(ang) * dp;
+      const sin = Math.sin(ang) * dp;
+      c.setTransform(cos, sin, -sin, cos, (x + this.offX) * dp, (y + this.offY) * dp);
+      c.drawImage(spr.img, -spr.w / 2, -spr.h / 2, spr.w, spr.h);
+      if (k < 1) {
+        d.shots[n++] = s;
+        continue;
+      }
+      this.bursts.push({ x: at.x, y: at.y - 8, life: 0.16, size: 6, color: '#ffb0a0' });
+      for (let i = 0; i < 2; i++) this.chip(at.x, at.y - 8, i ? '#ffb36b' : '#fff6c9', 120);
+      d.mineFlash[d.mineDead[s.to] ? 0 : s.to] = 1;
+    }
+    d.shots.length = n;
+    c.setTransform(dp, 0, 0, dp, this.offX * dp, this.offY * dp);
+    for (let i = 0; i < 3; i++) {
+      const fl = d.mineFlash[i];
+      if (fl <= 0) continue;
+      d.mineFlash[i] = Math.max(0, fl - dt * 6);
+      const at = d.mineDead[i] ? null : this.minePoint(i);
+      if (!at) continue;
+      const r = (i ? 26 : 40) * this.shipScale();
+      c.globalAlpha = fl * 0.6;
+      c.drawImage(this.glow('#ffffff'), at.x - r, at.y - r, r * 2, r * 2);
+      c.globalAlpha = 1;
+    }
+  }
+
+  // A health bar by every unit still flying: above the enemy's, under the player's.
+  private drawDuelBars() {
+    const d = this.duel!;
+    if (d.t < d.intro) return;
+    const c = this.c;
+    const scale = this.shipScale();
+    const bar = (x: number, y: number, w: number, hp: number, mine: boolean) => {
+      c.fillStyle = INK;
+      c.beginPath();
+      c.roundRect(x - w / 2 - 2, y - 2, w + 4, 10, 5);
+      c.fill();
+      c.fillStyle = '#3a2d5c';
+      c.beginPath();
+      c.roundRect(x - w / 2, y, w, 6, 3);
+      c.fill();
+      c.fillStyle = mine ? '#7ee8c9' : '#ff6b6b';
+      c.beginPath();
+      c.roundRect(x - w / 2, y, Math.max(3, w * Math.max(0, Math.min(1, hp))), 6, 3);
+      c.fill();
+    };
+    d.units.forEach((u) => {
+      if (!u.dead) bar(u.x, u.y - (u.ship ? u.ship.h * 0.45 + 40 * scale : u.r + 22 * scale), u.ship ? 58 : 40, u.hp, false);
+    });
+    for (let i = 0; i < 3; i++) {
+      const at = d.mineDead[i] ? null : this.minePoint(i);
+      if (at && (d.mine[i] ?? 0) > 0) bar(at.x, at.y + (i ? 34 : 64) * scale, i ? 40 : 58, d.mine[i], true);
+    }
   }
 
   // The fleet is always flying forward, so every background layer scrolls down at its own speed.
@@ -1929,7 +2190,7 @@ export class Renderer {
         continue;
       }
       // Bolts home in on the asteroid as it sways.
-      if (this.game.asteroid || b.t <= dt) {
+      if (this.duel || this.game.asteroid || b.t <= dt) {
         b.tx = this.ax + b.ox;
         b.ty = this.ay + b.oy;
       }
@@ -1955,7 +2216,12 @@ export class Renderer {
     if (this.opts.shake) this.shake = Math.max(this.shake, b.tap ? 4 : 2);
     this.bursts.push({ x: b.tx, y: b.ty, life: 0.16, size: b.weak || b.tap ? 8 : 6, color: b.drone ? '#c9f6ff' : '#ffe08a' });
     const a = this.game.asteroid;
-    const pal = this.chipPal ?? ASTEROID_PALETTES[(a?.type ?? 0) % ASTEROID_PALETTES.length];
+    // a ship throws sparks where a rock throws chips of itself
+    const pal = this.duel ? { light: '#fff6c9', base: '#ffb36b' } : this.chipPal ?? ASTEROID_PALETTES[(a?.type ?? 0) % ASTEROID_PALETTES.length];
+    if (this.duel) {
+      const u = this.duel.units[this.duel.focus];
+      if (u) u.flash = 1;
+    }
     for (let i = 0; i < (b.tap ? 5 : 3); i++) this.chip(b.tx, b.ty, i % 2 ? pal.light : pal.base, 140);
     if (!b.quiet && this.showNumber(b.drone) && this.opts.clean) this.tally(b.drone, b.damage);
     else if (!b.quiet && this.floaters.length < 40 && this.showNumber(b.drone)) {
@@ -1995,8 +2261,8 @@ export class Renderer {
   // none), so bolts leave the barrel in the direction it faces. Kept short of pointing backwards
   // so the turn never flips the long way round.
   private aimAt(fromX: number, fromY: number) {
-    const tx = this.game.asteroid ? this.ax : this.w / 2;
-    const ty = this.game.asteroid ? this.ay : this.area().top;
+    const tx = this.duel || this.game.asteroid ? this.ax : this.w / 2;
+    const ty = this.duel || this.game.asteroid ? this.ay : this.area().top;
     return Math.max(-2.6, Math.min(2.6, Math.atan2(tx - fromX, fromY - ty)));
   }
 
@@ -2005,6 +2271,8 @@ export class Renderer {
     if (!this.ship) return;
     const c = this.c;
     const sh = this.ship;
+    // a ship shot down in a duel is gone, but its drones fight on
+    const down = !!this.duel?.mineDead[0];
     const scale = this.shipScale();
     const follow = Math.min(1, dt * 8);
     const vx = (this.aimX - this.shipX) * follow;
@@ -2021,7 +2289,7 @@ export class Renderer {
     this.recoil = Math.max(0, this.recoil - dt * 10);
 
     // Lined up on the weak spot? The game reads this when it fires.
-    const a = this.game.asteroid;
+    const a = this.duel ? null : this.game.asteroid;
     if (a && this.game.arriveLeft <= 0) {
       const hit = this.shipImpact();
       const spot = this.weakSpotPoint(this.weakAngle(a.weakAngle));
@@ -2042,9 +2310,10 @@ export class Renderer {
       this.weakDistance = Infinity;
     }
 
-    this.drawShipAura(dt, scale);
+    if (!down) this.drawShipAura(dt, scale);
     this.drawDrones(dt, scale);
     this.drawBeams(dt);
+    if (down) return;
 
     c.save();
     c.translate(this.shipX, this.shipY + bob);
@@ -2353,7 +2622,7 @@ export class Renderer {
     const c = this.c;
     for (let i = 0; i < 2; i++) {
       const sp = this.droneSprites[i];
-      if (!sp) continue;
+      if (!sp || this.duel?.mineDead[i + 1]) continue;
       const wg = this.wings[i];
       // at a screen edge the drone tucks in behind the ship instead of flying off screen
       const { x: hx, y: hy } = this.droneHome(i, this.shipX, this.shipY);

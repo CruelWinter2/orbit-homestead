@@ -667,7 +667,7 @@ export function initLeaderboard(o: {
         dl.append(row);
       }
       box.append(dl);
-      if (c.safe) box.append(el('p', 'hint', 'Its forcefield was broken lately, so raiders are leaving it alone for now.'));
+      if (c.safe) box.append(el('p', 'hint', 'Its fleet was beaten lately, so raiders are leaving it alone for now.'));
     }
     const close = el('button', 'mini', 'Close Card');
     close.type = 'button';

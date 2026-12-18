@@ -401,11 +401,12 @@ Every online feature is part of one loop: it takes something from the rest of th
 
 | Part | Takes from | Gives to |
 |---|---|---|
-| **Raids** | the fleet (weapons, drones, the ship's own shots), measured against the raider's own furthest sector | coins for upgrades, Eon Crystals, crafting parts for the Hangar, a place on the Raids boards, the daily raid order |
-| **Shield tracks** | coins from mining | faster crops and better harvest prices (Greenhouse), better trades and more resident visits (Civilization), safety from raids and a place on the Fortitude board (Fortitude) |
-| **Being raided** | another player's raid | a reason to raise Fortitude, to repair, and to raid back |
+| **Raids** | the fleet (Fleet Power comes from its weapons, upgrades, drones and skins), Fortitude for its health, and what the beaten colony earned while away | coins for upgrades (the pay and the rovers' haul), Eon Crystals, crafting parts for the Hangar, a place on the Raids boards, the daily raid order |
+| **Shield tracks** | coins from mining | faster crops and better harvest prices (Greenhouse), better trades and more resident visits (Civilization), a tougher fleet in every raid, attacking or defending, and a place on the Fortitude board (Fortitude) |
+| **Being raided** | another player's raid, and a share of the coins earned while away | a reason to raise Fortitude and Fleet Power, to come back and collect sooner, to repair, and to raid back |
 | **Daily orders** | play in all three areas: the fleet, the colony, the Command Center | coins, Eon Crystals and crafting parts |
-| **Command Center stages** | coins from mining | more raids a day, a stronger forcefield, better raid pay |
+| **Command Center stages** | coins from mining | more raids a day, more fleet health in raids, better raid pay |
+| **Strength classes** | Fleet Power | rivals worth fighting at every stage of the game, and a class name to climb |
 | **Leaderboards and colony cards** | sectors, weapons, crops, Fortitude, raids won | a reason to push each of those, and colonies to look up |
 
 ### The Command Center
@@ -413,19 +414,20 @@ Every online feature is part of one loop: it takes something from the rest of th
 - **The construction.** The Supply Depot is rebuilt where it stands over 10 seconds (`COMMAND.buildSeconds`): it is a building site (`BUILD` in colonyScene.ts sets the timing). Steel scaffolding poles go up with puffs of dust, rails, plank decks and braces follow, and a small yellow hoist with a jib, trolley, counterweight and blinking amber lamp stands on the right-hand pole. Orange tarps with warning triangles roll down every bay over a striped barrier board, and the building is swapped behind them. Then the crews work: hammer blows jolt the tarps with a star, flying chips, dust and a hammer sound; welding light flickers through the tarps and sparks rain from the top rail; the hoist lifts girders over the top; dust rolls out along the foot. The tarps drop off one bay at a time in a wall of dust, the scaffolding sinks away and the new building glints. With reduced motion the covered scaffolding fades in and out and nothing on it moves. Then Ondra, with her portrait, explains what's new and offers **Open Command Center**.
 - **Three stages**, each adding to the last (`COMMAND.stages`). Stage 2 costs 300 asteroids' worth of coins and stage 3 costs 1,000, at the player's furthest sector, rounded to a whole or half of the unit shown. Each upgrade plays the construction again.
 
-| Stage | Forcefield strength in raids | Raids a day | Raid pay |
+| Stage | Fleet health in raids | Raids a day | Raid pay |
 |---|---|---|---|
 | **Command Post** | +0% | 5 | +0% |
 | **Fortified Command** | +10% | 6 | +0% |
 | **Shield Citadel** | +25% | 7 | +25% |
 
-- **The menu.** Tapping the building (or Ondra) opens the Command Center where the Supply Depot's menu was. Six sections sit in two rows of three at the top:
+- **The screen.** Tapping the building (or Ondra) opens the Command Center where the Supply Depot's menu was. It does not use the tabs the other menus have. Its home is the **radar**, a dark control-room view, top to bottom:
+  - **Status strip:** the colony's name and stage, its strength class and Fleet Power, the shield's state (Holding or Down, and how far the bonuses are down), and raids left (or when the next comes back).
+  - **The radar scope:** a round scope with a turning sweep (still with reduced motion), "You" in the middle and up to five rivals around it as blips. Each blip is a button showing the rival's name and Fleet Power, coloured green when you are stronger, gold for an even fight and red when they are stronger (a gap of 60 Fleet Power either way). Tapping one picks it.
+  - **The picked rival:** its name, owner (or "Drifting outpost"), Fleet Power and how it compares, then the **Raid** button, then its Fortitude, stage and drones, what its rovers carry and what a win also pays, and when new rivals come into range. **Practice Fight** is here too: a free fight against a copy of your own fleet that pays nothing and uses no raid.
+  - **Three buttons** to the other views, each with a live note: **Defence** (Fortitude level, or Shield Down), **Orders** (how many are done or ready to claim) and **Supplies**. Each of those views has a **Radar** button at the top that leads back.
+  - **Defence.** The forcefield's state and the repair, the three shield tracks with Fortitude first, Raided You (who beat your fleet, what they took, and Raid Back), the Command Center's stage and its next upgrade, the colony's name, and Your Record (Raids Won, Times Raided, Fleet Power) with a button to the Profile's leaderboards.
   - **Orders.** Today's three orders and the commendation for finishing all three.
   - **Supplies.** Everything the Supply Depot did: the Trading Post, the Special Offer and Rewards.
-  - **Shield.** The forcefield's state, the repair, and the three tracks.
-  - **Raids.** Outposts to raid and the list of who raided you.
-  - **Colony.** The colony's name, the Command Center's stage and its next upgrade, and Your Record (Raids Won, Times Raided, Fortitude).
-  - **Rankings.** This week's top ten raiders, and a button to the Profile's leaderboards.
 
 ### Daily orders
 - Three orders each local day, one from each group (`ORDERS.pool`), so a day's orders always touch the fleet, the colony and the Command Center.
@@ -442,32 +444,48 @@ The colony's forcefield has three upgrade tracks, each bought with coins and lev
 |---|---|
 | **Greenhouse** | +2% plant growth speed and +2% harvest value |
 | **Civilization** | +2% pay from trades, and residents ask again sooner (down to a third of the usual wait) |
-| **Fortitude** | +10% forcefield strength against raids |
+| **Fortitude** | +1% fleet health in raids and 0.4% less damage taken in raids (up to 20% less) |
 
 - Greenhouse and Civilization buff the colony only, never the ships or drones.
-- Fortitude does nothing outside raids. It only decides how hard your forcefield is to break.
+- Fortitude does nothing outside raids. In a raid it toughens the ship and the drones alike, whether you are attacking or your fleet is defending while you are away.
 - The forcefield is visible over the colony: a tinted blue honeycomb canopy (its lines kept soft so the stars and planet show through), soft beams of light rising from its base, and a glowing rim at the horizon and a slow shimmer. It looks strong normally and only turns faint and washed-out while it is broken after a raid.
 - Not built yet: a bonus every 10 levels (a free set of greenhouse pots for Greenhouse, an extra house slot for Civilization).
 
+### Fleet Power and strength classes
+- **Fleet Power** is one number for how hard the fleet hits: 100 for every tenfold of its damage a second, boosts left out (`Game.fleetPower`). It rises with weapons, Laser and Fire Rate upgrades, drones, skins and stars.
+- Every 300 Fleet Power is a **class** (`DUEL.classWidth`, `CLASS_NAMES`): Scout, Ranger, Corsair, Raider, Marauder, Vanguard, Warlord, Admiral, then the same names again with a rank number (Scout 2 and so on).
+- Rivals come from the player's own class, closest in Fleet Power first, so nobody is matched against a fleet far out of reach.
+
 ### Raiding
-- Raids need an account, because they happen between real colonies. Without one the Raids section says so and offers Open Profile.
-- **Outposts** lists five colonies: other players' colonies nearest the player's furthest sector first, topped up with drifting outposts (unowned colonies the server makes up, new ones every 6 hours) so there is always something to raid. Each reads: its name, its owner or "Drifting outpost", its sector, Fortitude, stage, and what a win pays.
-- 5 raids in any 24 hours, plus the stage's extra (`RAID.perDay`). The section shows how many are left, and when the next one comes back once they're gone.
-- A raid is a 60-second attack (`RAID.seconds`) on the other colony's forcefield, shown as a honeycomb dome over its buildings with the player's own ship below. The fleet fires by itself at its usual damage a second; the **Fire!** button (or a tap on the picture) adds the ship's own shots. The forcefield's strength is 8 ordinary asteroids (`RAID.rocks`) of the raider's own furthest sector, times the other colony's Fortitude and stage. So every raider is measured against their own frontier, and Fortitude is what makes one colony harder than another. The forcefield's percentage and the seconds left are shown, and spoken at 75%, 50% and 25% and at 30 and 10 seconds.
-- Closing the raid gives it up, and it still uses one of the day's raids.
-- A win pays 30 asteroids' worth of coins, 5% more for each Fortitude level of the colony broken (and the stage's raid pay), 3 Eon Crystals within the daily crystal limit, and 2 crafting parts.
+- The premise: your ships ambush another colony's collection rovers on their way home, and that colony's fleet comes out to defend them.
+- Raids need an account, because they happen between real colonies. Without one the radar says so and offers Open Profile.
+- The radar shows five rivals: other players' colonies in the player's class, topped up with drifting outposts (unowned colonies the server makes up, renamed every 6 hours, with Fleet Power and Fortitude close to the player's own) so there is always someone to fight.
+- 5 raids in any 24 hours, plus the stage's extra (`RAID.perDay`).
+- **The duel** (`DUEL`, duel.ts, and the "duels" part of render.ts) is flown in the ordinary orbit view, with the same sky, ships, drones, bolts, beams, damage numbers and sounds as mining. Mining waits while it runs.
+  - The player's fleet flies in from the bottom and the other fleet from the top, noses down, over 1.8 seconds. A 3, 2, 1 countdown shows in the middle of the screen and is spoken, then **Fight!**
+  - Both fleets fire by themselves. Every unit has its own health bar; a bar across the top shows the enemy fleet's health and one across the bottom shows yours, with the seconds left.
+  - **Fire!** (or a tap on open space) adds half a second of the ship's damage, at most every 0.7 seconds.
+  - **Focus:** all your fire goes to one enemy, ringed on screen. Tap another enemy, or press its button under the enemy's health bar (Flagship, Left Drone, Right Drone, each with its health), to switch. When the focused enemy goes down the fleet moves on by itself.
+  - The enemy ship shoots your ship and each enemy drone shoots the drone facing it; with their target down they turn on whoever is left. Enemy bolts are tinted red.
+  - A unit at no health explodes and is gone. The raider wins by destroying every enemy unit. The raider loses if their whole fleet is destroyed or the 45 seconds run out. A ship shot down takes the Fire button with it, but its drones fight on.
+  - **Retreat** gives the raid up, and it still uses one of the day's raids.
+  - Spoken: the countdown, each unit destroyed, each fleet at 50% and 25%, and 10 seconds left.
+- **The numbers.** A fleet has 1,000 health, +1% a Fortitude level, times its Command Center stage's figure. With drones flying the ship holds 60% of the health and does 60% of the damage, and the drones share the rest. Two even fleets with no Fortitude strip each other in 20 seconds. A lead of 150 Fleet Power doubles a fleet's damage, up to 2.5 times; Fortitude cuts damage taken by 0.4% a level, up to 20%.
+- **The pay.** A win pays 30 asteroids' worth of coins (times the stage's raid pay), 3 Eon Crystals within the daily crystal limit, 2 crafting parts, and **the haul**: 10% of what the beaten colony earned while its player was away (over 12 hours at most), kept between 5 and 60 asteroids' worth at the raider's own furthest sector so it is always worth having and never out of scale. A drifting outpost's rovers carry 10 to 30 asteroids' worth.
 
 ### Being raided
-- If your forcefield is broken, your Greenhouse and Civilization buffs drop by 5% of their value. Fortitude is never reduced. That loss is capped at 15% a day, and it heals on its own over 24 hours. A repair (10 asteroids' worth) heals it straight away.
+- Your fleet defends by itself with the Fleet Power, Fortitude and stage it had when the game last reported them.
+- If it loses, the raiders take their haul from your rovers: it comes out of your next Offline Earnings, never more than 30% of that pay-out, and the Offline Earnings box says how much they took. Coins already collected are never touched.
+- Your Greenhouse and Civilization buffs also drop by 5% of their value. That loss is capped at 15% a day, and it heals on its own over 24 hours. A repair (10 asteroids' worth) heals it straight away.
 - After being raided, your colony is protected for 8 hours. One player can raid the same colony at most once a day.
-- No track ever drops a level and you never lose coins, Eon Crystals, weapons or skins.
-- The game asks for lost raids a few seconds after it opens and every 5 minutes. **Your Colony Was Raided** says who did it, with **Raid Back**, and the Raids section keeps the last of them under Raided You, each with its own Raid Back.
+- No track ever drops a level and you never lose Eon Crystals, weapons or skins.
+- The game asks for lost raids a few seconds after it opens and every 5 minutes. **Your Colony Was Raided** says who did it and what they took, with **Raid Back**, and Defence keeps the last of them under Raided You, each with its own Raid Back.
 
 ### How it works without a game server
-Nothing happens live and players never connect to each other. The game reports a small snapshot of its colony (name, the three track levels, stage, furthest sector) to the same account server that holds the leaderboards and saved games (`server/orbit-api/index.php`, actions `colony`, `outposts`, `raid_start`, `raid_end`, `inbox`, `card`). The server decides how many raids are left, refuses a second raid on one colony in a day and a raid on a protected colony, and only counts a win that took between 3 seconds and 3 minutes. Raids Won is counted by the server, never taken from the game.
+Nothing happens live and players never connect to each other. The game reports a small snapshot of its colony (name, the three track levels, stage, furthest sector, Fleet Power, the fleet's ship, pilot, drones and how each fires, and what it earns a second while away) to the same account server that holds the leaderboards and saved games (`server/orbit-api/index.php`, actions `colony`, `outposts`, `raid_start`, `raid_end`, `inbox`, `card`), when it changes and every 5 minutes while the game is on screen. The server picks rivals by class, works out each colony's haul from its earning rate and how long ago it last reported or was robbed, decides how many raids are left, refuses a second raid on one colony in a day and a raid on a protected colony, and only counts a win that took between 6 seconds and 3 minutes. The duel itself is fought on the raider's device against the snapshot. Raids Won is counted by the server, never taken from the game.
 
 ### Trying it in a test build
-The Developer Panel has a **Command Center and Raids** section: Play the Reveal, Build Stage 1, 2 or 3 (plays the construction), Fly a Practice Raid (Easy or Hard, against a made-up outpost, no account or server needed, pays as a real win does), Get Raided Now (a raid lands on this colony, with the pop-up and the dented buffs) and Clear Raid Damage. A save changed with the Developer Panel only meets drifting outposts, is never listed for other players, and its wins stay off the boards.
+The Developer Panel has a **Command Center and Raids** section: Play the Reveal, Build Stage 1, 2 or 3 (plays the construction), Practice Fight against a Weaker, Even or Stronger fleet (150 Fleet Power either side; no account or server needed, pays nothing), Get Raided Now (a raid lands on this colony, with the pop-up, the dented buffs and coins owed from the next Offline Earnings) and Clear Raid Damage. A save changed with the Developer Panel only meets drifting outposts, is never listed for other players, and its wins stay off the boards.
 
 ## Leaderboards
 
