@@ -215,7 +215,13 @@ function goggle(g: Ctx, x: number, y: number, r: number) {
   }
 }
 
-export function drawPilot(g: Ctx, id: string, x: number, y: number, r: number) {
+// Residents whose hat the colony draws separately in 3D (residents.ts), so it turns with them.
+// `bare` leaves it off the head; everywhere else the head keeps it.
+export const LOOSE_HATS = new Set(['ela']);
+let bareHead = false;
+
+export function drawPilot(g: Ctx, id: string, x: number, y: number, r: number, bare = false) {
+  bareHead = bare;
   g.save();
   g.translate(x, y);
   g.scale(r / 8, r / 8);
@@ -223,6 +229,48 @@ export function drawPilot(g: Ctx, id: string, x: number, y: number, r: number) {
   g.lineCap = 'round';
   (FACES[id] ?? FACES.zib)(g);
   g.restore();
+  bareHead = false;
+}
+
+// Ela's straw sun hat as it looks from the front, on her portrait.
+function elaHat(g: Ctx) {
+  g.beginPath();
+  g.ellipse(0, -7, 13.5, 3.2, 0, 0, Math.PI * 2);
+  g.fillStyle = ball(g, '#fff0b8', '#f0cf72', '#c89a3a', 13, 0, -7);
+  g.fill();
+  stroke(g, 1.4);
+  shape(g, sym([[0, -15.5], [4.6, -15], [6.6, -12], [6.8, -8]]));
+  g.fillStyle = ball(g, '#fff0b8', '#f0cf72', '#c89a3a', 8, 0, -11);
+  g.fill();
+  stroke(g, 1.4);
+  g.save();
+  g.beginPath();
+  g.rect(-7, -10.4, 14, 2.4);
+  g.clip();
+  shape(g, sym([[0, -15.5], [4.6, -15], [6.6, -12], [6.8, -8]]));
+  g.fillStyle = '#4fae5a';
+  g.fill();
+  g.restore();
+  g.strokeStyle = 'rgba(160,110,40,0.45)';
+  g.lineWidth = 0.4;
+  for (const yy of [-13.6, -12, -6.6, -5.6]) {
+    g.beginPath();
+    g.moveTo(-6, yy);
+    g.lineTo(6, yy);
+    g.stroke();
+  }
+  for (const [lx, ly, la] of [[4.6, -11, -0.7], [5.6, -10.4, 0.2]]) {
+    g.beginPath();
+    g.ellipse(lx, ly, 1.8, 0.8, la, 0, Math.PI * 2);
+    g.fillStyle = '#8ee07a';
+    g.fill();
+    stroke(g, 0.6);
+  }
+  g.beginPath();
+  g.arc(6.4, -11.8, 0.9, 0, Math.PI * 2);
+  g.fillStyle = '#ff7ac6';
+  g.fill();
+  stroke(g, 0.5);
 }
 
 const FACES: Record<string, (g: Ctx) => void> = {
@@ -1354,44 +1402,7 @@ const FACES: Record<string, (g: Ctx) => void> = {
     }
     blush(g, 4.8, 3.4, 'rgba(240,110,110,0.45)');
     smile(g, 4.4, 2.6, true);
-    // the straw sun hat: crown, wide brim, green ribbon with a sprig tucked in
-    g.beginPath();
-    g.ellipse(0, -7, 13.5, 3.2, 0, 0, Math.PI * 2);
-    g.fillStyle = ball(g, '#fff0b8', '#f0cf72', '#c89a3a', 13, 0, -7);
-    g.fill();
-    stroke(g, 1.4);
-    shape(g, sym([[0, -15.5], [4.6, -15], [6.6, -12], [6.8, -8]]));
-    g.fillStyle = ball(g, '#fff0b8', '#f0cf72', '#c89a3a', 8, 0, -11);
-    g.fill();
-    stroke(g, 1.4);
-    g.save();
-    g.beginPath();
-    g.rect(-7, -10.4, 14, 2.4);
-    g.clip();
-    shape(g, sym([[0, -15.5], [4.6, -15], [6.6, -12], [6.8, -8]]));
-    g.fillStyle = '#4fae5a';
-    g.fill();
-    g.restore();
-    g.strokeStyle = 'rgba(160,110,40,0.45)';
-    g.lineWidth = 0.4;
-    for (const yy of [-13.6, -12, -6.6, -5.6]) {
-      g.beginPath();
-      g.moveTo(-6, yy);
-      g.lineTo(6, yy);
-      g.stroke();
-    }
-    for (const [lx, ly, la] of [[4.6, -11, -0.7], [5.6, -10.4, 0.2]]) {
-      g.beginPath();
-      g.ellipse(lx, ly, 1.8, 0.8, la, 0, Math.PI * 2);
-      g.fillStyle = '#8ee07a';
-      g.fill();
-      stroke(g, 0.6);
-    }
-    g.beginPath();
-    g.arc(6.4, -11.8, 0.9, 0, Math.PI * 2);
-    g.fillStyle = '#ff7ac6';
-    g.fill();
-    stroke(g, 0.5);
+    if (!bareHead) elaHat(g);
   },
 
   // Wallace: the colony's elderly mechanic (a villager). A bald crown with grey tufts over the ears,
@@ -1895,8 +1906,8 @@ const BACKS: Record<string, (g: Ctx) => void> = {
     shine(g, -4.6, -7.4, 2.4, 0.5, 0, 0.7);
   },
 
-  // Ela from behind: auburn hair gathered into the braid, the tips of her ears, and the back of
-  // the straw hat with its ribbon going all the way round.
+  // Ela from behind: auburn hair gathered into the braid and the tips of her ears (her sun hat is
+  // drawn on top in 3D by the colony).
   ela(g) {
     for (const s of [-1, 1]) {
       g.beginPath();
@@ -1943,44 +1954,6 @@ const BACKS: Record<string, (g: Ctx) => void> = {
     g.fillStyle = '#4fae5a';
     g.fill();
     stroke(g, 0.6);
-    // the hat: brim, crown and ribbon
-    g.beginPath();
-    g.ellipse(0, -7, 13.5, 3.2, 0, 0, Math.PI * 2);
-    g.fillStyle = ball(g, '#fff0b8', '#f0cf72', '#c89a3a', 13, 0, -7);
-    g.fill();
-    stroke(g, 1.4);
-    shape(g, sym([[0, -15.5], [4.6, -15], [6.6, -12], [6.8, -8]]));
-    g.fillStyle = ball(g, '#fff0b8', '#f0cf72', '#c89a3a', 8, 0, -11);
-    g.fill();
-    stroke(g, 1.4);
-    g.save();
-    g.beginPath();
-    g.rect(-7, -10.4, 14, 2.4);
-    g.clip();
-    shape(g, sym([[0, -15.5], [4.6, -15], [6.6, -12], [6.8, -8]]));
-    g.fillStyle = '#4fae5a';
-    g.fill();
-    g.restore();
-    g.strokeStyle = 'rgba(160,110,40,0.45)';
-    g.lineWidth = 0.4;
-    for (const yy of [-13.6, -12, -6.6, -5.6]) {
-      g.beginPath();
-      g.moveTo(-6, yy);
-      g.lineTo(6, yy);
-      g.stroke();
-    }
-    // the ribbon's tied ends trailing at the back
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      g.moveTo(s * 0.4, -8.4);
-      g.quadraticCurveTo(s * 1.6, -6, s * 1.4, -3.6);
-      g.lineTo(s * 2.6, -4.2);
-      g.quadraticCurveTo(s * 2.4, -6.4, s * 1.2, -8.4);
-      g.closePath();
-      g.fillStyle = '#4fae5a';
-      g.fill();
-      stroke(g, 0.6);
-    }
   },
   // Captain Mason from behind: close-cropped grey hair under the cap, the beard showing past the
   // jaw, and the cap's braided band going all the way round to a strap at the back.
@@ -2695,7 +2668,7 @@ const SIDES: Record<string, (g: Ctx) => void> = {
 
   // Ela in profile: the braid hanging behind her neck, auburn hair over the back of the head and
   // round her ear, her face in profile with a small nose and an open smile, one eye with lashes,
-  // freckles, and the sun hat with its ribbon ends trailing at the back.
+  // freckles. Her sun hat is drawn on top in 3D by the colony (residents.ts).
   ela(g) {
     for (let i = 0; i < 4; i++) {
       const bx = -4.4 - i * 0.35;
@@ -2769,43 +2742,6 @@ const SIDES: Record<string, (g: Ctx) => void> = {
     g.fillStyle = '#5a1f33';
     g.fill();
     stroke(g, 0.8);
-    // the hat: brim, crown and ribbon, its tied ends hanging off the back
-    for (const k of [0, 1]) {
-      g.beginPath();
-      g.moveTo(-5.6, -8.4);
-      g.quadraticCurveTo(-7.4 - k, -6.4, -7.2 - k * 1.4, -3.4 + k * 0.6);
-      g.lineTo(-6.2 - k * 1.4, -3.6 + k * 0.6);
-      g.quadraticCurveTo(-6.2 - k, -6.2, -4.8, -8.4);
-      g.closePath();
-      g.fillStyle = k ? '#3f9a4a' : '#4fae5a';
-      g.fill();
-      stroke(g, 0.6);
-    }
-    g.beginPath();
-    g.ellipse(0.4, -7, 13.5, 3.2, 0, 0, Math.PI * 2);
-    g.fillStyle = ball(g, '#fff0b8', '#f0cf72', '#c89a3a', 13, 0.4, -7);
-    g.fill();
-    stroke(g, 1.4);
-    shape(g, sym([[0, -15.5], [4.6, -15], [6.6, -12], [6.8, -8]]));
-    g.fillStyle = ball(g, '#fff0b8', '#f0cf72', '#c89a3a', 8, 0, -11);
-    g.fill();
-    stroke(g, 1.4);
-    g.save();
-    g.beginPath();
-    g.rect(-7, -10.4, 14, 2.4);
-    g.clip();
-    shape(g, sym([[0, -15.5], [4.6, -15], [6.6, -12], [6.8, -8]]));
-    g.fillStyle = '#4fae5a';
-    g.fill();
-    g.restore();
-    g.strokeStyle = 'rgba(160,110,40,0.45)';
-    g.lineWidth = 0.4;
-    for (const yy of [-13.6, -12, -6.6, -5.6]) {
-      g.beginPath();
-      g.moveTo(-6, yy);
-      g.lineTo(6, yy);
-      g.stroke();
-    }
   },
   // Captain Mason in profile: the beard along the jaw, a strong nose over the moustache, one eye
   // under a bushy brow, cropped grey hair behind the ear and the cap with its peak jutting out.

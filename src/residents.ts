@@ -112,6 +112,7 @@ export interface Look {
   back?: (c: C) => void; // the body seen from behind, in place of `body` when turned away
   staff?: boolean; // a staff with a glowing orb, held in the right hand
   noLegs?: boolean; armW?: number; shoulderX?: number; handY?: number;
+  hat?: (c: C, yaw: number, unit: number, flip: boolean) => void; // a hat drawn in 3D over the head, so it turns properly
 }
 
 
@@ -166,6 +167,180 @@ const scarfBack = (c: C, col: string, tail = 1) => {
     c.stroke();
   }
 };
+
+// ---------------------------------------------------------------- hats in 3D
+// A hat is a shape turned round the head's upright axis, so it is drawn from its real shape at
+// the angle the resident faces. Points are (x to her left, y up, z forward), in head picture
+// units (the 16-wide head of pilots.ts, y down from its centre on screen). The hat tips forward
+// by HAT_TIP and the view looks down on it by HAT_VIEW.
+type V3 = [number, number, number];
+const HAT_TIP = 0.06;
+const HAT_VIEW = 0.22;
+function hatView(yaw: number) {
+  const ct = Math.cos(HAT_TIP), st = Math.sin(HAT_TIP), cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const ce = Math.cos(HAT_VIEW), se = Math.sin(HAT_VIEW);
+  // to the screen: x right, y down, and d, how near the viewer a point is
+  return ([x, y, z]: V3, ox = 0, oy = 0) => {
+    const y1 = y * ct - z * st, z1 = y * st + z * ct;
+    const X = x * cy + z1 * sy, Z = -x * sy + z1 * cy;
+    return { x: ox + X, y: oy - (y1 * ce - Z * se), d: Z * ce + y1 * se };
+  };
+}
+const ring = (r: number, y: number, n = 36): V3[] => Array.from({ length: n }, (_, i) => {
+  const a = (i / n) * TAU;
+  return [Math.sin(a) * r, y, Math.cos(a) * r];
+});
+function hull(pts: P[]): P[] {
+  const s = [...pts].sort((a, b) => a.x - b.x || a.y - b.y);
+  const cross = (o: P, a: P, b: P) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lo: P[] = [], hi: P[] = [];
+  for (const p of s) {
+    while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop();
+    lo.push(p);
+  }
+  for (const p of s.reverse()) {
+    while (hi.length >= 2 && cross(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop();
+    hi.push(p);
+  }
+  return lo.slice(0, -1).concat(hi.slice(0, -1));
+}
+const poly = (c: C, pts: P[]) => {
+  c.beginPath();
+  pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
+  c.closePath();
+};
+
+// Ela's straw sun hat: a wide brim, a rounded crown with a green band all round, a leaf sprig
+// and a pink flower tucked in at her left, and the band's tied ends hanging down the back.
+// `yaw` is how far she has turned from facing you (0 to PI), `u` one head picture unit; `flip`
+// is set inside a figure mirrored to face left, where the hat is drawn mirrored so that once
+// flipped back her left side is still her left.
+function sunHat(c: C, yaw: number, u: number, flip: boolean) {
+  const pr = hatView(yaw);
+  const at = (v: V3) => {
+    const q = pr(flip ? [-v[0], v[1], v[2]] : v, 0, -7);
+    return { x: q.x * u, y: q.y * u, d: q.d };
+  };
+  const straw = (x0: number, y0: number, r: number) => {
+    const g = c.createRadialGradient((x0 - r * 0.3) * u, (y0 - r * 0.3) * u, 0, x0 * u, y0 * u, r * u);
+    g.addColorStop(0, '#fff0b8');
+    g.addColorStop(0.55, '#f0cf72');
+    g.addColorStop(1, '#c89a3a');
+    return g;
+  };
+  c.save();
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  // the band's tied ends hang over the back of the brim, behind the crown
+  const tails = (front: boolean) => {
+    for (const k of [-1, 1]) {
+      const top = at([k * 0.7, 2.2, -6.6]);
+      if ((top.d > -1.5) !== front) continue;
+      const mid = at([k * 1.6, -0.4, -9.4]);
+      const end = at([k * 2.4, -4.4, -10.6]);
+      const w = 1.1 * u;
+      c.beginPath();
+      c.moveTo(top.x - w, top.y);
+      c.quadraticCurveTo(mid.x - w, mid.y, end.x - w * 0.6, end.y);
+      c.lineTo(end.x + w * 0.9, end.y + w * 0.4);
+      c.quadraticCurveTo(mid.x + w, mid.y, top.x + w, top.y);
+      c.closePath();
+      c.fillStyle = k > 0 ? '#4fae5a' : '#3f9a4a';
+      c.fill();
+      c.strokeStyle = INK;
+      c.lineWidth = 0.6 * u;
+      c.stroke();
+    }
+  };
+  tails(false);
+  // brim: its top face, with a darker underside showing below the near edge
+  const brim = ring(13.5, 0, 48).map(at);
+  const under = ring(13.3, -0.7, 48).map(at);
+  const outline = hull([...brim, ...under]);
+  poly(c, outline);
+  c.fillStyle = '#b88a34';
+  c.fill();
+  poly(c, brim);
+  c.fillStyle = straw(0, -7, 13);
+  c.fill();
+  // woven rings round the brim
+  c.strokeStyle = 'rgba(160,110,40,0.45)';
+  c.lineWidth = 0.4 * u;
+  for (const r of [9.5, 11.6]) {
+    poly(c, ring(r, 0.02, 40).map(at));
+    c.stroke();
+  }
+  c.strokeStyle = 'rgba(29,20,51,0.5)';
+  c.lineWidth = 0.5 * u;
+  poly(c, brim);
+  c.stroke();
+  c.strokeStyle = INK;
+  c.lineWidth = 1.4 * u;
+  poly(c, outline);
+  c.stroke();
+  tails(true);
+  // crown: the outline of its base, shoulders and top
+  const levels: [number, number][] = [[6.8, 0], [6.7, 2.4], [6.4, 4.6], [5.4, 6.8], [3.6, 8.1], [0.01, 8.6]];
+  const crown = hull(levels.flatMap(([r, y]) => ring(r, y, 32).map(at)));
+  poly(c, crown);
+  c.fillStyle = straw(-1.5, -14, 9);
+  c.fill();
+  c.save();
+  poly(c, crown);
+  c.clip();
+  // the green band round the crown's lower part, and the weave above it
+  const near = (r: number, y: number) => ring(r, y, 48).map(at).filter((p) => p.d > -0.2).sort((a, b) => a.x - b.x);
+  const lo = near(6.8, 0.3), hi = near(6.7, 2.6);
+  if (lo.length && hi.length) {
+    c.beginPath();
+    hi.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
+    [...lo].reverse().forEach((p) => c.lineTo(p.x, p.y));
+    c.closePath();
+    c.fillStyle = '#4fae5a';
+    c.fill();
+    c.strokeStyle = 'rgba(30,80,40,0.6)';
+    c.lineWidth = 0.4 * u;
+    c.stroke();
+  }
+  c.strokeStyle = 'rgba(160,110,40,0.45)';
+  for (const y of [4.4, 6.2]) {
+    const l = near(levels.find(([, ly]) => ly >= y)![0] - 0.1, y);
+    if (l.length < 2) continue;
+    c.beginPath();
+    l.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
+    c.stroke();
+  }
+  c.restore();
+  poly(c, crown);
+  c.strokeStyle = INK;
+  c.lineWidth = 1.4 * u;
+  c.stroke();
+  // the sprig and flower on the band at her left, in front, shown while that side faces you
+  const a = 0.95;
+  const spot = at([Math.sin(a) * 7.1, 1.6, Math.cos(a) * 7.1]);
+  if (spot.d > 0.6) {
+    const lean = spot.x >= 0 ? 1 : -1;
+    const k = Math.min(1, spot.d / 3);
+    c.globalAlpha = k;
+    for (const [dx, dy, r] of [[-1, 0.4, -0.7 * lean], [0.2, 1, 0.2 * lean]] as [number, number, number][]) {
+      c.beginPath();
+      c.ellipse(spot.x + dx * u * lean, spot.y + (dy - 0.6) * u, 1.8 * u, 0.8 * u, r, 0, TAU);
+      c.fillStyle = '#8ee07a';
+      c.fill();
+      c.strokeStyle = INK;
+      c.lineWidth = 0.6 * u;
+      c.stroke();
+    }
+    c.beginPath();
+    c.arc(spot.x + 0.9 * u * lean, spot.y - 1.4 * u, 0.9 * u, 0, TAU);
+    c.fillStyle = '#ff7ac6';
+    c.fill();
+    c.lineWidth = 0.5 * u;
+    c.stroke();
+    c.globalAlpha = 1;
+  }
+  c.restore();
+}
 
 const LOOKS: Record<string, Look> = {
   zib: {
@@ -702,8 +877,10 @@ const LOOKS: Record<string, Look> = {
       scarfBack(c, '#d63a3a', 1);
     },
   },
-  // Ela the gardener: green bib overalls over a cream shirt, a trowel in the bib pocket.
+  // Ela the gardener: green bib overalls over a cream shirt, a trowel in the bib pocket, and her
+  // straw sun hat.
   ela: {
+    hat: sunHat,
     legs: '#3f8f4e', boots: '#7a4a2a', sole: '#3a2418', sleeve: '#f4ead2', hands: '#f0b892',
     body: (c) => {
       fillPath(c, () => torsoPath(c, 0.5, 0), hgrad(c, '#f4ead2', -11, 11));
@@ -1734,6 +1911,15 @@ function figure(out: C, id: string, look: Look, b: Build, head: Views, phase: nu
     c.fill();
   }
   drawTurned(c, mirror ? forLeft(head) : head, Y, -hs / 2, -hs * 0.8, hs, hs, sp.headDeep);
+  if (look.hat) {
+    // the head picture is 72 across with the 16-wide head drawn at 11/8 scale in its middle;
+    // a figure flipped to face left gets the hat drawn for that side, then flipped with it
+    const u = (hs / 72) * (11 / 8);
+    c.save();
+    c.translate(0, -hs * 0.3);
+    look.hat(c, Y, u, mirror);
+    c.restore();
+  }
   if (sp.helmet) {
     c.lineCap = 'round';
     c.strokeStyle = 'rgba(255,255,255,0.8)';

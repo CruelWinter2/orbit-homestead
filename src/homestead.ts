@@ -16,9 +16,9 @@ export function crop(id: string): CropDef {
 }
 
 // Who lives in the colony and asks for crops: the villagers, then the pilots the player owns
-// except the one flying the ship right now.
+// except the one flying the ship right now. Each appears once.
 export function residentIds(game: Game): string[] {
-  return [...VILLAGERS.map((v) => v.id), ...game.s.owned.pilot.filter((id) => id !== game.s.pilot && PILOTS.some((p) => p.id === id))];
+  return [...new Set([...VILLAGERS.map((v) => v.id), ...game.s.owned.pilot.filter((id) => id !== game.s.pilot && PILOTS.some((p) => p.id === id))])];
 }
 
 export class Homestead {

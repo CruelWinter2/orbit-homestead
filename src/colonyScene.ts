@@ -2,7 +2,7 @@
 // districts wide (leisure, greenhouse, trade). The world is painted once; the sky
 // scrolls slower than the ground for depth; residents, lights, steam and water animate on top.
 import { drawPilot } from './art';
-import { drawPilotView, hasPilotView } from './pilots';
+import { LOOSE_HATS, drawPilotView, hasPilotView } from './pilots';
 import { drawResidentAt, hasOutfit, idlePhase, strideOf } from './residents';
 import { type Views } from './turning';
 import { INK, freeCanvas, offscreen, rng, sparkle } from './sprites';
@@ -2275,7 +2275,8 @@ export class ColonyScene {
 
   // A resident's head from the front and, where drawn, from behind and from the side.
   private headViews(faceId: string): Views {
-    const v: Views = { front: this.head(faceId) };
+    const bare = LOOSE_HATS.has(faceId);
+    const v: Views = { front: bare ? this.part('bare:' + faceId, 72, 72, (g) => drawPilot(g, faceId, 0, 0, 11, true)) : this.head(faceId) };
     if (hasPilotView(faceId, 'back')) v.back = this.part('back:' + faceId, 72, 72, (g) => drawPilotView(g, faceId, 'back'));
     if (hasPilotView(faceId, 'side')) v.side = this.part('side:' + faceId, 72, 72, (g) => drawPilotView(g, faceId, 'side'));
     return v;
@@ -2496,7 +2497,13 @@ export class ColonyScene {
   // recently used go past POSE_CAP.
   private poses = new Map<string, HTMLCanvasElement>();
   private static readonly POSE_STEPS = { walk: 32, idle: 16, turn: 10, wave: 10, hand: 8, yaw: 16 };
-  private static readonly POSE_CAP = 128;
+  private static readonly POSE_CAP = 200;
+  // Painting new poses stops for the frame once it has taken POSE_BUDGET ms (at least one is
+  // always painted); anyone still waiting keeps their last pose for a frame, so a crowd walking
+  // at once steps a little less often instead of slowing the whole scene.
+  private static readonly POSE_BUDGET = 3;
+  private poseSpent = 0;
+  private lastPose = new Map<string, string>();
   // room around the feet a pose picture covers, in screen points at size 1.35
   private static readonly POSE_BOX = { side: 44, up: 104, down: 12 };
   private person(x: number, y: number, suit: string, step: number, wave: number, faceId: string, size: number, flip = false, turn = 0, yaw = 0) {
@@ -2540,7 +2547,15 @@ export class ColonyScene {
         }
       };
     }
-    const img = this.pose(key, size, paint);
+    const last = this.lastPose.get(faceId);
+    let img: HTMLCanvasElement;
+    if (!this.poses.has(key) && this.poseSpent >= ColonyScene.POSE_BUDGET && last && this.poses.has(last)) img = this.pose(last, size, paint);
+    else {
+      const t0 = this.poses.has(key) ? 0 : performance.now();
+      img = this.pose(key, size, paint);
+      if (t0) this.poseSpent += performance.now() - t0;
+      this.lastPose.set(faceId, key);
+    }
     const B = ColonyScene.POSE_BOX;
     const sz = size / 1.35;
     const c = this.c;
@@ -2593,7 +2608,8 @@ export class ColonyScene {
   }
 
   private drawOndra() {
-    const { x, y } = this.spots.ondra;
+    let { x } = this.spots.ondra;
+    const { y } = this.spots.ondra;
     if (!this.visible(x)) return;
     const c = this.c;
     this.person(x, y, '#2a9d8f', 0, 0, 'ondra', 1.3);
@@ -2609,7 +2625,9 @@ export class ColonyScene {
     else c.drawImage(this.stall(), x - 40, y - 40, 80, 44);
     if (this.rationReady) {
       const bob = this.reduceMotion ? 0 : Math.sin(this.time * 4) * 3;
-      const by = y - 104 * ColonyScene.PERSON_SIZE + bob;
+      // over the Command Center the marker sits beside her head, clear of the building's sign
+      const by = (this.stage ? y - 71 : y - 104 * ColonyScene.PERSON_SIZE) + bob;
+      x += this.stage ? -38 : 0;
       c.drawImage(this.glow('rgba(90,224,255,0.7)', 'rgba(90,224,255,0)', 8 / 24), x - 24, by - 24, 48, 48);
       c.fillStyle = '#5ae0ff';
       c.beginPath();
@@ -2629,9 +2647,11 @@ export class ColonyScene {
   }
 
   private drawResidents(dt: number) {
+    this.poseSpent = 0;
     const py = this.pathY();
     // drawn far lane first, so whoever walks nearer the viewer passes in front
     const byDepth = this.residents.slice().sort((a, b) => a.lane - b.lane);
+    const said: { x: number; y: number; text: string }[] = [];
     for (const r of byDepth) {
       const outfit = hasOutfit(r.id);
       // outfitted residents turn on the spot before walking off, so they only stride once facing
@@ -2641,6 +2661,10 @@ export class ColonyScene {
         r.pause -= dt;
         r.wave = Math.max(0, r.wave - dt);
         r.sayFor = Math.max(0, r.sayFor - dt);
+      } else if (facing && this.blocked(r)) {
+        // someone close ahead on the same path: stop a moment, then turn back
+        r.dir *= -1;
+        r.pause = 0.5 + Math.random() * 0.8;
       } else if (facing) {
         r.x += r.dir * r.speed * dt * (outfit ? r.turn : 1);
         // one step (half a cycle) per stride walked, so planted feet stay put on the ground
@@ -2650,9 +2674,12 @@ export class ColonyScene {
           r.dir *= -1;
           r.x = Math.max(r.minX, Math.min(r.maxX, r.x));
         }
-        if (Math.random() < dt * 0.25) {
+        // a rest stop only where nobody else stands, so no two stand one over the other
+        if (Math.random() < dt * 0.25 && !this.residents.some((o) => o !== r && Math.abs(o.x - r.x) < ColonyScene.SPACE)) {
           r.pause = 2 + Math.random() * 3;
-          if (Math.random() < 0.5) r.wave = 1.2;
+          // one speaker at a time nearby, so speech bubbles never pile up
+          const talking = this.residents.some((o) => o !== r && o.sayFor > 0 && Math.abs(o.x - r.x) < ColonyScene.TALK_ROOM);
+          if (talking || Math.random() < 0.5) r.wave = 1.2;
           else {
             const lines = LINES[r.id] ?? ['Hello!'];
             r.say = lines[Math.floor(Math.random() * lines.length)];
@@ -2672,8 +2699,34 @@ export class ColonyScene {
         const step = r.pause > 0 ? 0 : this.time * 9;
         this.person(r.x, yy - (r.pause > 0 ? 0 : Math.abs(Math.sin(step)) * 2), r.suit, step, r.wave, r.id, 1.35, r.dir < 0);
       }
-      if (r.sayFor > 0) this.bubble(r.x, yy - 100 * ColonyScene.PERSON_SIZE, r.say);
+      if (r.sayFor > 0) said.push({ x: r.x, y: yy - 100 * ColonyScene.PERSON_SIZE, text: r.say });
     }
+    // bubbles go over everyone, each moved up clear of any it would overlap
+    const placed: { l: number; r: number; y: number }[] = [];
+    this.c.font = "12px 'Fredoka', sans-serif";
+    for (const b of said.sort((p, q) => q.y - p.y)) {
+      const w = this.c.measureText(b.text).width + 16;
+      const l = Math.max(this.cam + 6, Math.min(this.cam + this.w - w - 6, b.x - w / 2));
+      let y = b.y;
+      for (let k = 0; k < placed.length; k++) {
+        const o = placed[k];
+        if (l < o.r + 4 && l + w > o.l - 4 && y > o.y - 26 && y < o.y + 26) {
+          y = o.y - 26;
+          k = -1;
+        }
+      }
+      placed.push({ l, r: l + w, y });
+      this.bubble(b.x, y, b.text, b.y);
+    }
+  }
+
+  // Residents keep this much room (screen points) between them on the same path, and only one
+  // talks at a time within TALK_ROOM.
+  private static readonly SPACE = 26;
+  private static readonly TALK_ROOM = 170;
+  private blocked(r: Resident) {
+    return this.residents.some((o) => o !== r && Math.abs(o.lane - r.lane) < 15
+      && (o.x - r.x) * r.dir > 0 && Math.abs(o.x - r.x) < ColonyScene.SPACE);
   }
 
   // Residents face you while stopped and side-on while walking. They turn at TURN_RATE
@@ -2703,11 +2756,21 @@ export class ColonyScene {
     r.turn += ((r.pause > 0 || !facing ? 0 : 1) - r.turn) * Math.min(1, dt * 7);
   }
 
-  private bubble(x: number, y: number, text: string) {
+  // A speech bubble whose bottom edge is at y, its tail pointing down to the speaker at
+  // (x, to); a bubble moved up out of another's way has a longer tail.
+  private bubble(x: number, y: number, text: string, to = y) {
     const c = this.c;
     c.font = "12px 'Fredoka', sans-serif";
     const tw = c.measureText(text).width + 16;
     const bx = Math.max(this.cam + 6, Math.min(this.cam + this.w - tw - 6, x - tw / 2));
+    if (to > y) {
+      c.strokeStyle = INK;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x, to + 6);
+      c.stroke();
+    }
     c.fillStyle = '#ffffff';
     c.strokeStyle = INK;
     c.lineWidth = 2;
