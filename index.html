@@ -180,6 +180,14 @@
       <symbol id="i-bolt" viewBox="0 0 32 32">
         <path d="M18 2 L6 18 H15 L13 30 L26 13 H17z" fill="#ffd166" stroke="#1d1433" stroke-width="2.4" stroke-linejoin="round"/>
       </symbol>
+      <symbol id="i-guard" viewBox="0 0 32 32">
+        <path d="M16 3 27 7v8c0 7-4.6 12-11 14.5C9.6 27 5 22 5 15V7Z" fill="#7df2d5" stroke="#1d1433" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M16 8v17M10 13h12" stroke="#1f5c58" stroke-width="2.2" stroke-linecap="round" opacity="0.55"/>
+      </symbol>
+      <symbol id="i-mend" viewBox="0 0 32 32">
+        <path d="M12 4h8v8h8v8h-8v8h-8v-8H4v-8h8Z" fill="#7ee8a0" stroke="#1d1433" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M14.5 8.5h3" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+      </symbol>
     </defs>
   </svg>
 
@@ -266,13 +274,16 @@
       </div>
       <p id="duel-count" class="duel-count" aria-hidden="true"></p>
       <div class="duel-bottom">
+        <div id="duel-status" class="duel-status" aria-hidden="true"></div>
         <div class="duel-row">
           <p id="duel-me" class="duel-name"></p>
           <p id="duel-time" class="duel-time" role="timer" aria-label="Time left"></p>
+          <button id="duel-retreat" type="button" class="mini">Retreat</button>
         </div>
         <div id="duel-my-hp" class="duel-bar mine" role="progressbar" aria-label="Your fleet health" aria-valuemin="0" aria-valuemax="100"><span></span></div>
         <div class="duel-acts">
-          <button id="duel-retreat" type="button" class="mini">Retreat</button>
+          <button id="duel-shield" type="button" class="duel-ab shield"><svg aria-hidden="true"><use href="#i-guard"/></svg><span>Shield</span></button>
+          <button id="duel-repair" type="button" class="duel-ab repair"><svg aria-hidden="true"><use href="#i-mend"/></svg><span>Repair</span></button>
           <button id="duel-fire" type="button" class="primary"><svg aria-hidden="true"><use href="#i-bolt"/></svg><span>Fire!</span></button>
         </div>
       </div>

@@ -36,6 +36,8 @@ export function initDuel(o: DuelDeps) {
   const count = $('duel-count');
   const targets = $('duel-targets');
   const fireBtn = $('duel-fire') as HTMLButtonElement;
+  const shieldBtn = $('duel-shield') as HTMLButtonElement;
+  const repairBtn = $('duel-repair') as HTMLButtonElement;
   const app = $('app');
 
   let phase: 'off' | 'intro' | 'count' | 'fight' | 'over' = 'off';
@@ -47,11 +49,33 @@ export function initDuel(o: DuelDeps) {
   let theirResist = 0;
   let focus = 0;
   let lastFire = 0;
-  // a press during the reload fires the moment it ends; holding the button keeps firing
-  let queued = false;
+  // Overdrive: seconds left in the gauge, whether a finger holds Fire, whether a keyboard or
+  // screen reader switched it on, the fight time a tap keeps it on until, and seconds since it ran
+  let gauge = 0;
   let holding = false;
+  let toggled = false;
+  let onUntil = 0;
+  let idle = 0;
+  let surging = false;
   let pressedAt = 0;
-  let charge = -1;
+  let charge = '';
+  // abilities: seconds the shield has left and until each ability is ready again; the enemy's
+  // broadside and shield clocks (a running warning, then its countdown) and its one repair
+  let shieldLeft = 0;
+  let shieldCool = 0;
+  let repairCool = 0;
+  let broadT = 0;
+  let warnLeft = 0;
+  let foeShieldT = 0;
+  let foeShieldLeft = 0;
+  let foeRepaired = false;
+  let abilityKey = '';
+  // seconds left on each cost: Exposed (from Overdrive), Weakened (Shield), Slowed (Repair)
+  let exposed = 0;
+  let weak = 0;
+  let slow = 0;
+  let statusKey = '';
+  const status = $('duel-status');
   let won = false;
   let retreated = false;
   let counted = 0;
@@ -101,7 +125,15 @@ export function initDuel(o: DuelDeps) {
     t = 0;
     left = DUEL.seconds;
     lastFire = 0;
-    queued = holding = false;
+    holding = toggled = surging = false;
+    gauge = DUEL.overdrive.gauge;
+    onUntil = idle = 0;
+    shieldLeft = shieldCool = repairCool = warnLeft = foeShieldLeft = 0;
+    broadT = DUEL.broadside.first;
+    foeShieldT = DUEL.foeShield.first;
+    foeRepaired = false;
+    abilityKey = statusKey = '';
+    exposed = weak = slow = 0;
     won = false;
     retreated = false;
     counted = DUEL.count + 1;
@@ -114,7 +146,7 @@ export function initDuel(o: DuelDeps) {
     name('duel-foe', target.name, target.power);
     name('duel-me', o.myName(), myPower);
     count.textContent = '';
-    fireBtn.disabled = true;
+    fireBtn.disabled = shieldBtn.disabled = repairBtn.disabled = true;
     paintTargets(true);
     paint();
     o.speak(`Raid on ${target.name}${target.owner ? `, ${target.owner}'s colony` : ', a drifting outpost'}. Their Fleet Power is ${target.power}, yours is ${myPower}. The fleets are closing in.`);
@@ -181,17 +213,134 @@ export function initDuel(o: DuelDeps) {
     if (time.textContent !== s) time.textContent = s;
     paintTargets();
     paintCharge();
+    paintAbilities();
+    paintStatus();
     renderer.duelHealth(theirs.map((u) => Math.max(0, u.hp) / u.max), mine.map((u) => (u ? Math.max(0, u.hp) / u.max : 0)));
   }
 
-  // The Fire button fills as the reload runs and glows once a volley is ready.
+  // The Fire button's fill is the Overdrive gauge; it glows while full and burns while running.
   function paintCharge() {
-    const k = phase === 'fight' ? Math.min(1, (performance.now() - lastFire) / (DUEL.fireEvery * 1000)) : 0;
-    const step = Math.round(k * 50) / 50;
-    if (step === charge) return;
-    charge = step;
-    fireBtn.style.setProperty('--charge', String(step));
-    fireBtn.classList.toggle('ready', step >= 1);
+    const k = Math.round((gauge / DUEL.overdrive.gauge) * 50) / 50;
+    const key = `${k}:${surging}`;
+    if (key === charge) return;
+    charge = key;
+    fireBtn.style.setProperty('--charge', String(k));
+    fireBtn.classList.toggle('ready', k >= 1 && !surging);
+    fireBtn.classList.toggle('surge', surging);
+    fireBtn.classList.toggle('empty', k <= 0);
+    const label = fireBtn.lastElementChild as HTMLElement;
+    const text = surging ? 'Overdrive!' : 'Fire!';
+    if (label.textContent !== text) label.textContent = text;
+    fireBtn.setAttribute('aria-label', `Overdrive, ${Math.round(k * 100)} percent${surging ? ', running' : ''}`);
+  }
+
+  // Shield and Repair fill as they come back, and say when they're ready.
+  function paintAbilities() {
+    const fight = phase === 'fight';
+    const sh = shieldLeft > 0 ? 1 : 1 - shieldCool / DUEL.shield.cool;
+    const rp = 1 - repairCool / DUEL.repair.cool;
+    const key = `${fight}:${Math.round(sh * 40)}:${Math.round(rp * 40)}:${shieldLeft > 0}:${warnLeft > 0}`;
+    if (key === abilityKey) return;
+    abilityKey = key;
+    const set = (b: HTMLButtonElement, k: number, name: string, busy: string) => {
+      b.style.setProperty('--charge', String(Math.max(0, Math.min(1, k))));
+      const ready = fight && k >= 1 && !busy;
+      b.classList.toggle('ready', ready);
+      b.disabled = !fight || !mine.some((u) => u?.alive);
+      b.setAttribute('aria-label', `${name}, ${busy || (k >= 1 ? 'ready' : `${Math.round(k * 100)} percent charged`)}`);
+    };
+    set(shieldBtn, sh, 'Shield', shieldLeft > 0 ? 'up now' : '');
+    set(repairBtn, rp, 'Repair', '');
+    shieldBtn.classList.toggle('up', shieldLeft > 0);
+    shieldBtn.classList.toggle('warn', warnLeft > 0 && shieldLeft <= 0 && shieldCool <= 0);
+  }
+
+  // Red pills over the player's panel for each cost running, with its seconds left.
+  function paintStatus() {
+    const list: [string, number][] = phase === 'fight' ? ([['Exposed', exposed], ['Weakened', weak], ['Slowed', slow]] as [string, number][]).filter(([, n]) => n > 0) : [];
+    const key = list.map(([w, n]) => `${w}${Math.ceil(n)}`).join();
+    if (key === statusKey) return;
+    statusKey = key;
+    status.replaceChildren(...list.map(([w, n]) => {
+      const pill = document.createElement('span');
+      pill.className = 'duel-debuff';
+      pill.textContent = `${w} ${Math.ceil(n)}s`;
+      return pill;
+    }));
+  }
+
+  function raiseShield() {
+    if (phase !== 'fight' || shieldCool > 0 || !mine.some((u) => u?.alive)) return;
+    shieldLeft = DUEL.shield.secs;
+    shieldCool = DUEL.shield.cool;
+    weak = DUEL.shield.secs + DUEL.weakened.after;
+    renderer.duelGuard(true);
+    o.speak('Shield up. Your fleet hits half as hard while it holds.');
+    paintAbilities();
+  }
+
+  function repair() {
+    if (phase !== 'fight' || repairCool > 0 || !mine.some((u) => u?.alive)) return;
+    repairCool = DUEL.repair.cool;
+    slow = DUEL.slowed.secs;
+    mine.forEach((u, i) => {
+      if (!u?.alive) return;
+      u.hp = Math.min(u.max, u.hp + u.max * DUEL.repair.heal);
+      renderer.duelMend('mine', i);
+    });
+    o.speak(`Repaired. Your fleet is at ${Math.ceil(total(mine) * 100)} percent, and fires slower for ${DUEL.slowed.secs} seconds.`);
+    paint();
+  }
+
+  // The enemy's moves: broadsides from its flagship, its shield and its one repair.
+  function foeMoves(dt: number) {
+    const b = DUEL.broadside;
+    if (theirs[0]?.alive) {
+      if (warnLeft > 0) {
+        warnLeft -= dt;
+        if (warnLeft <= 0) {
+          warnLeft = 0;
+          renderer.duelWarn(false);
+          const living = mine.map((u, i) => (u?.alive ? i : -1)).filter((i) => i >= 0);
+          const fleetDps = theirs.reduce((a, u) => a + (u.alive ? u.dps : 0), 0);
+          for (const i of living) {
+            renderer.duelFoeFire(0, i, 5);
+            hurt(true, i, (fleetDps * b.hit) / living.length);
+          }
+          o.sound.boom();
+        }
+      } else if ((broadT -= dt) <= 0) {
+        broadT = b.every;
+        warnLeft = b.warn;
+        renderer.duelWarn(true);
+        o.speak(shieldCool <= 0 ? 'Broadside incoming! Raise your shield.' : 'Broadside incoming!');
+      }
+    } else if (warnLeft > 0) {
+      warnLeft = 0;
+      renderer.duelWarn(false);
+    }
+    const f = DUEL.foeShield;
+    if (foeShieldLeft > 0) {
+      foeShieldLeft -= dt;
+      if (foeShieldLeft <= 0) {
+        renderer.duelFoeShield(false);
+        o.speak('Enemy shield down.');
+      }
+    } else if ((foeShieldT -= dt) <= 0) {
+      foeShieldT = f.every;
+      foeShieldLeft = f.secs;
+      renderer.duelFoeShield(true);
+      o.speak('Enemy shield up. Save your overdrive.');
+    }
+    if (!foeRepaired && total(theirs) <= DUEL.foeRepair.at) {
+      foeRepaired = true;
+      theirs.forEach((u, i) => {
+        if (!u.alive) return;
+        u.hp = Math.min(u.max, u.hp + u.max * DUEL.foeRepair.heal);
+        renderer.duelMend('foe', i);
+      });
+      o.speak('The enemy repaired their fleet.');
+    }
   }
 
   function setFocus(i: number, tell = false) {
@@ -206,7 +355,10 @@ export function initDuel(o: DuelDeps) {
   function hurt(mineSide: boolean, i: number, dmg: number) {
     const u = mineSide ? mine[i] : theirs[i];
     if (!u || !u.alive) return;
-    const hit = Math.min(u.hp, dmg * (1 - (mineSide ? myResist : theirResist)));
+    const guard = mineSide
+      ? (shieldLeft > 0 ? 1 - DUEL.shield.cut : 1) * (exposed > 0 ? 1 + DUEL.exposed.more : 1)
+      : (foeShieldLeft > 0 ? 1 - DUEL.foeShield.cut : 1) * (weak > 0 ? 1 - DUEL.weakened.less : 1);
+    const hit = Math.min(u.hp, dmg * guard * (1 - (mineSide ? myResist : theirResist)));
     if (mineSide) taken += hit;
     else dealt += hit;
     u.hp -= hit;
@@ -223,16 +375,21 @@ export function initDuel(o: DuelDeps) {
     }
   }
 
+  // A press starts Overdrive for at least `minOn` seconds; it fires a volley at once if the
+  // last one has reloaded.
+  function press() {
+    if (phase !== 'fight' || !mine[0]?.alive || gauge <= 0) return;
+    onUntil = Math.max(onUntil, t + DUEL.overdrive.minOn);
+    if (performance.now() - lastFire >= reload() * 1000) fire();
+  }
+
+  // Seconds between volleys, longer while Slowed.
+  const reload = () => DUEL.fireEvery / (slow > 0 ? DUEL.slowed.rate : 1);
+
   function fire() {
     const ship = mine[0];
-    const now = performance.now();
     if (phase !== 'fight' || !ship?.alive || focus < 0) return;
-    if (now - lastFire < DUEL.fireEvery * 1000) {
-      queued = true;
-      return;
-    }
-    queued = false;
-    lastFire = now;
+    lastFire = performance.now();
     volleys++;
     const dmg = ship.dps * DUEL.fireVolley;
     if (ship.laser) renderer.beam(0, dmg, false, true);
@@ -245,7 +402,7 @@ export function initDuel(o: DuelDeps) {
   function tap(x: number, y: number) {
     const i = renderer.duelPick(x, y);
     if (i >= 0 && i !== focus) setFocus(i, true);
-    else fire();
+    else press();
   }
 
   function finish(w: boolean) {
@@ -253,8 +410,12 @@ export function initDuel(o: DuelDeps) {
     won = w;
     phase = 'over';
     t = 0;
-    queued = holding = false;
-    fireBtn.disabled = true;
+    holding = toggled = surging = false;
+    renderer.duelOverdrive(false);
+    renderer.duelGuard(false);
+    renderer.duelWarn(false);
+    renderer.duelFoeShield(false);
+    fireBtn.disabled = shieldBtn.disabled = repairBtn.disabled = true;
     count.textContent = w ? 'Victory!' : retreated ? 'Retreat' : 'Defeat';
     paint();
   }
@@ -288,7 +449,8 @@ export function initDuel(o: DuelDeps) {
         t = 0;
         count.textContent = 'Fight!';
         fireBtn.disabled = false;
-        o.speak(`Fight! Your fleet fires by itself. Press Fire for extra volleys, or hold it to keep firing${theirs.length > 1 ? ', and pick which enemy to focus' : ''}.`);
+        o.speak(`Fight! Your fleet fires by itself. Hold Fire for Overdrive. Raise your Shield when a broadside is coming, and Repair when you're hurt${theirs.length > 1 ? '. Pick which enemy to focus' : ''}.`);
+        paintAbilities();
         paintTargets();
       }
       return;
@@ -312,20 +474,33 @@ export function initDuel(o: DuelDeps) {
     }
     if (t > 0.8 && count.textContent) count.textContent = '';
     left = Math.max(0, left - dt);
-    if ((queued || holding) && performance.now() - lastFire >= DUEL.fireEvery * 1000) fire();
+    overdrive(dt);
+    if (shieldLeft > 0 && (shieldLeft -= dt) <= 0) {
+      renderer.duelGuard(false);
+      o.speak('Shield down.');
+    }
+    shieldCool = Math.max(0, shieldCool - dt);
+    if (!surging) exposed = Math.max(0, exposed - dt);
+    weak = Math.max(0, weak - dt);
+    slow = Math.max(0, slow - dt);
+    if (repairCool > 0 && (repairCool = Math.max(0, repairCool - dt)) === 0) o.speak('Repair ready.');
+    foeMoves(dt);
+    const boost = surging ? 1 + DUEL.overdrive.boost : 1;
+    // Slowed: guns fire at a fraction of their pace and lasers burn that much weaker
+    const pace = slow > 0 ? DUEL.slowed.rate : 1;
     mine.forEach((u, i) => {
       if (!u || !u.alive || u.dps <= 0 || focus < 0) return;
       if (u.laser) {
-        renderer.beam(i, u.dps * dt, false);
-        hurt(false, focus, u.dps * dt);
+        renderer.beam(i, u.dps * boost * pace * dt, false);
+        hurt(false, focus, u.dps * boost * pace * dt);
         return;
       }
-      u.cd -= dt;
+      u.cd -= dt * pace;
       if (u.cd > 0) return;
       u.cd += u.every;
-      renderer.shot(i, false, (u.dps * u.every) / u.bolts, u.bolts, false);
+      renderer.shot(i, false, (u.dps * boost * u.every) / u.bolts, u.bolts, false);
       o.sound.shot(false, i > 0);
-      hurt(false, focus, u.dps * u.every);
+      hurt(false, focus, u.dps * boost * u.every);
     });
     theirs.forEach((u, i) => {
       if (!u.alive) return;
@@ -359,6 +534,35 @@ export function initDuel(o: DuelDeps) {
     else paint();
   }
 
+  // Runs the Overdrive gauge: it burns while Fire is held, switched on or inside a tap's burst,
+  // with a volley every `fireEvery` seconds, and refills after `wait` seconds at rest.
+  function overdrive(dt: number) {
+    const od = DUEL.overdrive;
+    const want = (holding || toggled || t < onUntil) && !!mine[0]?.alive;
+    const on = want && gauge > 0;
+    if (on) {
+      gauge = Math.max(0, gauge - dt);
+      idle = 0;
+      if (exposed <= 0) o.speak('Overdrive. Your fleet is exposed.');
+      exposed = DUEL.exposed.after;
+      if (performance.now() - lastFire >= reload() * 1000) fire();
+      if (gauge <= 0) {
+        toggled = false;
+        o.speak('Overdrive spent. It refills when you let go.');
+      }
+    } else if (!want) {
+      idle += dt;
+      if (idle >= od.wait && gauge < od.gauge) {
+        gauge = Math.min(od.gauge, gauge + (dt * od.gauge) / od.refill);
+        if (gauge >= od.gauge) o.speak('Overdrive ready.');
+      }
+    }
+    if (on !== surging) {
+      surging = on;
+      renderer.duelOverdrive(on);
+    }
+  }
+
   // Takes the fleets off screen once the report has been read.
   function close() {
     if (phase !== 'over') return;
@@ -368,19 +572,29 @@ export function initDuel(o: DuelDeps) {
     app.classList.remove('in-duel');
   }
 
-  // A finger or mouse fires on touch and keeps firing while held; a click with no press before
-  // it (a keyboard or screen reader) fires once.
+  // A finger or mouse runs Overdrive while held. A click with no press before it (a keyboard or
+  // screen reader) switches Overdrive on until the gauge runs dry or Fire is pressed again.
   fireBtn.addEventListener('pointerdown', (ev) => {
     if (ev.button > 0) return;
     pressedAt = performance.now();
     holding = true;
-    fire();
+    press();
   });
   for (const end of ['pointerup', 'pointercancel', 'pointerleave'] as const) fireBtn.addEventListener(end, () => { holding = false; });
   fireBtn.addEventListener('click', () => {
-    if (performance.now() - pressedAt > 600) fire();
+    if (performance.now() - pressedAt <= 600) return;
+    if (toggled) {
+      toggled = false;
+      o.speak('Overdrive off.');
+    } else if (gauge > 0 && phase === 'fight') {
+      toggled = true;
+      press();
+      o.speak('Overdrive on.');
+    }
   });
   $('duel-retreat').addEventListener('click', retreat);
+  shieldBtn.addEventListener('click', raiseShield);
+  repairBtn.addEventListener('click', repair);
 
   return {
     on: () => phase !== 'off',

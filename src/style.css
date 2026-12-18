@@ -1847,7 +1847,12 @@ dialog.sheet.st-command { background: #101a3c; }
 .duel-power { padding: 1px 8px; border: 2px solid var(--ink); border-radius: 999px; background: #2a2d6a; font-size: 0.82em; white-space: nowrap; }
 .duel-top .duel-power { color: #ffb0a0; }
 .duel-bottom .duel-power { color: #9ff5de; }
-.duel-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+/* the costs running (Exposed, Weakened, Slowed) float just above the player's panel */
+.duel-bottom { position: relative; }
+.duel-status { position: absolute; left: 12px; right: 12px; bottom: calc(100% + 8px); display: flex; flex-wrap: wrap-reverse; gap: 6px; pointer-events: none; }
+.duel-debuff { padding: 2px 10px; border: 2px solid var(--ink); border-radius: 999px; background: #ff8f7a; color: var(--ink); font-family: var(--display); font-size: min(0.85rem, 15px); line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 2px 0 var(--ink); }
+.duel-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+.duel-row .mini { min-height: 36px; padding: 3px 10px; font-size: min(0.9rem, 16px); color: #d6defa; background: #23295e; box-shadow: 0 3px 0 var(--ink); }
 .duel-time { margin: 0; padding: 1px 10px; border: 2px solid var(--ink); border-radius: 999px; background: #241c4c; font-family: var(--display); font-size: min(1.2rem, 21px); line-height: 1.2; font-variant-numeric: tabular-nums; color: #ffe08a; }
 .duel-bar { height: 16px; border: 3px solid var(--ink); border-radius: 10px; background: #2a2460; overflow: hidden; }
 .duel-bar span { display: block; height: 100%; width: 100%; background: linear-gradient(#ffb0a0, #ff6b6b); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.3); }
@@ -1861,13 +1866,37 @@ dialog.sheet.st-command { background: #101a3c; }
 .duel-target-hp > i { display: block; height: 100%; width: 100%; background: #ff6b6b; }
 .duel-targets .duel-target.on { color: #ffe08a; background: #3a2f2a; box-shadow: 0 3px 0 var(--ink), inset 0 0 0 2px #ffc93c, 0 0 12px rgba(255, 201, 60, 0.55); }
 .duel-targets .duel-target:disabled { opacity: 0.45; box-shadow: 0 1px 0 var(--ink); }
-.duel-acts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: stretch; margin-bottom: 5px; }
-.duel-acts .mini { min-height: 54px; align-self: stretch; padding: 6px 14px; font-size: min(1rem, 18px); color: #d6defa; background: #23295e; }
-/* Fire fills from left to right as it reloads (--charge, 0 to 1) and glows when a volley is ready */
+.duel-acts { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 1.5fr); gap: 8px; align-items: stretch; margin-bottom: 5px; }
+/* Shield and Repair fill from the bottom as they come back (--charge, 0 to 1) and glow when ready */
+.duel-ab { position: relative; isolation: isolate; overflow: hidden; min-width: 0; min-height: 54px; padding: 4px 4px; display: grid; justify-items: center; align-content: center; gap: 1px; border: 3px solid var(--ink); border-radius: 14px; background: #1c2254; color: #d6defa; box-shadow: 0 4px 0 var(--ink); font-family: var(--display); font-size: min(0.85rem, 15px, 3.6vw); line-height: 1.1; overflow-wrap: anywhere; }
+.duel-ab::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; z-index: -1; height: calc(var(--charge, 1) * 100%); }
+.duel-ab.shield::before { background: linear-gradient(#2c6f6a, #1f4f55); }
+.duel-ab.repair::before { background: linear-gradient(#2f6b47, #22503a); }
+.duel-ab svg { width: 24px; height: 24px; }
+.duel-ab.ready { color: #fff; }
+.duel-ab.shield.ready { box-shadow: 0 4px 0 var(--ink), 0 0 12px rgba(125, 242, 213, 0.6); }
+.duel-ab.repair.ready { box-shadow: 0 4px 0 var(--ink), 0 0 12px rgba(126, 232, 160, 0.6); }
+.duel-ab.shield.up::before { background: linear-gradient(#9ff5de, #4ecdc4); }
+.duel-ab.shield.up { color: var(--ink); }
+/* a broadside is coming and the shield is ready: the button flashes red */
+.duel-ab.shield.warn { animation: ab-warn 0.4s ease-in-out infinite alternate; }
+@keyframes ab-warn { to { box-shadow: 0 4px 0 var(--ink), 0 0 0 3px #ff5a5a, 0 0 18px rgba(255, 90, 90, 0.9); } }
+.duel-ab:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.duel-ab:disabled { opacity: 0.55; }
+/* Fire's fill is the Overdrive gauge (--charge, 0 to 1): it glows while full, burns gold while
+   Overdrive runs and dims when the gauge is empty */
 .duel-acts .primary { position: relative; isolation: isolate; overflow: hidden; width: auto; min-height: 54px; margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: min(1.3rem, 23px); background: #b8675c; }
 .duel-acts .primary::before { content: ""; position: absolute; inset: 0; z-index: -1; width: calc(var(--charge, 1) * 100%); background: linear-gradient(#ffb36b, #ff6b5e); }
 .duel-acts .primary svg { width: 26px; height: 26px; flex: none; }
 .duel-acts .primary.ready { box-shadow: 0 5px 0 var(--ink), 0 0 16px rgba(255, 159, 67, 0.7); }
+.duel-acts .primary.surge { box-shadow: 0 3px 0 var(--ink), 0 0 22px rgba(255, 201, 60, 0.9); translate: 0 2px; }
+.duel-acts .primary.surge::before { background: linear-gradient(#fff0a8, #ffb03c); animation: od-burn 0.35s ease-in-out infinite alternate; }
+.duel-acts .primary.empty { color: rgba(29, 20, 51, 0.7); }
+@keyframes od-burn { to { filter: brightness(1.15) saturate(1.2); } }
+@media (prefers-reduced-motion: reduce) {
+  .duel-acts .primary.surge::before { animation: none; }
+  .duel-ab.shield.warn { animation: none; box-shadow: 0 4px 0 var(--ink), 0 0 0 3px #ff5a5a; }
+}
 .duel-acts .primary:active { box-shadow: 0 1px 0 var(--ink); }
 .duel-acts .primary:disabled { opacity: 0.55; }
 @media (max-height: 700px) {
@@ -1876,7 +1905,7 @@ dialog.sheet.st-command { background: #101a3c; }
   .duel-bottom { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
   .duel-bar { height: 13px; }
   .duel-targets .duel-target { min-height: 46px; padding: 4px 6px; }
-  .duel-acts .mini, .duel-acts .primary { min-height: 48px; }
+  .duel-ab, .duel-acts .primary { min-height: 48px; }
 }
 .duel-count {
   position: absolute; left: 0; right: 0; top: 46%; translate: 0 -50%; margin: 0; padding: 0 12px; text-align: center; pointer-events: none; overflow-wrap: anywhere;

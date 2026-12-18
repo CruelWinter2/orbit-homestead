@@ -828,7 +828,20 @@ export const RAID = { perDay: 5, winPays: 30, crystals: 3, parts: 2, protectHour
 // for every tenfold of damage a second; a lead of `gapHalf` Power doubles a fleet's damage, up
 // to `maxEdge` times.
 // The raider's hand: Fire adds `fireVolley` seconds of the ship's damage, every `fireEvery`
-// seconds at most.
+// seconds at most. Holding Fire runs Overdrive: the whole fleet hits `boost` harder (0.85 is
+// +85%) and the ship keeps firing volleys while the gauge lasts (`gauge` seconds, starting
+// full). A tap runs it for at least `minOn` seconds, so tapping burns the gauge like holding.
+// After `wait` seconds at rest it refills, empty to full in `refill` seconds.
+// Shield cuts the damage the raider's fleet takes by `cut` for `secs` seconds, then needs `cool`
+// seconds (counted from when it went up). Repair gives every unit still flying `heal` of its
+// health and needs `cool` seconds. The enemy flagship fires a broadside every `every` seconds
+// (the first at `first`), shown `warn` seconds ahead, worth `hit` seconds of the enemy fleet's
+// damage spread over the raider's units; it stops once the flagship is down. The enemy raises
+// its own shield the same way (`foeShield`) and repairs once, by `heal`, at `at` of its health.
+// Each ability costs something: Overdrive leaves the fleet Exposed (it takes `more` extra
+// damage) while it runs and `after` seconds beyond; Shield leaves it Weakened (it deals `less`
+// damage) while up and `after` seconds beyond; Repair leaves it Slowed (firing at `rate` of its
+// pace, volleys included) for `secs` seconds.
 // Classes: every `classWidth` of Fleet Power is a class (CLASS_NAMES, then the same names with a
 // rank number), and rivals come from the raider's own class.
 // The haul: a win takes `steal` of what the other colony earned while away (the server works
@@ -841,6 +854,15 @@ export const DUEL = {
   fortHp: 0.01, fortResist: 0.004, resistCap: 0.2,
   gapHalf: 150, maxEdge: 2.5,
   fireVolley: 0.5, fireEvery: 0.7,
+  overdrive: { gauge: 4, boost: 0.85, minOn: 0.35, wait: 1, refill: 8 },
+  shield: { secs: 3, cut: 0.75, cool: 14 },
+  repair: { heal: 0.3, cool: 22 },
+  exposed: { more: 0.4, after: 5 },
+  weakened: { less: 0.5, after: 2 },
+  slowed: { rate: 0.6, secs: 8 },
+  broadside: { first: 8, every: 12, warn: 2, hit: 4 },
+  foeShield: { first: 13, every: 16, secs: 3, cut: 0.7 },
+  foeRepair: { at: 0.4, heal: 0.25 },
   classWidth: 300,
   steal: 0.1, stealCap: 0.3, haulMin: 5, haulMax: 60, drifterHaul: [10, 30],
 };

@@ -1354,10 +1354,17 @@ export class Renderer {
       this.drawFoes(dt);
       this.drawBolts(dt);
       this.drawFoeShots(dt);
+      if (this.duel.od && !this.duel.mineDead[0]) {
+        const r = 70 * this.shipScale() * (this.reduceMotion ? 1 : 1 + Math.sin(this.time * 14) * 0.06);
+        c.globalAlpha = 0.75;
+        c.drawImage(this.glow('#ff9f43'), this.shipX - r, this.shipY - r, r * 2, r * 2);
+        c.globalAlpha = 1;
+      }
       this.drawShip(dt);
       this.drawPuffs(dt);
       this.drawChips(dt);
       this.drawBursts(dt);
+      this.drawDuelFx(dt);
       this.drawDuelBars();
       c.restore();
       this.drawTallies(dt);
@@ -1389,7 +1396,8 @@ export class Renderer {
   // is focused. duel.ts runs the fight and tells this what to show.
   private duel: {
     units: FoeUnit[]; focus: number; t: number; floor: number; intro: number;
-    mine: number[]; mineDead: boolean[]; mineFlash: number[]; shots: FoeShot[];
+    mine: number[]; mineDead: boolean[]; mineFlash: number[]; shots: FoeShot[]; od: boolean;
+    guard: boolean; warn: boolean; foeShield: boolean; mendMine: number[]; mendFoe: number[];
   } | null = null;
 
   dueling(): boolean {
@@ -1404,7 +1412,7 @@ export class Renderer {
     for (let i = 0; i < Math.min(2, foe.drones); i++) {
       units.push({ ship: null, drone: makeDrone(foe.drone, scale, this.dpr, i === 0), x: 0, y: 0, r: 17 * scale, hp: 1, dead: false, recoil: 0, flash: 0 });
     }
-    this.duel = { units, focus: 0, t: 0, floor: 0, intro, mine: [1, 1, 1], mineDead: [false, false, false], mineFlash: [0, 0, 0], shots: [] };
+    this.duel = { units, focus: 0, t: 0, floor: 0, intro, mine: [1, 1, 1], mineDead: [false, false, false], mineFlash: [0, 0, 0], shots: [], od: false, guard: false, warn: false, foeShield: false, mendMine: [0, 0, 0], mendFoe: [0, 0, 0] };
     this.aimX = this.w / 2;
     this.aimY = this.homeY();
     if (!this.reduceMotion) {
@@ -1427,6 +1435,73 @@ export class Renderer {
     if (!this.duel) return;
     this.duel.units.forEach((u, i) => { u.hp = foe[i] ?? 0; });
     this.duel.mine = mine;
+  }
+
+  // The player's shield bubbles round the fleet while it is up.
+  duelGuard(on: boolean) {
+    if (this.duel) this.duel.guard = on;
+  }
+
+  // The enemy flagship glows red while it charges a broadside.
+  duelWarn(on: boolean) {
+    if (this.duel) this.duel.warn = on;
+  }
+
+  // The enemy's shield rings each of its units while it is up.
+  duelFoeShield(on: boolean) {
+    if (this.duel) this.duel.foeShield = on;
+  }
+
+  // A repaired unit glows green for a moment.
+  duelMend(side: 'mine' | 'foe', i: number) {
+    if (this.duel) (side === 'mine' ? this.duel.mendMine : this.duel.mendFoe)[i] = 0.9;
+  }
+
+  // Shields, repairs and the broadside warning, over both fleets.
+  private drawDuelFx(dt: number) {
+    const d = this.duel!;
+    const c = this.c;
+    const scale = this.shipScale();
+    const pulse = this.reduceMotion ? 0.5 : 0.5 + Math.sin(this.time * 9) * 0.5;
+    const ring = (x: number, y: number, r: number, color: string, alpha: number, glow: number) => {
+      c.globalAlpha = alpha * glow;
+      c.drawImage(this.glow(color), x - r * 1.25, y - r * 1.25, r * 2.5, r * 2.5);
+      c.globalAlpha = alpha;
+      c.lineWidth = 3;
+      c.strokeStyle = color;
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.stroke();
+      c.globalAlpha = 1;
+    };
+    d.units.forEach((u, i) => {
+      if (u.dead) return;
+      if (d.foeShield) ring(u.x, u.y, u.r * 1.9, '#9fb8ff', 0.85, 0.35);
+      if (i === 0 && d.warn) ring(u.x, u.y, u.r * (2.1 - pulse * 0.4), '#ff5a5a', 0.55 + pulse * 0.45, 0.6);
+      if (d.mendFoe[i] > 0) {
+        d.mendFoe[i] = Math.max(0, d.mendFoe[i] - dt);
+        c.globalAlpha = d.mendFoe[i];
+        c.drawImage(this.glow('#7ee8a0'), u.x - u.r * 2, u.y - u.r * 2, u.r * 4, u.r * 4);
+        c.globalAlpha = 1;
+      }
+    });
+    for (let i = 0; i < 3; i++) {
+      const at = d.mineDead[i] ? null : this.minePoint(i);
+      if (!at) continue;
+      const r = (i ? 30 : 50) * scale;
+      if (d.guard) ring(at.x, at.y, r, '#7df2d5', 0.9, 0.4);
+      if (d.mendMine[i] > 0) {
+        d.mendMine[i] = Math.max(0, d.mendMine[i] - dt);
+        c.globalAlpha = d.mendMine[i];
+        c.drawImage(this.glow('#7ee8a0'), at.x - r * 1.3, at.y - r * 1.3, r * 2.6, r * 2.6);
+        c.globalAlpha = 1;
+      }
+    }
+  }
+
+  // Overdrive glows around the player's ship while it runs.
+  duelOverdrive(on: boolean) {
+    if (this.duel) this.duel.od = on;
   }
 
   duelFocus(i: number) {
