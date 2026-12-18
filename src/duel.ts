@@ -47,6 +47,11 @@ export function initDuel(o: DuelDeps) {
   let theirResist = 0;
   let focus = 0;
   let lastFire = 0;
+  // a press during the reload fires the moment it ends; holding the button keeps firing
+  let queued = false;
+  let holding = false;
+  let pressedAt = 0;
+  let charge = -1;
   let won = false;
   let retreated = false;
   let counted = 0;
@@ -96,6 +101,7 @@ export function initDuel(o: DuelDeps) {
     t = 0;
     left = DUEL.seconds;
     lastFire = 0;
+    queued = holding = false;
     won = false;
     retreated = false;
     counted = DUEL.count + 1;
@@ -105,13 +111,22 @@ export function initDuel(o: DuelDeps) {
     renderer.duelBegin({ skin: target.look.skin, pilot: target.look.pilot, drone: target.look.drone, drones }, DUEL.intro);
     app.classList.add('in-duel');
     root.hidden = false;
-    $('duel-foe').textContent = `${target.name} · Power ${target.power}`;
-    $('duel-me').textContent = `${o.myName()} · Power ${myPower}`;
+    name('duel-foe', target.name, target.power);
+    name('duel-me', o.myName(), myPower);
     count.textContent = '';
     fireBtn.disabled = true;
     paintTargets(true);
     paint();
     o.speak(`Raid on ${target.name}${target.owner ? `, ${target.owner}'s colony` : ', a drifting outpost'}. Their Fleet Power is ${target.power}, yours is ${myPower}. The fleets are closing in.`);
+  }
+
+  function name(id: string, who: string, power: number) {
+    const b = document.createElement('b');
+    const p = document.createElement('span');
+    b.textContent = who;
+    p.className = 'duel-power';
+    p.textContent = `Power ${power}`;
+    $(id).replaceChildren(b, ' ', p);
   }
 
   const total = (list: (Unit | null)[]) => list.reduce((a, u) => a + (u ? Math.max(0, u.hp) : 0), 0) / Math.max(1, list.reduce((a, u) => a + (u ? u.max : 0), 0));
@@ -123,7 +138,10 @@ export function initDuel(o: DuelDeps) {
         b.type = 'button';
         b.className = 'mini duel-target';
         b.onclick = () => setFocus(i, true);
-        b.append(document.createElement('span'), document.createElement('span'));
+        const hp = document.createElement('i');
+        hp.className = 'duel-target-hp';
+        hp.append(document.createElement('i'));
+        b.append(document.createElement('span'), document.createElement('span'), hp);
         b.firstElementChild!.textContent = FOE_NAMES[i];
         return b;
       }));
@@ -132,8 +150,11 @@ export function initDuel(o: DuelDeps) {
       const b = targets.children[i] as HTMLButtonElement;
       const pc = Math.ceil((Math.max(0, u.hp) / u.max) * 100);
       const text = u.alive ? `${pc}%` : 'Down';
-      const note = b.lastElementChild as HTMLElement;
-      if (note.textContent !== text) note.textContent = text;
+      const note = b.children[1] as HTMLElement;
+      if (note.textContent !== text) {
+        note.textContent = text;
+        ((b.children[2] as HTMLElement).firstElementChild as HTMLElement).style.width = `${pc}%`;
+      }
       b.disabled = !u.alive || phase !== 'fight';
       b.classList.toggle('on', u.alive && i === focus);
       b.setAttribute('aria-pressed', String(u.alive && i === focus));
@@ -159,7 +180,18 @@ export function initDuel(o: DuelDeps) {
     const time = $('duel-time');
     if (time.textContent !== s) time.textContent = s;
     paintTargets();
+    paintCharge();
     renderer.duelHealth(theirs.map((u) => Math.max(0, u.hp) / u.max), mine.map((u) => (u ? Math.max(0, u.hp) / u.max : 0)));
+  }
+
+  // The Fire button fills as the reload runs and glows once a volley is ready.
+  function paintCharge() {
+    const k = phase === 'fight' ? Math.min(1, (performance.now() - lastFire) / (DUEL.fireEvery * 1000)) : 0;
+    const step = Math.round(k * 50) / 50;
+    if (step === charge) return;
+    charge = step;
+    fireBtn.style.setProperty('--charge', String(step));
+    fireBtn.classList.toggle('ready', step >= 1);
   }
 
   function setFocus(i: number, tell = false) {
@@ -194,7 +226,12 @@ export function initDuel(o: DuelDeps) {
   function fire() {
     const ship = mine[0];
     const now = performance.now();
-    if (phase !== 'fight' || !ship?.alive || now - lastFire < DUEL.fireEvery * 1000 || focus < 0) return;
+    if (phase !== 'fight' || !ship?.alive || focus < 0) return;
+    if (now - lastFire < DUEL.fireEvery * 1000) {
+      queued = true;
+      return;
+    }
+    queued = false;
     lastFire = now;
     volleys++;
     const dmg = ship.dps * DUEL.fireVolley;
@@ -216,6 +253,7 @@ export function initDuel(o: DuelDeps) {
     won = w;
     phase = 'over';
     t = 0;
+    queued = holding = false;
     fireBtn.disabled = true;
     count.textContent = w ? 'Victory!' : retreated ? 'Retreat' : 'Defeat';
     paint();
@@ -250,7 +288,7 @@ export function initDuel(o: DuelDeps) {
         t = 0;
         count.textContent = 'Fight!';
         fireBtn.disabled = false;
-        o.speak(`Fight! Your fleet fires by itself. Press Fire for extra volleys${theirs.length > 1 ? ', and pick which enemy to focus' : ''}.`);
+        o.speak(`Fight! Your fleet fires by itself. Press Fire for extra volleys, or hold it to keep firing${theirs.length > 1 ? ', and pick which enemy to focus' : ''}.`);
         paintTargets();
       }
       return;
@@ -274,6 +312,7 @@ export function initDuel(o: DuelDeps) {
     }
     if (t > 0.8 && count.textContent) count.textContent = '';
     left = Math.max(0, left - dt);
+    if ((queued || holding) && performance.now() - lastFire >= DUEL.fireEvery * 1000) fire();
     mine.forEach((u, i) => {
       if (!u || !u.alive || u.dps <= 0 || focus < 0) return;
       if (u.laser) {
@@ -329,7 +368,18 @@ export function initDuel(o: DuelDeps) {
     app.classList.remove('in-duel');
   }
 
-  fireBtn.addEventListener('click', fire);
+  // A finger or mouse fires on touch and keeps firing while held; a click with no press before
+  // it (a keyboard or screen reader) fires once.
+  fireBtn.addEventListener('pointerdown', (ev) => {
+    if (ev.button > 0) return;
+    pressedAt = performance.now();
+    holding = true;
+    fire();
+  });
+  for (const end of ['pointerup', 'pointercancel', 'pointerleave'] as const) fireBtn.addEventListener(end, () => { holding = false; });
+  fireBtn.addEventListener('click', () => {
+    if (performance.now() - pressedAt > 600) fire();
+  });
   $('duel-retreat').addEventListener('click', retreat);
 
   return {

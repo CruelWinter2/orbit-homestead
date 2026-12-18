@@ -1240,6 +1240,11 @@ export class Renderer {
     this.tallies.ship = this.tallies.drone = null;
   }
 
+  // Duels always use the counters, since loose numbers would pile up on the enemy's hull.
+  private clean() {
+    return this.opts.clean || !!this.duel;
+  }
+
   private tally(drone: boolean, damage: number) {
     const key = drone ? 'drone' : 'ship';
     const t = this.tallies[key] ?? (this.tallies[key] = { text: '', n: 0, pop: 0, fade: 1 });
@@ -1251,13 +1256,16 @@ export class Renderer {
   // The Clean counters sit in the middle of the rock, the ship's line above the drones'.
   private drawTallies(dt: number) {
     // a counter goes as soon as the settings stop showing it
-    if (!this.opts.clean || !this.showNumber(false)) this.tallies.ship = null;
-    if (!this.opts.clean || !this.showNumber(true)) this.tallies.drone = null;
+    if (!this.clean() || !this.showNumber(false)) this.tallies.ship = null;
+    if (!this.clean() || !this.showNumber(true)) this.tallies.drone = null;
     const lines = (['ship', 'drone'] as const).filter((k) => this.tallies[k]);
     if (!lines.length) return;
     const c = this.c;
-    const live = !!this.game.asteroid;
-    if (live) this.tallyAt = { x: this.ax, y: this.ay - this.ar * TALLY.lift };
+    const foe = this.duel?.units[this.duel.focus];
+    const live = !!this.game.asteroid || !!foe;
+    // in a duel the counters sit in the open space under the nose of the enemy being hit
+    if (foe) this.tallyAt = { x: this.ax, y: this.ay + (foe.ship ? foe.ship.h * 0.5 : foe.r) + 34 };
+    else if (live) this.tallyAt = { x: this.ax, y: this.ay - this.ar * TALLY.lift };
     // the block of lines is centred a little above the rock's middle, clear of the hits along its near edge
     const lineH = (k: 'ship' | 'drone') => this.numberSprite(this.tallies[k]!.text, k, false).h;
     let y = this.tallyAt.y - (lines.reduce((h, k) => h + lineH(k), 0) + TALLY.gap * (lines.length - 1)) / 2;
@@ -1352,6 +1360,7 @@ export class Renderer {
       this.drawBursts(dt);
       this.drawDuelBars();
       c.restore();
+      this.drawTallies(dt);
       this.drawFloaters(dt);
       return;
     }
@@ -2223,7 +2232,7 @@ export class Renderer {
       if (u) u.flash = 1;
     }
     for (let i = 0; i < (b.tap ? 5 : 3); i++) this.chip(b.tx, b.ty, i % 2 ? pal.light : pal.base, 140);
-    if (!b.quiet && this.showNumber(b.drone) && this.opts.clean) this.tally(b.drone, b.damage);
+    if (!b.quiet && this.showNumber(b.drone) && this.clean()) this.tally(b.drone, b.damage);
     else if (!b.quiet && this.floaters.length < 40 && this.showNumber(b.drone)) {
       this.floaters.push({
         x: b.tx + (Math.random() - 0.5) * 30, y: b.ty - 10, vy: -55 - Math.random() * 30,
@@ -2727,7 +2736,7 @@ export class Renderer {
       }
       b.accT += dt;
       if (b.accT >= 0.25) {
-        if (this.showNumber(i !== 0) && this.opts.clean) this.tally(i !== 0, b.acc);
+        if (this.showNumber(i !== 0) && this.clean()) this.tally(i !== 0, b.acc);
         else if (this.showNumber(i !== 0)) this.floaters.push({ x: tx + (Math.random() - 0.5) * 20, y: ty - 14, vy: -60, text: fmt(b.acc), life: 0.8, kind: i === 0 ? 'ship' : 'drone', weak: b.weak });
         b.acc = 0;
         b.accT = 0;
