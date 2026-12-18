@@ -823,21 +823,19 @@ export function initStations(d: StationDeps) {
       if (title.textContent !== name) title.textContent = name;
       dlg.classList.toggle('st-command', built);
       dlg.dataset.view = built ? cmd!.tab() : '';
-      // the arrow beside the title leads back to the radar from the views behind it
-      const back = dlg.querySelector('#cc-to-radar') as HTMLButtonElement;
-      const away = built && cmd!.tab() !== 'radar';
-      if (back.hidden === away) {
-        back.hidden = !away;
-        if (!away && document.activeElement === back) (dlg.querySelector('.sheet-close:not(.sheet-back)') as HTMLElement)?.focus();
-      }
-      back.onclick = () => {
-        cmd?.toRadar();
-        render(true);
-        body.scrollTop = 0;
-        (dlg.querySelector('h2') as HTMLElement).focus();
-      };
     }
     const kit = { el, button, after, coins: withCoin, rerender: () => render(true) };
+    // the Command Center's tab bar sits under the title, outside the part that scrolls
+    const nav = dlg.querySelector('.cc-tabs') as HTMLElement | null;
+    if (nav) {
+      nav.hidden = !built;
+      if (built) {
+        const now = Date.now();
+        const ready = Number(game.dailyReady(now)) + Number(game.rationReadyIn(now) <= 0) + Number(game.scoutReadyIn(now) <= 0);
+        // a new tab opens at its top
+        cmd!.tabs(nav, { ...kit, rerender: () => { render(true); body.scrollTop = 0; } }, ready);
+      } else nav.replaceChildren();
+    }
     if (open === 'greenhouse') greenhouse(body);
     else if (cmd && built && cmd.tab() !== 'supplies') cmd.render(body, kit);
     else if (open === 'depot') {
@@ -849,7 +847,7 @@ export function initStations(d: StationDeps) {
     else cantina(body);
     for (const k of openStories) (body.querySelector(`summary[data-key="${k}"]`)?.parentElement as HTMLDetailsElement | null)?.setAttribute('open', '');
     body.scrollTop = scroll;
-    if (focusKey) (body.querySelector(`[data-key="${focusKey}"]`) as HTMLElement | null)?.focus();
+    if (focusKey) (dlg.querySelector(`[data-key="${focusKey}"]`) as HTMLElement | null)?.focus();
   }
 
   function tick() {

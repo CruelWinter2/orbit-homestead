@@ -1,6 +1,6 @@
 // The Command Center: the Supply Depot rebuilt once signals from other colonies come in. This
-// holds its reveal, its screen (the radar of rivals, with Defence, Orders and Supplies behind
-// three buttons; Supplies is the depot's own menu, in stations.ts), the raids it flies (the
+// holds its reveal, its screen (a tab bar over four views: the radar of rivals, Defence, Orders
+// and Supplies; Supplies is the depot's own menu, in stations.ts), the raids it flies (the
 // duel itself is duel.ts) and the talk with the account server about colonies and raids. Rules
 // and numbers live in COMMAND, SHIELD, RAID and DUEL (balance.ts).
 import type { FleetLook, Game, RaidNote } from './game';
@@ -15,7 +15,7 @@ import { isOnline } from './net';
 import { makePilotPortrait } from './pilotPortrait';
 import type { ToastPart } from './toastPart';
 
-// The screen's views: the radar is home, the others open from its three buttons.
+// The screen's views, one per tab. The radar is home.
 export type CommandTab = 'radar' | 'defence' | 'orders' | 'supplies';
 
 // What the menu's builders in stations.ts lend this module.
@@ -280,11 +280,11 @@ export function initCommand(o: CommandDeps) {
   const lookOf = (t: Outpost) => t.fleet ?? driftLook(t.id);
   const haulOf = (t: Outpost) => game.haulFor(t.owner ? t.haul ?? 0 : null, seedOf(t.id, 5) * 100);
   // How a rival's Fleet Power compares, in plain words.
-  function verdict(t: Outpost): { text: string; cls: 'easy' | 'even' | 'hard' } {
+  function verdict(t: Outpost): { text: string; tag: string; cls: 'easy' | 'even' | 'hard' } {
     const gap = game.fleetPower() - t.power;
-    if (gap >= 60) return { text: 'You are stronger', cls: 'easy' };
-    if (gap <= -60) return { text: 'They are stronger', cls: 'hard' };
-    return { text: 'Even fight', cls: 'even' };
+    if (gap >= 60) return { text: 'You are stronger', tag: 'You\'re Stronger', cls: 'easy' };
+    if (gap <= -60) return { text: 'They are stronger', tag: 'They\'re Stronger', cls: 'hard' };
+    return { text: 'Even fight', tag: 'Even Fight', cls: 'even' };
   }
 
   // Flies a raid on `t`: the server opens it, the fleets duel in orbit, and the result comes
@@ -474,8 +474,44 @@ export function initCommand(o: CommandDeps) {
     return k.el('h3', { cls: 'cc-h' }, text);
   }
 
-  // The head of a view behind the radar: its badge, its name and what it is for. The way back
-  // to the radar is the arrow in the menu's title bar (stations.ts).
+  const RADAR_ART = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#1f5c58" stroke="#1d1433" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#7df2d5" stroke-width="1.4"/><path d="M12 12 19 6.5A9.5 9.5 0 0 1 21.4 12Z" fill="#7df2d5"/><circle cx="15.5" cy="15" r="1.6" fill="#ffc93c"/></svg>';
+  const TARGET_ART = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="#7df2d5" stroke="#1d1433" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="#1f5c58" stroke="#1d1433" stroke-width="1.8"/><circle cx="12" cy="12" r="1.6" fill="#fff"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="#1d1433" stroke-width="2" stroke-linecap="round"/></svg>';
+  const art = (k: MenuKit, svg: string) => {
+    const s = k.el('span', { cls: 'cc-art' });
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = svg.startsWith('<') ? svg : `<svg><use href="#${svg}"/></svg>`;
+    return s;
+  };
+
+  // The tab bar under the title: one tab per view, each with a dot when something there wants
+  // you (a red "!" while the shield is down, a count of orders or supplies ready to claim).
+  function tabBar(nav: HTMLElement, k: MenuKit, supplies: number) {
+    const down = game.shieldDown(Date.now());
+    const claim = game.orders().filter((od) => od.done >= od.def.need && !od.claimed).length;
+    const list: [CommandTab, string, string, string, string][] = [
+      ['radar', 'Radar', RADAR_ART, '', 'rivals and raids'],
+      ['defence', 'Defence', SHIELD_ART(down), down ? '!' : '', down ? 'shield down' : 'shield and fleet upgrades'],
+      ['orders', 'Orders', LIST_ART, claim ? String(claim) : '', claim ? `${claim} to claim` : 'today\'s orders'],
+      ['supplies', 'Supplies', 'i-shop', supplies ? String(supplies) : '', supplies ? `${supplies} ready to claim` : 'rewards and trades'],
+    ];
+    nav.replaceChildren(...list.map(([id, name, svg, dot, about]) => {
+      const b = k.button(`cc-tab-${id}`, [art(k, svg), k.el('span', {}, name)], `${name}, ${about}`, true, () => {
+        if (tab === id) return;
+        tab = id;
+        if (id === 'radar') void loadOutposts();
+        k.rerender();
+      }, `cc-tab ${id}${tab === id ? ' on' : ''}`);
+      if (tab === id) b.setAttribute('aria-current', 'page');
+      if (dot) {
+        const d = k.el('span', { cls: `cc-tab-dot${dot === '!' ? ' bad' : ''}` }, dot);
+        d.setAttribute('aria-hidden', 'true');
+        b.append(d);
+      }
+      return b;
+    }));
+  }
+
+  // The head of a view behind the radar: its badge, its name and what it is for.
   const VIEWS: Record<Exclude<CommandTab, 'radar'>, { title: string; line: string; art: string; tone: string }> = {
     defence: { title: 'Defence', line: 'Keep the forcefield up and the fleet tough.', art: SHIELD_ART(false), tone: 'teal' },
     orders: { title: 'Orders', line: 'Three jobs a day, paid in coins, with a bonus for all three.', art: LIST_ART, tone: 'gold' },
@@ -611,8 +647,7 @@ export function initCommand(o: CommandDeps) {
   // Where the rivals sit on the radar, as percentages of its width and height.
   const BLIP_AT = [[32, 29], [68, 29], [20, 62], [80, 62], [50, 81]];
 
-  // The Command Center's home: who you are, the radar of rivals, the one picked, and the
-  // buttons to the other three views.
+  // The Command Center's home: who you are, the radar of rivals and the one picked.
   function radarView(body: HTMLElement, k: MenuKit) {
     const c = game.s.cc;
     const now = Date.now();
@@ -650,6 +685,9 @@ export function initCommand(o: CommandDeps) {
     body.append(scope);
 
     const card = k.el('div', { cls: 'cc-rival' });
+    const practice = () => card.append(k.button('raid-practice', [art(k, TARGET_ART), k.el('span', { cls: 'cc-act-text' }, 'Practice Fight', k.el('small', {}, 'Free, uses no raids'))],
+      'Practice Fight: fly against a fleet as strong as yours. It pays nothing and uses none of your raids.', true,
+      () => void startRaid(practiceFoe(0), true), 'cc-act cc-practice'));
     if (!token()) {
       card.append(k.el('p', {}, 'Raids are fought between real colonies, so you need an account. Sign in or make one on your Profile.'),
         k.button('raid-profile', 'Open Profile', 'Open your Profile to sign in', true, () => { o.closeMenu(); o.openProfile(); }, 'mini'));
@@ -667,37 +705,40 @@ export function initCommand(o: CommandDeps) {
         const v = verdict(t);
         const loot = game.raidLoot(now);
         const haul = haulOf(t);
-        card.append(
-          k.el('b', { cls: 'cc-rival-name' }, t.name),
-          k.el('p', {}, `${t.owner ? `${t.owner}'s colony` : 'Drifting outpost'} · Power ${fmt(t.power)} · ${v.text}`),
-          k.button('raid-go', `Raid ${t.name}`,
-            list.left > 0 ? `Raid ${t.name}. ${v.text}. Their rovers carry ${sayMoney(haul)} coins, and a win also pays ${sayMoney(loot.coins)} coins${loot.crystals ? `, ${loot.crystals} Eon Crystals` : ''} and ${RAID.parts} ${RARITY[loot.part].name} Parts.` : 'You have no raids left for now.',
-            list.left > 0, () => void startRaid(t), 'primary cc-raid-go'),
-          k.el('p', {}, `Fortitude ${t.fort} · ${stageName(t.stage)} · ${lookOf(t).drones ? `${lookOf(t).drones} drone${lookOf(t).drones > 1 ? 's' : ''}` : 'no drones'}`),
-          k.el('p', {}, 'Rovers carry ', ...k.coins(money(haul)), '. A win also pays ', ...k.coins(money(loot.coins)), `${loot.crystals ? `, ${loot.crystals} Eon Crystals` : ''} and ${RAID.parts} ${RARITY[loot.part].name} Parts.`));
+        const look = lookOf(t);
+        const mine = game.fleetPower();
+        const head = k.el('div', { cls: 'cc-target' }, badge(k, TARGET_ART, 'gold'),
+          k.el('span', { cls: 'cc-target-text' },
+            k.el('span', { cls: 'cc-target-name' }, k.el('b', { cls: 'cc-rival-name' }, t.name), pill(k, v.tag, v.cls === 'easy' ? 'good' : v.cls === 'hard' ? 'bad' : 'gold')),
+            k.el('small', {}, `${t.owner ? `${t.owner}'s colony` : 'Drifting outpost'} · Fortitude ${t.fort} · ${look.drones ? `${look.drones} drone${look.drones > 1 ? 's' : ''}` : 'no drones'}`)));
+        const vs = k.el('div', { cls: 'cc-vs' },
+          k.el('span', { cls: 'cc-vs-lbl' }, k.el('span', {}, `You ${fmt(mine)}`), k.el('span', {}, `Them ${fmt(t.power)}`)),
+          k.el('span', { cls: 'cc-vs-bar' }, k.el('i', {}), k.el('i', {})));
+        vs.setAttribute('role', 'img');
+        vs.setAttribute('aria-label', `Fleet Power: you ${fmt(mine)}, them ${fmt(t.power)}. ${v.text}.`);
+        const [a, b] = vs.querySelectorAll('i');
+        a.style.flexGrow = String(Math.max(1, mine));
+        b.style.flexGrow = String(Math.max(1, t.power));
+        const prize = pills(k,
+          pill(k, `${money(haul)} Haul`, '', 'i-coin'),
+          pill(k, `${money(loot.coins)} Pay`, '', 'i-coin'),
+          ...(loot.crystals ? [pill(k, String(loot.crystals), '', 'i-crystal')] : []),
+          pill(k, `${RAID.parts} ${RARITY[loot.part].name} Parts`, '', 'i-gear'));
+        prize.setAttribute('aria-label', `Their rovers carry ${sayMoney(haul)} coins. A win also pays ${sayMoney(loot.coins)} coins${loot.crystals ? `, ${loot.crystals} Eon Crystals` : ''} and ${RAID.parts} ${RARITY[loot.part].name} Parts.`);
+        prize.setAttribute('role', 'group');
+        const left = list.left;
+        card.append(head, vs, prize,
+          k.button('raid-go', [art(k, 'i-bolt'), k.el('span', { cls: 'cc-act-text' }, `Raid ${t.name}`,
+            k.el('small', {}, left > 0 ? `Uses 1 of your ${left} raid${left > 1 ? 's' : ''} today` : `No raids left. Next in ${hours(Math.max(0, list.nextAt * 1000 - now)).short}`))],
+          left > 0 ? `Raid ${t.name}. ${v.text}. Uses 1 of your ${left} raids today. Their rovers carry ${sayMoney(haul)} coins, and a win also pays ${sayMoney(loot.coins)} coins${loot.crystals ? `, ${loot.crystals} Eon Crystals` : ''} and ${RAID.parts} ${RARITY[loot.part].name} Parts.` : 'You have no raids left for now.',
+          left > 0, () => void startRaid(t), 'cc-act cc-raid-go'));
       }
-      card.append(k.el('small', {}, `New rivals come into range in ${hours(Math.max(0, list.changeAt * 1000 - now)).short}.`));
+      practice();
+      card.append(k.el('small', { cls: 'cc-later' }, `New rivals come into range in ${hours(Math.max(0, list.changeAt * 1000 - now)).short}.`));
     }
+    if (!token() || !list) practice();
     if (game.s.devUsed) card.append(k.el('small', {}, 'This save was changed with the Developer Panel, so it only meets drifting outposts and stays off the boards.'));
-    card.append(k.button('raid-practice', 'Practice Fight', 'Fly a practice fight against a fleet as strong as yours. It pays nothing and uses none of your raids.', true,
-      () => void startRaid(practiceFoe(0), true), 'mini'));
     body.append(card);
-
-    const orders = game.orders();
-    const claimable = orders.filter((od) => od.done >= od.def.need && !od.claimed).length;
-    const dock = k.el('div', { cls: 'cc-dock' });
-    const go = (id: CommandTab, name: string, note: string, about: string) => {
-      const b = k.button(`cc-go-${id}`, [k.el('span', {}, name), k.el('small', {}, note)], `${name}: ${about}. ${note}.`, true, () => {
-        tab = id;
-        body.scrollTop = 0;
-        k.rerender();
-      }, `cc-go ${id}`);
-      dock.append(b);
-    };
-    go('defence', 'Defence', down ? 'Shield Down' : `Fortitude ${c.tracks.fort}`, 'shield tracks, repairs, who raided you and the building');
-    go('orders', 'Orders', claimable ? `${claimable} to Claim` : `${orders.filter((od) => od.claimed).length} of 3 Done`, 'today\'s three orders and their rewards');
-    go('supplies', 'Supplies', 'Trades and Rewards', 'the trading post, daily supplies and rations');
-    body.append(dock);
   }
 
   // A copy of the player's own fleet to practise on, `edge` Fleet Power above it.
@@ -823,9 +864,10 @@ export function initCommand(o: CommandDeps) {
       kit = k;
       return banner(k, 'supplies');
     },
-    // back to the radar from a view behind it, by the title bar's arrow
-    toRadar() {
-      tab = 'radar';
+    // the tab bar under the title, with `supplies` rewards ready to claim
+    tabs(nav: HTMLElement, k: MenuKit, supplies: number) {
+      kit = k;
+      tabBar(nav, k, supplies);
     },
     dueling: () => raiding || o.duel.on(),
     pump,
