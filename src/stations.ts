@@ -536,7 +536,8 @@ export function initStations(d: StationDeps) {
     const odds = game.scoutOdds(now);
     const rarities = ['common', 'rare', 'epic', 'legendary'] as Rarity[];
     const oddsText = rarities.map((r) => `${RARITY[r].name} ${Math.round(odds[r])}%`).join(', ');
-    const sStatus = el('small', {});
+    // what Kip found stands out on a light-blue tag
+    const sStatus = el('small', { cls: sLeft > 0 ? '' : 'found' });
     const sText = () => (game.scoutReadyIn() > 0 ? `Back with a part in ${wait(game.scoutReadyIn()).short}` : `Kip found ${/^[AEIOU]/.test(partName(game.scoutFind() ?? 'common')) ? 'an' : 'a'} ${partName(game.scoutFind() ?? 'common')}!`);
     sStatus.textContent = sText();
     const best = streak >= PARTS.streakMaxDays;

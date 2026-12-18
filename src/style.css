@@ -1107,6 +1107,7 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .ask-line { display: block; }
 .seed-text small.up { color: #1f8a4a; font-weight: 700; }
 .seed-text small.down { color: #b0453a; font-weight: 700; }
+.seed-text small.found { justify-self: start; padding: 2px 8px; border: 2px solid #6fb8ec; border-radius: 10px; background: #d9f1ff; color: #123c66; font-weight: 800; }
 .crop-icon { display: block; flex: none; }
 .btn-pair { display: flex; gap: 6px; }
 /* icons inside a sentence (coin, crystal, clock): sized to the text and lowered so the coin's face
@@ -1810,7 +1811,7 @@ dialog.sheet.st-command { background: #101a3c; }
 .cc-card { display: grid; gap: 10px; padding: 12px; color: #fff; background: #18224f; border: 3px solid var(--ink); border-radius: 16px; box-shadow: inset 0 0 0 2px rgba(125, 242, 213, 0.22); overflow-wrap: anywhere; }
 .cc-card-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .cc-card-text { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
-.cc-card-text b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; line-height: 1.2; color: #fff; }
+.cc-card-text b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; line-height: 1.2; color: #fff; text-wrap: balance; }
 .cc-card-text small { color: #c3ccf0; font-size: 0.85rem; line-height: 1.3; }
 .cc-card > .mini { width: 100%; white-space: normal; }
 .cc-card > .mini.buy:not([aria-disabled="true"]) { background: linear-gradient(#ffe08a, #ffc93c); }
