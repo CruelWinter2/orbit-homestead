@@ -10,6 +10,7 @@ import { COMMAND, DRONE_SKINS, DUEL, HIDDEN_SKINS, ORDERS, PILOTS, RAID, RARITY,
 import { fmt, money, sayMoney } from './format';
 import { call } from './leaderboard';
 import { closePopup } from './popups';
+import { warp } from './warp';
 import { isOnline } from './net';
 import { makePilotPortrait } from './pilotPortrait';
 import type { ToastPart } from './toastPart';
@@ -322,30 +323,84 @@ export function initCommand(o: CommandDeps) {
       }
     }
     const home = o.inColony();
-    o.closeMenu();
-    if (home) o.leaveColony();
     o.log('raid-start', { target: target.id, power: target.power, practice });
-    // once the orbit view is back on screen
-    setTimeout(() => {
+    // the starfield covers the jump out to the fight, and opens on the two fleets
+    const go = () => {
+      o.closeMenu();
+      if (home) o.leaveColony();
       o.duel.start({ name: target.name, owner: target.owner, power: target.power, fort: target.fort, stage: target.stage, look: lookOf(target) },
         (r) => void endRaid(target, id, practice, r, home));
-    }, home ? 500 : 50);
+    };
+    if (!warp(null, practice ? 'Practice Fight' : `Raiding ${target.name}`, 'i-bolt', o.calm(), go)) go();
   }
+
+  // ---------------------------------------------------------------- the raid report
+  // Shown over the battlefield once a fight ends: the result, the fight in numbers, and what it
+  // won or cost. Closing it warps back to wherever the raid was started from.
+  const rep = document.getElementById('raid-report') as HTMLDialogElement;
+  let repGo: () => void = () => {};
+  function report(r: DuelResult, title: string, sub: string, gainsHead: string, gains: [string, string][], notes: string[], button: string, go: () => void) {
+    const st = r.stats;
+    const whole = (n: number) => Math.round(n).toLocaleString('en-US');
+    const rows: [string, string][] = [
+      ['Damage Dealt', whole(st.dealt)],
+      ['Damage Taken', whole(st.taken)],
+      ['Enemies Destroyed', `${st.killed} of ${st.foes}`],
+      ['Your Units Lost', `${st.lost} of ${st.units}`],
+      ['Fight Time', `${Math.round(st.time)}s`],
+      ['Fire Volleys', String(st.volleys)],
+      ['Fleet Health Left', `${Math.ceil(st.health * 100)}%`],
+    ];
+    const list = (pairs: [string, string][]) => pairs.flatMap(([k, v]) => [
+      Object.assign(document.createElement('dt'), { textContent: k }),
+      Object.assign(document.createElement('dd'), { textContent: v }),
+    ]);
+    rep.dataset.result = r.won ? 'won' : 'lost';
+    (rep.querySelector('h2') as HTMLElement).textContent = title;
+    (rep.querySelector('.rr-sub') as HTMLElement).textContent = sub;
+    (rep.querySelector('.rr-stats') as HTMLElement).replaceChildren(...list(rows));
+    (rep.querySelector('.rr-gains-h') as HTMLElement).textContent = gainsHead;
+    const gl = rep.querySelector('.rr-gains') as HTMLElement;
+    gl.replaceChildren(...list(gains));
+    gl.hidden = !gains.length;
+    (rep.querySelector('.rr-notes') as HTMLElement).replaceChildren(...notes.map((l) => Object.assign(document.createElement('p'), { textContent: l })));
+    const b = rep.querySelector('.rr-go') as HTMLButtonElement;
+    b.textContent = button;
+    repGo = go;
+    rep.showModal();
+  }
+  function leaveReport() {
+    if (!rep.open) return;
+    closePopup(rep);
+    const go = repGo;
+    repGo = () => {};
+    setTimeout(go, 280);
+  }
+  (rep.querySelector('.rr-go') as HTMLButtonElement).addEventListener('click', leaveReport);
+  rep.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    leaveReport();
+  });
 
   async function endRaid(t: Outpost, id: number, practice: boolean, r: DuelResult, home: boolean) {
     raiding = false;
     o.log(practice ? 'raid-practice-end' : 'raid-end', { target: t.id, won: r.won, left: Math.round(r.left), retreated: r.retreated });
-    // back to the Command Center once the result has been read
+    // back to the Command Center (or orbit) once the report has been read
     const back = () => {
       tab = 'radar';
-      if (home && !o.inColony()) o.enterColony();
-      if (home) o.openMenu();
+      const go = () => {
+        o.duel.close();
+        if (home && !o.inColony()) o.enterColony();
+        if (home) o.openMenu();
+      };
+      if (!warp(null, home ? 'Heading Home' : 'Back to Orbit', home ? 'i-colony' : 'i-hangar', o.calm(), go)) go();
     };
+    const outcome = r.won ? 'Victory!' : r.retreated ? 'Retreated' : 'Defeat';
     if (practice) {
-      show(r.won ? 'Practice Won' : 'Practice Lost', [
+      report(r, outcome, 'Practice Fight', 'Practice', [], [
         r.won ? `You beat the practice fleet with ${Math.ceil(r.left)} seconds left.` : 'The practice fleet held.',
         'Practice fights pay nothing and use none of your raids.',
-      ], [{ label: 'OK', primary: true, go: back }]);
+      ], 'OK', back);
       return;
     }
     let haul = r.won ? haulOf(t) : 0;
@@ -355,69 +410,116 @@ export function initCommand(o: CommandDeps) {
     } catch {
       // offline at the finish: the win still pays, by the haul first shown
     }
-    void loadOutposts(true);
+    const sub = `Raid on ${t.name}`;
     if (!r.won) {
+      await loadOutposts(true);
       o.sound.no();
-      show(r.retreated ? 'You Retreated' : 'The Raid Failed', [
+      report(r, outcome, sub, 'Losses', [
+        ['Coins Lost', 'None'],
+        ['Raid Used', '1'],
+        ...(list ? [['Raids Left', String(list.left)] as [string, string]] : []),
+      ], [
         r.retreated ? `You pulled your fleet back from ${t.name}.` : `${t.name}'s fleet held you off.`,
         'More Fleet Power makes your fleet hit harder, and Fortitude gives it more health. Upgrade either and try again.',
-      ], [{ label: 'OK', primary: true, go: back }]);
+      ], 'OK', back);
       return;
     }
+    void loadOutposts(true);
     const loot = game.raidWon(haul);
     o.sound.claim();
     o.save();
     o.changed();
     o.toast([{ coin: `+${money(loot.coins + loot.haul)}` }, ...(loot.crystals ? [`+${loot.crystals} Eon Crystals`] : [])]);
-    show('Raid Won!', [
+    report(r, outcome, sub, 'Winnings', [
+      ["Rovers' Haul", `${money(loot.haul)} coins`],
+      ['Raid Pay', `${money(loot.coins)} coins`],
+      ...(loot.crystals ? [['Eon Crystals', String(loot.crystals)] as [string, string]] : []),
+      [`${RARITY[loot.part].name} Parts`, String(RAID.parts)],
+    ], [
       `You beat ${t.name}'s fleet with ${Math.ceil(r.left)} seconds left and caught their rovers on the way home.`,
-      `From the rovers: ${money(loot.haul)} coins.`,
-      `Your pay: ${money(loot.coins)} coins${loot.crystals ? `, ${loot.crystals} Eon Crystals` : ''} and ${RAID.parts} ${RARITY[loot.part].name} Parts for the Hangar.`,
-    ], [{ label: 'Collect', primary: true, go: back }]);
+    ], 'Collect', back);
   }
 
   // ---------------------------------------------------------------- the menu
-  function head(k: MenuKit, text: string) {
-    return k.el('h3', {}, text);
+  // ---- pieces shared by the views behind the radar: a round icon badge, pills, dark cards
+  const SHIELD_ART = (broken: boolean) => `<svg viewBox="0 0 24 24"><path d="M12 2.2 20 5.2v6c0 5.3-3.4 9.1-8 10.7-4.6-1.6-8-5.4-8-10.7v-6Z" fill="${broken ? '#ff8f7a' : '#7df2d5'}" stroke="#1d1433" stroke-width="2" stroke-linejoin="round"/>`
+    + (broken ? '<path d="M12.5 5 10 10.5l3.5 2L11 18" fill="none" stroke="#1d1433" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+      : '<path d="m8.3 12.2 2.6 2.6 4.8-5.2" fill="none" stroke="#1d1433" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>') + '</svg>';
+  const LIST_ART = '<svg viewBox="0 0 24 24"><rect x="4.5" y="3.5" width="15" height="18" rx="2.5" fill="#fff7dc" stroke="#1d1433" stroke-width="2"/><rect x="8.5" y="2" width="7" height="4" rx="1.5" fill="#ffc93c" stroke="#1d1433" stroke-width="1.8"/><path d="m7.8 11 1.5 1.5 2.6-2.8M7.8 16.4l1.5 1.5 2.6-2.8M14 11h3M14 16.5h3" fill="none" stroke="#1d1433" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function badge(k: MenuKit, art: string, tone: string, big = false) {
+    const b = k.el('span', { cls: `cc-badge ${tone}${big ? ' big' : ''}` });
+    b.setAttribute('aria-hidden', 'true');
+    b.innerHTML = art.startsWith('<') ? art : `<svg><use href="#${art}"/></svg>`;
+    return b;
+  }
+  function pill(k: MenuKit, text: string | (Node | string)[], tone = '', icon = '') {
+    const p = k.el('span', { cls: `cc-pill${tone ? ` ${tone}` : ''}` });
+    if (icon) {
+      const i = k.el('span', { cls: 'cc-pill-icon' });
+      i.setAttribute('aria-hidden', 'true');
+      i.innerHTML = `<svg><use href="#${icon}"/></svg>`;
+      p.append(i);
+    }
+    p.append(...(typeof text === 'string' ? [text] : text));
+    return p;
+  }
+  const pills = (k: MenuKit, ...list: HTMLElement[]) => k.el('div', { cls: 'cc-pills' }, ...list);
+  // a card's top line: badge, name with a note under it, and an optional figure at the right
+  function cardTop(k: MenuKit, b: HTMLElement, name: string, note: string | (Node | string)[], figure?: HTMLElement) {
+    const text = k.el('span', { cls: 'cc-card-text' }, k.el('b', {}, name));
+    if (note.length) text.append(k.el('small', {}, ...(typeof note === 'string' ? [note] : note)));
+    return k.el('div', { cls: 'cc-card-top' }, b, text, ...(figure ? [figure] : []));
+  }
+  function sectionHead(k: MenuKit, text: string) {
+    return k.el('h3', { cls: 'cc-h' }, text);
   }
 
-  // The way back to the radar from one of the three views behind it.
-  function backBar(k: MenuKit, title: string) {
-    const bar = k.el('div', { cls: 'cc-back' });
-    bar.append(k.button('cc-back', '← Radar', 'Back to the Command Center\'s radar', true, () => { tab = 'radar'; k.rerender(); }, 'mini'), k.el('h3', {}, title));
-    return bar;
+  // The head of a view behind the radar: its badge, its name and what it is for. The way back
+  // to the radar is the arrow in the menu's title bar (stations.ts).
+  const VIEWS: Record<Exclude<CommandTab, 'radar'>, { title: string; line: string; art: string; tone: string }> = {
+    defence: { title: 'Defence', line: 'Keep the forcefield up and the fleet tough.', art: SHIELD_ART(false), tone: 'teal' },
+    orders: { title: 'Orders', line: 'Three jobs a day, paid in coins, with a bonus for all three.', art: LIST_ART, tone: 'gold' },
+    supplies: { title: 'Supplies', line: 'Daily rewards, rations and the Trading Post.', art: 'i-shop', tone: 'green' },
+  };
+  function banner(k: MenuKit, id: Exclude<CommandTab, 'radar'>) {
+    const v = VIEWS[id];
+    return k.el('div', { cls: 'cc-banner' }, badge(k, v.art, v.tone, true), k.el('h3', {}, v.title), k.el('p', {}, v.line));
   }
 
   function ordersTab(body: HTMLElement, k: MenuKit) {
-    body.append(backBar(k, 'Orders'));
+    body.append(banner(k, 'orders'));
     const orders = game.orders();
     const pay = game.orderPay();
-    body.append(head(k, 'Today\'s Orders'));
-    body.append(k.el('p', { cls: 'hint' }, 'Three orders a day: one for the fleet, one for the colony and one for the Command Center. New orders come at midnight.'));
-    const rows = k.el('div', { cls: 'seed-list' });
+    body.append(sectionHead(k, 'Today\'s Orders'));
+    body.append(k.el('p', { cls: 'hint' }, 'One for the fleet, one for the colony and one for the Command Center. New orders come at midnight.'));
+    const look = [['i-hangar', 'violet'], ['i-colony', 'green'], [SHIELD_ART(false), 'teal']];
     orders.forEach((od, i) => {
       const full = od.done >= od.def.need;
-      const row = k.el('div', { cls: 'seed cc-order' + (od.claimed ? ' done' : '') });
+      const card = k.el('div', { cls: 'cc-card cc-order' + (od.claimed ? ' done' : full ? ' ready' : '') });
+      const count = pill(k, od.claimed ? 'Done' : `${Math.min(od.done, od.def.need)} of ${od.def.need}`, od.claimed || full ? 'good' : '');
+      card.append(cardTop(k, badge(k, look[i % 3][0], look[i % 3][1]), od.def.text, ['Pays ', ...k.coins(money(pay))], count));
       const bar = k.el('span', { cls: 'cc-bar' }, k.el('span', {}));
       (bar.firstChild as HTMLElement).style.width = `${Math.min(100, (od.done / od.def.need) * 100)}%`;
       bar.setAttribute('aria-hidden', 'true');
-      row.append(k.el('span', { cls: 'seed-text' }, k.el('b', {}, od.def.text), bar, k.el('small', {}, od.claimed ? 'Done and paid' : `${od.done} of ${od.def.need}`)));
-      row.append(k.button(`order-${i}`, od.claimed ? 'Claimed' : ['Claim ', ...k.coins(money(pay))],
+      card.append(bar);
+      card.append(k.button(`order-${i}`, od.claimed ? 'Claimed' : ['Claim ', ...k.coins(money(pay))],
         od.claimed ? `${od.def.text}: done and paid.` : full ? `Claim ${sayMoney(pay)} coins for ${od.def.text}.` : `${od.def.text}: ${od.done} of ${od.def.need} so far. Pays ${sayMoney(pay)} coins.`,
         full && !od.claimed, () => {
           const got = game.claimOrder(i);
           o.log('order-claimed', { id: od.def.id });
           k.after(`Order complete: ${sayMoney(got)} coins.`, { coin: `+${money(got)}` });
         }));
-      rows.append(row);
+      body.append(card);
     });
-    body.append(rows);
-    body.append(head(k, 'All Three Done'));
+    body.append(sectionHead(k, 'All Three Done'));
     const claimedAll = game.s.cc.orders.bonus;
     const part = RARITY[game.partRarity()].name;
-    const bonus = k.el('div', { cls: 'reward cc-stage' + (claimedAll ? '' : ' next') });
     const n = orders.filter((od) => od.claimed).length;
-    bonus.append(k.el('span', { cls: 'seed-text' }, k.el('b', {}, 'Commendation'), k.el('small', {}, `${ORDERS.bonusCrystals} Eon Crystals and ${ORDERS.bonusParts} ${part} Parts`), k.el('small', {}, claimedAll ? 'Collected. More orders tomorrow.' : `${n} of 3 orders claimed`)));
+    const bonus = k.el('div', { cls: 'cc-card cc-prize' + (claimedAll ? ' done' : '') });
+    const pips = k.el('span', { cls: 'cc-pips' }, ...[0, 1, 2].map((j) => k.el('i', { cls: j < n ? 'on' : '' })));
+    pips.setAttribute('aria-hidden', 'true');
+    bonus.append(cardTop(k, badge(k, 'i-trophy', 'gold'), 'Commendation', claimedAll ? 'Collected. More orders tomorrow.' : `${n} of 3 orders claimed`, pips));
+    bonus.append(pills(k, pill(k, `${ORDERS.bonusCrystals} Eon Crystals`, 'violet', 'i-crystal'), pill(k, `${ORDERS.bonusParts} ${part} Parts`, 'gold', 'i-gear')));
     bonus.append(k.button('order-bonus', claimedAll ? 'Collected' : 'Collect',
       claimedAll ? 'Commendation collected. More orders tomorrow.' : game.ordersBonusReady() ? `Collect your commendation: ${ORDERS.bonusCrystals} Eon Crystals and ${ORDERS.bonusParts} ${part} Parts.` : `Finish and claim all three orders for ${ORDERS.bonusCrystals} Eon Crystals and ${ORDERS.bonusParts} ${part} Parts. ${n} of 3 claimed.`,
       game.ordersBonusReady(), () => {
@@ -433,27 +535,29 @@ export function initCommand(o: CommandDeps) {
     const now = Date.now();
     const dent = game.shieldDent(now);
     const down = game.shieldDown(now);
-    body.append(backBar(k, 'Defence'));
-    body.append(head(k, 'Forcefield'));
-    const status = k.el('div', { cls: 'reward cc-status' + (down ? ' down' : '') });
+    body.append(banner(k, 'defence'));
+    // the forcefield's state, big, with what it means as pills
     const lastAt = game.s.cc.log[0]?.at ?? 0;
-    const line = down
-      ? `Down after a raid. Raiders leave you alone for ${hours(lastAt + RAID.protectHours * 3600e3 - now).short}.`
-      : 'Holding. Raiders can try their luck.';
-    const dentLine = dent > 0 ? `Greenhouse and Civilization bonuses are down ${pct(dent)} while it heals.` : 'All bonuses at full strength.';
-    status.append(k.el('span', { cls: 'seed-text' }, k.el('b', {}, down ? 'Forcefield Down' : 'Forcefield Holding'), k.el('small', {}, line), k.el('small', {}, dentLine)));
+    const hero = k.el('div', { cls: 'cc-card cc-hero' + (down ? ' bad' : ' good') });
+    hero.append(badge(k, SHIELD_ART(down), down ? 'red' : 'teal', true),
+      k.el('p', { cls: 'cc-hero-k' }, 'Forcefield'),
+      k.el('b', { cls: 'cc-big' }, down ? 'Down' : 'Holding'),
+      k.el('p', { cls: 'cc-hero-line' }, down ? 'Down after a raid.' : 'Raiders can try their luck.'),
+      pills(k,
+        ...(down ? [pill(k, `Raiders leave you alone for ${hours(lastAt + RAID.protectHours * 3600e3 - now).short}`, '', 'i-clock')] : []),
+        dent > 0 ? pill(k, `Greenhouse and Civilization ${pct(dent)} down`, 'bad') : pill(k, 'All bonuses at full', 'good')));
     const fix = game.repairPrice(now);
     if (fix !== null) {
-      status.append(k.button('repair', ['Repair ', ...k.coins(money(fix))], `Repair the forcefield for ${sayMoney(fix)} coins. The bonuses come back to full straight away.`, game.s.credits >= fix, () => {
+      hero.append(k.button('repair', ['Repair ', ...k.coins(money(fix))], `Repair the forcefield for ${sayMoney(fix)} coins. The bonuses come back to full straight away.`, game.s.credits >= fix, () => {
         game.repairShield();
         o.log('shield-repair');
         k.after('Forcefield repaired. All bonuses are back to full.', 'Forcefield repaired');
       }));
     }
-    body.append(status);
-    body.append(head(k, 'Shield Tracks'));
-    body.append(k.el('p', { cls: 'hint' }, `Fortitude toughens your fleet in raids, attacking or defending. Greenhouse and Civilization help the colony only, and a lost defence dents them until the forcefield heals.`));
-    const cards = k.el('div', { cls: 'seed-list' });
+    body.append(hero);
+    body.append(sectionHead(k, 'Shield Tracks'));
+    body.append(k.el('p', { cls: 'hint' }, 'Fortitude toughens your fleet in raids, attacking or defending. Greenhouse and Civilization help the colony only, and a lost defence dents them until the forcefield heals.'));
+    const look: Record<ShieldTrack, [string, string]> = { fort: ['i-bolt', 'red'], green: ['i-leaf', 'green'], civ: ['i-colony', 'gold'] };
     for (const id of ['fort', 'green', 'civ'] as ShieldTrack[]) {
       const t = SHIELD.tracks[id];
       const lv = game.s.cc.tracks[id];
@@ -464,13 +568,16 @@ export function initCommand(o: CommandDeps) {
         ? `Fleet health in raids +${pct(DUEL.fortHp * lv)}. Damage taken in raids ${pct(Math.min(DUEL.resistCap, DUEL.fortResist * lv))} less.`
         : id === 'green' ? `Plants grow ${pct(buff)} faster and harvests are worth ${pct(buff)} more.`
           : `Trades pay ${pct(buff)} more and residents ask again ${pct(buff)} sooner.`;
+      const now3 = id === 'fort'
+        ? [`+${pct(DUEL.fortHp * lv)} raid health`, `${pct(Math.min(DUEL.resistCap, DUEL.fortResist * lv))} less damage`]
+        : id === 'green' ? [`${pct(buff)} faster growth`, `${pct(buff)} bigger harvests`]
+          : [`${pct(buff)} better trades`, `${pct(buff)} sooner asks`];
       const step = id === 'fort' ? `Next level: +${pct(DUEL.fortHp)} health${DUEL.fortResist * lv < DUEL.resistCap ? ` and ${pct(DUEL.fortResist)} less damage` : ''}` : `Next level: +${pct(SHIELD.perLevel)} more`;
-      const row = k.el('div', { cls: 'seed cc-track' });
-      row.append(k.el('span', { cls: 'seed-text' },
-        k.el('b', {}, `${t.name} · Level ${lv}`),
-        k.el('small', {}, gives),
-        k.el('small', {}, price === null ? 'Fully upgraded' : step)));
-      row.append(k.button(`track-${id}`, price === null ? 'Max' : ['Upgrade ', ...k.coins(money(price))],
+      const card = k.el('div', { cls: 'cc-card cc-track' });
+      const lvEl = k.el('span', { cls: 'cc-lv' }, k.el('small', {}, 'Level'), k.el('b', {}, String(lv)));
+      card.append(cardTop(k, badge(k, look[id][0], look[id][1]), t.name, price === null ? 'Fully upgraded' : step, lvEl));
+      card.append(pills(k, ...now3.map((x) => pill(k, x, lv > 0 ? 'good' : ''))));
+      card.append(k.button(`track-${id}`, price === null ? 'Max' : ['Upgrade ', ...k.coins(money(price))],
         price === null ? `${t.name} is fully upgraded. ${gives}` : `Upgrade ${t.name} to level ${lv + 1} for ${sayMoney(price)} coins. ${gives}`,
         price !== null && game.s.credits >= price, () => {
           game.buyTrack(id);
@@ -478,27 +585,24 @@ export function initCommand(o: CommandDeps) {
           void sync();
           k.after(`${t.name} is now level ${lv + 1}.`, `${t.name} level ${lv + 1}`);
         }));
-      cards.append(row);
+      body.append(card);
     }
-    body.append(cards);
 
-    body.append(head(k, 'Raided You'));
+    body.append(sectionHead(k, 'Raided You'));
     const log = game.s.cc.log;
     if (!log.length) body.append(k.el('p', { cls: 'hint' }, 'Nobody has beaten your fleet. Keep Fortitude high and it stays that way.'));
     else {
       const left = list?.left ?? (token() ? 1 : 0);
-      const ul = k.el('div', { cls: 'seed-list' });
       for (const n of log) {
-        const row = k.el('div', { cls: 'seed cc-outpost' });
-        row.append(k.el('span', { cls: 'seed-text' }, k.el('b', {}, n.colony), k.el('small', {}, `${n.by} · ${hours(now - n.at).short} ago`),
-          ...(n.took ? [k.el('small', {}, 'Took ', ...k.coins(money(n.took)), ' from your rovers')] : [])));
+        const card = k.el('div', { cls: 'cc-card cc-raider' });
+        card.append(cardTop(k, badge(k, 'i-bolt', 'red'), n.colony, `${n.by} · ${hours(now - n.at).short} ago`));
+        if (n.took) card.append(pills(k, pill(k, ['Took ', ...k.coins(money(n.took)), ' from your rovers'], 'bad')));
         if (n.id.startsWith('p')) {
-          row.append(k.button(`back-${n.id}-${n.at}`, 'Raid Back', left > 0 ? `Raid ${n.colony} back` : 'You have no raids left for now.', left > 0,
+          card.append(k.button(`back-${n.id}-${n.at}`, 'Raid Back', left > 0 ? `Raid ${n.colony} back` : 'You have no raids left for now.', left > 0,
             () => void startRaid({ id: n.id, name: n.colony, owner: n.by, fort: 0, stage: 1, power: game.fleetPower(), fleet: null, haul: null }), 'mini hot'));
         }
-        ul.append(row);
+        body.append(card);
       }
-      body.append(ul);
     }
     buildingPart(body, k);
     namePart(body, k);
@@ -603,7 +707,7 @@ export function initCommand(o: CommandDeps) {
 
   function namePart(body: HTMLElement, k: MenuKit) {
     const c = game.s.cc;
-    body.append(head(k, 'Colony Name'));
+    body.append(sectionHead(k, 'Colony Name'));
     body.append(k.el('p', { cls: 'hint' }, 'Other colonies see this name when you raid them and on the leaderboards.'));
     body.append(k.el('p', { cls: 'hint cc-note' }, colonyName()));
     const form = k.el('form', { cls: 'cc-name' });
@@ -640,10 +744,10 @@ export function initCommand(o: CommandDeps) {
     };
     body.append(form);
     if (nameNote) body.append(k.el('p', { cls: 'hint cc-note' }, nameNote));
-    body.append(head(k, 'Your Record'));
-    const dl = k.el('dl', { cls: 'p-stats cc-record' });
+    body.append(sectionHead(k, 'Your Record'));
+    const dl = k.el('dl', { cls: 'cc-tiles' });
     for (const [a, b] of [['Raids Won', fmt(c.won)], ['Times Raided', fmt(c.log.length)], ['Fleet Power', fmt(game.fleetPower())]]) {
-      dl.append(k.el('div', { cls: 'p-stat' }, k.el('dt', {}, a), k.el('dd', {}, b)));
+      dl.append(k.el('div', { cls: 'cc-tile' }, k.el('dd', {}, b), k.el('dt', {}, a)));
     }
     body.append(dl);
     body.append(k.el('p', { cls: 'hint' }, 'The raid and Fortitude leaderboards are on your Profile.'));
@@ -652,24 +756,22 @@ export function initCommand(o: CommandDeps) {
 
   function buildingPart(body: HTMLElement, k: MenuKit) {
     const c = game.s.cc;
-    body.append(head(k, 'Command Center'));
+    body.append(sectionHead(k, 'Command Center'));
     const st = COMMAND.stages[c.stage - 1];
-    const card = k.el('div', { cls: 'reward cc-stage' });
-    card.append(k.el('span', { cls: 'seed-text' },
-      k.el('b', {}, `Stage ${c.stage} of ${COMMAND.stages.length}: ${st.name}`),
-      k.el('small', {}, `Fleet health in raids: +${pct(st.shield - 1)}`),
-      k.el('small', {}, `Raids a day: ${RAID.perDay + st.raids}`),
-      k.el('small', {}, `Raid pay: +${pct(st.loot - 1)}`)));
+    const stagePills = (x: typeof st) => pills(k,
+      pill(k, `+${pct(x.shield - 1)} raid health`, x.shield > 1 ? 'good' : ''),
+      pill(k, `${RAID.perDay + x.raids} raids a day`),
+      pill(k, `+${pct(x.loot - 1)} raid pay`, x.loot > 1 ? 'good' : ''));
+    const pips = k.el('span', { cls: 'cc-pips' }, ...COMMAND.stages.map((_, j) => k.el('i', { cls: j < c.stage ? 'on' : '' })));
+    pips.setAttribute('aria-hidden', 'true');
+    const card = k.el('div', { cls: 'cc-card cc-stage' });
+    card.append(cardTop(k, badge(k, 'i-colony', 'teal'), st.name, `Stage ${c.stage} of ${COMMAND.stages.length}`, pips), stagePills(st));
     body.append(card);
     const next = COMMAND.stages[c.stage];
     const price = game.stagePrice();
     if (next && price !== null) {
-      const up = k.el('div', { cls: 'reward cc-stage next' });
-      up.append(k.el('span', { cls: 'seed-text' },
-        k.el('b', {}, `Next: ${next.name}`),
-        k.el('small', {}, `Fleet health in raids: +${pct(next.shield - 1)}`),
-        k.el('small', {}, `Raids a day: ${RAID.perDay + next.raids}`),
-        k.el('small', {}, `Raid pay: +${pct(next.loot - 1)}`)));
+      const up = k.el('div', { cls: 'cc-card cc-stage next' });
+      up.append(cardTop(k, badge(k, 'i-star', 'gold'), `Next: ${next.name}`, `Stage ${c.stage + 1} of ${COMMAND.stages.length}`), stagePills(next));
       up.append(k.button('cc-build', ['Build ', ...k.coins(money(price))], `Build ${next.name} for ${sayMoney(price)} coins. Fleet health in raids plus ${pct(next.shield - 1)}, ${RAID.perDay + next.raids} raids a day${next.loot > 1 ? `, raid pay plus ${pct(next.loot - 1)}` : ''}.`,
         game.s.credits >= price, () => {
           const to = c.stage + 1;
@@ -716,10 +818,14 @@ export function initCommand(o: CommandDeps) {
       else if (tab === 'defence') shieldTab(body, k);
       else radarView(body, k);
     },
-    // the bar that leads back to the radar, for the Supplies view (stations.ts)
-    backBar(k: MenuKit) {
+    // the head of the Supplies view (stations.ts)
+    banner(k: MenuKit) {
       kit = k;
-      return backBar(k, 'Supplies');
+      return banner(k, 'supplies');
+    },
+    // back to the radar from a view behind it, by the title bar's arrow
+    toRadar() {
+      tab = 'radar';
     },
     dueling: () => raiding || o.duel.on(),
     pump,

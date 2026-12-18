@@ -322,8 +322,8 @@
 
   <dialog id="welcome" aria-labelledby="welcome-title">
     <h2 id="welcome-title">Offline Earnings</h2>
-    <p class="dlg-coin"><svg aria-hidden="true"><use href="#i-coin"/></svg></p>
-    <p id="welcome-text"></p>
+    <p class="dlg-coin wb-burst" aria-hidden="true"><span class="wb-rays"></span><svg><use href="#i-coin"/></svg></p>
+    <div id="welcome-text" class="wb-body"></div>
     <button id="welcome-double" type="button" class="primary watch-btn" aria-label="Watch an ad to double your coins"><span class="watch-play" aria-hidden="true"><svg><use href="#i-play"/></svg></span><span class="watch-coin" aria-hidden="true"><svg><use href="#i-coin"/></svg><b>x2</b></span></button>
     <button id="welcome-collect" type="button" class="mini" data-back>Collect</button>
   </dialog>
@@ -462,7 +462,7 @@
     <div class="sheet-body"></div>
   </dialog>
   <dialog id="depot" class="sheet station st-depot" aria-labelledby="depot-title">
-    <div class="sheet-head"><h2 id="depot-title">Supply Depot</h2><button type="button" class="sheet-close" aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="sheet-head"><button id="cc-to-radar" type="button" class="sheet-close sheet-back" aria-label="Back to the radar" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14.5 5 7.5 12l7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 id="depot-title" tabindex="-1">Supply Depot</h2><button type="button" class="sheet-close" aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <div class="sheet-body"></div>
   </dialog>
   <dialog id="cantina" class="sheet station st-cantina" aria-labelledby="cantina-title">
@@ -499,6 +499,16 @@
   <p id="cloud-busy-text" aria-live="polite"></p>
   <div class="row-actions center"><button id="cloud-here" type="button" class="primary">Play Here</button>
   <button id="cloud-offline" type="button" class="mini">Play Offline</button></div></dialog>
+<dialog id="raid-report" class="quit-dlg raid-report" aria-labelledby="rr-title" aria-describedby="rr-sub">
+    <h2 id="rr-title" tabindex="-1" autofocus></h2>
+    <p id="rr-sub" class="rr-sub"></p>
+    <h3 class="rr-h">The Fight</h3>
+    <dl class="rr-stats"></dl>
+    <h3 class="rr-h rr-gains-h"></h3>
+    <dl class="rr-gains"></dl>
+    <div class="rr-notes"></div>
+    <div class="row-actions center"><button type="button" class="primary rr-go"></button></div>
+  </dialog>
 <dialog id="cc-pop" class="quit-dlg cc-pop" aria-labelledby="cc-pop-title" aria-describedby="cc-pop-text">
     <div class="cc-pop-art" aria-hidden="true"></div>
     <h2 id="cc-pop-title" tabindex="-1" autofocus></h2>

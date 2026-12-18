@@ -6,7 +6,10 @@ import type { Renderer } from './render';
 import { DUEL, FIRE_METHODS, FireMethod } from './balance';
 
 export interface DuelFoe { name: string; owner: string; power: number; fort: number; stage: number; look: FleetLook }
-export interface DuelResult { won: boolean; left: number; retreated: boolean }
+// What happened in a fight, for the report after it: health stripped each way, units destroyed
+// on each side out of how many flew, seconds fought and Fire button volleys.
+export interface DuelStats { dealt: number; taken: number; killed: number; foes: number; lost: number; units: number; time: number; volleys: number; health: number }
+export interface DuelResult { won: boolean; left: number; retreated: boolean; stats: DuelStats }
 
 export interface DuelDeps {
   game: Game;
@@ -48,6 +51,9 @@ export function initDuel(o: DuelDeps) {
   let retreated = false;
   let counted = 0;
   let said = { foe: 1, mine: 1, time: 99 };
+  let dealt = 0;
+  let taken = 0;
+  let volleys = 0;
   let done: (r: DuelResult) => void = () => {};
 
   // Splits a fleet's health and damage between its ship and the drones flying with it.
@@ -94,6 +100,7 @@ export function initDuel(o: DuelDeps) {
     retreated = false;
     counted = DUEL.count + 1;
     said = { foe: 1, mine: 1, time: 99 };
+    dealt = taken = volleys = 0;
     phase = 'intro';
     renderer.duelBegin({ skin: target.look.skin, pilot: target.look.pilot, drone: target.look.drone, drones }, DUEL.intro);
     app.classList.add('in-duel');
@@ -167,8 +174,11 @@ export function initDuel(o: DuelDeps) {
   function hurt(mineSide: boolean, i: number, dmg: number) {
     const u = mineSide ? mine[i] : theirs[i];
     if (!u || !u.alive) return;
-    u.hp -= dmg * (1 - (mineSide ? myResist : theirResist));
-    if (u.hp > 0) return;
+    const hit = Math.min(u.hp, dmg * (1 - (mineSide ? myResist : theirResist)));
+    if (mineSide) taken += hit;
+    else dealt += hit;
+    u.hp -= hit;
+    if (u.hp > 0.001) return;
     u.hp = 0;
     u.alive = false;
     renderer.duelDown(mineSide ? 'mine' : 'foe', i);
@@ -186,6 +196,7 @@ export function initDuel(o: DuelDeps) {
     const now = performance.now();
     if (phase !== 'fight' || !ship?.alive || now - lastFire < DUEL.fireEvery * 1000 || focus < 0) return;
     lastFire = now;
+    volleys++;
     const dmg = ship.dps * DUEL.fireVolley;
     if (ship.laser) renderer.beam(0, dmg, false, true);
     else renderer.shot(0, true, dmg / ship.bolts, ship.bolts, false);
@@ -245,12 +256,19 @@ export function initDuel(o: DuelDeps) {
       return;
     }
     if (phase === 'over') {
-      if (t >= 2) {
-        phase = 'off';
-        renderer.duelEnd();
-        root.hidden = true;
-        app.classList.remove('in-duel');
-        done({ won, left, retreated });
+      // the fleets stay on screen behind the report until close() is called
+      if (t >= 2 && count.textContent) {
+        count.textContent = '';
+        const units = mine.filter(Boolean).length;
+        done({
+          won, left, retreated,
+          stats: {
+            dealt, taken,
+            killed: theirs.filter((u) => !u.alive).length, foes: theirs.length,
+            lost: mine.filter((u) => u && !u.alive).length, units,
+            time: DUEL.seconds - left, volleys, health: total(mine),
+          },
+        });
       }
       return;
     }
@@ -302,6 +320,15 @@ export function initDuel(o: DuelDeps) {
     else paint();
   }
 
+  // Takes the fleets off screen once the report has been read.
+  function close() {
+    if (phase !== 'over') return;
+    phase = 'off';
+    renderer.duelEnd();
+    root.hidden = true;
+    app.classList.remove('in-duel');
+  }
+
   fireBtn.addEventListener('click', fire);
   $('duel-retreat').addEventListener('click', retreat);
 
@@ -311,6 +338,7 @@ export function initDuel(o: DuelDeps) {
     step,
     tap,
     retreat,
+    close,
     // the Eon Laser hums while one of the player's lasers is firing
     laser: () => phase === 'fight' && mine.some((u) => u?.alive && u.laser && u.dps > 0),
   };

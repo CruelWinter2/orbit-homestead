@@ -1640,13 +1640,58 @@ function showOffline() {
   // after a reload only the paid time is known, so that stands in for the time away
   const away = Math.max(awaySeconds, game.s.pendingSeconds ?? 0);
   const cap = game.offlineHours() * 3600;
-  // no-break spaces keep "filled at 12h" on one line
-  const full = storageFull ? ` before storage filled\u00a0at\u00a0${shortSpan(cap).replace(/ /g, '\u00a0')}` : '';
   const sayFull = storageFull ? ` before storage filled at ${saySpan(cap)}` : '';
   const took = game.s.pendingRaided ?? 0;
-  const raided = took > 0 ? [document.createElement('br'), 'Raiders took ', ...withCoin(money(took)), ' from your rovers.'] : [];
-  $('welcome-text').replaceChildren(`Away for ${shortSpan(away)}.`, document.createElement('br'), 'Earned ', ...withCoin(money(coins)), `${full}.`, ...raided);
-  $('welcome-text').setAttribute('aria-label', `Away for ${saySpan(away)}. Earned ${sayMoney(coins)} coins${sayFull}.${took > 0 ? ` Raiders took ${sayMoney(took)} coins from your rovers.` : ''}`);
+  // what a screen reader hears; the pieces drawn below are hidden from it
+  const said = document.createElement('span');
+  said.className = 'sr-only';
+  said.textContent = `Away for ${saySpan(away)}. Earned ${sayMoney(coins)} coins${sayFull}.${took > 0 ? ` Raiders took ${sayMoney(took)} coins from your rovers.` : ''}`;
+  const look = document.createElement('div');
+  look.setAttribute('aria-hidden', 'true');
+  look.className = 'wb-look';
+  const icon = (id: string) => {
+    const i = document.createElement('span');
+    i.className = 'wb-icon';
+    i.innerHTML = `<svg><use href="#${id}"/></svg>`;
+    return i;
+  };
+  const amount = document.createElement('p');
+  amount.className = 'wb-amount';
+  const num = document.createElement('b');
+  amount.append('+', num, icon('i-coin'));
+  const chips = document.createElement('div');
+  chips.className = 'wb-chips';
+  const chip = (cls: string, id: string, text: string) => {
+    const c = document.createElement('span');
+    c.className = 'wb-chip' + cls;
+    c.append(icon(id), text);
+    return c;
+  };
+  chips.append(chip('', 'i-clock', `Away ${shortSpan(away)}`));
+  if (storageFull) chips.append(chip(' full', 'i-lock', `Storage full at ${shortSpan(cap)}`));
+  look.append(amount, chips);
+  if (took > 0) {
+    const raid = document.createElement('p');
+    raid.className = 'wb-raid';
+    const line = document.createElement('span');
+    line.append('Raiders took ', ...withCoin(money(took)), ' from your rovers');
+    raid.append(icon('i-bolt'), line);
+    look.append(raid);
+  }
+  $('welcome-text').replaceChildren(said, look);
+  welcome.classList.toggle('calm', reduceMotionNow());
+  // the amount counts up from nothing as the box opens
+  num.textContent = money(coins);
+  if (!reduceMotionNow()) {
+    const t0 = performance.now(), span = 900;
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / span);
+      num.textContent = money(coins * (1 - Math.pow(1 - k, 3)));
+      if (k < 1 && num.isConnected) requestAnimationFrame(tick);
+    };
+    num.textContent = money(0);
+    requestAnimationFrame(tick);
+  }
   if (!welcome.open) welcome.showModal();
 }
 
@@ -2058,7 +2103,15 @@ refreshUpgrades(true);
 nextFrame();
 
 // Exposed for testing in the browser console.
-(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony, jukebox, stations, tips, command, ranks };
+// fills the Offline Earnings box with the given amounts, for layout checks
+const showAway = (coins: number, raided: number, seconds: number, full: boolean) => {
+  game.s.pendingOffline = coins;
+  game.s.pendingRaided = raided;
+  game.s.pendingSeconds = seconds;
+  storageFull = full;
+  showOffline();
+};
+(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony, jukebox, stations, tips, command, ranks, showAway };
 // the web version reloads itself when a newer build is published
 watchForUpdates({
   save,

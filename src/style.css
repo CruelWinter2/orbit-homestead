@@ -1617,7 +1617,41 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 
 /* the version line at the foot of Settings */
 .hint.app-version { margin: 6px 0 0; text-align: center; font-size: 0.85rem; }
-#welcome-text { text-wrap: balance; }
+/* Offline Earnings: a glowing coin with turning rays, the amount in big gold type, pills for
+   the time away and a full store, and a red strip when raiders took a share */
+.wb-burst { position: relative; display: grid; place-items: center; width: 120px; height: 96px; margin: -4px auto 2px; }
+.wb-burst svg { position: relative; filter: drop-shadow(0 0 10px rgba(255, 196, 61, 0.85)); animation: wb-bob 2.4s ease-in-out infinite; }
+.wb-rays { position: absolute; inset: -6px 6px; border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 199, 64, 0.55) 0deg 10deg, rgba(255, 199, 64, 0) 10deg 30deg);
+  -webkit-mask: radial-gradient(circle, #000 30%, transparent 70%); mask: radial-gradient(circle, #000 30%, transparent 70%);
+  animation: wb-spin 14s linear infinite; }
+@keyframes wb-spin { to { transform: rotate(360deg); } }
+@keyframes wb-bob { 50% { transform: translateY(-4px) scale(1.04); } }
+.wb-look { display: grid; gap: 10px; justify-items: center; }
+.wb-amount { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; max-width: 100%;
+  font-family: var(--display); font-size: clamp(2.2rem, 11vw, 3rem); line-height: 1.05; color: #ffc53d;
+  -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--ink); font-variant-numeric: tabular-nums; }
+.wb-amount b { font-weight: 400; overflow-wrap: anywhere; }
+.wb-amount .wb-icon svg { width: 0.8em; height: 0.8em; }
+.wb-icon { display: inline-grid; place-items: center; flex: none; }
+.wb-icon svg { width: 20px; height: 20px; }
+.wb-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.wb-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 8px; border: 3px solid var(--ink); border-radius: 999px;
+  background: #e3dcff; font-weight: 800; font-size: 1rem; line-height: 1.2; box-shadow: 0 3px 0 var(--ink); }
+.wb-chip.full { background: #ffe3a3; }
+.wb-raid { display: flex; align-items: center; gap: 10px; margin: 2px 0 0; padding: 8px 12px; width: 100%; box-sizing: border-box;
+  border: 3px solid var(--ink); border-radius: 14px; background: #ffd9d2; color: var(--ink); font-weight: 700; font-size: 1rem; line-height: 1.35; text-align: left; }
+.wb-raid .wb-icon { width: 30px; height: 30px; border-radius: 50%; background: #e5484d; border: 2px solid var(--ink); }
+.wb-raid .wb-icon svg { width: 18px; height: 18px; color: #fff; fill: #fff; }
+#welcome.calm .wb-burst svg, #welcome.calm .wb-rays { animation: none; }
+.wb-raid > span:last-child { text-wrap: pretty; }
+#welcome { max-height: calc(var(--view-h, 100vh) - 24px); overflow-y: auto; box-sizing: border-box; }
+@media (max-height: 700px) {
+  .wb-burst { width: 96px; height: 70px; }
+  .wb-burst svg { width: 44px; height: 44px; }
+  .wb-look { gap: 8px; }
+  .wb-amount { font-size: clamp(2rem, 10vw, 2.6rem); }
+}
 /* Account saves: which game to keep, side by side; and the account in use on another device */
 .cloud-dlg { width: min(420px, calc(var(--view-w, 100vw) - 24px)); padding: 18px 14px; text-align: center; }
 .cloud-dlg h2:focus, .cloud-busy h2:focus { outline: none; box-shadow: none; }
@@ -1646,11 +1680,6 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 
 /* ---- the Command Center menu, its pop-ups and the raid */
 .st-command .sheet-head { background: linear-gradient(#c3cbdb, #7d8aa6); }
-.cc-track, .cc-outpost, .cc-status, .cc-stage, .cc-order { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
-.cc-order > .seed-text, .cc-track > .seed-text, .cc-outpost > .seed-text, .cc-status > .seed-text, .cc-stage > .seed-text { flex: 1 1 11em; }
-.cc-order > .mini, .cc-track > .mini, .cc-outpost > .mini, .cc-status > .mini, .cc-stage > .mini { flex: 0 1 auto; max-width: 100%; }
-.cc-status.down { background: #ffe1dc; }
-.cc-stage.next { background: #eafaf6; }
 .cc-name { display: flex; flex-wrap: wrap; gap: 8px; }
 .cc-name input {
   flex: 1 1 10em; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 6px 12px; font: inherit; font-weight: 700;
@@ -1660,6 +1689,22 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .cc-record { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
 .lb-name small { display: block; font-weight: 400; font-size: 0.8rem; color: #5b4f7a; }
 .cc-pop { width: min(380px, calc(var(--view-w, 100vw) - 24px)); }
+/* the report after a raid's fight */
+.raid-report { width: min(400px, calc(var(--view-w, 100vw) - 24px)); }
+.raid-report h2 { margin-bottom: 2px; }
+.raid-report[data-result="won"] h2 { color: #1f8f5f; }
+.raid-report[data-result="lost"] h2 { color: #c2410c; }
+.raid-report .rr-sub { margin: 0 0 10px; font-weight: 700; overflow-wrap: anywhere; }
+.raid-report .rr-h { margin: 10px 0 6px; text-align: left; font-size: 1.05rem; }
+.raid-report dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0; margin: 0; border: 3px solid var(--ink); border-radius: 14px; overflow: hidden; background: #fff; text-align: left; }
+.raid-report dl[hidden] { display: none; }
+.raid-report dt, .raid-report dd { margin: 0; padding: 7px 12px; border-top: 2px solid rgba(29, 20, 51, 0.12); overflow-wrap: anywhere; }
+.raid-report dt:first-of-type, .raid-report dt:first-of-type + dd { border-top: 0; }
+.raid-report dd { font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.raid-report .rr-gains { background: #fff7dc; }
+.raid-report .rr-notes { display: grid; gap: 8px; margin-top: 10px; text-align: left; }
+.raid-report .rr-notes p { margin: 0; }
+.raid-report .row-actions > * { flex: 1 1 8em; }
 .cc-pop-art:empty { display: none; }
 .cc-pop-art { display: flex; justify-content: center; margin-bottom: 6px; }
 .cc-pop-art canvas { border: 3px solid var(--ink); border-radius: 16px; background: #dff6f3; }
@@ -1669,7 +1714,10 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .cc-pop .row-actions > * { flex: 1 1 8em; }
 /* The Command Center's radar view is a dark control room: status strip, scope, the picked
    rival, then the three buttons to the other views. */
-.st-command[data-view="radar"] { background: #101a3c; }
+dialog.sheet.st-command { background: #101a3c; }
+.sheet-head h2:focus { outline: none; box-shadow: none; }
+.st-command .sheet-body > .hint, .st-command .basket > .empty { color: #c3ccf0; }
+.st-command .sheet-body > h3, .st-command .rewards > h3, .st-command .basket > h3 { color: #7df2d5; }
 .st-command[data-view="radar"] .sheet-body { color: #fff; gap: 14px; }
 .cc-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 10px 12px; background: #18224f; border: 3px solid var(--ink); border-radius: 16px; box-shadow: inset 0 0 0 2px rgba(125, 242, 213, 0.35); }
 .cc-strip p { margin: 0; display: grid; gap: 2px; align-content: start; min-width: 0; overflow-wrap: anywhere; text-align: left; }
@@ -1718,11 +1766,69 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .cc-go.defence { background: linear-gradient(#a8f3ff, #62c9ee); }
 .cc-go.orders { background: linear-gradient(#ffe08a, #ffc93c); }
 .cc-go.supplies { background: linear-gradient(#b6f5df, #7ee8c9); }
-.cc-back { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.cc-back h3 { flex: 1 1 6em; min-width: 0; overflow-wrap: anywhere; }
+/* the arrow back to the radar, at the left of the title bar like the close button at the right */
+.sheet-head .sheet-back { flex: none; }
+.sheet-head .sheet-back[hidden] { display: none; }
+.sheet-head .sheet-back svg { width: 24px; height: 24px; }
+.sheet-head:has(.sheet-back:not([hidden])) h2 { flex: 1 1 auto; text-align: center; }
+/* the views behind the radar: a banner, then dark cards with round icon badges and pills */
+.cc-banner { display: grid; justify-items: center; gap: 6px; padding: 4px 6px 2px; text-align: center; }
+.cc-banner h3 { margin: 2px 0 0; color: #fff; font-size: 2rem; line-height: 1.1; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; text-shadow: 0 0 18px rgba(125, 242, 213, 0.45); overflow-wrap: anywhere; }
+.cc-banner p { margin: 0; color: #c3ccf0; font-size: 0.95rem; line-height: 1.35; text-wrap: balance; }
+.cc-h { margin: 6px 0 0; color: #7df2d5; }
+.cc-badge { display: grid; place-items: center; flex: none; width: 46px; height: 46px; box-sizing: border-box; border: 3px solid var(--ink); border-radius: 50%; background: #2a3770; box-shadow: 0 0 14px var(--glow, rgba(125, 242, 213, 0.45)); }
+.cc-badge svg { width: 26px; height: 26px; }
+.cc-badge.big { width: 68px; height: 68px; }
+.cc-badge.big svg { width: 40px; height: 40px; }
+.cc-badge.teal { background: #1f5c58; --glow: rgba(125, 242, 213, 0.55); }
+.cc-badge.red { background: #6b2433; --glow: rgba(255, 107, 107, 0.55); }
+.cc-badge.green { background: #255c3c; --glow: rgba(126, 232, 160, 0.5); }
+.cc-badge.gold { background: #6b5317; --glow: rgba(255, 201, 60, 0.55); }
+.cc-badge.violet { background: #44337a; --glow: rgba(185, 166, 255, 0.55); }
+.cc-card { display: grid; gap: 10px; padding: 12px; color: #fff; background: #18224f; border: 3px solid var(--ink); border-radius: 16px; box-shadow: inset 0 0 0 2px rgba(125, 242, 213, 0.22); overflow-wrap: anywhere; }
+.cc-card-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.cc-card-text { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.cc-card-text b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; line-height: 1.2; color: #fff; }
+.cc-card-text small { color: #c3ccf0; font-size: 0.85rem; line-height: 1.3; }
+.cc-card > .mini { width: 100%; white-space: normal; }
+.cc-card > .mini.buy:not([aria-disabled="true"]) { background: linear-gradient(#ffe08a, #ffc93c); }
+.cc-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.cc-pill { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; box-sizing: border-box; padding: 4px 10px; border: 2px solid var(--ink); border-radius: 999px; background: #2a3770; color: #e6ebff; font-weight: 800; font-size: 0.85rem; line-height: 1.25; }
+.cc-pill.good { background: #1f5c4f; color: #9ff5de; }
+.cc-pill.bad { background: #6b2433; color: #ffc4b8; }
+.cc-pill.gold { background: #5a4310; color: #ffdc7a; }
+.cc-pill.violet { background: #44337a; color: #ddd2ff; }
+.cc-pill-icon { display: inline-grid; place-items: center; flex: none; }
+.cc-pill-icon svg { width: 16px; height: 16px; }
+.cc-pill .with-coin svg, .cc-card-text .with-coin svg { width: 1em; height: 1em; }
+/* the forcefield's own card, everything centred and the state in big outlined type */
+.cc-hero { justify-items: center; text-align: center; padding: 16px 14px 14px; }
+.cc-hero.good { box-shadow: inset 0 0 0 2px rgba(125, 242, 213, 0.45), 0 0 22px rgba(125, 242, 213, 0.15); }
+.cc-hero.bad { background: #2a1838; box-shadow: inset 0 0 0 2px rgba(255, 107, 107, 0.5), 0 0 22px rgba(255, 107, 107, 0.15); }
+.cc-hero .cc-pills { justify-content: center; }
+.cc-hero-k { margin: 0; color: #c3ccf0; font-weight: 800; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.cc-big { font-family: var(--display); font-weight: 400; font-size: 2.3rem; line-height: 1; color: #7df2d5; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--ink); }
+.cc-hero.bad .cc-big { color: #ff8f7a; }
+.cc-hero-line { margin: 0; color: #e6ebff; font-size: 0.95rem; }
+/* a shield track's level, big and gold at the card's right */
+.cc-lv { display: grid; justify-items: center; flex: none; min-width: 3.2rem; }
+.cc-lv small { color: #c3ccf0; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.cc-lv b { font-family: var(--display); font-weight: 400; font-size: 2rem; line-height: 1; color: #ffc53d; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 0 3px 0 var(--ink); font-variant-numeric: tabular-nums; }
+.cc-raider { background: #2a1838; box-shadow: inset 0 0 0 2px rgba(255, 107, 107, 0.35); }
+.cc-stage.next { box-shadow: inset 0 0 0 2px rgba(255, 201, 60, 0.45); }
+.cc-pips { display: inline-flex; gap: 5px; flex: none; }
+.cc-pips i { width: 14px; height: 14px; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 50%; background: #2a3770; }
+.cc-pips i.on { background: #ffc53d; box-shadow: 0 0 8px rgba(255, 197, 61, 0.8); }
+.cc-order.ready { box-shadow: inset 0 0 0 2px rgba(255, 201, 60, 0.6), 0 0 18px rgba(255, 201, 60, 0.18); }
+.cc-order.done { opacity: 0.7; }
+.cc-prize { background: #2b2614; box-shadow: inset 0 0 0 2px rgba(255, 201, 60, 0.45); }
+.cc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.6rem), 1fr)); gap: 8px; margin: 0; }
+.cc-tile { display: grid; justify-items: center; align-content: center; gap: 4px; padding: 10px 6px; background: #18224f; border: 3px solid var(--ink); border-radius: 14px; box-shadow: inset 0 0 0 2px rgba(125, 242, 213, 0.22); text-align: center; min-width: 0; }
+.cc-tile dd { margin: 0; font-family: var(--display); font-size: 1.7rem; line-height: 1; color: #ffc53d; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 0 3px 0 var(--ink); overflow-wrap: anywhere; }
+.cc-tile dt { color: #c3ccf0; font-size: 0.8rem; font-weight: 800; line-height: 1.2; }
 
 /* A raid's duel: bars and buttons over the orbit view, with everything else put away. */
-#app.in-duel > :not(#space):not(#sky-bg):not(#clouds-bg):not(#duel):not(#announcer):not(.toast) { visibility: hidden; }
+#app.in-duel > :not(#space):not(#sky-bg):not(#clouds-bg):not(#duel):not(#announcer):not(.toast):not(.warp) { visibility: hidden; }
 .duel { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; color: #fff; }
 .duel[hidden] { display: none; }
 .duel-top, .duel-bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 14px; pointer-events: auto; background: rgba(16, 26, 60, 0.82); border: 0 solid var(--ink); }
@@ -1756,9 +1862,8 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
   font-family: var(--display); font-size: min(5rem, 22vw); line-height: 1; color: #fff; -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill;
 }
 .duel-count:empty { display: none; }
-.cc-order.done { opacity: 0.65; }
-.cc-bar { display: block; height: 10px; border: 2px solid var(--ink); border-radius: 6px; background: #e8e2d2; overflow: hidden; }
-.cc-bar span { display: block; height: 100%; background: #4ecdc4; }
+.cc-bar { display: block; height: 14px; border: 2px solid var(--ink); border-radius: 8px; background: #0b1330; overflow: hidden; }
+.cc-bar span { display: block; height: 100%; background: linear-gradient(90deg, #4ecdc4, #9ff5de); box-shadow: 0 0 10px rgba(125, 242, 213, 0.7); }
 .lb-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tabs.small.lb-tabs .tab { min-width: 0; padding: 8px 4px; overflow-wrap: anywhere; font-size: min(0.95rem, 3.7vw); }
 .lb-holder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -1771,3 +1876,11 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .lb-card h4 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.2rem; overflow-wrap: anywhere; }
 .lb-card h4:focus { outline: none; }
 .lb-card .p-stats { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.cc-card-top > .cc-pill { flex: none; white-space: nowrap; }
+@container (max-width: 300px) {
+  .cc-badge:not(.big) { width: 38px; height: 38px; }
+  .cc-badge:not(.big) svg { width: 22px; height: 22px; }
+  .cc-card-top { gap: 8px; }
+  .cc-lv { min-width: 2.6rem; }
+  .cc-lv b { font-size: 1.6rem; }
+}

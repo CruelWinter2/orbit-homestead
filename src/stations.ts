@@ -823,13 +823,28 @@ export function initStations(d: StationDeps) {
       if (title.textContent !== name) title.textContent = name;
       dlg.classList.toggle('st-command', built);
       dlg.dataset.view = built ? cmd!.tab() : '';
+      // the arrow beside the title leads back to the radar from the views behind it
+      const back = dlg.querySelector('#cc-to-radar') as HTMLButtonElement;
+      const away = built && cmd!.tab() !== 'radar';
+      if (back.hidden === away) {
+        back.hidden = !away;
+        if (!away && document.activeElement === back) (dlg.querySelector('.sheet-close:not(.sheet-back)') as HTMLElement)?.focus();
+      }
+      back.onclick = () => {
+        cmd?.toRadar();
+        render(true);
+        body.scrollTop = 0;
+        (dlg.querySelector('h2') as HTMLElement).focus();
+      };
     }
     const kit = { el, button, after, coins: withCoin, rerender: () => render(true) };
-    // Supplies is the depot's own menu, with the way back to the radar above it
-    if (cmd && built && cmd.tab() === 'supplies') body.append(cmd.backBar(kit));
     if (open === 'greenhouse') greenhouse(body);
     else if (cmd && built && cmd.tab() !== 'supplies') cmd.render(body, kit);
-    else if (open === 'depot') depot(body);
+    else if (open === 'depot') {
+      depot(body);
+      // Supplies is the depot's own menu under the view's banner
+      if (cmd && built) body.prepend(cmd.banner(kit));
+    }
     else if (open === 'docks') docks(body);
     else cantina(body);
     for (const k of openStories) (body.querySelector(`summary[data-key="${k}"]`)?.parentElement as HTMLDetailsElement | null)?.setAttribute('open', '');

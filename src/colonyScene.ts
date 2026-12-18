@@ -1857,6 +1857,7 @@ export class ColonyScene {
     ccGlobe(this.c, dx, gy, gr, this.reduceMotion ? 0 : this.time);
     ccGlass(this.c, dx, dy, dw * CC_DOME[v - 1][0], dw * CC_DOME[v - 1][1]);
     ccSpark(this.c, dx + dw / 2 + 34, this.groundY() + 4 + DEPOT.drop - 17.5, this.time, this.reduceMotion);
+    if (v === 3) ccCrystal(this.c, dx, dy - dw * CC_DOME[2][1] - 37, this.time, this.reduceMotion);
     ccRadar(this.c, this.w * 2.02 + 16, this.groundY() + 9 - 58, this.time, this.reduceMotion);
   }
 
@@ -6732,35 +6733,88 @@ function ccSlit(g: Ctx, wx: number, wy: number) {
   const sg = g.createLinearGradient(0, wy - 4, 0, wy + 4); sg.addColorStop(0, '#d9f9ff'); sg.addColorStop(1, '#6fd0ea');
   g.fillStyle = sg; g.beginPath(); g.roundRect(wx - 12.5, wy - 3.2, 25, 6.4, 2); g.fill(); g.lineWidth = 1.4; g.stroke();
 }
-// The shield crystal: a cut gem hanging in the air inside two tilted energy rings.
-function ccCrystal(g: Ctx, cx: number, cy: number) {
+// The shield crystal: a six-sided cut gem hanging in the air inside two tilted energy rings.
+// It turns slowly about its upright axis and bobs, its glow breathes, sparks of light run round
+// the rings, and four small shards orbit it, passing in front of and behind it.
+function ccCrystal(g: Ctx, cx: number, coreY: number, time: number, still: boolean) {
+  const t = still ? 0.6 : time;
+  const cy = coreY + Math.sin(t * 1.6) * 2.2;
+  const spin = t * 0.7;
   const ring = (rot: number, from: number, to: number) => {
     for (const [col, lw] of [['rgba(120,220,255,0.3)', 6], ['rgba(190,246,255,0.95)', 2.2], ['#ffffff', 0.9]] as const) {
       g.strokeStyle = col; g.lineWidth = lw;
       g.beginPath(); g.ellipse(cx, cy + 1, 24, 7.5, rot, from, to); g.stroke();
     }
   };
-  glow(g, cx, cy, 50, 'rgba(120,220,255,A)', 0.6);
+  // a spark running round a ring, drawn only on the half (back or front) being painted
+  const spark = (rot: number, speed: number, off: number, front: boolean) => {
+    if (still) return;
+    const a = ((t * speed + off) % 1) * Math.PI * 2;
+    if ((Math.sin(a) > 0) !== front) return;
+    const ex = 24 * Math.cos(a), ey = 7.5 * Math.sin(a);
+    const px = cx + ex * Math.cos(rot) - ey * Math.sin(rot), py = cy + 1 + ex * Math.sin(rot) + ey * Math.cos(rot);
+    glow(g, px, py, 6, 'rgba(190,246,255,A)', 0.9);
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(px, py, 1.5, 0, Math.PI * 2); g.fill();
+  };
+  // shards: orbit angle, size, height above the middle and how fast each tumbles
+  const shards = [[0, 1, -6, 1.3], [Math.PI * 0.5, 0.8, 4, -1.7], [Math.PI, 0.7, -2, 1.1], [Math.PI * 1.5, 0.6, 7, -2.1]] as const;
+  const shard = (k: number, front: boolean) => {
+    const [o, hs, hy, tum] = shards[k];
+    const a = o + t * 0.55;
+    if ((Math.sin(a) > 0) !== front) return;
+    const px = cx + Math.cos(a) * 28.5, py = coreY + hy + Math.sin(a) * 6 + Math.sin(t * 2 + k) * 1.5;
+    const wd = 3 * hs * Math.max(0.25, Math.abs(Math.cos(t * tum + k))), dim = front ? 1 : 0.7;
+    g.globalAlpha = dim;
+    g.fillStyle = '#bff6ff'; g.strokeStyle = INK_CC; g.lineWidth = 1.3; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(px, py - 5 * hs); g.lineTo(px + wd, py); g.lineTo(px, py + 5 * hs); g.lineTo(px - wd, py); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.8)';
+    g.beginPath(); g.moveTo(px, py - 5 * hs); g.lineTo(px - wd, py); g.lineTo(px, py); g.closePath(); g.fill();
+    g.globalAlpha = 1;
+  };
+  g.save();
+  glow(g, cx, cy, 50, 'rgba(120,220,255,A)', still ? 0.6 : 0.5 + 0.15 * Math.sin(t * 2.4));
+  for (let k = 0; k < 4; k++) shard(k, false);
   ring(0.32, Math.PI, Math.PI * 2);
   ring(-0.32, Math.PI, Math.PI * 2);
-  const P = (px: number, py: number) => [cx + px, cy + py] as const;
-  const T = P(0, -21), B = P(0, 21), UL = P(-10.5, -7), UR = P(10.5, -7), LL = P(-10.5, 6), LR = P(10.5, 6);
-  const ul = P(-3.8, -7), ur = P(3.8, -7), ll = P(-3.8, 6), lr = P(3.8, 6);
-  const facet = (col: string, ...pts: (readonly [number, number])[]) => {
-    g.fillStyle = col; g.beginPath(); pts.forEach((p, k) => g[k ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.fill();
+  spark(0.32, 0.45, 0, false); spark(-0.32, -0.38, 0.5, false);
+  // the gem: a point top and bottom and a six-sided band between, turned by spin
+  const R = 11, yU = -7, yL = 6, side = Math.PI / 3;
+  const P = (ang: number, y: number): [number, number] => [cx + Math.sin(ang) * R, cy + y];
+  const T: [number, number] = [cx, cy - 21], B: [number, number] = [cx, cy + 21];
+  const facet = (pts: [number, number][], col: string) => {
+    g.fillStyle = col; g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); g.fill();
     g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 0.8; g.stroke();
   };
-  facet('#c9f7ff', T, UL, ul); facet('#f6feff', T, ul, ur); facet('#7fd3ea', T, ur, UR);
-  facet('#8fe6fa', UL, ul, ll, LL); facet('#dffbff', ul, ur, lr, ll); facet('#4fb4d6', ur, UR, LR, lr);
-  facet('#5cc3e0', B, LL, ll); facet('#8fe6fa', B, ll, lr); facet('#2f8fb3', B, lr, LR);
+  // lit from the upper left: pale on the left-facing sides, deep on the right
+  const tone = (ang: number, lift: number) => {
+    const l = Math.max(0, Math.min(1, 0.5 - Math.sin(ang) * 0.55 + lift));
+    const c0 = [47, 143, 179], c1 = [246, 254, 255];
+    return `rgb(${c0.map((v, i) => Math.round(v + (c1[i] - v) * l)).join(',')})`;
+  };
+  const sil: [number, number][] = [T, B];
+  for (let k = 0; k < 6; k++) {
+    const a0 = spin + k * side, a1 = a0 + side, mid = a0 + side / 2;
+    sil.push(P(a0, yU), P(a0, yL));
+    if (Math.cos(mid) <= 0) continue;
+    facet([T, P(a0, yU), P(a1, yU)], tone(mid, 0.25));
+    facet([P(a0, yU), P(a1, yU), P(a1, yL), P(a0, yL)], tone(mid, 0.05));
+    facet([B, P(a0, yL), P(a1, yL)], tone(mid, -0.25));
+  }
   g.strokeStyle = INK_CC; g.lineWidth = 2.2; g.lineJoin = 'round';
-  g.beginPath(); [T, UR, LR, B, LL, UL].forEach((p, k) => g[k ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.stroke();
+  const outline = hull2(sil);
+  g.beginPath(); outline.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); g.stroke();
   ring(0.32, 0, Math.PI);
   ring(-0.32, 0, Math.PI);
-  // glint
+  spark(0.32, 0.45, 0, true); spark(-0.32, -0.38, 0.5, true);
+  for (let k = 0; k < 4; k++) shard(k, true);
+  // glint that twinkles
+  const gl = still ? 1 : 0.55 + 0.45 * Math.max(0, Math.sin(t * 3.1));
   g.fillStyle = '#ffffff';
   const sx = cx - 6, sy = cy - 11;
-  g.beginPath(); g.moveTo(sx, sy - 5); g.lineTo(sx + 1.3, sy - 1.3); g.lineTo(sx + 5, sy); g.lineTo(sx + 1.3, sy + 1.3); g.lineTo(sx, sy + 5); g.lineTo(sx - 1.3, sy + 1.3); g.lineTo(sx - 5, sy); g.lineTo(sx - 1.3, sy - 1.3); g.closePath(); g.fill();
+  g.save(); g.translate(sx, sy); g.scale(gl, gl);
+  g.beginPath(); g.moveTo(0, -5); g.lineTo(1.3, -1.3); g.lineTo(5, 0); g.lineTo(1.3, 1.3); g.lineTo(0, 5); g.lineTo(-1.3, 1.3); g.lineTo(-5, 0); g.lineTo(-1.3, -1.3); g.closePath(); g.fill();
+  g.restore();
+  g.restore();
 }
 // One side's crystal arm: a tapered post at the foot of the wall with a jointed boom that
 // reaches in level with the middle of the crystal and feeds it a beam.
@@ -6868,13 +6922,7 @@ function commandCenter(g: Ctx, cx: number, base: number, w: number, v: number) {
     ccDome(g, cx, top - 3, rx, ry);
     ccDish(g, cx - w * 0.4, top, -1);
     ccRoof(g, x + inset - 6, top, w - inset * 2 + 12, '#3d4260', '#7df2d5');
-    ccCrystal(g, cx, coreY);
-    // small shards drifting round it
-    for (const [hx, hy, hs] of [[-33, -14, 1], [34, -20, 0.8], [-30, 13, 0.7], [31, 12, 0.6]] as const) {
-      const px = cx + hx, py = coreY + hy;
-      g.fillStyle = '#bff6ff'; g.strokeStyle = INK_CC; g.lineWidth = 1.3;
-      g.beginPath(); g.moveTo(px, py - 5 * hs); g.lineTo(px + 3 * hs, py); g.lineTo(px, py + 5 * hs); g.lineTo(px - 3 * hs, py); g.closePath(); g.fill(); g.stroke();
-    }
+    // the crystal and its shards move, so they are drawn live (see ccCrystal)
     for (const wx of [x + w * 0.19, x + w * 0.81]) ccSlit(g, wx, base - h * 0.3);
     footing(g, x, w, base);
     front(x + 18, w - 36, 10);
@@ -6947,91 +6995,98 @@ function propTower(g: Ctx, x: number, base: number, ownBox: boolean) {
   // with nowhere on the building to mount it, the control box sits on the tower's own base section
   if (ownBox) ccBox(g, x, base - 14.5, 2);
 }
-// The signal tower's radar dish, centred RADAR_LIFT above the tower's head at (x, topY). It turns
-// about the tower once every RADAR_TURN seconds, tilted up, and sends out radio waves that
-// travel away from it and fade, so the beam sweeps round like a radar. Seen from the front the
-// bowl's face and feed show; from behind, its back. Held still it aims up and away from the
-// building with three waves standing off it.
+// The signal tower's radar dish, hung by its back on the yoke RADAR_LIFT above the tower's head
+// at (x, topY). The bowl is a real 3D paraboloid, turned about the yoke once every RADAR_TURN
+// seconds and tilted up, then flattened onto the screen, so it turns smoothly through edge-on.
+// Radio waves leave the feed and fade as they travel. Held still it aims up and to the left,
+// turned a little towards the viewer.
 const RADAR_LIFT = 13;
 const RADAR_TURN = 6;
+type V3 = [number, number, number];
+function hull2(pts: [number, number][]) {
+  pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const cross = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: [number, number][] = [], up: [number, number][] = [];
+  for (const p of pts) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length > 1 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
 function ccRadar(g: Ctx, x: number, topY: number, time: number, still: boolean) {
-  const cy = topY - RADAR_LIFT;
-  const az = still ? Math.PI : (time / RADAR_TURN) * Math.PI * 2;
+  const az = still ? Math.PI - 0.55 : (time / RADAR_TURN) * Math.PI * 2;
   const el = 0.62;
-  // the way the dish faces: across the screen, up the screen, and towards the viewer
-  const nx = Math.cos(el) * Math.cos(az), ny = -Math.sin(el), nz = Math.cos(el) * Math.sin(az);
-  const m = Math.hypot(nx, ny), ux = nx / m, uy = ny / m;
-  const rot = Math.atan2(uy, ux);
-  const R = 13, thin = Math.max(Math.abs(nz), 0.14);
+  const R = 13, D = 7.5, HUB = 2.5;
+  // n: the way the bowl faces (x across, y down the screen, z towards the viewer); a and b span the rim
+  const n: V3 = [Math.cos(el) * Math.cos(az), -Math.sin(el), Math.cos(el) * Math.sin(az)];
+  const ah = Math.hypot(n[0], n[2]);
+  const a: V3 = [-n[2] / ah, 0, n[0] / ah];
+  const b: V3 = [n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0]];
+  // the hub sits on the yoke's tip; the rim's centre is out along n from it
+  const hx = x, hy = topY - RADAR_LIFT + 3;
+  const cx = hx + n[0] * (D + HUB), cy = hy + n[1] * (D + HUB);
+  // a point on the bowl: s is the share of the radius out from the middle, t the angle round the rim
+  const at = (s: number, t: number): [number, number] => {
+    const u = Math.cos(t) * R * s, v = Math.sin(t) * R * s, d = -D * (1 - s * s);
+    return [cx + a[0] * u + b[0] * v + n[0] * d, cy + a[1] * u + b[1] * v + n[1] * d];
+  };
+  const ring = (s: number) => { const r: [number, number][] = []; for (let k = 0; k < 40; k++) r.push(at(s, (k / 40) * Math.PI * 2)); return r; };
+  const poly = (pts: [number, number][]) => { g.beginPath(); pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py))); g.closePath(); };
+  const facing = n[2] >= 0;
+  const m = Math.hypot(n[0], n[1]), ux = n[0] / m, uy = n[1] / m, rot = Math.atan2(uy, ux);
+  const thin = Math.abs(n[2]);
+  g.save();
   g.lineJoin = 'round'; g.lineCap = 'round';
   const waves = () => {
     for (let i = 0; i < 3; i++) {
       const ph = still ? [0.3, 0.55, 0.8][i] : (time * 0.7 + i / 3) % 1;
       const d = 13 + ph * 24, rr = 6 + ph * 11;
-      const a = Math.min(1, ph * 5) * (1 - ph);
-      g.save(); g.translate(x + ux * m * d, cy + uy * m * d); g.rotate(rot);
-      for (const [col, lw] of [[`rgba(120,220,255,${a * 0.4})`, 5], [`rgba(220,251,255,${Math.min(1, a * 1.6)})`, 1.9]] as const) {
+      const al = Math.min(1, ph * 5) * (1 - ph);
+      g.save(); g.translate(cx + n[0] * d, cy + n[1] * d); g.rotate(rot);
+      for (const [col, lw] of [[`rgba(120,220,255,${al * 0.4})`, 5], [`rgba(220,251,255,${Math.min(1, al * 1.6)})`, 1.9]] as const) {
         g.strokeStyle = col; g.lineWidth = lw;
         g.beginPath(); g.ellipse(0, 0, rr * Math.max(thin, 0.3), rr, 0, -1.25, 1.25); g.stroke();
       }
       g.restore();
     }
   };
+  // three struts from the rim hold the feed out in front of the bowl
+  const fx = cx + n[0] * 10, fy = cy + n[1] * 10;
   const feed = () => {
-    const fx = ux * m * 11, fy = uy * m * 11;
-    g.strokeStyle = INK_CC; g.lineWidth = 1.8;
-    g.beginPath(); g.moveTo(-uy * 6, ux * 6); g.lineTo(fx, fy); g.lineTo(uy * 6, -ux * 6); g.stroke();
+    g.strokeStyle = INK_CC; g.lineWidth = 1.6;
+    for (const t of [Math.PI / 2, Math.PI * 7 / 6, Math.PI * 11 / 6]) {
+      const [px, py] = at(0.96, t);
+      g.beginPath(); g.moveTo(px, py); g.lineTo(fx, fy); g.stroke();
+    }
     glow(g, fx, fy, 9, 'rgba(120,220,255,A)', 0.85);
-    g.fillStyle = '#bff6ff'; g.beginPath(); g.arc(fx, fy, 2.8, 0, Math.PI * 2); g.fill(); g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = '#bff6ff'; g.strokeStyle = INK_CC; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(fx, fy, 2.8, 0, Math.PI * 2); g.fill(); g.stroke();
   };
-  // the bowl's belly bulging out behind the rim
-  const belly = (fill: string | CanvasGradient) => {
-    const bd = 10.5 * m;
-    g.fillStyle = fill; g.strokeStyle = INK_CC; g.lineWidth = 2.5;
-    g.beginPath(); g.moveTo(-uy * R, ux * R);
-    g.bezierCurveTo(-uy * R - ux * bd, ux * R - uy * bd, uy * R - ux * bd, -ux * R - uy * bd, uy * R, -ux * R);
-    g.fill(); g.stroke();
-  };
-  // the mounting hub in the middle of the bowl's back
+  // the stub joining the bowl's back to the yoke
   const hub = () => {
-    const hd = 7.4 * m * Math.min(1, -nz * 2 + 0.5);
+    const [px, py] = at(0, 0);
+    g.strokeStyle = INK_CC; g.lineWidth = 6.5; g.beginPath(); g.moveTo(px, py); g.lineTo(hx, hy); g.stroke();
+    g.strokeStyle = '#5f6878'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(px, py); g.lineTo(hx, hy); g.stroke();
     g.fillStyle = '#5f6878'; g.strokeStyle = INK_CC; g.lineWidth = 1.6;
-    g.beginPath(); g.ellipse(-ux * hd, -uy * hd, 3.4 * Math.max(thin, 0.45), 3.4, rot, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.arc(hx, hy, 2.6, 0, Math.PI * 2); g.fill(); g.stroke();
   };
-  const rim = (fill: string | CanvasGradient, line: number) => {
-    g.fillStyle = fill; g.strokeStyle = INK_CC; g.lineWidth = line;
-    g.beginPath(); g.ellipse(0, 0, R * thin, R, rot, 0, Math.PI * 2); g.fill(); g.stroke();
-  };
-  g.save();
-  if (nz < 0) {
-    // facing away: the waves and feed are beyond the bowl, and its back is all that shows
-    waves();
-    g.translate(x, cy);
-    const bk = g.createLinearGradient(-R, 0, R, 0);
-    bk.addColorStop(0, '#dfe3f0'); bk.addColorStop(1, '#8690a8');
-    if (nz > -0.3) feed();
-    // rim and belly are one surface from behind: outline both, then fill over the lines between
-    const shapes = () => {
-      g.beginPath(); g.ellipse(0, 0, R * thin, R, rot, 0, Math.PI * 2);
-      const bd = 10.5 * m;
-      g.moveTo(-uy * R, ux * R);
-      g.bezierCurveTo(-uy * R - ux * bd, ux * R - uy * bd, uy * R - ux * bd, -ux * R - uy * bd, uy * R, -ux * R);
-      g.closePath();
-    };
-    g.strokeStyle = INK_CC; g.lineWidth = 4.6; shapes(); g.stroke();
-    g.fillStyle = bk; shapes(); g.fill();
-    hub();
-  } else {
-    g.translate(x, cy);
-    const bk = g.createLinearGradient(-R, 0, R, 0);
-    bk.addColorStop(0, '#c9cfdf'); bk.addColorStop(1, '#8690a8');
-    belly(bk);
-    rim('#f4f6fd', 2.2);
-    g.fillStyle = 'rgba(29,20,51,0.16)'; g.beginPath(); g.ellipse(ux * 0.6, uy * 0.6, R * thin * 0.68, R * 0.68, rot, 0, Math.PI * 2); g.fill();
+  const outline: [number, number][] = [];
+  for (const s of [0, 0.35, 0.6, 0.8, 0.92, 1]) outline.push(...ring(s));
+  const shell = hull2(outline);
+  const back = g.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+  back.addColorStop(0, '#dfe3f0'); back.addColorStop(1, '#7f89a2');
+  if (!facing) { waves(); feed(); }
+  else hub();
+  // the outside of the bowl
+  g.fillStyle = back; g.strokeStyle = INK_CC; g.lineWidth = 2.5;
+  poly(shell); g.fill(); g.stroke();
+  if (facing) {
+    // the inside of the bowl through the rim, darker towards the middle
+    const rim = ring(1);
+    g.fillStyle = '#f4f6fd'; g.lineWidth = 2.2; poly(rim); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(29,20,51,0.13)'; poly(ring(0.72)); g.fill();
+    g.fillStyle = 'rgba(29,20,51,0.1)'; poly(ring(0.4)); g.fill();
     feed();
-    g.translate(-x, -cy);
     waves();
-  }
+  } else hub();
   g.restore();
 }
 // The signal tower's control box: a small panel of status lights, centred on (cx, cy).

@@ -3,8 +3,9 @@
 // it closes again onto the new screen. With reduce motion it is a quick fade.
 let busy = false;
 
-export function warp(from: HTMLElement | null, caption: string, icon: string, reduce: boolean, swap: () => void) {
-  if (busy) return;
+// Returns false, doing nothing, while another warp is still playing.
+export function warp(from: HTMLElement | null, caption: string, icon: string, reduce: boolean, swap: () => void): boolean {
+  if (busy) return false;
   busy = true;
   const app = document.getElementById('app')!;
   const box = app.getBoundingClientRect();
@@ -39,4 +40,5 @@ export function warp(from: HTMLElement | null, caption: string, icon: string, re
       }, open);
     }, hold);
   }, cover);
+  return true;
 }
