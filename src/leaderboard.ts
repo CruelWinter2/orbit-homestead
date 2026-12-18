@@ -146,6 +146,7 @@ export function initLeaderboard(o: {
     bad_name: 'Use 3 to 16 letters, numbers, spaces or _.',
     bad_password: 'Passwords need at least 8 characters.',
     bad_email: 'That doesn’t look like an email address.',
+    no_email: 'Type your email address.',
     wrong: 'That username and password don’t match.',
     no_password: 'That account has no password yet. Sign in on the phone it was made on and set one there.',
     wrong_code: 'That code didn’t work. Check it and try again, or ask for a new one.',
@@ -293,7 +294,7 @@ export function initLeaderboard(o: {
     if (mode === 'create') {
       const n = field('Username', 'text', 'name', 'username', draft.name, '3 to 16 letters, numbers, spaces or _. Shown on the leaderboards and can’t be changed. Rude names are refused.');
       const p = field('Password', 'password', 'pw', 'new-password', '', 'At least 8 characters.');
-      const m = field('Email (optional)', 'email', 'email', 'email', draft.email, 'Only used to send you a code if you forget your password.');
+      const m = field('Email', 'email', 'email', 'email', draft.email, 'Where we send a code if you forget your password. Never shown to other players.');
       n.input.oninput = () => (draft.name = n.input.value);
       m.input.oninput = () => (draft.email = m.input.value);
       return [
@@ -302,6 +303,7 @@ export function initLeaderboard(o: {
           const name = tidy(n.input.value);
           if (!/^[A-Za-z0-9_ ]{3,16}$/.test(name)) return said('bad_name', 400);
           if (p.input.value.length < 8) return said('bad_password', 400);
+          if (!m.input.value.trim()) return said('no_email', 400);
           const r = await call('register', { body: { name, password: p.input.value, email: m.input.value.trim(), device: deviceLabel() } });
           if (r.status === 200 && r.data.token) return void (await signedIn(r.data.name, r.data.token, r.data.recovery, true));
           return said(r.data.error, r.status);
@@ -469,11 +471,12 @@ export function initLeaderboard(o: {
     if (game.s.devUsed) sec.append(el('p', 'hint', 'This save was changed with developer tools, so its scores aren’t posted.'));
     if (account && !account.hasPassword) {
       const p = field('Password', 'password', 'pw', 'new-password', '', 'At least 8 characters.');
-      const m = field('Email (optional)', 'email', 'email', 'email', draft.email, 'Only used to send you a code if you forget your password.');
+      const m = field('Email', 'email', 'email', 'email', draft.email, 'Where we send a code if you forget your password. Never shown to other players.');
       m.input.oninput = () => (draft.email = m.input.value);
       sec.append(el('h4', 'p-sub', 'Set a Password'), el('p', 'hint', 'Your name isn’t protected yet. Set a password so it stays yours and you can sign in on another phone.'),
         form([...p.parts, ...m.parts], 'Save Password', 'pf-setpw', async () => {
           if (p.input.value.length < 8) return said('bad_password', 400);
+          if (!m.input.value.trim()) return said('no_email', 400);
           const r = await call('set_password', { body: { token: b.token, password: p.input.value, email: m.input.value.trim() } });
           if (r.status === 200 && r.data.recovery) return void (await signedIn(b.name, b.token, r.data.recovery));
           return said(r.data.error, r.status);
@@ -488,9 +491,9 @@ export function initLeaderboard(o: {
       const m = field('Email', 'email', 'email', 'email', draft.email);
       const p = field('Your Password', 'password', 'pw', 'current-password');
       m.input.oninput = () => (draft.email = m.input.value);
-      sec.append(el('h4', 'p-sub', 'Add an Email'), el('p', 'hint', 'Optional. With an email on your account, a forgotten password can be reset by email.'),
+      sec.append(el('h4', 'p-sub', 'Add an Email'), el('p', 'hint', 'With an email on your account, a forgotten password can be reset by email.'),
         form([...m.parts, ...p.parts], 'Save Email', 'pf-email', async () => {
-          if (!m.input.value.trim()) return 'Type your email address.';
+          if (!m.input.value.trim()) return said('no_email', 400);
           const r = await call('set_email', { body: { token: b.token, email: m.input.value.trim(), password: p.input.value } });
           if (r.status === 200) {
             account!.hasEmail = true;

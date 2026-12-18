@@ -1,8 +1,8 @@
 <?php
 // Orbit Homestead leaderboards and accounts. One file, one SQLite database in ./data (closed to the web).
-//   POST ?a=register {"name", "password", "email"?}        -> {"name", "token", "recovery"} or 409 if taken
+//   POST ?a=register {"name", "password", "email"}         -> {"name", "token", "recovery"} or 409 if taken
 //   POST ?a=login    {"name", "password"}                  -> {"name", "token"}
-//   POST ?a=set_password {"token", "password", "email"?}   -> {"recovery"} (accounts made before passwords)
+//   POST ?a=set_password {"token", "password", "email"}    -> {"recovery"} (accounts made before passwords)
 //   POST ?a=set_email {"token", "password", "email"}       -> {"ok": true}
 //   POST ?a=forgot   {"name"}                              -> {"ok": true} (emails a code if the account has an email)
 //   POST ?a=reset    {"name", "code", "password"}          -> {"name", "token", "recovery"?} (email code or recovery code)
@@ -387,10 +387,14 @@ function good_password($pw): string {
     return $pw;
 }
 
-// An email address, or '' for none; refuses one that isn't an address.
-function good_email($email): string {
+// An email address, or '' for none; refuses one that isn't an address, and refuses none at
+// all when $needed.
+function good_email($email, bool $needed = false): string {
     $email = trim((string)($email ?? ''));
-    if ($email === '') return '';
+    if ($email === '') {
+        if ($needed) out(400, ['error' => 'no_email']);
+        return '';
+    }
     if (strlen($email) > 200 || !filter_var($email, FILTER_VALIDATE_EMAIL)) out(400, ['error' => 'bad_email']);
     return strtolower($email);
 }
@@ -469,7 +473,7 @@ try {
         $b = body();
         $name = valid_name($b['name'] ?? '');
         $pw = good_password($b['password'] ?? null);
-        $email = good_email($b['email'] ?? '');
+        $email = good_email($b['email'] ?? '', true);
         $addr = addr();
         $now = time();
         $pdo->prepare('DELETE FROM joins WHERE at < ?')->execute([$now - 3600]);
@@ -509,7 +513,7 @@ try {
         if (!$p) out(401, ['error' => 'unknown_player']);
         if ($p['pass_hash']) out(409, ['error' => 'has_password']);
         $pw = good_password($b['password'] ?? null);
-        $email = good_email($b['email'] ?? '');
+        $email = good_email($b['email'] ?? '', true);
         $pdo->prepare('UPDATE players SET pass_hash = ?, email = COALESCE(?, email) WHERE id = ?')
             ->execute([password_hash($pw, PASSWORD_DEFAULT), $email ?: null, $p['id']]);
         out(200, ['recovery' => new_recovery($pdo, (int)$p['id'])]);
@@ -521,7 +525,7 @@ try {
         if (!$p) out(401, ['error' => 'unknown_player']);
         $pw = $b['password'] ?? '';
         if (!$p['pass_hash'] || !is_string($pw) || !password_verify($pw, $p['pass_hash'])) out(401, ['error' => 'wrong']);
-        $email = good_email($b['email'] ?? '');
+        $email = good_email($b['email'] ?? '', true);
         $pdo->prepare('UPDATE players SET email = ? WHERE id = ?')->execute([$email ?: null, $p['id']]);
         out(200, ['ok' => true]);
     }

@@ -1289,13 +1289,20 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 @keyframes np-spin { to { transform: rotate(360deg); } }
 .np-info { display: block; width: 0; overflow: hidden; flex: none; }
 .np:not(.open):not(.closing) .np-info { height: 0; }
-.np-text { display: grid; grid-template-areas: 'label title' 'artist artist'; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 2px 8px 2px 5px; line-height: 1.05; width: max-content; max-width: min(15rem, var(--np-room, calc(var(--view-w, 100vw) - 130px))); }
-.np-title { grid-area: title; font-family: var(--display); font-weight: 400; font-size: 0.9rem; color: #fff; overflow-wrap: anywhere; text-wrap: balance; }
-.np-artist { grid-area: artist; font-size: 0.72rem; font-weight: 700; color: #b6abe0; overflow-wrap: anywhere; }
+/* the card is always two lines that never wrap: the title (with a NEW tag on a newly unlocked
+   song) over the artist. It is as wide as the title, up to the room main.ts leaves in --np-room;
+   a line longer than that pans across and back (jukebox.ts), fading out at its right edge */
+.np-text { display: flex; flex-direction: column; justify-content: center; gap: 0; box-sizing: border-box; padding: 1px 8px 1px 5px; line-height: 1.1; width: max-content; max-width: min(16rem, var(--np-room, calc(var(--view-w, 100vw) - 130px))); }
+.np-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.np-lane { display: flex; min-width: 0; overflow: hidden; white-space: nowrap; }
+.np-lane.long { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 8px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 8px), transparent); }
+.np-lane > * { flex: none; white-space: nowrap; }
+.np-title { font-family: var(--display); font-weight: 400; font-size: 0.9rem; color: #fff; }
+.np-artist { font-size: 0.72rem; font-weight: 700; color: #b6abe0; }
 .np-label { display: none; }
 .np.fresh .np-label {
-  display: block; grid-area: label; margin-right: 5px; padding: 1px 5px; border-radius: 6px;
-  background: #ffc93c; color: #1d1433; font-family: var(--display); font-size: 0.6rem; letter-spacing: 0.06em;
+  display: block; flex: none; padding: 1px 5px; border-radius: 6px; line-height: 1.15;
+  background: #ffc93c; color: #1d1433; font-family: var(--display); font-size: 0.6rem; letter-spacing: 0.06em; text-transform: uppercase;
 }
 .np-btn {
   position: relative; display: grid; place-items: center; width: 28px; height: 30px; padding: 0; flex: none;
@@ -1304,7 +1311,6 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .np-btn::before { content: ''; position: absolute; inset: -6px -2px; }
 .np-btn svg { width: 17px; height: 17px; }
 .np-btn:active { transform: scale(0.88); }
-@media (max-width: 380px) { .np-text { max-width: min(170px, var(--np-room, 170px)); } }
 .eco-btn[aria-pressed="true"] { border-color: #7ee8a0; color: #c8ffd8; box-shadow: 0 0 10px rgba(126,232,160,0.5); }
 .eco-btn[aria-pressed="true"] svg { opacity: 1; filter: none; }
 .skin .buff { display: grid; justify-items: center; gap: 0; line-height: 1.25; }

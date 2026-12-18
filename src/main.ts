@@ -429,9 +429,10 @@ function placeHud() {
 // The music player's song card rolls out to the right, so it must clear everything else in the
 // top bar by NP_CLEAR px: beside the gear it drops below the Sector pill, and its title is never
 // wider than the room left before whatever on the right shares its height (the pills, coins a
-// second, the boost lines). When even the narrowest card (the "Now playing" label beside the
-// title's longest word) wouldn't fit there, the player drops below those too.
+// second, the boost lines). Its lines never wrap and a long one pans, so it can be narrower than
+// the title; when not even NP_MIN px of title fits there, the player drops below those too.
 const NP_CLEAR = 8;
+const NP_MIN = 120;
 function placeMusic(left: HTMLElement) {
   const slot = left.querySelector<HTMLElement>('.np-slot')!;
   const np = $('np'), info = np.querySelector<HTMLElement>('.np-info')!, text = info.firstElementChild as HTMLElement;
@@ -441,20 +442,20 @@ function placeMusic(left: HTMLElement) {
     slot.style.marginTop = `${Math.max(0, Math.ceil(y + NP_CLEAR - top) + parseFloat(slot.style.marginTop))}px`;
   };
   if (left.classList.contains('beside')) below(hud.querySelector<HTMLElement>('.stage-pill')!.getBoundingClientRect().bottom);
-  // the narrowest the title can get, and what the card takes besides it (disc, buttons, padding)
-  const keep = [text.style.width, text.style.maxWidth];
-  text.style.width = 'min-content';
+  // the narrowest the card's words may get (the whole title when it's short), and what the card
+  // takes besides them (disc, buttons, padding)
+  const keep = text.style.maxWidth;
   text.style.maxWidth = 'none';
-  const narrowest = text.getBoundingClientRect().width;
-  [text.style.width, text.style.maxWidth] = keep;
+  const narrowest = Math.min(NP_MIN, text.getBoundingClientRect().width);
+  text.style.maxWidth = keep;
   const rest = np.hidden ? 100 : np.getBoundingClientRect().width - info.getBoundingClientRect().width;
   const hudRight = hud.getBoundingClientRect().right - parseFloat(getComputedStyle(hud).paddingRight);
   const blockers = [...hud.querySelectorAll<HTMLElement>('.wallet > *, .stage')].filter((e) => !e.hidden && e.offsetWidth);
   let room = 0;
   for (let tries = 0; tries <= blockers.length; tries++) {
     const row = slot.getBoundingClientRect();
-    // how tall the open card gets: two lines of text, more with bigger text
-    const rowBottom = row.top + Math.max(row.height, text.getBoundingClientRect().height + 6, 56);
+    // how tall the open card gets: its two lines, taller with bigger text
+    const rowBottom = row.top + Math.max(row.height, text.getBoundingClientRect().height + 4);
     let edge = hudRight, hit: DOMRect | null = null;
     for (const e of blockers) {
       const b = e.getBoundingClientRect();

@@ -48,6 +48,10 @@ export class Jukebox {
   private root = document.getElementById('np')!;
   private info = this.root.querySelector<HTMLElement>('.np-info')!;
   private foldTimer = 0;
+  // the open card's long lines panning across, and how long one pass there and back takes
+  private pans: Animation[] = [];
+  private panMs = 0;
+  private rollAnim: Animation | null = null;
   private disc = this.root.querySelector<HTMLElement>('.np-disc')!;
   private toggleBtn = document.getElementById('np-toggle') as HTMLButtonElement;
   private nextBtn = document.getElementById('np-next') as HTMLButtonElement;
@@ -301,28 +305,41 @@ export class Jukebox {
   // Rolls the title card out of the player, holds it, then rolls it back in.
   // `asked` is a tap on the disc: the card shows even while paused.
   private showCard(t: Track, fresh: boolean, asked = false) {
-    this.root.querySelector('.np-label')!.textContent = 'NEW';
+    const title = this.root.querySelector('.np-title')!, artist = this.root.querySelector('.np-artist')!;
+    const same = title.textContent === t.title && artist.textContent === t.artist && this.root.classList.contains('fresh') === fresh;
     this.root.classList.toggle('fresh', fresh);
-    this.root.querySelector('.np-title')!.textContent = t.title;
-    this.root.querySelector('.np-artist')!.textContent = t.artist;
+    title.textContent = t.title;
+    artist.textContent = t.artist;
     this.root.setAttribute('aria-label', `Music: ${t.title} by ${t.artist}`);
     this.nextBtn.setAttribute('aria-label', 'Next song');
     if (!this.wanted() && !asked) return;
     this.host.say(`${fresh ? 'New song unlocked' : 'Now playing'}: ${t.title} by ${t.artist}`);
     window.clearTimeout(this.cardTimer);
-    if (asked && this.root.classList.contains('open')) {
+    if (same && asked && this.root.classList.contains('open')) {
       // already showing: keep the card still, give the disc one more turn and restart the wait
       this.spinDisc(true, this.reduceMotion ? 900 : 650, 'cubic-bezier(0.22, 1, 0.36, 1)');
+      this.holdCard(CARD_MS);
     } else this.roll(true);
-    this.cardTimer = window.setTimeout(() => this.roll(false), CARD_MS);
+  }
+
+  // Keeps the card out for at least `ms`, and always long enough for a long line to pan across
+  // and back once.
+  private holdCard(ms: number) {
+    window.clearTimeout(this.cardTimer);
+    this.cardTimer = window.setTimeout(() => this.roll(false), Math.max(ms, this.panMs + 400));
   }
 
   private roll(open: boolean) {
     const text = this.info.firstElementChild as HTMLElement;
-    const to = open ? text.getBoundingClientRect().width : 0;
+    this.stopPans();
+    this.rollAnim?.cancel();
+    // the card's open width is the title's own, capped by the room in the top bar; the lines
+    // never wrap, so this is the same width the card keeps once open
     const from = this.info.getBoundingClientRect().width;
+    this.info.style.width = `${from}px`;
+    const to = open ? text.getBoundingClientRect().width : 0;
     this.root.classList.toggle('open', open);
-    // a title on two lines makes the open card taller; it folds back down once rolled up
+    // with bigger text the open card is taller than the pill; it folds back down once rolled up
     window.clearTimeout(this.foldTimer);
     this.root.classList.toggle('closing', !open);
     // with reduced motion the card still rolls, only slower and evened out, and the words fade in
@@ -331,13 +348,55 @@ export class Jukebox {
     const ease = calm ? 'ease-in-out' : open ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.55, 0, 0.75, 0.3)';
     const ms = calm ? (open ? 900 : 750) : open ? 650 : 500;
     if (!open) this.foldTimer = window.setTimeout(() => this.root.classList.remove('closing'), ms);
-    this.info.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: ms, easing: ease });
+    const roll = this.info.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: ms, easing: ease });
+    this.rollAnim = roll;
     this.info.style.width = `${to}px`;
+    if (open) {
+      this.holdCard(CARD_MS);
+      // once out, the card follows the title's width by itself and long lines start panning
+      roll.onfinish = () => {
+        if (this.rollAnim !== roll) return;
+        this.info.style.width = 'auto';
+        this.startPans();
+        this.holdCard(CARD_MS - ms);
+      };
+    }
     // the disc rolls along as the card unrolls, and back the other way as it rolls up
     this.spinDisc(open, calm ? 900 : ms, ease);
     // the words slide in as it opens and fade out over the whole roll back, never cut short
     const shift = calm ? ['none', 'none'] : open ? ['translateX(-14px)', 'none'] : ['none', 'translateX(-10px)'];
     text.animate([{ opacity: open ? 0 : 1, transform: shift[0] }, { opacity: open ? 1 : 0, transform: shift[1] }], { duration: ms, easing: open ? ease : 'ease-in', fill: 'forwards' });
+  }
+
+  // A line wider than the card waits, pans slowly until its end shows, waits again and slides
+  // back, over and over while the card is out (slower with reduced motion).
+  private startPans() {
+    const speed = this.reduceMotion ? 20 : 30;
+    this.panMs = 0;
+    for (const lane of this.info.querySelectorAll<HTMLElement>('.np-lane')) {
+      const line = lane.firstElementChild as HTMLElement;
+      const over = line.offsetWidth - lane.clientWidth;
+      lane.classList.toggle('long', over > 1);
+      if (over <= 1) continue;
+      const x = over + 8;
+      const wait = 1300, go = (x / speed) * 1000, stay = 1500, back = go / 2;
+      const T = wait + go + stay + back;
+      this.panMs = Math.max(this.panMs, T);
+      this.pans.push(line.animate([
+        { transform: 'none', offset: 0 },
+        { transform: 'none', offset: wait / T, easing: 'ease-in-out' },
+        { transform: `translateX(${-x}px)`, offset: (wait + go) / T },
+        { transform: `translateX(${-x}px)`, offset: (wait + go + stay) / T, easing: 'ease-in-out' },
+        { transform: 'none', offset: 1 },
+      ], { duration: T, iterations: Infinity }));
+    }
+  }
+
+  private stopPans() {
+    this.pans.forEach((a) => a.cancel());
+    this.pans = [];
+    this.panMs = 0;
+    this.info.querySelectorAll('.np-lane.long').forEach((l) => l.classList.remove('long'));
   }
 
   // One full turn of the disc, forwards or back (reduced motion passes a slower, gentler turn).
