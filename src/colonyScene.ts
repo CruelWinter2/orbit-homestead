@@ -3,7 +3,7 @@
 // scrolls slower than the ground for depth; residents, lights, steam and water animate on top.
 import { drawPilot } from './art';
 import { LOOSE_HATS, drawPilotView, hasPilotView } from './pilots';
-import { drawResidentAt, hasOutfit, idlePhase, strideOf } from './residents';
+import { drawResidentAt, hasOutfit, idleBody, idlePhase, strideOf } from './residents';
 import { type Views } from './turning';
 import { INK, freeCanvas, offscreen, rng, sparkle } from './sprites';
 import { SHUTTLE_SIZE, paintShuttle, paintShuttleFlames, paintShuttleLights } from './shuttleArt';
@@ -2494,13 +2494,18 @@ export class ColonyScene {
   // Each pose is painted once into a small picture and stamped after that: drawing a whole
   // figure shape by shape every frame is slow on phone graphics chips. Poses are rounded to
   // POSE_STEPS so the same ones come round again (`yaw` is steps per half turn); the least
-  // recently used go past POSE_CAP.
+  // recently used go past POSE_CAP. A standing figure's breath and sway aren't painted in: the
+  // pose is stretched and leaned as it is stamped (BREATH_SPAN, SWAY_SHARE).
   private poses = new Map<string, HTMLCanvasElement>();
-  private static readonly POSE_STEPS = { walk: 32, idle: 16, turn: 10, wave: 10, hand: 8, yaw: 16 };
-  private static readonly POSE_CAP = 200;
-  // Painting new poses stops for the frame once it has taken POSE_BUDGET ms (at least one is
-  // always painted); anyone still waiting keeps their last pose for a frame, so a crowd walking
-  // at once steps a little less often instead of slowing the whole scene.
+  private static readonly POSE_STEPS = { walk: 32, ease: 8, idle: 16, turn: 10, wave: 10, hand: 8, yaw: 16 };
+  // a breath's lift spread over this many body units up from the feet, and the share of the upper
+  // body's sway the whole stamped figure leans by
+  private static readonly BREATH_SPAN = 70;
+  private static readonly SWAY_SHARE = 0.6;
+  private static readonly POSE_CAP = 400;
+  // Painting new poses takes POSE_BUDGET ms a frame on average: time spent past it is paid back
+  // over the next frames, and anyone waiting keeps their last pose meanwhile, so a crowd walking
+  // at once (or a slow phone) steps a little less often instead of slowing the whole scene.
   private static readonly POSE_BUDGET = 3;
   private poseSpent = 0;
   private lastPose = new Map<string, string>();
@@ -2513,16 +2518,22 @@ export class ColonyScene {
     const moving = step !== 0;
     let key: string;
     let paint: (g: Ctx) => void;
+    let lift = { rise: 0, lean: 0 };
     if (outfit) {
       const raw = Math.max(0, Math.min(1, turn));
       const t = raw < 0.03 ? 0 : raw > 0.97 ? 1 : Math.round(raw * N.turn) / N.turn;
       const w = Math.round(wave * N.wave) / N.wave;
-      const ph = loop(step / (Math.PI * 2), N.walk) * Math.PI * 2;
-      const idle = t >= 1 ? { breath: 0, sway: 0, look: 0 } : idlePhase(this.reduceMotion ? 0 : this.time + x * 0.013);
-      const q = { breath: loop(idle.breath, N.idle), sway: loop(idle.sway, N.idle), look: loop(idle.look, N.idle) };
+      // standing (t 0), the stride has no say in the pose, so wherever it stopped is the same pose;
+      // easing into or out of a walk it moves in coarser steps
+      const ph = t > 0 ? loop(step / (Math.PI * 2), t >= 1 ? N.walk : N.ease) * Math.PI * 2 : 0;
+      const idle = idlePhase(this.reduceMotion ? 0 : this.time + x * 0.013);
+      lift = t >= 1 ? lift : idleBody(idle, 1 - t);
       const a = Math.atan2(Math.sin(yaw), Math.cos(yaw));
       const yq = Math.round((a / Math.PI) * N.yaw) / N.yaw;
-      key = `${faceId}|${size}|${ph.toFixed(3)}|${t}|${w}|${q.breath},${q.sway},${q.look}|${yq}`;
+      // the head's idle tilt only while standing still facing you, so turns and waves reuse their poses
+      const look = t > 0 || w > 0 || yq !== 0 ? 0 : loop(idle.look, N.idle);
+      const q = { breath: 0, sway: 0, look };
+      key = `${faceId}|${size}|${ph.toFixed(3)}|${t}|${w}|${look}|${yq}`;
       const k = size * ColonyScene.PERSON_SIZE * ColonyScene.OUTFIT_SIZE;
       paint = (g) => {
         g.scale(k, k);
@@ -2562,6 +2573,10 @@ export class ColonyScene {
     c.save();
     c.translate(x, y);
     if (flip) c.scale(-1, 1);
+    if (lift.rise || lift.lean) {
+      c.rotate(lift.lean * ColonyScene.SWAY_SHARE);
+      c.scale(1, 1 + lift.rise / ColonyScene.BREATH_SPAN);
+    }
     c.drawImage(img, -B.side * sz, -B.up * sz, B.side * 2 * sz, (B.up + B.down) * sz);
     c.restore();
   }
@@ -2647,7 +2662,7 @@ export class ColonyScene {
   }
 
   private drawResidents(dt: number) {
-    this.poseSpent = 0;
+    this.poseSpent = Math.max(0, this.poseSpent - ColonyScene.POSE_BUDGET);
     const py = this.pathY();
     // drawn far lane first, so whoever walks nearer the viewer passes in front
     const byDepth = this.residents.slice().sort((a, b) => a.lane - b.lane);

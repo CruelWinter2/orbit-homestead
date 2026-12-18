@@ -2037,6 +2037,12 @@ export function idlePhase(time: number): IdlePhase {
   return { breath: frac(time / 2.9), sway: frac(time / 7), look: frac(time / 5.3 + 1 / TAU) };
 }
 
+// How far a standing figure's breath lifts it (body units) and its sway leans it (radians), with
+// `still` 1 when standing and 0 when walking. The colony applies these to a stamped pose.
+export function idleBody(idle: IdlePhase, still: number) {
+  return { rise: (0.5 - 0.5 * Math.cos(idle.breath * TAU)) * MOTION.breathe * still, lean: Math.sin(idle.sway * TAU) * MOTION.sway * still };
+}
+
 // The same figure from idle loop positions instead of a time, so a pose can be painted once and reused.
 export function drawResidentAt(c: C, id: string, head: Views, phase: number, turn: number, wave: number, idle: IdlePhase, yaw = 0) {
   figure(c, id, LOOKS[id], build(id), head, phase, turn, wave, idle, yaw);
