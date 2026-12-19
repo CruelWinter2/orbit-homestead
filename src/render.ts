@@ -1408,7 +1408,7 @@ export class Renderer {
   duelBegin(foe: DuelFoe, intro: number) {
     this.clearFx();
     const scale = this.shipScale();
-    const units: FoeUnit[] = [{ ship: makeShip(foe.skin, foe.pilot, scale, this.dpr), drone: null, x: 0, y: 0, r: 26 * scale, hp: 1, dead: false, recoil: 0, flash: 0 }];
+    const units: FoeUnit[] = [{ ship: makeShip(foe.skin, foe.pilot, scale, this.dpr, false, false, true), drone: null, x: 0, y: 0, r: 26 * scale, hp: 1, dead: false, recoil: 0, flash: 0 }];
     for (let i = 0; i < Math.min(2, foe.drones); i++) {
       units.push({ ship: null, drone: makeDrone(foe.drone, scale, this.dpr, i === 0), x: 0, y: 0, r: 17 * scale, hp: 1, dead: false, recoil: 0, flash: 0 });
     }

@@ -1786,6 +1786,12 @@ dialog.sheet.st-command { background: #101a3c; }
 .cc-raid-go { min-height: 62px; font-size: 1.3rem; background: linear-gradient(#ffb36b, #ff6b5e); }
 .cc-raid-go[aria-disabled="true"] { opacity: 0.6; filter: grayscale(0.9); }
 .cc-practice { background: #24306a; color: #dff9f2; box-shadow: 0 4px 0 var(--ink), inset 0 0 0 2px rgba(125, 242, 213, 0.55); }
+.cc-fleet { display: flex; justify-content: center; align-items: center; gap: 2px; padding: 6px; border: 2px solid rgba(255, 107, 107, 0.35); border-radius: 14px; background: radial-gradient(ellipse at center, #2a2152 0, #120f2c 75%); }
+.cc-fleet canvas { display: block; flex: none; max-width: 40%; height: auto; }
+.cc-seg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cc-seg-k { flex: 1 1 100%; color: #9ff5de; font-weight: 800; font-size: 0.9rem; }
+.cc-seg .cc-seg-b { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 6px 8px; border: 2px solid var(--ink); border-radius: 12px; background: #1c2254; color: #d6defa; font: inherit; font-weight: 800; font-size: min(0.9rem, 4.2vw); overflow-wrap: anywhere; box-shadow: 0 3px 0 var(--ink); }
+.cc-seg .cc-seg-b.on { background: #7df2d5; color: var(--ink); }
 /* the tab bar under the title, outside the part that scrolls */
 .cc-tabs { flex: none; container-type: inline-size; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 10px 12px 0; padding: 6px; background: #0d1433; border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35); }
 .cc-tabs[hidden] { display: none; }

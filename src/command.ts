@@ -13,8 +13,13 @@ import { closePopup } from './popups';
 import { warp } from './warp';
 import { isOnline } from './net';
 import { makePilotPortrait } from './pilotPortrait';
+import { makeDrone, makeShip } from './art';
 import { withCoin } from './stations';
 import type { ToastPart } from './toastPart';
+
+// true in the builds for Google Play and the App Store (vite --mode store), which have no
+// Practice Fight
+declare const __STORE__: boolean;
 
 // The screen's views, one per tab. The radar is home.
 export type CommandTab = 'radar' | 'defence' | 'orders' | 'supplies';
@@ -81,6 +86,8 @@ export function initCommand(o: CommandDeps) {
   let nameNote = '';
   let kit: MenuKit | null = null;
   let revealAsked = false;
+  // how much stronger than the player's own fleet the practice fleet is, in Fleet Power
+  let practiceEdge = 0;
   let synced = '';
 
   const token = () => game.s.board.token;
@@ -427,7 +434,7 @@ export function initCommand(o: CommandDeps) {
     };
     const outcome = r.won ? 'Victory!' : r.retreated ? 'Retreated' : 'Defeat';
     if (practice) {
-      report(r, outcome, 'Practice Fight', 'Practice', [], [
+      report(r, outcome, `Practice Fight: ${t.name}`, 'Practice', [], [
         r.won ? `You beat the practice fleet with ${Math.ceil(r.left)} seconds left.` : 'The practice fleet held.',
         'Practice fights pay nothing and use none of your raids.',
       ], 'OK', back);
@@ -675,6 +682,34 @@ export function initCommand(o: CommandDeps) {
     namePart(body, k);
   }
 
+  // A rival's fleet: the ship between its drones. Pictures are
+  // drawn once per skin and kept.
+  const pics = new Map<string, HTMLCanvasElement>();
+  function pic(key: string, make: () => HTMLCanvasElement) {
+    let c = pics.get(key);
+    if (!c) pics.set(key, (c = make()));
+    return c;
+  }
+  function fleetPic(k: MenuKit, look: FleetLook) {
+    const ship = SHIP_SKINS.find((x) => x.id === look.skin);
+    const drone = DRONE_SKINS.find((x) => x.id === look.drone);
+    const n = Math.max(0, Math.min(2, look.drones));
+    const drones = Array.from({ length: n }, (_, i) => pic(`d${look.drone}:${i}`, () => {
+      const d = makeDrone(look.drone, 0.62, dpr, i === 0);
+      d.canvas.style.width = `${d.w}px`;
+      return d.canvas;
+    }));
+    const s = pic(`s${look.skin}:${look.pilot}`, () => {
+      const sh = makeShip(look.skin, look.pilot, 0.5, dpr);
+      sh.canvas.style.width = `${sh.w}px`;
+      return sh.canvas;
+    });
+    const row = k.el('div', { cls: 'cc-fleet' }, ...(n ? [drones[0]] : []), s, ...(n > 1 ? [drones[1]] : []));
+    row.setAttribute('role', 'img');
+    row.setAttribute('aria-label', `Their fleet: the ${ship?.name ?? 'Hauler'} ship${n ? ` with ${n} ${drone?.name ?? 'drone'} drone${n > 1 ? 's' : ''}` : ''}.`);
+    return row;
+  }
+
   // Where the rivals sit on the radar, as percentages of its width and height.
   const BLIP_AT = [[32, 29], [68, 29], [20, 62], [80, 62], [50, 81]];
 
@@ -716,9 +751,24 @@ export function initCommand(o: CommandDeps) {
     body.append(scope);
 
     const card = k.el('div', { cls: 'cc-rival' });
-    const practice = () => card.append(k.button('raid-practice', [art(k, TARGET_ART), k.el('span', { cls: 'cc-act-text' }, 'Practice Fight', k.el('small', {}, 'Free, uses no raids'))],
-      'Practice Fight: fly against a fleet as strong as yours. It pays nothing and uses none of your raids.', true,
-      () => void startRaid(practiceFoe(0), true), 'cc-act cc-practice'));
+    const practice = () => {
+      if (__STORE__) return;
+      const level = PRACTICE.find(([, e]) => e === practiceEdge) ?? PRACTICE[1];
+      const seg = k.el('div', { cls: 'cc-seg' }, k.el('span', { cls: 'cc-seg-k' }, 'Practice Fleet'));
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', 'Practice fleet');
+      for (const [name, edge, about] of PRACTICE) {
+        const b = k.button(`practice-${edge}`, name, `${name}: ${about}`, true, () => {
+          practiceEdge = edge;
+          k.rerender();
+        }, `cc-seg-b${edge === practiceEdge ? ' on' : ''}`);
+        b.setAttribute('aria-pressed', String(edge === practiceEdge));
+        seg.append(b);
+      }
+      card.append(seg, k.button('raid-practice', [art(k, TARGET_ART), k.el('span', { cls: 'cc-act-text' }, 'Practice Fight', k.el('small', {}, `${level[0]} fleet, free, uses no raids`))],
+        `Practice Fight against a ${level[0].toLowerCase()} fleet: ${level[2]}. It pays nothing and uses none of your raids.`, true,
+        () => void startRaid(practiceFoe(practiceEdge), true), 'cc-act cc-practice'));
+    };
     if (!token()) {
       card.append(k.el('p', {}, 'Raids are fought between real colonies, so you need an account. Sign in or make one on your Profile.'),
         k.button('raid-profile', 'Open Profile', 'Open your Profile to sign in', true, () => { o.closeMenu(); o.openProfile(); }, 'mini'));
@@ -758,7 +808,7 @@ export function initCommand(o: CommandDeps) {
         prize.setAttribute('aria-label', `Their rovers carry ${sayMoney(haul)} coins. A win also pays ${sayMoney(loot.coins)} coins${loot.crystals ? `, ${loot.crystals} Eon Crystals` : ''} and ${RAID.parts} ${RARITY[loot.part].name} Parts.`);
         prize.setAttribute('role', 'group');
         const left = list.left;
-        card.append(head, vs, prize,
+        card.append(head, fleetPic(k, look), vs, prize,
           k.button('raid-go', [art(k, 'i-bolt'), k.el('span', { cls: 'cc-act-text' }, `Raid ${t.name}`,
             k.el('small', {}, left > 1 ? `Uses 1 of your ${left} raids left` : left === 1 ? 'Your last raid for now' : `No raids left. Next in ${hours(Math.max(0, list.nextAt * 1000 - now)).short}`))],
           left > 0 ? `Raid ${t.name}. ${v.text}. ${left > 1 ? `Uses 1 of your ${left} raids left` : 'Your last raid for now'}. Their rovers carry ${sayMoney(haul)} coins, and a win also pays ${sayMoney(loot.coins)} coins${loot.crystals ? `, ${loot.crystals} Eon Crystals` : ''} and ${RAID.parts} ${RARITY[loot.part].name} Parts.` : 'You have no raids left for now.',
@@ -778,9 +828,17 @@ export function initCommand(o: CommandDeps) {
     return { id: n.id, name: n.colony, owner: n.by, fort: 0, stage: 1, power: game.fleetPower(), fleet: isPlayer(n.id) ? null : game.fleetLook(), haul: null };
   }
 
+  // The practice fleets to pick from: a name, its Fleet Power against yours, and what that means.
+  const PRACTICE: [string, number, string][] = [
+    ['Weaker', -DUEL.practiceEdge, `${DUEL.practiceEdge} Fleet Power below yours`],
+    ['Even', 0, 'as strong as yours'],
+    ['Stronger', DUEL.practiceEdge, `${DUEL.practiceEdge} Fleet Power above yours`],
+  ];
+
   // A copy of the player's own fleet to practise on, `edge` Fleet Power above it.
   function practiceFoe(edge: number): Outpost {
-    return { id: 'practice', name: 'Practice Fleet', owner: '', fort: game.s.cc.tracks.fort, stage: Math.max(1, game.s.cc.stage), power: game.fleetPower() + edge, fleet: game.fleetLook(), haul: null };
+    const level = PRACTICE.find(([, e]) => e === edge);
+    return { id: 'practice', name: level && edge ? `${level[0]} Practice Fleet` : 'Practice Fleet', owner: '', fort: game.s.cc.tracks.fort, stage: Math.max(1, game.s.cc.stage), power: Math.max(1, game.fleetPower() + edge), fleet: game.fleetLook(), haul: null };
   }
 
   function namePart(body: HTMLElement, k: MenuKit) {
@@ -885,7 +943,7 @@ export function initCommand(o: CommandDeps) {
     signature(): string {
       const c = game.s.cc;
       const now = Date.now();
-      return [tab, picked, JSON.stringify(c.orders), c.stage, c.name, JSON.stringify(c.tracks), c.hits.length, c.log.length, c.won, game.shieldDown(now), Math.round(game.shieldDent(now) * 200),
+      return [tab, picked, practiceEdge, JSON.stringify(c.orders), c.stage, c.name, JSON.stringify(c.tracks), c.hits.length, c.log.length, c.won, game.shieldDown(now), Math.round(game.shieldDent(now) * 200),
         (['green', 'civ', 'fort'] as ShieldTrack[]).map((id) => { const p = game.trackPrice(id); return p === null ? 'max' : game.s.credits >= p; }).join(','),
         game.stagePrice() !== null && game.s.credits >= game.stagePrice()!, listState, listAt, nameNote, !!token(), game.fleetPower(), Math.floor(now / 60000)].join('|');
     },

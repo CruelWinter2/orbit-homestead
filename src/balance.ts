@@ -855,6 +855,8 @@ export const DUEL = {
   gapHalf: 150, maxEdge: 2.5,
   // a rival counts as an even fight while neither fleet would strip the other this many times faster
   evenBand: 1.75,
+  // the Weaker and Stronger practice fleets sit this much Fleet Power below or above the player's
+  practiceEdge: 150,
   fireVolley: 0.5, fireEvery: 0.7,
   overdrive: { gauge: 4, boost: 0.85, minOn: 0.35, wait: 1, refill: 8 },
   shield: { secs: 3, cut: 0.75, cool: 14 },

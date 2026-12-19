@@ -112,8 +112,9 @@ export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow
 }
 
 // `live` leaves out parts the game animates itself (Celestine's ring), for the ship in flight.
-// `haloGlow` keeps the soft light behind a halo, left out of the menus' pictures.
-export function makeShip(skinId: string, pilotId: string, scale: number, dpr: number, live = false, haloGlow = false): ShipSprite {
+// `haloGlow` keeps the soft light behind a halo, left out of the menus' pictures. `upright` turns
+// the pilot over, for a ship that is drawn nose down.
+export function makeShip(skinId: string, pilotId: string, scale: number, dpr: number, live = false, haloGlow = false, upright = false): ShipSprite {
   const a = SHIP_ART[skinId] ?? SHIP_ART.rustbucket;
   const method = SHIP_SKINS.find((k) => k.id === skinId)?.method ?? 'single';
   const w = 160 * scale;
@@ -386,8 +387,14 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
   // the pilot and the glass shine are drawn for the window's original place and size
   g.translate(0, COCKPIT.y);
   g.scale(COCKPIT.k, COCKPIT.k);
+  if (pilotId) {
+    g.save();
+    if (upright) g.rotate(Math.PI);
+    g.translate(0, 24);
+    drawCockpitPilot(g, pilotId);
+    g.restore();
+  }
   g.translate(0, 24);
-  if (pilotId) drawCockpitPilot(g, pilotId);
   g.fillStyle = 'rgba(255,255,255,0.55)';
   g.beginPath();
   g.ellipse(-5, -30, 3, 6, -0.4, 0, Math.PI * 2);
