@@ -24,6 +24,9 @@ export type Hit = 'ondra' | 'greenhouse' | 'depot' | 'cantina' | 'shuttle' | nul
 interface Resident {
   id: string; name: string; suit: string; x: number; dir: number; speed: number;
   pause: number; wave: number; minX: number; maxX: number; lane: number; say: string; sayFor: number;
+  // seconds until they may wave again; whether they are out walking (the rest are indoors) and
+  // the scene time they last went out or in
+  waveWait: number; out: boolean; since: number;
   // walk cycle (radians, advanced by distance walked) and how far into a stride they are
   walk: number; turn: number;
   // the way they face (0 towards you, PI/2 right, -PI/2 left, PI away) and the way they are
@@ -382,10 +385,49 @@ export class ColonyScene {
         id, name: NAMES[id] ?? id, suit: SUITS[i % SUITS.length], x: 0, dir: Math.random() < 0.5 ? -1 : 1,
         speed: 18 + Math.random() * 14, pause: Math.random() * 3, wave: 0, minX: 0, maxX: 0,
         lane: (i % 3) * 10, say: '', sayFor: 0, walk: 0, turn: 0, yaw: 0, aim: 0,
+        waveWait: 0, out: false, since: this.time,
       };
       this.spread(r, i);
       this.residents.push(r);
     });
+    // at most OUT_MAX out walking: the first in the list, until they take turns
+    let out = this.residents.filter((r) => r.out).length;
+    for (const r of this.residents) if (!r.out && out < ColonyScene.OUT_MAX) { r.out = true; out++; }
+  }
+
+  // Only OUT_MAX residents walk the colony at once; the rest are indoors. Every SWAP_EVERY seconds
+  // the one out longest goes in and the one in longest comes out, both out of sight, so nobody
+  // appears or vanishes on screen. A resident waves at most once every WAVE_GAP seconds.
+  private static readonly OUT_MAX = 5;
+  private static readonly SWAP_EVERY = 40;
+  private static readonly WAVE_GAP = 10;
+  private swapIn = ColonyScene.SWAP_EVERY;
+  private takeTurns(dt: number) {
+    if ((this.swapIn -= dt) > 0) return;
+    this.swapIn = ColonyScene.SWAP_EVERY;
+    const coming = this.residents.filter((r) => !r.out).sort((a, b) => a.since - b.since)[0];
+    const going = this.residents.filter((r) => r.out && r.sayFor <= 0 && !this.visible(r.x)).sort((a, b) => a.since - b.since)[0];
+    if (!coming || !going) {
+      // try again soon if everyone out is in view
+      if (coming) this.swapIn = 5;
+      return;
+    }
+    let x = NaN;
+    for (let k = 0; k < 8 && Number.isNaN(x); k++) {
+      const at = coming.minX + Math.random() * (coming.maxX - coming.minX);
+      if (!this.visible(at)) x = at;
+    }
+    if (Number.isNaN(x)) {
+      this.swapIn = 5;
+      return;
+    }
+    going.out = false;
+    going.since = this.time;
+    going.sayFor = going.wave = 0;
+    coming.out = true;
+    coming.since = this.time;
+    coming.x = x;
+    coming.pause = Math.random() * 2;
   }
 
   // Each resident has a home stretch of about one and a half districts, so every district has people.
@@ -2665,13 +2707,15 @@ export class ColonyScene {
     this.poseSpent = Math.max(0, this.poseSpent - ColonyScene.POSE_BUDGET);
     const py = this.pathY();
     // drawn far lane first, so whoever walks nearer the viewer passes in front
-    const byDepth = this.residents.slice().sort((a, b) => a.lane - b.lane);
+    this.takeTurns(dt);
+    const byDepth = this.residents.filter((r) => r.out).sort((a, b) => a.lane - b.lane);
     const said: { x: number; y: number; text: string }[] = [];
     for (const r of byDepth) {
       const outfit = hasOutfit(r.id);
       // outfitted residents turn on the spot before walking off, so they only stride once facing
       // the way they go
       const facing = !outfit || Math.abs(r.yaw - r.aim) < 0.05;
+      r.waveWait = Math.max(0, r.waveWait - dt);
       if (r.pause > 0) {
         r.pause -= dt;
         r.wave = Math.max(0, r.wave - dt);
@@ -2690,12 +2734,14 @@ export class ColonyScene {
           r.x = Math.max(r.minX, Math.min(r.maxX, r.x));
         }
         // a rest stop only where nobody else stands, so no two stand one over the other
-        if (Math.random() < dt * 0.25 && !this.residents.some((o) => o !== r && Math.abs(o.x - r.x) < ColonyScene.SPACE)) {
+        if (Math.random() < dt * 0.25 && !this.residents.some((o) => o !== r && o.out && Math.abs(o.x - r.x) < ColonyScene.SPACE)) {
           r.pause = 2 + Math.random() * 3;
           // one speaker at a time nearby, so speech bubbles never pile up
-          const talking = this.residents.some((o) => o !== r && o.sayFor > 0 && Math.abs(o.x - r.x) < ColonyScene.TALK_ROOM);
-          if (talking || Math.random() < 0.5) r.wave = 1.2;
-          else {
+          const talking = this.residents.some((o) => o !== r && o.out && o.sayFor > 0 && Math.abs(o.x - r.x) < ColonyScene.TALK_ROOM);
+          if ((talking || Math.random() < 0.5) && r.waveWait <= 0) {
+            r.wave = 1.2;
+            r.waveWait = ColonyScene.WAVE_GAP;
+          } else if (!talking) {
             const lines = LINES[r.id] ?? ['Hello!'];
             r.say = lines[Math.floor(Math.random() * lines.length)];
             r.sayFor = 2.6;
@@ -2740,7 +2786,7 @@ export class ColonyScene {
   private static readonly SPACE = 26;
   private static readonly TALK_ROOM = 170;
   private blocked(r: Resident) {
-    return this.residents.some((o) => o !== r && Math.abs(o.lane - r.lane) < 15
+    return this.residents.some((o) => o !== r && o.out && Math.abs(o.lane - r.lane) < 15
       && (o.x - r.x) * r.dir > 0 && Math.abs(o.x - r.x) < ColonyScene.SPACE);
   }
 
