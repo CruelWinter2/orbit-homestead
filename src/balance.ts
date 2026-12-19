@@ -853,6 +853,8 @@ export const DUEL = {
   hp: 1000, kill: 20, shipShare: 0.6,
   fortHp: 0.01, fortResist: 0.004, resistCap: 0.2,
   gapHalf: 150, maxEdge: 2.5,
+  // a rival counts as an even fight while neither fleet would strip the other this many times faster
+  evenBand: 1.75,
   fireVolley: 0.5, fireEvery: 0.7,
   overdrive: { gauge: 4, boost: 0.85, minOn: 0.35, wait: 1, refill: 8 },
   shield: { secs: 3, cut: 0.75, cool: 14 },

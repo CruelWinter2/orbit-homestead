@@ -134,6 +134,7 @@ export function initDuel(o: DuelDeps) {
     foeRepaired = false;
     abilityKey = statusKey = '';
     exposed = weak = slow = 0;
+    disarm();
     won = false;
     retreated = false;
     counted = DUEL.count + 1;
@@ -420,8 +421,28 @@ export function initDuel(o: DuelDeps) {
     paint();
   }
 
-  function retreat() {
+  // Retreat takes two presses, the second within `RETREAT_ARM` seconds, so a stray tap never
+  // throws a raid away.
+  const retreatBtn = $('duel-retreat') as HTMLButtonElement;
+  const RETREAT_ARM = 3;
+  let armedAt = 0;
+  function disarm() {
+    armedAt = 0;
+    retreatBtn.classList.remove('armed');
+    retreatBtn.textContent = 'Retreat';
+    retreatBtn.removeAttribute('aria-label');
+  }
+  function retreat(now = false) {
     if (phase === 'off' || phase === 'over') return;
+    if (!now && (!armedAt || performance.now() - armedAt > RETREAT_ARM * 1000)) {
+      armedAt = performance.now();
+      retreatBtn.classList.add('armed');
+      retreatBtn.textContent = 'Confirm';
+      retreatBtn.setAttribute('aria-label', 'Press again to retreat');
+      o.speak('Press Retreat again to give up the fight.');
+      return;
+    }
+    disarm();
     retreated = true;
     finish(false);
   }
@@ -429,6 +450,7 @@ export function initDuel(o: DuelDeps) {
   function step(dt: number) {
     if (phase === 'off') return;
     t += dt;
+    if (armedAt && performance.now() - armedAt > RETREAT_ARM * 1000) disarm();
     if (phase === 'intro') {
       if (t >= DUEL.intro) {
         phase = 'count';
@@ -592,7 +614,7 @@ export function initDuel(o: DuelDeps) {
       o.speak('Overdrive on.');
     }
   });
-  $('duel-retreat').addEventListener('click', retreat);
+  retreatBtn.addEventListener('click', () => retreat());
   shieldBtn.addEventListener('click', raiseShield);
   repairBtn.addEventListener('click', repair);
 

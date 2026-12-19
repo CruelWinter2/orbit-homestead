@@ -5,7 +5,7 @@
 // and numbers live in COMMAND, SHIELD, RAID and DUEL (balance.ts).
 import type { FleetLook, Game, RaidNote } from './game';
 import type { ColonyScene } from './colonyScene';
-import type { Duel, DuelResult } from './duel';
+import { duelEdge, type Duel, type DuelResult } from './duel';
 import { COMMAND, DRONE_SKINS, DUEL, HIDDEN_SKINS, ORDERS, PILOTS, RAID, RARITY, SHIELD, SHIP_SKINS, ShieldTrack, raidClass } from './balance';
 import { fmt, money, sayMoney } from './format';
 import { call } from './leaderboard';
@@ -13,6 +13,7 @@ import { closePopup } from './popups';
 import { warp } from './warp';
 import { isOnline } from './net';
 import { makePilotPortrait } from './pilotPortrait';
+import { withCoin } from './stations';
 import type { ToastPart } from './toastPart';
 
 // The screen's views, one per tab. The radar is home.
@@ -226,7 +227,7 @@ export function initCommand(o: CommandDeps) {
       owed > 0 ? `They ambushed your rovers on the way home: your next offline earnings will be ${money(owed)} coins lighter, and never by more than ${pct(DUEL.stealCap)} of them.` : 'Your rovers got home safely this time.',
       `Your Greenhouse and Civilization bonuses are down ${pct(game.shieldDent())} until the forcefield heals. Raiders leave you alone for ${RAID.protectHours} hours.`,
     ], [
-      { label: 'Raid Back', primary: true, go: () => { tab = 'defence'; if (!o.inColony()) o.enterColony(); o.openMenu(); } },
+      { label: 'Raid Back', primary: true, go: () => void startRaid(raidBackFoe(last), !isPlayer(last.id)) },
       { label: 'OK' },
     ]);
     // told as soon as nothing else has the screen
@@ -277,13 +278,21 @@ export function initCommand(o: CommandDeps) {
     return { skin: ship.id, pilot: PILOTS[Math.floor(seedOf(id, 4) * PILOTS.length)].id, drone: drone.id, drones: n, methods: [ship.method, ...Array(n).fill(drone.method)] };
   }
 
+// a real player's colony, as the server names it ("p" and the player's number)
+  const isPlayer = (id: string) => /^p\d+$/.test(id);
   const lookOf = (t: Outpost) => t.fleet ?? driftLook(t.id);
   const haulOf = (t: Outpost) => game.haulFor(t.owner ? t.haul ?? 0 : null, seedOf(t.id, 5) * 100);
-  // How a rival's Fleet Power compares, in plain words.
+  // How a fight with a rival should go, in plain words: how long each fleet would take to strip
+  // the other's health with Fleet Power, Fortitude and stage all counted, as in the duel itself.
   function verdict(t: Outpost): { text: string; tag: string; cls: 'easy' | 'even' | 'hard' } {
     const gap = game.fleetPower() - t.power;
-    if (gap >= 60) return { text: 'You are stronger', tag: 'You\'re Stronger', cls: 'easy' };
-    if (gap <= -60) return { text: 'They are stronger', tag: 'They\'re Stronger', cls: 'hard' };
+    const me = game.duelBody(game.s.cc.tracks.fort, Math.max(1, game.s.cc.stage));
+    const them = game.duelBody(t.fort, t.stage);
+    const toBeatThem = them.hp / (duelEdge(gap) * (1 - them.resist));
+    const toBeatMe = me.hp / (duelEdge(-gap) * (1 - me.resist));
+    const lead = toBeatMe / toBeatThem;
+    if (lead >= DUEL.evenBand) return { text: 'You are stronger', tag: 'You\'re Stronger', cls: 'easy' };
+    if (lead <= 1 / DUEL.evenBand) return { text: 'They are stronger', tag: 'They\'re Stronger', cls: 'hard' };
     return { text: 'Even fight', tag: 'Even Fight', cls: 'even' };
   }
 
@@ -314,6 +323,8 @@ export function initCommand(o: CommandDeps) {
         }
         id = Number(r.data.raid);
         target = { ...t, ...(r.data.target as Outpost) };
+        // the raid is spent as soon as it starts, whatever the fight does
+        if (list) list.left = Math.max(0, list.left - 1);
       } catch {
         o.sound.no();
         o.speak('Couldn\'t reach the other colonies. Check your connection and try again.');
@@ -339,10 +350,17 @@ export function initCommand(o: CommandDeps) {
   // won or cost. Closing it warps back to wherever the raid was started from.
   const rep = document.getElementById('raid-report') as HTMLDialogElement;
   let repGo: () => void = () => {};
-  function report(r: DuelResult, title: string, sub: string, gainsHead: string, gains: [string, string][], notes: string[], button: string, go: () => void) {
+  // an amount of coins as the number and a coin, heard as "N coins"
+  function coinsFor(n: number): Node[] {
+    const shown = withCoin(money(n))[0] as HTMLElement;
+    shown.setAttribute('aria-hidden', 'true');
+    return [shown, Object.assign(document.createElement('span'), { className: 'sr-only', textContent: `${sayMoney(n)} coins` })];
+  }
+  type Row = [string, string | Node[]];
+  function report(r: DuelResult, title: string, sub: string, gainsHead: string, gains: Row[], notes: string[], button: string, go: () => void) {
     const st = r.stats;
     const whole = (n: number) => Math.round(n).toLocaleString('en-US');
-    const rows: [string, string][] = [
+    const rows: Row[] = [
       ['Damage Dealt', whole(st.dealt)],
       ['Damage Taken', whole(st.taken)],
       ['Enemies Destroyed', `${st.killed} of ${st.foes}`],
@@ -351,10 +369,11 @@ export function initCommand(o: CommandDeps) {
       ['Fire Volleys', String(st.volleys)],
       ['Fleet Health Left', `${Math.ceil(st.health * 100)}%`],
     ];
-    const list = (pairs: [string, string][]) => pairs.flatMap(([k, v]) => [
-      Object.assign(document.createElement('dt'), { textContent: k }),
-      Object.assign(document.createElement('dd'), { textContent: v }),
-    ]);
+    const list = (pairs: Row[]) => pairs.flatMap(([k, v]) => {
+      const dd = document.createElement('dd');
+      dd.append(...(typeof v === 'string' ? [v] : v));
+      return [Object.assign(document.createElement('dt'), { textContent: k }), dd];
+    });
     rep.dataset.result = r.won ? 'won' : 'lost';
     (rep.querySelector('h2') as HTMLElement).textContent = title;
     (rep.querySelector('.rr-sub') as HTMLElement).textContent = sub;
@@ -381,6 +400,17 @@ export function initCommand(o: CommandDeps) {
     e.preventDefault();
     leaveReport();
   });
+
+  // What would most help after a lost raid: whichever of Fleet Power, Fortitude or the
+  // fight's abilities let the fleet down.
+  function lossTip(t: Outpost, r: DuelResult): string {
+    const gap = t.power - game.fleetPower();
+    const fort = t.fort - game.s.cc.tracks.fort;
+    if (gap >= 60) return `Their Fleet Power was ${fmt(gap)} higher. Better weapons, Laser and Fire Rate upgrades, drones and skins all raise yours.`;
+    if (fort >= 5) return `Their Fortitude was ${fort} levels higher, so their fleet had more health. Raise yours under Defence.`;
+    if (!r.retreated && r.stats.killed > 0 && r.left <= 0) return 'Time ran out. Hold Fire for Overdrive while their shield is down to finish fights faster.';
+    return 'Raise your Shield when their flagship glows red, Repair when you are hurt, and save Overdrive for when their shield is down.';
+  }
 
   async function endRaid(t: Outpost, id: number, practice: boolean, r: DuelResult, home: boolean) {
     raiding = false;
@@ -417,10 +447,10 @@ export function initCommand(o: CommandDeps) {
       report(r, outcome, sub, 'Losses', [
         ['Coins Lost', 'None'],
         ['Raid Used', '1'],
-        ...(list ? [['Raids Left', String(list.left)] as [string, string]] : []),
+        ...(list ? [['Raids Left', String(list.left)] as Row] : []),
       ], [
         r.retreated ? `You pulled your fleet back from ${t.name}.` : `${t.name}'s fleet held you off.`,
-        'More Fleet Power makes your fleet hit harder, and Fortitude gives it more health. Upgrade either and try again.',
+        lossTip(t, r),
       ], 'OK', back);
       return;
     }
@@ -431,10 +461,11 @@ export function initCommand(o: CommandDeps) {
     o.changed();
     o.toast([{ coin: `+${money(loot.coins + loot.haul)}` }, ...(loot.crystals ? [`+${loot.crystals} Eon Crystals`] : [])]);
     report(r, outcome, sub, 'Winnings', [
-      ["Rovers' Haul", `${money(loot.haul)} coins`],
-      ['Raid Pay', `${money(loot.coins)} coins`],
-      ...(loot.crystals ? [['Eon Crystals', String(loot.crystals)] as [string, string]] : []),
+      ["Rovers' Haul", coinsFor(loot.haul)],
+      ['Raid Pay', coinsFor(loot.coins)],
+      ...(loot.crystals ? [['Eon Crystals', String(loot.crystals)] as Row] : []),
       [`${RARITY[loot.part].name} Parts`, String(RAID.parts)],
+      ...(list ? [['Raids Left', String(list.left)] as Row] : []),
     ], [
       `You beat ${t.name}'s fleet with ${Math.ceil(r.left)} seconds left and caught their rovers on the way home.`,
     ], 'Collect', back);
@@ -633,9 +664,9 @@ export function initCommand(o: CommandDeps) {
         const card = k.el('div', { cls: 'cc-card cc-raider' });
         card.append(cardTop(k, badge(k, 'i-bolt', 'red'), n.colony, `${n.by} · ${hours(now - n.at).short} ago`));
         if (n.took) card.append(pills(k, pill(k, ['Took ', ...k.coins(money(n.took)), ' from your rovers'], 'bad')));
-        if (n.id.startsWith('p')) {
+        if (isPlayer(n.id)) {
           card.append(k.button(`back-${n.id}-${n.at}`, 'Raid Back', left > 0 ? `Raid ${n.colony} back` : 'You have no raids left for now.', left > 0,
-            () => void startRaid({ id: n.id, name: n.colony, owner: n.by, fort: 0, stage: 1, power: game.fleetPower(), fleet: null, haul: null }), 'mini hot'));
+            () => void startRaid(raidBackFoe(n)), 'mini hot'));
         }
         body.append(card);
       }
@@ -729,8 +760,8 @@ export function initCommand(o: CommandDeps) {
         const left = list.left;
         card.append(head, vs, prize,
           k.button('raid-go', [art(k, 'i-bolt'), k.el('span', { cls: 'cc-act-text' }, `Raid ${t.name}`,
-            k.el('small', {}, left > 0 ? `Uses 1 of your ${left} raid${left > 1 ? 's' : ''} today` : `No raids left. Next in ${hours(Math.max(0, list.nextAt * 1000 - now)).short}`))],
-          left > 0 ? `Raid ${t.name}. ${v.text}. Uses 1 of your ${left} raids today. Their rovers carry ${sayMoney(haul)} coins, and a win also pays ${sayMoney(loot.coins)} coins${loot.crystals ? `, ${loot.crystals} Eon Crystals` : ''} and ${RAID.parts} ${RARITY[loot.part].name} Parts.` : 'You have no raids left for now.',
+            k.el('small', {}, left > 1 ? `Uses 1 of your ${left} raids left` : left === 1 ? 'Your last raid for now' : `No raids left. Next in ${hours(Math.max(0, list.nextAt * 1000 - now)).short}`))],
+          left > 0 ? `Raid ${t.name}. ${v.text}. ${left > 1 ? `Uses 1 of your ${left} raids left` : 'Your last raid for now'}. Their rovers carry ${sayMoney(haul)} coins, and a win also pays ${sayMoney(loot.coins)} coins${loot.crystals ? `, ${loot.crystals} Eon Crystals` : ''} and ${RAID.parts} ${RARITY[loot.part].name} Parts.` : 'You have no raids left for now.',
           left > 0, () => void startRaid(t), 'cc-act cc-raid-go'));
       }
       practice();
@@ -739,6 +770,12 @@ export function initCommand(o: CommandDeps) {
     if (!token() || !list) practice();
     if (game.s.devUsed) card.append(k.el('small', {}, 'This save was changed with the Developer Panel, so it only meets drifting outposts and stays off the boards.'));
     body.append(card);
+  }
+
+  // The colony that raided you, as a rival to raid back: the server fills in its fleet when the
+  // raid starts. The Developer Panel's made-up raider is fought as a practice fight.
+  function raidBackFoe(n: RaidNote): Outpost {
+    return { id: n.id, name: n.colony, owner: n.by, fort: 0, stage: 1, power: game.fleetPower(), fleet: isPlayer(n.id) ? null : game.fleetLook(), haul: null };
   }
 
   // A copy of the player's own fleet to practise on, `edge` Fleet Power above it.
