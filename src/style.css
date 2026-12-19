@@ -588,12 +588,29 @@ dialog.sheet[open] { display: flex; }
 @media (prefers-reduced-motion: reduce) {
   .eon-glow, .eon-spark, .eon-spin, .eon-flare { animation: none; }
 }
-/* Eco mode stills the crystal icon's twinkle (animated SVG makes the page re-lay itself out every
-   frame). The class goes on the icon's own parts, so every copy of the icon follows. */
+/* Eco mode stills the crystal icon's twinkle. The class goes on the symbol's own parts, so every
+   copy of the icon follows. */
 .eon-glow.still, .eon-spark.still, .eon-spin.still, .eon-flare.still { animation: none; }
 .pill svg { overflow: visible; }
+/* the counters' layered crystal (eonIcon.ts): each moving part is its own SVG, animated as a whole */
+.pill .eon-live { position: absolute; left: -10px; width: 30px; height: 30px; }
+.pill .eon-live > svg { left: 0; top: 0; width: 100%; height: 100%; }
+.eon-l-glow { animation: eon-breathe 2.8s ease-in-out infinite; }
+.eon-l-core { animation: eon-breathe 2.8s ease-in-out infinite; transform-origin: 50% 43.75%; }
+.eon-l-flare { opacity: 0.3; animation: eon-flare 4.2s ease-in-out infinite; }
+.eon-l-spin { animation: eon-spin 14s linear infinite; }
+.eon-l-spark { animation: eon-twinkle 2.8s ease-in-out infinite; transform-origin: 81.25% 15.625%; }
+.eon-l-spark2 { animation: eon-twinkle 2.8s ease-in-out 1.4s infinite; transform-origin: 15.625% 76.875%; }
+.eco .eon-live > svg { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .eon-live > svg { animation: none; }
+}
 /* the crystal icon animates; on its own layer its redraws stay inside the icon */
 svg:has(> use[href="#i-crystal"]) { will-change: transform; }
+/* Copies drawn from the #i-crystal symbol take their motion from the symbol itself, and a moving
+   symbol makes the whole page redo its layout every frame, even with no copy on screen. Those
+   copies only show in menus, so the symbol moves only while a menu is open. */
+:root:not(:has(dialog[open])) :is(.eon-glow, .eon-spark, .eon-spin, .eon-flare) { animation: none; }
 
 /* A counter pops when currency lands in it. */
 

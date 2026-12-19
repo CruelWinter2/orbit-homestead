@@ -44,6 +44,7 @@ import { initDuel } from './duel';
 import { initTutorial } from './tutorial';
 import { closePopup, initPopups } from './popups';
 import { initLitWallet } from './litWallet';
+import { liveCrystals } from './eonIcon';
 import { initBackButton } from './backButton';
 import { tidyWrapping } from './keepTogether';
 import { evenGrids } from './evenGrid';
@@ -1786,6 +1787,7 @@ $('daily-later').addEventListener('click', () => closePopup(dailyDlg));
 // ---------- one-time pop-ups
 // They wait for the Offline Earnings box and daily supplies; daily supplies wait for them in turn.
 initPopups();
+liveCrystals();
 initLitWallet();
 initBackButton(save);
 tidyWrapping();

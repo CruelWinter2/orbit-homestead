@@ -3,6 +3,8 @@
 // The lit copy is a popover inside the open menu: popovers sit above a menu's backdrop, and
 // being inside the menu keeps it readable to screen readers.
 
+import { liveCrystals } from './eonIcon';
+
 const MENUS = ['shop', 'ranks', 'hangar', 'greenhouse', 'depot', 'cantina', 'docks'];
 // room left between the lowest counter and the top of the menu (px)
 const GAP = 8;
@@ -15,6 +17,7 @@ export function initLitWallet() {
   box.innerHTML = `
     <p class="pill"><svg aria-hidden="true"><use href="#i-coin"/></svg><span class="num" aria-hidden="true"></span><span class="sr-only"></span></p>
     <p class="pill"><svg aria-hidden="true"><use href="#i-crystal"/></svg><span class="num" aria-hidden="true"></span><span class="sr-only"></span></p>`;
+  liveCrystals(box);
   const [coinNum, coinSr, crysNum, crysSr] = [...box.querySelectorAll<HTMLElement>('.num, .sr-only')];
   const colony = document.getElementById('colony-screen')!;
   const copies = [...box.querySelectorAll<HTMLElement>('.pill')];
