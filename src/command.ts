@@ -752,6 +752,9 @@ export function initCommand(o: CommandDeps) {
     body.append(scope);
 
     const card = k.el('div', { cls: 'cc-rival' });
+    // under the picked rival: practice, when rivals change and notes about this save
+    const more = k.el('div', { cls: 'cc-rival cc-more' });
+    let raidBtn: HTMLButtonElement | null = null;
     const practice = () => {
       if (__STORE__) return;
       const level = PRACTICE.find(([, e]) => e === practiceEdge) ?? PRACTICE[1];
@@ -766,7 +769,7 @@ export function initCommand(o: CommandDeps) {
         b.setAttribute('aria-pressed', String(edge === practiceEdge));
         seg.append(b);
       }
-      card.append(seg, k.button('raid-practice', [art(k, TARGET_ART), k.el('span', { cls: 'cc-act-text' }, 'Practice Fight', k.el('small', {}, `${level[0]} fleet, free, uses no raids`))],
+      more.append(seg, k.button('raid-practice', [art(k, TARGET_ART), k.el('span', { cls: 'cc-act-text' }, 'Practice Fight', k.el('small', {}, `${level[0]} fleet, free, uses no raids`))],
         `Practice Fight against a ${level[0].toLowerCase()} fleet: ${level[2]}. It pays nothing and uses none of your raids.`, true,
         () => void startRaid(practiceFoe(practiceEdge), true), 'cc-act cc-practice'));
     };
@@ -815,18 +818,21 @@ export function initCommand(o: CommandDeps) {
         const left = list.left;
         const rateNote = k.el('small', { cls: 'cc-rate-note' }, odds.kind === 'easy' ? 'Easy fights pay little and don\'t count towards Raids Won.'
           : odds.kind === 'hard' ? `Stronger fleets pay the most${loot.part !== game.partRarity() ? ', with rarer parts' : ''}.` : 'Even fights pay the usual rate. Stronger rivals pay more.');
-        card.append(head, fleetPic(k, look), vs, prize, rateNote,
-          k.button('raid-go', [art(k, 'i-bolt'), k.el('span', { cls: 'cc-act-text' }, `Raid ${t.name}`,
-            k.el('small', {}, left > 1 ? `Uses 1 of your ${left} raids left` : left === 1 ? 'Your last raid for now' : `No raids left. Next in ${hours(Math.max(0, list.nextAt * 1000 - now)).short}`))],
+        card.append(head, fleetPic(k, look), vs, prize, rateNote);
+        raidBtn = k.button('raid-go', [art(k, 'i-bolt'), k.el('span', { cls: 'cc-act-text' }, 'Raid',
+            k.el('small', {}, left > 1 ? `${left} raids left` : left === 1 ? 'Last raid' : `Next in ${hours(Math.max(0, list.nextAt * 1000 - now)).short}`))],
           left > 0 ? `Raid ${t.name}. ${v.text}. ${left > 1 ? `Uses 1 of your ${left} raids left` : 'Your last raid for now'}. ${prizeText}` : 'You have no raids left for now.',
-          left > 0, () => void startRaid(t), 'cc-act cc-raid-go'));
+          left > 0, () => void startRaid(t), 'cc-act cc-raid-go');
       }
       practice();
-      card.append(k.el('small', { cls: 'cc-later' }, `New rivals come into range in ${hours(Math.max(0, list.changeAt * 1000 - now)).short}.`));
+      more.append(k.el('small', { cls: 'cc-later' }, `New rivals come into range in ${hours(Math.max(0, list.changeAt * 1000 - now)).short}.`));
     }
     if (!token() || !list) practice();
-    if (game.s.devUsed) card.append(k.el('small', {}, 'This save was changed with the Developer Panel, so it only meets drifting outposts and stays off the boards.'));
+    if (game.s.devUsed) more.append(k.el('small', {}, 'This save was changed with the Developer Panel, so it only meets drifting outposts and stays off the boards.'));
     body.append(card);
+    // the Raid button stays at the foot of the screen until the card has scrolled into view
+    if (raidBtn) body.append(k.el('div', { cls: 'cc-raid-dock' }, raidBtn));
+    if (more.childElementCount) body.append(more);
   }
 
   // The colony that raided you, as a rival to raid back: the server fills in its fleet when the

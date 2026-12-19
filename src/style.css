@@ -1759,6 +1759,9 @@ dialog.sheet.st-command { background: #101a3c; }
 .cc-rival p { margin: 0; font-size: 0.95rem; line-height: 1.35; text-align: left; }
 .cc-rival small { color: #c3ccf0; font-size: 0.85rem; font-weight: 700; line-height: 1.3; }
 .cc-rival .cc-later { color: #9fb0e8; }
+.cc-more { box-shadow: none; background: #141d45; }
+/* pinned past the sheet body's 28px bottom padding, so nothing shows under it */
+.cc-raid-dock { position: sticky; bottom: -28px; z-index: 3; display: grid; margin: -14px -14px -8px; padding: 14px 14px 26px; background: linear-gradient(rgba(16, 26, 60, 0), #101a3c 26%); }
 .cc-rival-name { font-family: var(--display); font-weight: 400; font-size: 1.35rem; line-height: 1.1; color: #ffd166; }
 .cc-rival .cc-warn { color: #ffb4a8; font-weight: 700; }
 .cc-rival .mini { justify-self: start; max-width: 100%; white-space: normal; }
