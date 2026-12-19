@@ -810,10 +810,23 @@ export const SHIELD = {
   } as Record<ShieldTrack, { name: string; gives: string }>,
 };
 
-// Raids: `perDay` duels a day. A win pays `winPays` asteroids' worth, `crystals` Eon Crystals,
-// `parts` crafting parts and the haul the other colony's rovers were carrying. A beaten colony
-// is left alone for `protectHours`.
-export const RAID = { perDay: 5, winPays: 30, crystals: 3, parts: 2, protectHours: 8, outposts: 5 };
+// Raids: `perDay` duels a day. A beaten colony is left alone for `protectHours`.
+// A win pays `winPays` asteroids' worth and the haul the other colony's rovers were carrying,
+// both times the fight's pay rate: 1 for an even fight, and as many times more as the rival's
+// fleet would strip yours faster than you strip theirs (or less, for a weaker rival), kept
+// between `rateMin` and `rateMax`. The fight's kind (DUEL.evenBand decides it) sets the Eon
+// Crystals, the crafting parts and how many rarities above the sector's they are (`up`). Only
+// even and harder wins count towards Raids Won.
+export type FightKind = 'easy' | 'even' | 'hard';
+export const RAID = {
+  perDay: 5, winPays: 30, protectHours: 8, outposts: 5,
+  rateMin: 0.25, rateMax: 2.5,
+  kinds: {
+    easy: { crystals: 1, parts: 1, up: 0 },
+    even: { crystals: 3, parts: 2, up: 0 },
+    hard: { crystals: 5, parts: 3, up: 1 },
+  } as Record<FightKind, { crystals: number; parts: number; up: number }>,
+};
 
 // A raid is a duel between two fleets (a ship and up to two drones each).
 // The show: the fleets fly in over `intro` seconds, a countdown runs from `count`, and the fight
@@ -870,6 +883,11 @@ export const DUEL = {
   classWidth: 300,
   steal: 0.1, stealCap: 0.3, haulMin: 5, haulMax: 60, drifterHaul: [10, 30],
 };
+// How much harder a fleet hits for leading by `gap` Fleet Power.
+export function duelEdge(gap: number): number {
+  return Math.max(1 / DUEL.maxEdge, Math.min(DUEL.maxEdge, Math.pow(2, gap / DUEL.gapHalf)));
+}
+
 export const CLASS_NAMES = ['Scout', 'Ranger', 'Corsair', 'Raider', 'Marauder', 'Vanguard', 'Warlord', 'Admiral'];
 // The class a Fleet Power falls in: its number, name and the Power it runs from and to.
 export function raidClass(power: number): { n: number; name: string; from: number; to: number } {

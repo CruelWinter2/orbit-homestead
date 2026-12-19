@@ -6,7 +6,7 @@ import { HIDDEN_SKINS,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
   LANDMARKS, GOLDEN, CRYSTAL_DAY, BLITZ, NOVA, FINISHER, SURGE, SPARK, LOCK, finisherGain, JOURNEY, journeyStars, landmarkAt,
   REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, PART_WORTH, roundParts, UNLOCK_SHARE, ECO,
-  MULTIPLIERS, MULTIPLIER_MAX_HOURS, COMMAND, SHIELD, RAID, DUEL, ShieldTrack, tidyPrice, ORDERS, OrderDef,
+  MULTIPLIERS, MULTIPLIER_MAX_HOURS, COMMAND, SHIELD, RAID, DUEL, ShieldTrack, tidyPrice, ORDERS, OrderDef, FightKind, duelEdge,
 } from './balance';
 
 export interface Settings {
@@ -1249,12 +1249,12 @@ export class Game {
 
   // ---- parts and crafting
   // The rarity your progress has reached: your sector's, but no rarer than you can build.
-  partRarity(): Rarity {
+  partRarity(up = 0): Rarity {
     const order = Object.keys(RARITY) as Rarity[];
     const bySector = order.indexOf(tierRarity(Math.min(MAX_WEAPON_TIER, Math.floor((this.s.bestSector - 1) / CRATES.sectorsPerTier))));
     let open = 0;
     while (open < order.length - 1 && this.rarityOpen(order[open + 1])) open++;
-    return order[Math.min(bySector, open)];
+    return order[Math.min(bySector + up, open)];
   }
 
   // One ship's weapons (0 the ship, 1 and 2 the drones): its storage and what it has on.
@@ -1842,24 +1842,39 @@ export class Game {
     return { crystals, part };
   }
 
-  // What a won raid pays before the haul: coins, Eon Crystals while today's free crystal limit
-  // has room, and crafting parts.
-  raidLoot(now = Date.now()): { coins: number; crystals: number; part: Rarity } {
+  // How a fight with a rival should go, worked out as the duel does with Fleet Power, Fortitude
+  // and stage on both sides: `lead` is how many times faster this fleet would strip the rival's
+  // health than the rival strips its own, `kind` the fight it makes and `rate` its pay rate.
+  raidOdds(foe: { power: number; fort: number; stage: number }): { lead: number; kind: FightKind; rate: number } {
+    const gap = this.fleetPower() - foe.power;
+    const me = this.duelBody(this.s.cc.tracks.fort, Math.max(1, this.s.cc.stage));
+    const them = this.duelBody(foe.fort, foe.stage);
+    const lead = (me.hp / (duelEdge(-gap) * (1 - me.resist))) / (them.hp / (duelEdge(gap) * (1 - them.resist)));
+    const kind: FightKind = lead >= DUEL.evenBand ? 'easy' : lead <= 1 / DUEL.evenBand ? 'hard' : 'even';
+    return { lead, kind, rate: Math.max(RAID.rateMin, Math.min(RAID.rateMax, 1 / lead)) };
+  }
+
+  // What winning a fight of `odds` pays: coins (before the haul), Eon Crystals while today's
+  // free crystal limit has room, and crafting parts.
+  raidLoot(odds: { kind: FightKind; rate: number }, now = Date.now()): { coins: number; crystals: number; parts: number; part: Rarity } {
     const loot = COMMAND.stages[this.s.cc.stage - 1]?.loot ?? 1;
+    const k = RAID.kinds[odds.kind];
     return {
-      coins: tidyPrice(RAID.winPays * this.bigPay() * loot),
-      crystals: Math.min(RAID.crystals, this.crystalRoom(now)),
-      part: this.partRarity(),
+      coins: tidyPrice(RAID.winPays * this.bigPay() * loot * odds.rate),
+      crystals: Math.min(k.crystals, this.crystalRoom(now)),
+      parts: k.parts,
+      part: this.partRarity(k.up),
     };
   }
 
-  // A won raid: the pay, the rovers' `haul`, and RAID.parts crafting parts for the Hangar.
-  raidWon(haul: number, now = Date.now()): { coins: number; haul: number; crystals: number; part: Rarity } {
-    const loot = this.raidLoot(now);
+  // A won raid: the pay, the rovers' `haul` (already at the fight's pay rate) and crafting
+  // parts for the Hangar. An easy win stays off the Raids Won count.
+  raidWon(haul: number, odds: { kind: FightKind; rate: number }, now = Date.now()): { coins: number; haul: number; crystals: number; parts: number; part: Rarity } {
+    const loot = this.raidLoot(odds, now);
     this.addCredits(loot.coins + haul);
     if (loot.crystals) this.grantFree(loot.crystals, now);
-    this.addPart(loot.part, RAID.parts, 'raid');
-    this.s.cc.won++;
+    this.addPart(loot.part, loot.parts, 'raid');
+    if (odds.kind !== 'easy') this.s.cc.won++;
     return { ...loot, haul };
   }
 

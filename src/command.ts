@@ -5,8 +5,8 @@
 // and numbers live in COMMAND, SHIELD, RAID and DUEL (balance.ts).
 import type { FleetLook, Game, RaidNote } from './game';
 import type { ColonyScene } from './colonyScene';
-import { duelEdge, type Duel, type DuelResult } from './duel';
-import { COMMAND, DRONE_SKINS, DUEL, HIDDEN_SKINS, ORDERS, PILOTS, RAID, RARITY, SHIELD, SHIP_SKINS, ShieldTrack, raidClass } from './balance';
+import type { Duel, DuelResult } from './duel';
+import { COMMAND, DRONE_SKINS, DUEL, HIDDEN_SKINS, ORDERS, PILOTS, RAID, RARITY, SHIELD, SHIP_SKINS, ShieldTrack, raidClass, tidyPrice } from './balance';
 import { fmt, money, sayMoney } from './format';
 import { call } from './leaderboard';
 import { closePopup } from './popups';
@@ -288,18 +288,15 @@ export function initCommand(o: CommandDeps) {
 // a real player's colony, as the server names it ("p" and the player's number)
   const isPlayer = (id: string) => /^p\d+$/.test(id);
   const lookOf = (t: Outpost) => t.fleet ?? driftLook(t.id);
-  const haulOf = (t: Outpost) => game.haulFor(t.owner ? t.haul ?? 0 : null, seedOf(t.id, 5) * 100);
-  // How a fight with a rival should go, in plain words: how long each fleet would take to strip
-  // the other's health with Fleet Power, Fortitude and stage all counted, as in the duel itself.
+  // what a win over `t` brings home from its rovers, at the fight's pay rate
+  const haulOf = (t: Outpost, server?: number) => tidyPrice(game.haulFor(server ?? (t.owner ? t.haul ?? 0 : null), seedOf(t.id, 5) * 100) * game.raidOdds(t).rate);
+  // a pay rate as the card shows it: "1.9x"
+  const rateText = (rate: number) => `${Math.round(rate * 10) / 10}x`;
+  // How a fight with a rival should go, in plain words (Game.raidOdds weighs it).
   function verdict(t: Outpost): { text: string; tag: string; cls: 'easy' | 'even' | 'hard' } {
-    const gap = game.fleetPower() - t.power;
-    const me = game.duelBody(game.s.cc.tracks.fort, Math.max(1, game.s.cc.stage));
-    const them = game.duelBody(t.fort, t.stage);
-    const toBeatThem = them.hp / (duelEdge(gap) * (1 - them.resist));
-    const toBeatMe = me.hp / (duelEdge(-gap) * (1 - me.resist));
-    const lead = toBeatMe / toBeatThem;
-    if (lead >= DUEL.evenBand) return { text: 'You are stronger', tag: 'You\'re Stronger', cls: 'easy' };
-    if (lead <= 1 / DUEL.evenBand) return { text: 'They are stronger', tag: 'They\'re Stronger', cls: 'hard' };
+    const kind = game.raidOdds(t).kind;
+    if (kind === 'easy') return { text: 'You are stronger', tag: 'You\'re Stronger', cls: 'easy' };
+    if (kind === 'hard') return { text: 'They are stronger', tag: 'They\'re Stronger', cls: 'hard' };
     return { text: 'Even fight', tag: 'Even Fight', cls: 'even' };
   }
 
@@ -443,7 +440,7 @@ export function initCommand(o: CommandDeps) {
     let haul = r.won ? haulOf(t) : 0;
     try {
       const res = await call('raid_end', { body: { token: token(), raid: id, won: r.won } });
-      if (r.won && res.status === 200 && t.owner) haul = game.haulFor(Number(res.data.haul) || 0);
+      if (r.won && res.status === 200 && t.owner) haul = haulOf(t, Number(res.data.haul) || 0);
     } catch {
       // offline at the finish: the win still pays, by the haul first shown
     }
@@ -462,7 +459,8 @@ export function initCommand(o: CommandDeps) {
       return;
     }
     void loadOutposts(true);
-    const loot = game.raidWon(haul);
+    const odds = game.raidOdds(t);
+    const loot = game.raidWon(haul, odds);
     o.sound.claim();
     o.save();
     o.changed();
@@ -471,10 +469,13 @@ export function initCommand(o: CommandDeps) {
       ["Rovers' Haul", coinsFor(loot.haul)],
       ['Raid Pay', coinsFor(loot.coins)],
       ...(loot.crystals ? [['Eon Crystals', String(loot.crystals)] as Row] : []),
-      [`${RARITY[loot.part].name} Parts`, String(RAID.parts)],
+      [`${RARITY[loot.part].name} Parts`, String(loot.parts)],
+      ['Pay Rate', rateText(odds.rate)],
       ...(list ? [['Raids Left', String(list.left)] as Row] : []),
     ], [
       `You beat ${t.name}'s fleet with ${Math.ceil(r.left)} seconds left and caught their rovers on the way home.`,
+      odds.kind === 'easy' ? 'An easy win pays little and doesn\'t count towards Raids Won. Stronger rivals pay far more.'
+        : odds.kind === 'hard' ? `A win over a stronger fleet pays the most${loot.part !== game.partRarity() ? ', with rarer parts' : ''}.` : 'Even fights pay the usual rate. Stronger rivals pay more.',
     ], 'Collect', back);
   }
 
@@ -784,7 +785,8 @@ export function initCommand(o: CommandDeps) {
       if (!t) card.append(k.el('p', {}, 'No rivals in range right now.'));
       else {
         const v = verdict(t);
-        const loot = game.raidLoot(now);
+        const odds = game.raidOdds(t);
+        const loot = game.raidLoot(odds, now);
         const haul = haulOf(t);
         const look = lookOf(t);
         const mine = game.fleetPower();
@@ -800,18 +802,23 @@ export function initCommand(o: CommandDeps) {
         const [a, b] = vs.querySelectorAll('i');
         a.style.flexGrow = String(Math.max(1, mine));
         b.style.flexGrow = String(Math.max(1, t.power));
+        const rate = rateText(odds.rate);
         const prize = pills(k,
+          pill(k, `${rate} Pay Rate`, odds.kind === 'easy' ? 'bad' : odds.kind === 'hard' ? 'good' : 'gold', 'i-bolt'),
           pill(k, `${money(haul)} Haul`, '', 'i-coin'),
           pill(k, `${money(loot.coins)} Pay`, '', 'i-coin'),
           ...(loot.crystals ? [pill(k, String(loot.crystals), '', 'i-crystal')] : []),
-          pill(k, `${RAID.parts} ${RARITY[loot.part].name} Parts`, '', 'i-gear'));
-        prize.setAttribute('aria-label', `Their rovers carry ${sayMoney(haul)} coins. A win also pays ${sayMoney(loot.coins)} coins${loot.crystals ? `, ${loot.crystals} Eon Crystals` : ''} and ${RAID.parts} ${RARITY[loot.part].name} Parts.`);
+          pill(k, `${loot.parts} ${RARITY[loot.part].name} Parts`, '', 'i-gear'));
+        const prizeText = `${rate} pay rate. Their rovers carry ${sayMoney(haul)} coins, and a win also pays ${sayMoney(loot.coins)} coins${loot.crystals ? `, ${loot.crystals} Eon Crystals` : ''} and ${loot.parts} ${RARITY[loot.part].name} Parts.`;
+        prize.setAttribute('aria-label', prizeText);
         prize.setAttribute('role', 'group');
         const left = list.left;
-        card.append(head, fleetPic(k, look), vs, prize,
+        const rateNote = k.el('small', { cls: 'cc-rate-note' }, odds.kind === 'easy' ? 'Easy fights pay little and don\'t count towards Raids Won.'
+          : odds.kind === 'hard' ? `Stronger fleets pay the most${loot.part !== game.partRarity() ? ', with rarer parts' : ''}.` : 'Even fights pay the usual rate. Stronger rivals pay more.');
+        card.append(head, fleetPic(k, look), vs, prize, rateNote,
           k.button('raid-go', [art(k, 'i-bolt'), k.el('span', { cls: 'cc-act-text' }, `Raid ${t.name}`,
             k.el('small', {}, left > 1 ? `Uses 1 of your ${left} raids left` : left === 1 ? 'Your last raid for now' : `No raids left. Next in ${hours(Math.max(0, list.nextAt * 1000 - now)).short}`))],
-          left > 0 ? `Raid ${t.name}. ${v.text}. ${left > 1 ? `Uses 1 of your ${left} raids left` : 'Your last raid for now'}. Their rovers carry ${sayMoney(haul)} coins, and a win also pays ${sayMoney(loot.coins)} coins${loot.crystals ? `, ${loot.crystals} Eon Crystals` : ''} and ${RAID.parts} ${RARITY[loot.part].name} Parts.` : 'You have no raids left for now.',
+          left > 0 ? `Raid ${t.name}. ${v.text}. ${left > 1 ? `Uses 1 of your ${left} raids left` : 'Your last raid for now'}. ${prizeText}` : 'You have no raids left for now.',
           left > 0, () => void startRaid(t), 'cc-act cc-raid-go'));
       }
       practice();

@@ -38,6 +38,14 @@ const RAID_MIN = 6;           // a raid reported sooner than this many seconds a
 const RAID_MAX = 180;
 const PROTECT = 8 * 3600;     // seconds a beaten colony is left alone
 const CLASS_WIDTH = 300;      // Fleet Power in one strength class; rivals come from the raider's own class
+// The duel's numbers, as the game's DUEL and COMMAND have them, for how hard a raid's fight is
+const FORT_HP = 0.01;         // fleet health a Fortitude level
+const FORT_RESIST = 0.004;    // damage shrugged off a Fortitude level, up to RESIST_CAP
+const RESIST_CAP = 0.2;
+const GAP_HALF = 150;         // Fleet Power lead that doubles a fleet's damage, up to MAX_EDGE times
+const MAX_EDGE = 2.5;
+const STAGE_HEALTH = [1, 1, 1.1, 1.25];
+const EVEN_BAND = 1.75;       // a raider this many times faster at stripping the rival's health has an easy fight, kept off the Raids board
 const HAUL_SHARE = 0.1;       // share of what a colony earned while away that a winning raider takes
 const HAUL_MAX = 12 * 3600;   // longest time away a haul is counted over, in seconds
 const FIRE_METHODS = ['single', 'twin', 'triple', 'laser'];
@@ -176,6 +184,7 @@ function db(): PDO {
         started INTEGER NOT NULL, ended INTEGER NOT NULL DEFAULT 0, won INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0)');
     $have = array_column($pdo->query('PRAGMA table_info(raids)')->fetchAll(PDO::FETCH_ASSOC), 'name');
     if (!in_array('haul', $have, true)) $pdo->exec('ALTER TABLE raids ADD COLUMN haul REAL NOT NULL DEFAULT 0');
+    if (!in_array('lead', $have, true)) $pdo->exec('ALTER TABLE raids ADD COLUMN lead REAL NOT NULL DEFAULT 1');
     $pdo->exec('CREATE INDEX IF NOT EXISTS raids_attacker ON raids (attacker, started)');
     $pdo->exec('CREATE INDEX IF NOT EXISTS raids_target ON raids (target, seen)');
     // this week's gain on the weekly boards; `base` is where the player stood when the week began
@@ -250,6 +259,19 @@ function raids_flown(PDO $pdo, int $player): array {
     $q->execute([$player, time() - 86400]);
     $at = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
     return [count($at), $at ? $at[0] + 86400 : 0];
+}
+
+// How many times faster the raider's fleet would strip the rival's health than the rival strips
+// its own, with Fleet Power, Fortitude and stage counted on both sides, as the duel does.
+function fight_lead(array $mine, array $t): float {
+    $edge = fn(float $gap) => max(1 / MAX_EDGE, min(MAX_EDGE, 2 ** ($gap / GAP_HALF)));
+    $body = function (int $fort, int $stage) {
+        return [(1 + FORT_HP * $fort) * (STAGE_HEALTH[max(1, min(3, $stage))]), min(RESIST_CAP, FORT_RESIST * $fort)];
+    };
+    $gap = (float)$mine['power'] - (float)$t['power'];
+    [$myHp, $myRes] = $body((int)$mine['fort'], (int)$mine['stage']);
+    [$theirHp, $theirRes] = $body((int)$t['fort'], (int)$t['stage']);
+    return ($myHp / ($edge(-$gap) * (1 - $myRes))) / ($theirHp / ($edge($gap) * (1 - $theirRes)));
 }
 
 function raid_limit(?array $colony): int {
@@ -854,8 +876,8 @@ try {
             $target = (int)$c['player'];
             $t = rival($c, $now);
         } else out(400, ['error' => 'bad_target']);
-        $pdo->prepare('INSERT INTO raids (attacker, target, target_key, fort, started, haul) VALUES (?, ?, ?, ?, ?, ?)')
-            ->execute([$p['id'], $target, $key, $t['fort'], $now, (float)($t['haul'] ?? 0)]);
+        $pdo->prepare('INSERT INTO raids (attacker, target, target_key, fort, started, haul, lead) VALUES (?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$p['id'], $target, $key, $t['fort'], $now, (float)($t['haul'] ?? 0), fight_lead($mine, $t)]);
         out(200, ['raid' => (int)$pdo->lastInsertId(), 'target' => $t]);
     }
 
@@ -873,10 +895,12 @@ try {
         $won = !empty($b['won']) && $took >= RAID_MIN && $took <= RAID_MAX;
         $mine = colony_of($pdo, (int)$p['id']);
         $counts = $won && empty($mine['hidden']);
+        // an easy win still robs the rival, but stays off the Raids board
+        $board = $counts && (float)$r['lead'] < EVEN_BAND;
         $pdo->beginTransaction();
         $pdo->prepare('UPDATE raids SET ended = ?, won = ? WHERE id = ?')->execute([$now, $won ? 1 : 0, $r['id']]);
-        if ($counts) {
-            if ($r['target'] !== null) $pdo->prepare('UPDATE colonies SET safe_until = ?, hauled = ? WHERE player = ?')->execute([$now + PROTECT, $now, $r['target']]);
+        if ($counts && $r['target'] !== null) $pdo->prepare('UPDATE colonies SET safe_until = ?, hauled = ? WHERE player = ?')->execute([$now + PROTECT, $now, $r['target']]);
+        if ($board) {
             $pdo->prepare('UPDATE colonies SET won = won + 1 WHERE player = ?')->execute([$p['id']]);
             $pdo->prepare('INSERT INTO scores (player, board, value, updated) VALUES (?, \'raids\', 1, ?)
                 ON CONFLICT (player, board) DO UPDATE SET value = scores.value + 1, updated = excluded.updated')->execute([$p['id'], $now]);
@@ -884,7 +908,7 @@ try {
         }
         $pdo->commit();
         $mine = colony_of($pdo, (int)$p['id']);
-        out(200, ['ok' => true, 'counted' => $won, 'won' => (int)($mine['won'] ?? 0), 'haul' => $counts ? (float)$r['haul'] : 0]);
+        out(200, ['ok' => true, 'counted' => $won, 'board' => $board, 'won' => (int)($mine['won'] ?? 0), 'haul' => $counts ? (float)$r['haul'] : 0]);
     }
 
     // Raids this colony has lost since the game last asked, oldest first.

@@ -3,7 +3,7 @@
 // and buttons. Rules and numbers are DUEL's (balance.ts).
 import type { FleetLook, Game } from './game';
 import type { Renderer } from './render';
-import { DUEL, FIRE_METHODS, FireMethod } from './balance';
+import { DUEL, FIRE_METHODS, FireMethod, duelEdge } from './balance';
 
 export interface DuelFoe { name: string; owner: string; power: number; fort: number; stage: number; look: FleetLook }
 // What happened in a fight, for the report after it: health stripped each way, units destroyed
@@ -23,11 +23,6 @@ export interface DuelDeps {
 interface Unit { hp: number; max: number; dps: number; cd: number; every: number; bolts: number; laser: boolean; alive: boolean }
 const FOE_NAMES = ['Flagship', 'Left Drone', 'Right Drone'];
 const MY_NAMES = ['Your ship', 'Your left drone', 'Your right drone'];
-
-// How much harder a fleet hits for leading by `gap` Fleet Power.
-export function duelEdge(gap: number): number {
-  return Math.max(1 / DUEL.maxEdge, Math.min(DUEL.maxEdge, Math.pow(2, gap / DUEL.gapHalf)));
-}
 
 export function initDuel(o: DuelDeps) {
   const { game, renderer } = o;
