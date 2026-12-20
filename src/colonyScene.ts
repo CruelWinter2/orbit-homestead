@@ -62,6 +62,13 @@ const DEPOT = { x: 2.385, w: 0.4, drop: 8 };
 // `drop` (each bay's own tarp comes off at its time in `drops`, the last of them at `drop`),
 // and the scaffolding comes down from `down`. Hammer blows land every `blowEvery`
 // seconds and the hoist makes a lift every `liftEvery` seconds, both until the first tarp drops.
+// The construction tarps' foil: a diagonal sheen for each colour, and the quilting's stitch and shine.
+const FOIL = {
+  gold: [[0, '#ffe39a'], [0.35, '#e0a93c'], [0.6, '#ffd77a'], [1, '#b97a22']],
+  silver: [[0, '#f2f5fb'], [0.4, '#aab3c6'], [0.65, '#e6ebf4'], [1, '#8a93a8']],
+  cell: 19,
+  stitch: { gold: 'rgba(120,70,10,0.45)', silver: 'rgba(60,70,95,0.4)' },
+} as const;
 const BUILD = { tarp: 0.13, cover: 0.27, work: 0.29, drops: [0.77, 0.71, 0.8, 0.74], drop: 0.8, down: 0.89, blowEvery: 0.55, liftEvery: 2.1 };
 // Street lamps stand this far above the path line. The lantern string between two of them is
 // tied to the sides of the lamp roofs and sags ROPE_SAG in the middle.
@@ -242,6 +249,7 @@ export class ColonyScene {
         this.shieldTex = null;
         this.world = null;
         this.dpr = dpr;
+        this.quilts = {};
         this.band = band;
         for (const p of this.parts.values()) freeCanvas(p);
         for (const p of this.poses.values()) freeCanvas(p);
@@ -1455,6 +1463,39 @@ export class ColonyScene {
   private buildHit: () => void = () => {};
   private buildHits = -1;
 
+  // One tile of quilted foil, made once per colour: dashed diagonal stitching and a soft puff of
+  // shine in each diamond. Tiles meet seamlessly, so it repeats as a pattern.
+  private quilts: Partial<Record<'gold' | 'silver', CanvasPattern>> = {};
+  private quilt(gold: boolean): CanvasPattern | string {
+    const key = gold ? 'gold' : 'silver';
+    const have = this.quilts[key];
+    if (have) return have;
+    const n = FOIL.cell, d = this.dpr;
+    const { c: cv, g } = offscreen(n, n, d);
+    for (const [px, py] of [[n / 2, 0], [0, n / 2], [n, n / 2], [n / 2, n]]) {
+      const rg = g.createRadialGradient(px - 2, py - 2, 0, px, py, n * 0.45);
+      rg.addColorStop(0, 'rgba(255,255,255,0.45)');
+      rg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = rg;
+      g.fillRect(0, 0, n, n);
+    }
+    g.strokeStyle = FOIL.stitch[key];
+    g.lineWidth = 1.1;
+    // six dashes to a diagonal, so the stitching lines up across tiles
+    const run = n * Math.SQRT2 / 6;
+    g.setLineDash([run * 0.55, run * 0.45]);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(n, n);
+    g.moveTo(n, 0);
+    g.lineTo(0, n);
+    g.stroke();
+    const pat = this.c.createPattern(cv, 'repeat');
+    if (!pat) return 'rgba(0,0,0,0)';
+    pat.setTransform(new DOMMatrix().scale(1 / d));
+    return (this.quilts[key] = pat);
+  }
+
   private drawBuild(dt: number) {
     if (this.buildT < 0) return;
     this.buildT += dt;
@@ -1652,7 +1693,11 @@ export class ColonyScene {
       const ty = top + fall * H;
       const by = top + roll * (H - 4) - (roll < 1 ? 4 : 0);
       const sway = still ? 0 : Math.sin(t * 2.6 + b * 1.7) * 1.6 + jolt;
-      c.fillStyle = b % 2 ? '#f6a24a' : '#f08d38';
+      // thermal blankets, gold and silver by turns: foil sheen, quilting, a bound top edge
+      const gold = b % 2 === 0;
+      const foil = c.createLinearGradient(l, ty, r, ty + H * 0.8);
+      for (const [at, col] of FOIL[gold ? 'gold' : 'silver']) foil.addColorStop(at, col);
+      c.fillStyle = foil;
       c.strokeStyle = INK;
       c.lineWidth = 2;
       c.beginPath();
@@ -1663,23 +1708,26 @@ export class ColonyScene {
       for (let q = 0; q < 3; q++) c.quadraticCurveTo(r - third * (q + 0.5) + sway, by + (roll < 1 ? 0 : 4), r - third * (q + 1), by);
       c.closePath();
       c.fill();
-      c.stroke();
-      // folds, a pale band and the eyelets along the top
       c.save();
       c.clip();
-      c.fillStyle = 'rgba(160,70,10,0.22)';
-      for (let q = 1; q < 4; q++) c.fillRect(l + ((r - l) * q) / 4 + sway * (q / 4) - 1.5, ty, 3, by - ty);
-      c.fillStyle = 'rgba(255,236,190,0.55)';
-      c.fillRect(l, ty + (by - ty) * 0.42, r - l, 7);
-      c.fillStyle = 'rgba(160,70,10,0.3)';
-      c.fillRect(l, by - 6, r - l, 12);
+      c.translate(l, ty);
+      c.fillStyle = this.quilt(gold);
+      c.fillRect(0, 0, r - l, by - ty + 6);
       c.restore();
+      c.stroke();
       if (fall <= 0) {
-        c.fillStyle = INK;
-        for (let q = 0; q < 4; q++) {
+        c.fillStyle = gold ? '#8a5a1a' : '#5d6578';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.rect(l, ty, r - l, Math.min(4, by - ty));
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#4a5266';
+        for (const cx of [l + 10, (l + r) / 2, r - 10]) {
           c.beginPath();
-          c.arc(l + ((r - l) * (q + 0.5)) / 4, ty + 5, 1.5, 0, Math.PI * 2);
+          c.rect(cx - 2.5, ty - 4, 5, 8);
           c.fill();
+          c.stroke();
         }
       }
       // a warning triangle hangs on every other tarp
@@ -1701,7 +1749,7 @@ export class ColonyScene {
         c.fillRect(sx - 1.3, sy + 4.5, 2.6, 2.6);
       }
       if (roll < 1) {
-        c.fillStyle = '#c96f22';
+        c.fillStyle = gold ? '#c9962f' : '#8a93a8';
         c.strokeStyle = INK;
         c.lineWidth = 2;
         c.beginPath();
