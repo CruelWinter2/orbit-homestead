@@ -186,8 +186,14 @@ const renderer = new Renderer($('space'), game, () => {
   if (dueling) return { top, bottom: cards.top - app.top - 44, floor: cards.top - app.top - 44 };
   // the fleet, exhaust included, stops above the cards button over the x1 / x10 / Max row
   const handle = $('cards-toggle').getBoundingClientRect().top - CARDS_BTN_CLEAR;
+  // The panel slides when the cards are tucked or brought back. The floor is where it will come
+  // to rest, not where it is mid-slide, so the fleet moves along with the cards.
+  const rest = Math.min(cards.top, handle) - cardsShift();
+  const tucked = document.querySelector('.upgrades')!.classList.contains('tucked');
+  const down = tucked ? parseFloat($('app').style.getPropertyValue('--tuck')) || 0 : 0;
   // the asteroid's field stays where it is with the cards tucked away; only the fleet gets the room
-  return { top, bottom: Math.min(cards.top, handle) - cardsShift() - app.top, floor: Math.min(cards.top, handle) - app.top };
+  // slide: where the floor is this instant, part-way through the slide
+  return { top, bottom: rest - app.top, floor: rest + down - app.top, slide: Math.min(cards.top, handle) - app.top };
 });
 // the sky of the region the save is in
 renderer.setRegion(game.s.region);
@@ -347,9 +353,9 @@ new ResizeObserver(() => upgradeButtons.forEach(fitCard)).observe($('upgrade-lis
 const hud = document.querySelector<HTMLElement>('.hud')!;
 // The menu tab and the Challenge Giant tab on the other edge are the same size, with their
 // middles level with the x1 / x10 / Max row's, and ride down and up with it when the cards are
-// tucked. The menu always opens above where its tab rests with the cards out; its buttons
-// and the gaps between them shrink (down to SIDE_MIN_H and 4px) when the room between the top
-// bar and the tab runs short. Below SIDE_ICON_H the buttons drop their icons and show the name only,
+// tucked. The menu has a resting place of its own, MENU_REST above the upgrade panel, and
+// keeps it wherever the tab is; its buttons and the gaps between them shrink (down to
+// SIDE_MIN_H and 4px) when the room between the top bar and that place runs short. Below SIDE_ICON_H the buttons drop their icons and show the name only,
 // and when even that doesn't fit they sit in two columns.
 const SIDE_MAX_H = 68;
 const SIDE_MIN_H = 30;
@@ -357,6 +363,8 @@ const SIDE_MIN_H = 30;
 const SIDE_ICON_H = 62;
 const SIDE_GAP = 10;
 const TAB_H = 56;
+// how far above the upgrade panel's top the open menu's lowest button rests (less the gap)
+const MENU_REST = 62;
 function placeSide() {
   const app = $('app').getBoundingClientRect();
   // measured from where that row rests with the cards out
@@ -367,8 +375,12 @@ function placeSide() {
   $('app').style.setProperty('--hud-bottom', `${hudBottom}px`);
   if (!row.height) return;
   const n = document.querySelectorAll('.side-btn').length;
-  // from the top bar down to the gap above the tab
-  const room = app.bottom - bottom - TAB_H - (hudBottom + 8);
+  // The menu's buttons rest MENU_REST px above the upgrade panel, wherever the tab is.
+  const headTop = document.querySelector<HTMLElement>('.upgrades-head')!.getBoundingClientRect().top - cardsShift();
+  const floor = headTop - MENU_REST;
+  let lift = Math.max(0, Math.round(app.bottom - bottom - TAB_H - floor));
+  // from the top bar down to the gap above that resting place
+  const room = floor - (hudBottom + 8);
   // One column of buttons with their icons if they fit; if not, two columns with icons; if
   // not even that, a column of labels alone (two if that doesn't fit either). A button is never
   // squeezed so its icon runs into its label.
@@ -383,9 +395,13 @@ function placeSide() {
   }
   const rows = two ? half : n;
   const h = Math.max(SIDE_MIN_H, Math.min(SIDE_MAX_H, fit(rows, gap)));
+  // too little room even at the smallest size: the menu comes down toward the tab to stay
+  // clear of the top bar
+  lift = Math.max(0, lift - Math.max(0, Math.ceil(rows * (h + gap) - room)));
   $('app').classList.toggle('side-tight', h < SIDE_ICON_H);
   $('app').classList.toggle('side-two', two);
   $('app').style.setProperty('--side-bottom', `${bottom}px`);
+  $('app').style.setProperty('--side-lift', `${lift}px`);
   $('app').style.setProperty('--side-gap', `${gap}px`);
   $('app').style.setProperty('--side-btn-h', `${h}px`);
 }
@@ -633,6 +649,7 @@ function setCardsTucked(on: boolean) {
   upgradesPanel.classList.toggle('tucked', on);
   // the menu tab and Challenge Giant go down and up with the row
   $('app').classList.toggle('cards-tucked', on);
+  renderer.refreshArea();
   list.inert = on;
   cardsToggle.setAttribute('aria-expanded', String(!on));
   try {

@@ -179,11 +179,12 @@ dialog.sheet.lit { height: min(calc(var(--view-h, 100vh) - var(--lit-top, 8vh)),
 }
 /* cards tucked away: the tab and Challenge Giant go down with the x1 / x10 / Max row */
 .cards-tucked .side, .cards-tucked .right-actions { transform: translateY(var(--tuck, 0px)); }
-/* the menu itself stays where it opens with the cards out: only its tab goes down */
+/* the menu itself keeps its own resting place above the upgrade panel (--side-lift above the
+   tab): only the tab goes down */
 .cards-tucked .side-list { translate: 0 calc(-1 * var(--tuck, 0px)); }
 @media (prefers-reduced-motion: reduce) { .side, .right-actions { transition: none; } }
 .side-list {
-  position: absolute; left: 0; bottom: calc(100% + var(--side-gap, 10px));
+  position: absolute; left: 0; bottom: calc(100% + var(--side-lift, 0px) + var(--side-gap, 10px));
   display: grid; gap: var(--side-gap, 10px); width: 82px; transition: transform 0.22s ease-out, translate 0.22s ease-out, visibility 0s;
 }
 /* tucked away: only the tab shows at the screen's edge */
@@ -2159,25 +2160,19 @@ dialog.sheet.st-command { background: #101a3c; }
   padding: 24px 16px; background: radial-gradient(circle at 50% 40%, rgb(52 30 96 / 0.96), rgb(12 7 28 / 0.97) 70%); color: #fff; text-align: center;
 }
 .cs-title { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.6rem; text-shadow: 0 3px 0 var(--ink); }
-.cs-stage { position: relative; width: 180px; height: 130px; display: grid; place-items: end center; }
+.cs-stage { position: relative; width: 180px; height: 134px; display: grid; place-items: end center; }
 .cs-rays {
-  position: absolute; left: 50%; top: 50%; width: 260px; height: 260px; margin: -150px 0 0 -130px; border-radius: 50%; opacity: 0;
-  background: repeating-conic-gradient(rgb(255 230 140 / 0.55) 0 10deg, transparent 10deg 24deg);
-  mask: radial-gradient(circle, #000 18%, transparent 68%);
-  animation: cs-rays 1.6s ease-out var(--lid, 420ms) forwards;
+  /* centred on the box's opening; it fades in as the lid pops and keeps turning */
+  position: absolute; left: 50%; top: 50%; width: 320px; height: 320px; margin: -166px 0 0 -160px; border-radius: 50%; opacity: 0;
+  background: repeating-conic-gradient(rgb(255 230 140 / 0.5) 0 10deg, transparent 10deg 24deg);
+  mask: radial-gradient(circle, #000 14%, transparent 68%); will-change: transform;
+  animation: cs-rays 0.7s ease-out var(--lid, 420ms) forwards, cs-turn 16s linear var(--lid, 420ms) infinite;
 }
-.cs-crate { position: relative; width: 120px; height: 92px; animation: cs-drop 0.42s cubic-bezier(.3,1.5,.6,1) both; }
-.cs-box, .cs-lid { position: absolute; left: 0; right: 0; border: 4px solid var(--ink); border-radius: 10px; }
-.cs-box {
-  bottom: 0; height: 70px;
-  background: linear-gradient(90deg, transparent 42%, var(--ink) 42% 58%, transparent 58%), linear-gradient(#d39553, #8a5a2a);
-  box-shadow: 0 5px 0 var(--ink), inset 0 4px 0 rgb(255 255 255 / 0.25);
-}
-.cs-lid {
-  top: 0; height: 26px; left: -6px; right: -6px; z-index: 1;
-  background: linear-gradient(90deg, transparent 42%, var(--ink) 42% 58%, transparent 58%), linear-gradient(#e7aa66, #a86f36);
-  animation: cs-lid 0.5s cubic-bezier(.2,.8,.4,1) 420ms forwards;
-}
+.cs-crate { position: relative; width: 160px; height: 124px; animation: cs-drop 0.42s cubic-bezier(.3,1.5,.6,1) both; }
+.cs-crate svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* the lid flies off and the flaps and the light inside show in its place */
+.cs-shut { transform-box: fill-box; transform-origin: center; animation: cs-lid 0.5s cubic-bezier(.2,.8,.4,1) 420ms forwards; }
+.cs-open { opacity: 0; animation: cs-fade 0.18s ease-out 420ms forwards; }
 .cs-parts { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 100%; }
 .cs-part {
   position: relative; display: grid; justify-items: center; gap: 4px; width: 96px; padding: 10px 6px 8px;
@@ -2191,19 +2186,28 @@ dialog.sheet.st-command { background: #101a3c; }
   background: radial-gradient(circle, color-mix(in srgb, var(--rar) 80%, #fff), transparent 65%); opacity: 0.85;
 }
 .cs-name { font-family: var(--display); font-weight: 400; font-size: 0.85rem; line-height: 1.1; }
-.cs-part.legendary { box-shadow: 0 4px 0 var(--ink), 0 0 0 4px #fff1a8, 0 0 26px 6px rgb(255 214 90 / 0.8); }
+/* a Legendary part glows from behind, breathing slowly */
+.cs-part.legendary { animation: cs-pop 0.42s cubic-bezier(.3,1.6,.5,1) var(--delay) forwards, cs-halo 1.5s ease-in-out var(--delay) infinite alternate; }
 .cs-part.legendary .cs-glow { animation: cs-spark 1.2s ease-in-out infinite alternate; }
 .cs-part.epic .cs-glow { width: 100px; height: 100px; margin: -50px 0 0 -50px; }
 .cs-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; opacity: 0; animation: cs-fade 0.25s ease-out var(--delay) forwards; }
 .cs-btns .mini { min-width: 120px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .cs-btns .mini svg { width: 20px; height: 20px; flex: none; }
-/* skipped (a tap) or calm: everything at its end state at once */
-.cs.skip *, .cs.calm * { animation-delay: 0s !important; animation-duration: 0.01s !important; }
+/* skipped (a tap) or calm: everything at its end state at once; the rays keep their own pace */
+.cs.skip *:not(.cs-rays), .cs.calm * { animation-delay: 0s !important; animation-duration: 0.01s !important; }
 .cs.calm .cs-rays { display: none; }
+.cs.calm .cs-glow { animation: none !important; }
+.cs.calm .cs-part.legendary { animation: cs-pop 0.01s forwards !important; box-shadow: 0 4px 0 var(--ink), inset 0 3px 0 rgb(255 255 255 / 0.6), 0 0 22px 8px rgb(255 208 84 / 0.8); }
+.cs.skip .cs-part.legendary { animation: cs-pop 0.01s forwards, cs-halo 1.5s ease-in-out infinite alternate !important; }
 .cs.skip .cs-part.legendary .cs-glow { animation: cs-spark 1.2s ease-in-out infinite alternate !important; }
 @keyframes cs-drop { from { transform: translateY(-120px) scale(0.8); opacity: 0; } 60% { transform: translateY(6px) rotate(-3deg); opacity: 1; } 80% { transform: rotate(3deg); } to { transform: none; opacity: 1; } }
-@keyframes cs-lid { to { transform: translate(40px, -90px) rotate(32deg); opacity: 0; } }
-@keyframes cs-rays { 0% { opacity: 0; transform: scale(0.4) rotate(0); } 25% { opacity: 1; } 100% { opacity: 0.35; transform: scale(1) rotate(40deg); } }
+@keyframes cs-lid { to { transform: translate(46px, -96px) rotate(32deg); opacity: 0; } }
+@keyframes cs-rays { 0% { opacity: 0; transform: scale(0.4); } 35% { opacity: 1; } 100% { opacity: 0.55; transform: scale(1); } }
+@keyframes cs-turn { to { rotate: 360deg; } }
+@keyframes cs-halo {
+  from { box-shadow: 0 4px 0 var(--ink), inset 0 3px 0 rgb(255 255 255 / 0.6), 0 0 16px 5px rgb(255 208 84 / 0.65), 0 0 34px 12px rgb(255 176 48 / 0.3); }
+  to { box-shadow: 0 4px 0 var(--ink), inset 0 3px 0 rgb(255 255 255 / 0.6), 0 0 26px 10px rgb(255 214 96 / 0.95), 0 0 56px 22px rgb(255 176 48 / 0.5); }
+}
 @keyframes cs-pop { from { opacity: 0; transform: translateY(-70px) scale(0.3); } to { opacity: 1; transform: none; } }
 @keyframes cs-fade { to { opacity: 1; } }
 @keyframes cs-spark { from { opacity: 0.6; transform: scale(0.9); } to { opacity: 1; transform: scale(1.15); } }

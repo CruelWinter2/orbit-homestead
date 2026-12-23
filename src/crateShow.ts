@@ -1,5 +1,6 @@
-// Opening a supply crate: the crate drops in and wobbles, its lid bursts off in a flash of light,
-// then each part pops out one at a time, rarest last, with Open Another and Done underneath.
+// Opening a supply crate: the crate drops in and wobbles, its lid bursts off and the flaps fall
+// open with light pouring out, rays turning behind it for as long as the screen stays up. Then
+// each part pops out one at a time, rarest last, with Open Another and Done underneath.
 // About a second and a half; a tap skips to the end. With reduced motion the parts just appear.
 import { RARITY } from './balance';
 import { drawPart, partName, partRarity } from './partArt';
@@ -18,7 +19,13 @@ export interface CrateShowOpts {
 // Timings in ms: when the lid pops, when the first part comes out, the gap between parts.
 const T = { lid: 420, first: 560, gap: 280 };
 
+// the title keeps TITLE_CLEAR px from the counters and TITLE_EDGE px from the screen's edge
+const TITLE_CLEAR = 10;
+const TITLE_EDGE = 12;
+
 const ORDER = Object.keys(RARITY);
+
+const CRATE_ART = `<svg viewBox="0 0 160 124"><defs><linearGradient id="cs-wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9a05e"/><stop offset="1" stop-color="#8f5d2c"/></linearGradient><linearGradient id="cs-flap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3c88e"/><stop offset="1" stop-color="#d39a58"/></linearGradient><radialGradient id="cs-in" cx="0.5" cy="1" r="0.9"><stop offset="0" stop-color="#fff3b0"/><stop offset="0.45" stop-color="#ffc94d"/><stop offset="1" stop-color="#7a4a1c"/></radialGradient><radialGradient id="cs-shine" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fff6c4" stop-opacity="0.95"/><stop offset="0.5" stop-color="#ffd768" stop-opacity="0.5"/><stop offset="1" stop-color="#ffd768" stop-opacity="0"/></radialGradient></defs><g stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"><g class="cs-open"><path d="M42 50 L118 50 L124 24 L36 24 Z" fill="url(#cs-flap)"/><path d="M73 50 L87 50 L88 24 L72 24 Z" fill="var(--ink)" stroke="none"/><path d="M30 66 L130 66 L118 50 L42 50 Z" fill="url(#cs-in)"/><ellipse cx="80" cy="52" rx="52" ry="34" fill="url(#cs-shine)" stroke="none"/><path d="M30 66 L42 50 L18 36 L5 54 Z" fill="url(#cs-flap)"/><path d="M130 66 L118 50 L142 36 L155 54 Z" fill="url(#cs-flap)"/></g><rect x="30" y="66" width="100" height="50" rx="6" fill="url(#cs-wood)"/><path d="M72 66 H88 V116 H72 Z" fill="var(--ink)" stroke="none"/><path d="M34 72 H126" stroke="#fff" stroke-opacity="0.28" stroke-width="3" stroke-linecap="round"/><g class="cs-open"><path d="M30 66 L130 66 L137 82 L23 82 Z" fill="url(#cs-flap)"/><path d="M72 66 L88 66 L89 82 L71 82 Z" fill="var(--ink)" stroke="none"/></g><g class="cs-shut"><rect x="24" y="50" width="112" height="22" rx="6" fill="url(#cs-flap)"/><path d="M72 50 H88 V72 H72 Z" fill="var(--ink)" stroke="none"/></g></g></svg>`;
 
 function el(tag: string, cls: string, text?: string) {
   const e = document.createElement(tag);
@@ -39,7 +46,8 @@ export function showCrate(o: CrateShowOpts): () => void {
   const stage = el('div', 'cs-stage');
   const rays = el('div', 'cs-rays');
   const crate = el('div', 'cs-crate');
-  crate.append(el('span', 'cs-lid'), el('span', 'cs-box'));
+  // the open box (flaps out, lit from inside) with its closed lid drawn over the top until it pops
+  crate.innerHTML = CRATE_ART;
   rays.setAttribute('aria-hidden', 'true');
   crate.setAttribute('aria-hidden', 'true');
   const row = el('div', 'cs-parts');
@@ -74,6 +82,20 @@ export function showCrate(o: CrateShowOpts): () => void {
   btns.style.setProperty('--delay', `${T.first + each.length * T.gap}ms`);
   wrap.append(el('h3', 'cs-title', 'Supply Crate'), stage, row, btns);
   o.host.append(wrap);
+  // The coin and crystal counters stay on top of this screen. Where the title would run under
+  // them (a small phone, big text) it slides left to clear them, as far as the screen's edge allows.
+  const title = wrap.querySelector<HTMLElement>('.cs-title')!;
+  const clearWallet = () => {
+    title.style.translate = '';
+    const t = title.getBoundingClientRect();
+    const w = document.querySelector('.wallet')?.getBoundingClientRect();
+    const side = wrap.getBoundingClientRect().left + TITLE_EDGE;
+    if (!w || !w.width || t.bottom <= w.top || t.top >= w.bottom || t.right <= w.left - TITLE_CLEAR) return;
+    const over = t.right - (w.left - TITLE_CLEAR);
+    title.style.translate = `${-Math.min(over, Math.max(0, t.left - side))}px 0`;
+  };
+  clearWallet();
+  window.addEventListener('resize', clearWallet);
 
   const timers: number[] = [];
   let finished = o.calm;
@@ -97,6 +119,7 @@ export function showCrate(o: CrateShowOpts): () => void {
   const close = () => {
     timers.forEach((t) => clearTimeout(t));
     dlg?.removeEventListener('cancel', onCancel);
+    window.removeEventListener('resize', clearWallet);
     wrap.remove();
   };
   // a tap anywhere before the end skips to it

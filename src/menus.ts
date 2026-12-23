@@ -912,7 +912,8 @@ export function initMenus(d: MenuDeps) {
     };
     const ships = shipsOpen ? [el('p', { cls: 'hint' }, 'Ships boost damage and fire rate. The best ones change how you fire.'), skinGrid('ship')] : [];
     return [
-      section('Ship', btn, effectsPanel(0), ...ships),
+      // what a card drops open sits right under it; the effects come after
+      section('Ship', btn, ...ships, effectsPanel(0)),
       section('Weapon', ...weaponPanel(0, 'ship')),
       section('Supplies', ...supplies()),
     ];
@@ -1039,7 +1040,7 @@ export function initMenus(d: MenuDeps) {
     if (s.drones > 0) {
       if (droneSlot > s.drones) droneSlot = 1;
       const skins = droneSkinsOpen ? [el('p', { cls: 'hint' }, 'One skin for all your drones, including any you unlock later.'), skinGrid('drone')] : [];
-      out.push(section(game.droneName(droneSlot), droneHero(droneSlot), effectsPanel(droneSlot), ...skins, renameRow(droneSlot)));
+      out.push(section(game.droneName(droneSlot), droneHero(droneSlot), ...skins, effectsPanel(droneSlot), renameRow(droneSlot)));
       out.push(section('Weapon', ...weaponPanel(droneSlot, game.droneName(droneSlot))));
       out.push(section('Supplies', ...supplies()));
     }

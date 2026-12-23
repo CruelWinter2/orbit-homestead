@@ -164,9 +164,12 @@ const BOLT_COLORS = { ship: '#ff9f2e', drone: '#4bb8ff' };
 // Spacing (px) between multi-shot bolts at the ship and at the target.
 const MULTI_SHOT = { startGap: 22, endGap: 18 };
 
+// how long (seconds) the layout is measured every frame after the cards are toggled, a little
+// longer than their slide takes
+const SLIDE_WATCH = 0.35;
 // top and bottom bound the asteroid's field; floor is how low the fleet may go (lower than
-// bottom while the upgrade cards are tucked away)
-export interface PlayArea { top: number; bottom: number; floor: number }
+// bottom while the upgrade cards are tucked away); slide is the floor part-way through a slide
+export interface PlayArea { top: number; bottom: number; floor: number; slide?: number }
 // A fleet to duel: its ship, pilot and how many drones of which kind fly with it.
 export interface DuelFoe { skin: string; pilot: string; drone: string; drones: number }
 interface FoeUnit { ship: ShipSprite | null; drone: DroneSprite | null; x: number; y: number; r: number; hp: number; dead: boolean; recoil: number; flash: number }
@@ -311,6 +314,15 @@ export class Renderer {
     if (!this.areaNow) this.areaNow = this.measureArea();
     return this.areaNow;
   }
+  // The layout just changed (the cards slid out or away): measure again on the next frame, so
+  // the fleet starts moving with it.
+  refreshArea() {
+    this.areaNow = null;
+    this.areaAge = 0;
+    this.sliding = SLIDE_WATCH;
+  }
+  // seconds left of watching a slide frame by frame
+  private sliding = 0;
 
   constructor(private canvas: HTMLCanvasElement, private game: Game, private measureArea: () => PlayArea) {
     this.c = canvas.getContext('2d')!;
@@ -1401,6 +1413,10 @@ export class Renderer {
       this.inset = inset;
       this.clampShip();
     }
+    if (this.sliding > 0) {
+      this.sliding -= dt;
+      this.areaNow = null;
+    }
     this.areaAge += dt;
     if (this.areaAge > 0.5) {
       this.areaAge = 0;
@@ -2437,6 +2453,11 @@ export class Renderer {
     const vx = (this.aimX - this.shipX) * follow;
     this.shipX += vx;
     this.shipY += (this.aimY - this.shipY) * follow;
+    // cards sliding back up: the fleet is carried ahead of them, never caught by them
+    if (this.sliding > 0 && !this.duel) {
+      const a = this.area();
+      if (a.slide !== undefined) this.shipY = Math.min(this.shipY, a.slide - 70 * scale + 10);
+    }
     // the asteroid can sway or grow towards the ship: the fleet backs off to keep its distance
     this.clampShip();
     this.shipY = Math.max(this.shipY, this.clearOfRock(this.shipX, 0, this.shipReach()));
