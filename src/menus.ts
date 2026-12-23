@@ -6,6 +6,8 @@ import {
   SHIP_SKINS, HIDDEN_SKINS, WEAPON_TYPES, WEAPON_ORDER, weaponDamage, weaponName, weaponRarity, PARTS, wDef, wTier, wType, markOf, markName, wCode, rarityStart,
   pilotLuck, type Trait, type BoostKind, FINISHER, SURGE, SPARK, NOVA, LOCK, REGIONS, regionCredits,
 } from './balance';
+import { effectBadge, effectLine, effectWords } from './effectText';
+import { showCrate } from './crateShow';
 
 // A weapon's damage for each shot, with its own damage trait applied (Pulse Laser's -10% and so on).
 const shotDamage = (t: number) => weaponDamage(t) * (wDef(t).fx.dmg ?? 1);
@@ -23,6 +25,7 @@ export interface MenuDeps {
   speak: (text: string) => void;
   toast: (text: string | (string | { text: string; color: string })[]) => void;
   sound: { ok: () => void; no: () => void; crate: () => void; merge: () => void };
+  calm: () => boolean; // reduced motion is on
   save: () => void;
   log: (k: string, data?: Record<string, unknown>) => void;
 }
@@ -86,8 +89,8 @@ const short = (x: Trait) => x.text.split(':')[0];
 const spoken = (list: Trait[]) => list.map((x) => x.text.replace(/−/g, 'minus ')).join(', ');
 function traits(type: number) {
   const t = WEAPON_TYPES[type];
-  return el('span', { cls: 'w-traits' }, el('span', { cls: 'perk' }, t.perks.map(short).join(', ')),
-    ...(t.drawbacks.length ? [el('span', { cls: 'drawback' }, t.drawbacks.map(short).join(', '))] : []));
+  return el('span', { cls: 'w-traits' }, ...t.perks.map((x) => effectLine(short(x), true, 'fx-chip')),
+    ...t.drawbacks.map((x) => effectLine(short(x), false, 'fx-chip')));
 }
 const traitsSaid = (type: number) => {
   const t = WEAPON_TYPES[type];
@@ -315,7 +318,7 @@ export function initMenus(d: MenuDeps) {
       t.dataset.fk = `pick-${f}`;
       t.style.setProperty('--rar-bg', PALE[wt.rarity]);
       t.setAttribute('aria-pressed', String(f === picked));
-      t.setAttribute('aria-label', `${wt.name}, ${RARITY[wt.rarity].name}, ${!open ? 'locked' : code === null ? 'not built' : `${markName(code)}${isOn ? `, on the ${targetName}` : ''}`}`);
+      t.setAttribute('aria-label', `${wt.name}, ${RARITY[wt.rarity].name}, ${!open ? 'locked' : code === null ? `not built, ${game.weaponRecipe(f).n} parts to build` : `${markName(code)}${isOn ? `, on the ${targetName}` : ''}`}`);
       t.append(art(`wi${f}:52`, () => makeWeaponIcon(wt.name, 52, dpr, RARITY[wt.rarity].color), 'pick-art'));
       if (isOn) {
         const star = el('span', { cls: 'pick-on' });
@@ -324,6 +327,13 @@ export function initMenus(d: MenuDeps) {
       }
       else if (code !== null) t.append(el('span', { cls: 'pick-mk' }, markName(code)));
       if (!open) t.append(el('span', { cls: 'pick-lock' }));
+      else if (code === null) {
+        // what it takes to build, gold once you have the parts
+        const rec = game.weaponRecipe(f);
+        const cost = el('span', { cls: 'pick-cost' + (game.parts(rec.id) >= rec.n ? ' ready' : '') }, partIcon(rec.id, 13), money(rec.n));
+        cost.setAttribute('aria-hidden', 'true');
+        t.append(cost);
+      }
       t.onclick = () => {
         picked = f;
         render();
@@ -337,38 +347,55 @@ export function initMenus(d: MenuDeps) {
   }
 
   // The Supply Crate and the parts it fills: its own section under the weapons.
+  let closeCrate: (() => void) | null = null;
+  function openCrate(): boolean {
+    const s = game.s;
+    const price = game.cratePrice();
+    const t = game.buyCrate();
+    if (t === null) {
+      d.sound.no();
+      d.speak(`You need ${sayMoney(price - s.credits)} more coins.`);
+      return false;
+    }
+    d.sound.crate();
+    d.log('crate', { parts: t.map((x) => `${x.n} ${x.id}`).join(', '), price });
+    d.speak(`The crate held ${t.map((x) => `${x.n} ${partName(x.id, x.n)}`).join(' and ')}.`);
+    d.save();
+    closeCrate?.();
+    const next = game.cratePrice();
+    closeCrate = showCrate({
+      host: dlg,
+      parts: t,
+      calm: d.calm(),
+      againPrice: money(next),
+      againSaid: `Open another crate for ${sayMoney(next)} coins.${s.credits < next ? ' Not enough coins.' : ''}`,
+      canAgain: s.credits >= next,
+      onAgain: () => { openCrate(); },
+      onDone: () => {
+        closeCrate = null;
+        render();
+        (body.querySelector('[data-fk="crate"]') as HTMLElement | null)?.focus({ preventScroll: true });
+      },
+    });
+    return true;
+  }
+
   function supplies(): Node[] {
     const s = game.s;
     const price = game.cratePrice();
-    const pr0 = game.partRarity();
     const [plo, phi] = PARTS.perCrate;
     const crate = el('button', { type: 'button', cls: 'crate' });
     crate.dataset.fk = 'crate';
-    tint(crate, pr0);
     crate.append(
       el('span', { cls: 'crate-box' }),
-      el('span', { cls: 'crate-text' }, el('b', {}, 'Supply Crate'), el('small', {}, `${plo} to ${phi} parts, mostly ${RARITY[pr0].name}`)),
+      el('span', { cls: 'crate-text' }, el('b', {}, 'Supply Crate'), el('small', {}, `${plo} to ${phi} parts inside`)),
     );
     const pr = el('span', { cls: 'price' });
     pr.innerHTML = `<svg aria-hidden="true"><use href="#i-coin"/></svg>${money(price)}`;
     crate.append(pr);
-    crate.setAttribute('aria-label', `Buy a supply crate for ${sayMoney(price)} coins. Holds ${plo} to ${phi} crafting parts, mostly ${RARITY[pr0].name}, sometimes rarer.${s.credits < price ? ' Not enough coins.' : ''}`);
+    crate.setAttribute('aria-label', `Buy a supply crate for ${sayMoney(price)} coins. Holds ${plo} or ${phi} crafting parts.${s.credits < price ? ' Not enough coins.' : ''}`);
     if (s.credits < price) crate.setAttribute('aria-disabled', 'true');
-    crate.onclick = () => {
-      const t = game.buyCrate();
-      if (t === null) {
-        d.sound.no();
-        d.speak(`You need ${sayMoney(price - s.credits)} more coins.`);
-        return;
-      }
-      d.sound.crate();
-      d.log('crate', { parts: t.map((x) => `${x.n} ${x.id}`).join(', '), price });
-      const said = t.map((x) => `${x.n} ${partName(x.id, x.n)}`).join(' and ');
-      d.speak(`The crate held ${said}.`);
-      d.toast(t.flatMap((x, i) => [i ? ' + ' : '', { text: `${x.n} ${partName(x.id, x.n)}`, color: RARITY[partRarity(x.id)].color }]));
-      d.save();
-      render();
-    };
+    crate.onclick = () => { openCrate(); };
 
     const box = el('div', { cls: 'craft' });
     box.append(el('h4', {}, 'Parts'));
@@ -400,23 +427,18 @@ export function initMenus(d: MenuDeps) {
     head.append(art(`wi${f}:84`, () => makeWeaponIcon(wt.name, 84, dpr, RARITY[wt.rarity].color), 'wd-art'), name,
       el('span', { cls: 'w-dmg' }, el('b', {}, fmt(shotDamage(shown))), el('small', {}, code === null ? 'at Mk I' : 'damage')));
     card.append(head);
-    const arrow = (t: string) => {
-      const a = el('i', {}, t);
-      a.setAttribute('aria-hidden', 'true');
-      return a;
-    };
     // one line per perk and drawback; one with more to say opens its explanation when tapped
-    const lines = (list: Trait[], cls: string, mark: string, side: string) => {
+    const lines = (list: Trait[], cls: string, good: boolean, side: string) => {
       const box = el('div', { cls });
       list.forEach((x, i) => {
-        if (!x.info) { box.append(el('div', { cls: 'trait' }, arrow(mark), x.text)); return; }
+        if (!x.info) { box.append(el('div', { cls: 'trait' }, effectBadge(x.text, good), effectWords(x.text))); return; }
         const key = `${f}-${side}${i}`;
         const shown = openInfo.has(key);
         const info = el('p', { cls: 'trait-info', id: `ti-${key}` }, x.info);
         info.hidden = !shown;
         const q = el('span', { cls: 'trait-q' }, shown ? '−' : '?');
         q.setAttribute('aria-hidden', 'true');
-        const b = el('button', { cls: 'trait trait-tip' }, arrow(mark), el('span', {}, x.text), q);
+        const b = el('button', { cls: 'trait trait-tip' }, effectBadge(x.text, good), effectWords(x.text), q);
         b.dataset.fk = `trait-${key}`;
         b.setAttribute('aria-expanded', String(shown));
         b.setAttribute('aria-controls', info.id);
@@ -432,7 +454,7 @@ export function initMenus(d: MenuDeps) {
       return box;
     };
     card.append(el('div', { cls: 'wd-traits' + (wt.drawbacks.length ? '' : ' no-drawback') },
-      lines(wt.perks, 'perk', '▲ ', 'p'), ...(wt.drawbacks.length ? [lines(wt.drawbacks, 'drawback', '▼ ', 'd')] : [])));
+      lines(wt.perks, 'perk', true, 'p'), ...(wt.drawbacks.length ? [lines(wt.drawbacks, 'drawback', false, 'd')] : [])));
     const btns = el('div', { cls: 'wd-btns' });
     if (!open) {
       const order = Object.keys(RARITY) as Rarity[];
@@ -578,7 +600,7 @@ export function initMenus(d: MenuDeps) {
         ? `${r.credits || luck ? `${r.credits ? `plus ${r.credits} percent coins` : 'no coin bonus'}, ${luck ? `plus ${luck} percent luck` : 'no luck bonus'}` : 'no bonus'}. ${r.about}`
         : [r.damage && `plus ${r.damage} percent damage`, r.rate && `plus ${r.rate} percent fire rate`].filter(Boolean).join(', ') || 'no bonus';
       const preview = kind === 'ship' ? shipArt(r.id) : kind === 'drone' ? droneArt(r.id) : pilotArt(r.id);
-      card.append(cq(rarityTag(r.rarity)), preview, el('b', {}, r.name), el('span', { cls: 'buff' }, ...perks.map((t) => el('span', {}, t))));
+      card.append(cq(rarityTag(r.rarity)), preview, el('b', {}, r.name), el('span', { cls: 'buff' }, ...perks.map((t) => (/^\+/.test(t) ? effectLine(t, true, 'fx-chip') : el('span', {}, t)))));
       let methodText = '';
       if (r.method !== 'single') {
         const fm = FIRE_METHODS[r.method];
@@ -698,7 +720,7 @@ export function initMenus(d: MenuDeps) {
     return box;
   }
 
-  // Every buff and debuff in force right now: first those on ship `i` alone (its skin and its
+  // Every buff and debuff in force right now, shown in the ship's or drone's own section: first those on ship `i` alone (its skin and its
   // weapon's own effects), then the fleet's, added up across every ship (weapon fleet perks,
   // boosts, journey stars, pilot and region). Built from the same numbers the game uses.
   function effectsPanel(i: number) {
@@ -754,15 +776,12 @@ export function initMenus(d: MenuDeps) {
     const list = (title: string, lines: Line[], empty: string) => {
       const ul = el('ul', { cls: 'fx-list' });
       if (!lines.length) ul.append(el('li', { cls: 'fx-none' }, empty));
-      for (const [text, good] of lines) {
-        const mark = el('i', {}, good ? '▲' : '▼');
-        mark.setAttribute('aria-hidden', 'true');
-        ul.append(el('li', { cls: good ? 'fx-up' : 'fx-down' }, mark, el('span', {}, text)));
-      }
+      for (const [text, good] of lines) ul.append(el('li', { cls: good ? 'fx-up' : 'fx-down' }, effectBadge(text, good), effectWords(text)));
       return el('div', { cls: 'fx-group' }, el('h4', {}, title), ul);
     };
     const who = i === 0 ? 'This Ship' : `${game.droneName(i)} Only`;
-    return section('Active Effects',
+    return el('div', { cls: 'fx-card' },
+      el('h4', { cls: 'fx-title' }, 'Active Effects'),
       el('p', { cls: 'hint' }, 'Everything changing your numbers right now. Fleet effects add up across your ship and drones.'),
       list(who, mine, w === null ? 'No weapon equipped' : 'No changes'),
       list('Whole Fleet', fleet, 'None running'));
@@ -794,9 +813,8 @@ export function initMenus(d: MenuDeps) {
     };
     const ships = shipsOpen ? [el('p', { cls: 'hint' }, 'Ships boost damage and fire rate. The best ones change how you fire.'), skinGrid('ship')] : [];
     return [
-      section('Ship', btn, ...ships),
+      section('Ship', btn, effectsPanel(0), ...ships),
       section('Weapon', ...weaponPanel(0, 'ship')),
-      effectsPanel(0),
       section('Supplies', ...supplies()),
     ];
   }
@@ -922,9 +940,8 @@ export function initMenus(d: MenuDeps) {
     if (s.drones > 0) {
       if (droneSlot > s.drones) droneSlot = 1;
       const skins = droneSkinsOpen ? [el('p', { cls: 'hint' }, 'One skin for all your drones, including any you unlock later.'), skinGrid('drone')] : [];
-      out.push(section(game.droneName(droneSlot), droneHero(droneSlot), ...skins, renameRow(droneSlot)));
+      out.push(section(game.droneName(droneSlot), droneHero(droneSlot), effectsPanel(droneSlot), ...skins, renameRow(droneSlot)));
       out.push(section('Weapon', ...weaponPanel(droneSlot, game.droneName(droneSlot))));
-      out.push(effectsPanel(droneSlot));
       out.push(section('Supplies', ...supplies()));
     }
     return out;
@@ -967,7 +984,7 @@ export function initMenus(d: MenuDeps) {
     const hero = el('div', { cls: 'h-hero' });
     tint(hero, p.rarity);
     hero.append(pilotArt(p.id, 110), el('div', { cls: 'h-hero-text' }, rarityTag(p.rarity), el('h3', {}, p.name),
-      ...(p.credits || pilotLuck(p) ? [el('p', {}, p.credits ? `+${p.credits}% coins` : 'No coin bonus'), el('p', { cls: 'luck' }, pilotLuck(p) ? `+${pilotLuck(p)}% luck` : 'No luck bonus')] : [el('p', {}, 'No bonus')]), el('small', {}, p.about)));
+      ...(p.credits || pilotLuck(p) ? [el('p', {}, p.credits ? effectLine(`+${p.credits}% coins`, true, 'fx-chip') : 'No coin bonus'), el('p', { cls: 'luck' }, pilotLuck(p) ? effectLine(`+${pilotLuck(p)}% luck`, true, 'fx-chip') : 'No luck bonus')] : [el('p', {}, 'No bonus')]), el('small', {}, p.about)));
     hero.setAttribute('role', 'group');
     hero.setAttribute('aria-label', `Your pilot: ${p.name}, ${p.about}. ${p.credits ? `Plus ${p.credits} percent coins.` : 'No coin bonus.'} ${pilotLuck(p) ? `Plus ${pilotLuck(p)} percent luck.` : 'No luck bonus.'}`);
     return [hero, section('Pilots', facts([

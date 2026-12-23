@@ -504,7 +504,7 @@ dialog.sheet[open] { display: flex; }
 }
 .crate-text { display: grid; flex: 1; }
 .crate-text b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; }
-.crate-text small { color: #1f5f50; font-weight: 700; }
+.crate-text small { color: #6a4300; font-weight: 700; }
 
 .store-head { display: flex; align-items: center; justify-content: space-between; }
 .storage { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -811,13 +811,30 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 /* one tile per weapon; the picked one is outlined and shown in the card below */
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; --col-min: 60px; --cols: 5; }
 @media (max-width: 380px) { .picks { gap: 5px; } }
+/* a built weapon: deep, saturated rarity colour with a glossy raised face */
 .pick {
   position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 2px;
-  background: var(--rar-bg, #fff); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink);
+  background:
+    radial-gradient(circle at 50% 42%, rgb(255 255 255 / 0.55), transparent 58%),
+    linear-gradient(160deg, color-mix(in srgb, var(--rar, #ccc) 80%, #fff), color-mix(in srgb, var(--rar-deep, #555) 75%, var(--rar, #ccc)));
+  border: 3px solid var(--ink); border-radius: 14px;
+  box-shadow: 0 3px 0 var(--ink), inset 0 3px 0 rgb(255 255 255 / 0.6), inset 0 -4px 0 rgb(0 0 0 / 0.16);
 }
+/* not built yet but buildable: pale, flat and outlined in dashes, with its parts cost */
+.pick.unbuilt { background: var(--rar-bg, #fff); border-style: dashed; box-shadow: 0 3px 0 var(--ink); }
+/* its rarity is still locked: grey, faded, padlocked */
+.pick.locked { background: #e6e3ec; border-style: solid; box-shadow: 0 3px 0 var(--ink); }
 /* the picked tile: a mint ring (no rarity uses mint), drawn above its neighbours */
 .pick.sel { z-index: 1; box-shadow: 0 3px 0 var(--ink), 0 0 0 4px #2fd3a5, 0 0 0 6px var(--ink); }
-.pick.unbuilt .pick-art, .pick.locked .pick-art { opacity: 0.5; filter: grayscale(0.6); }
+.pick.unbuilt .pick-art { opacity: 0.9; }
+.pick.locked .pick-art { opacity: 0.38; filter: grayscale(1); }
+.pick-cost {
+  position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 2px;
+  padding: 2px 8px 2px 4px; border: 2px solid var(--ink); border-radius: 999px; background: #fff;
+  font-family: var(--display); font-size: 0.66rem; line-height: 1; white-space: nowrap;
+}
+.pick-cost.ready { background: #ffd84a; }
+.pick-cost .part-icon { flex: none; }
 .pick-art { width: 100%; height: auto; max-width: 56px; }
 .pick-mk {
   position: absolute; top: 3px; right: 3px; font-family: var(--display); font-size: 0.68rem; line-height: 1;
@@ -841,30 +858,54 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .wd-name b { font-family: var(--display); font-weight: 400; font-size: 1.3rem; line-height: 1.1; }
 .wd-name small, .wd-where { color: #5b4f7a; font-weight: 700; font-size: 0.85rem; }
 /* Active Effects: this ship's buffs and debuffs, then the whole fleet's */
+.fx-card { display: grid; gap: 2px; padding: 10px 12px 12px; background: #fffdf6; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); }
+.fx-title { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.1rem; }
+.fx-card > .hint { margin: 0; font-size: 0.85rem; }
 .fx-group { display: grid; gap: 4px; margin-top: 8px; }
 .fx-group h4 { margin: 0; font-size: 0.95rem; color: #5b4f7a; }
 .fx-list { list-style: none; margin: 0; padding: 4px 10px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; font-weight: 700; font-size: 0.85rem; }
-.fx-list li { display: flex; align-items: baseline; gap: 6px; padding: 4px 0; line-height: 1.3; text-align: left; }
+.fx-list li { display: flex; align-items: center; gap: 8px; padding: 5px 0; line-height: 1.3; text-align: left; }
 .fx-list li + li { border-top: 1px dashed #c9c2d9; }
-.fx-list i { font-style: normal; font-size: 0.8em; flex: none; }
-.fx-list span { min-width: 0; }
 .fx-up { color: #1f6f4a; }
 .fx-down { color: #9a3442; }
 .fx-none { color: #6f6788; }
+
+/* Effect lines everywhere (effectText.ts): an icon disc, the number large, then the words */
+.fx-ico {
+  position: relative; flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px;
+  border: 2px solid var(--ink); border-radius: 50%; box-shadow: 0 2px 0 var(--ink);
+  background: radial-gradient(circle at 34% 28%, #fff 0 14%, #a6f3cb 52%, #46c38c);
+}
+.fx-ico.down { background: radial-gradient(circle at 34% 28%, #fff 0 14%, #ffc1c7 52%, #e4606f); }
+.fx-ico svg { width: 24px; height: 24px; }
+.fx-words { min-width: 0; overflow-wrap: anywhere; }
+.fx-val { font-family: var(--display); font-weight: 400; font-size: 1.15em; letter-spacing: 0.01em; white-space: nowrap; }
+.fx-name { font-family: var(--display); font-weight: 400; color: var(--ink); background: linear-gradient(transparent 58%, #ffe27a 58%); padding: 0 2px; }
+.fx-src { font-size: 0.82em; opacity: 0.75; white-space: nowrap; }
+.fx-line { display: flex; align-items: center; gap: 8px; }
+/* the small pill form, for cards */
+.fx-chip {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 1px 8px 1px 1px;
+  border: 2px solid var(--ink); border-radius: 999px; background: #e3f8ec; color: #1f6f4a;
+  font-weight: 700; font-size: 0.8rem; line-height: 1.2; text-align: left;
+}
+.fx-chip.down { background: #fdeaea; color: #9a3442; }
+.fx-chip .fx-ico { width: 22px; height: 22px; border-width: 0; box-shadow: none; }
+.fx-chip .fx-ico svg { width: 18px; height: 18px; }
+.fx-chip .fx-val { font-size: 1.05em; }
 /* damage a second, and against giants when that differs */
-.wd-traits { display: grid; gap: 6px; font-size: 0.85rem; }
-.wd-traits > div { display: grid; padding: 4px 10px; border: 2px solid var(--ink); border-radius: 12px; font-weight: 700; }
-.wd-traits i { font-style: normal; font-size: 0.8em; flex: none; }
-.wd-traits .perk { background: #e3f8ec; color: #1f6f4a; }
-.wd-traits .drawback { background: #fdeaea; color: #9a3442; }
+.wd-traits { display: grid; gap: 8px; font-size: 0.9rem; }
+.wd-traits > div { display: grid; padding: 4px 12px; border: 2px solid var(--ink); border-radius: 14px; font-weight: 700; box-shadow: 0 3px 0 var(--ink), inset 0 2px 0 rgb(255 255 255 / 0.7); }
+.wd-traits .perk { background: linear-gradient(135deg, #effdf5, #cdf3de); color: #1a6443; }
+.wd-traits .drawback { background: linear-gradient(135deg, #fff4f4, #fbd9dd); color: #8f2e3c; }
 /* one perk or drawback a line; lines with an explanation are buttons with a round ? badge */
-.wd-traits .trait { display: flex; align-items: baseline; gap: 4px; padding: 4px 0; text-align: left; line-height: 1.3; }
-.wd-traits .trait + .trait, .wd-traits .trait-info + .trait { border-top: 1px dashed currentColor; }
+.wd-traits .trait { display: flex; align-items: center; gap: 10px; padding: 7px 0; text-align: left; line-height: 1.3; }
+.wd-traits .trait + .trait, .wd-traits .trait-info + .trait { border-top: 1px dashed color-mix(in srgb, currentColor 45%, transparent); }
 .trait-tip { width: 100%; min-height: 36px; margin: 0; background: none; border: 0; border-radius: 0; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
-.trait-tip > span:not(.trait-q) { flex: 1; min-width: 0; }
-.trait-q { flex: none; align-self: center; display: inline-grid; place-items: center; width: 20px; height: 20px; border: 2px solid currentColor; border-radius: 50%; font-size: 0.8em; line-height: 1; }
+.trait-tip > .fx-words { flex: 1; min-width: 0; }
+.trait-q { flex: none; align-self: center; display: inline-grid; place-items: center; width: 24px; height: 24px; border: 2px solid currentColor; border-radius: 50%; font-size: 0.8em; line-height: 1; }
 .trait-tip:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
-.trait-info { margin: 0 0 6px 16px; text-align: left; font-weight: 600; font-size: 0.95em; line-height: 1.35; }
+.trait-info { margin: 0 0 8px 42px; text-align: left; font-weight: 600; font-size: 0.95em; line-height: 1.35; }
 .wd-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 /* Equip, then the coin and parts upgrades: Equip takes the top row, the two upgrades share the next */
 .wd-btns:has(> [data-fk="wd-up-parts"]) { grid-template-columns: 1fr 1fr; }
@@ -964,7 +1005,7 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .mini.starter-buy.confirming { font-size: 0.95rem; }
 @container (max-width: 20em) { .starter-foot { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .starter-shine::after { animation: none; display: none; } }
-.crate { background: linear-gradient(90deg, color-mix(in srgb, var(--rar, #7ee8c9) 45%, #a6f5dc), #7ee8c9); }
+.crate { background: linear-gradient(100deg, #fff1bf, #ffd25e 60%, #ffbf3a); box-shadow: 0 4px 0 var(--ink), inset 0 3px 0 rgb(255 255 255 / 0.7); }
 
 /* drone slots */
 /* Hangar: the fleet as a scene, the ship between a spot for each drone; empty spots show a faded
@@ -1331,7 +1372,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .np-btn:active { transform: scale(0.88); }
 .eco-btn[aria-pressed="true"] { border-color: #7ee8a0; color: #c8ffd8; box-shadow: 0 0 10px rgba(126,232,160,0.5); }
 .eco-btn[aria-pressed="true"] svg { opacity: 1; filter: none; }
-.skin .buff { display: grid; justify-items: center; gap: 0; line-height: 1.25; }
+.skin .buff { display: grid; justify-items: center; gap: 3px; line-height: 1.25; }
 .income { display: inline-flex; align-items: center; gap: 3px; }
 .income svg { width: 17px; height: 17px; flex: none; }
 
@@ -1432,8 +1473,9 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .region-text { display: grid; gap: 2px; min-width: 0; }
 .region-text b { font-family: var(--display); font-size: 1.05rem; }
 .region-text small { color: #3b3160; }
-.region-perks { color: #1d6b4a; font-weight: 700; font-size: 0.85rem; }
+.region-perks { display: flex; flex-wrap: wrap; gap: 4px; color: #1d6b4a; font-weight: 700; font-size: 0.85rem; }
 .region.locked .region-perks { color: #6b6488; }
+.region.locked .region-perks .fx-chip { filter: grayscale(1); opacity: 0.75; }
 .region-state { font-family: var(--display); color: #3b3160; text-align: center; justify-self: center; line-height: 1.15; }
 /* a flat tag, so it never looks like a button */
 .here-badge {
@@ -1544,11 +1586,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .lb-error { margin: 0; font-weight: 700; color: #8a2f3a; }
 
 /* a weapon's perk and drawback */
-.w-traits { display: grid; gap: 0; font-size: 0.8rem; font-weight: 700; line-height: 1.25; text-align: left; }
-.w-traits .perk { color: #1f6f4a; }
-.w-traits .perk::before { content: "▲ " / ""; font-size: 0.8em; }
-.w-traits .drawback { color: #9a3442; }
-.w-traits .drawback::before { content: "▼ " / ""; font-size: 0.8em; }
+.w-traits { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-start; }
 
 .get-app .hint { margin: 0 0 2px; }
 .get-btn { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; padding-inline: 14px; }
@@ -1978,3 +2016,58 @@ dialog.sheet.st-command { background: #101a3c; }
   .cc-lv { min-width: 2.6rem; }
   .cc-lv b { font-size: 1.6rem; }
 }
+
+/* Supply crate opening (crateShow.ts) */
+.cs {
+  position: fixed; inset: 0; z-index: 50; display: grid; align-content: center; justify-items: center; gap: 14px;
+  padding: 24px 16px; background: radial-gradient(circle at 50% 40%, rgb(52 30 96 / 0.96), rgb(12 7 28 / 0.97) 70%); color: #fff; text-align: center;
+}
+.cs-title { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.6rem; text-shadow: 0 3px 0 var(--ink); }
+.cs-stage { position: relative; width: 180px; height: 130px; display: grid; place-items: end center; }
+.cs-rays {
+  position: absolute; left: 50%; top: 50%; width: 260px; height: 260px; margin: -150px 0 0 -130px; border-radius: 50%; opacity: 0;
+  background: repeating-conic-gradient(rgb(255 230 140 / 0.55) 0 10deg, transparent 10deg 24deg);
+  mask: radial-gradient(circle, #000 18%, transparent 68%);
+  animation: cs-rays 1.6s ease-out var(--lid, 420ms) forwards;
+}
+.cs-crate { position: relative; width: 120px; height: 92px; animation: cs-drop 0.42s cubic-bezier(.3,1.5,.6,1) both; }
+.cs-box, .cs-lid { position: absolute; left: 0; right: 0; border: 4px solid var(--ink); border-radius: 10px; }
+.cs-box {
+  bottom: 0; height: 70px;
+  background: linear-gradient(90deg, transparent 42%, var(--ink) 42% 58%, transparent 58%), linear-gradient(#d39553, #8a5a2a);
+  box-shadow: 0 5px 0 var(--ink), inset 0 4px 0 rgb(255 255 255 / 0.25);
+}
+.cs-lid {
+  top: 0; height: 26px; left: -6px; right: -6px; z-index: 1;
+  background: linear-gradient(90deg, transparent 42%, var(--ink) 42% 58%, transparent 58%), linear-gradient(#e7aa66, #a86f36);
+  animation: cs-lid 0.5s cubic-bezier(.2,.8,.4,1) 420ms forwards;
+}
+.cs-parts { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 100%; }
+.cs-part {
+  position: relative; display: grid; justify-items: center; gap: 4px; width: 96px; padding: 10px 6px 8px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--rar) 35%, #fff), color-mix(in srgb, var(--rar) 75%, var(--rar-deep)));
+  border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink), inset 0 3px 0 rgb(255 255 255 / 0.6);
+  color: var(--ink); opacity: 0; animation: cs-pop 0.42s cubic-bezier(.3,1.6,.5,1) var(--delay) forwards;
+}
+.cs-part canvas { position: relative; }
+.cs-glow {
+  position: absolute; left: 50%; top: 38px; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--rar) 80%, #fff), transparent 65%); opacity: 0.85;
+}
+.cs-name { font-family: var(--display); font-weight: 400; font-size: 0.85rem; line-height: 1.1; }
+.cs-part.legendary { box-shadow: 0 4px 0 var(--ink), 0 0 0 4px #fff1a8, 0 0 26px 6px rgb(255 214 90 / 0.8); }
+.cs-part.legendary .cs-glow { animation: cs-spark 1.2s ease-in-out infinite alternate; }
+.cs-part.epic .cs-glow { width: 100px; height: 100px; margin: -50px 0 0 -50px; }
+.cs-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; opacity: 0; animation: cs-fade 0.25s ease-out var(--delay) forwards; }
+.cs-btns .mini { min-width: 120px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.cs-btns .mini svg { width: 20px; height: 20px; flex: none; }
+/* skipped (a tap) or calm: everything at its end state at once */
+.cs.skip *, .cs.calm * { animation-delay: 0s !important; animation-duration: 0.01s !important; }
+.cs.calm .cs-rays { display: none; }
+.cs.skip .cs-part.legendary .cs-glow { animation: cs-spark 1.2s ease-in-out infinite alternate !important; }
+@keyframes cs-drop { from { transform: translateY(-120px) scale(0.8); opacity: 0; } 60% { transform: translateY(6px) rotate(-3deg); opacity: 1; } 80% { transform: rotate(3deg); } to { transform: none; opacity: 1; } }
+@keyframes cs-lid { to { transform: translate(40px, -90px) rotate(32deg); opacity: 0; } }
+@keyframes cs-rays { 0% { opacity: 0; transform: scale(0.4) rotate(0); } 25% { opacity: 1; } 100% { opacity: 0.35; transform: scale(1) rotate(40deg); } }
+@keyframes cs-pop { from { opacity: 0; transform: translateY(-70px) scale(0.3); } to { opacity: 1; transform: none; } }
+@keyframes cs-fade { to { opacity: 1; } }
+@keyframes cs-spark { from { opacity: 0.6; transform: scale(0.9); } to { opacity: 1; transform: scale(1.15); } }

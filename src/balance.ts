@@ -307,22 +307,27 @@ export function rarityStart(r: Rarity): number {
 export function weaponRarity(code: number): Rarity {
   return tierRarity(wTier(code));
 }
-// How hard a weapon hits ordinary asteroids, all told: its power, its damage and fire rate
-// changes, the Common-asteroid drawback, the average crit and the Finisher's time saved.
-export function weaponStrength(type: number): number {
-  const { power, fx } = WEAPON_TYPES[type];
-  const crit = fx.crit ? 1 + fx.crit[0] * (fx.crit[1] - 1) : 1;
-  return power * (fx.dmg ?? 1) * (fx.rate ?? 1) * (fx.normal ?? 1) * (fx.common ?? 1) * crit * finisherGain(fx);
-}
 // How much faster the Finisher breaks an asteroid, on average (1 without it).
 export function finisherGain(fx: WeaponEffects): number {
   return fx.finisher ? 1 / (1 - FINISHER.below + FINISHER.below / FINISHER.mult) : 1;
 }
-// Every weapon in list order: by rarity, then weakest to strongest.
-export const WEAPON_ORDER: number[] = WEAPON_TYPES.map((_, i) => i)
-  .sort((a, b) => RARITY_ORDER.indexOf(WEAPON_TYPES[a].rarity) - RARITY_ORDER.indexOf(WEAPON_TYPES[b].rarity) || weaponStrength(a) - weaponStrength(b));
+// Every weapon in list order: by rarity, then weakest to strongest. A weapon's place in its rarity
+// also sets its build price (WEAPON_PART_COST), so the cheapest comes first.
+const LIST_ORDER = [
+  'Pulse Laser', 'Mining Drill', 'Ion Beam', 'Plasma Cutter', 'Heavy Blaster',
+  'Strobe Repeater', 'Cryo Lance', 'Railgun', 'Arc Thrower', 'Salvage Ray',
+  'Graviton Lance', 'Nova Cannon', 'Prism Splitter',
+  'Quasar Driver', 'Starbreaker',
+];
+export const WEAPON_ORDER: number[] = LIST_ORDER.map((n) => WEAPON_TYPES.findIndex((w) => w.name === n));
 export function typesOf(r: Rarity): number[] {
   return WEAPON_ORDER.filter((i) => WEAPON_TYPES[i].rarity === r);
+}
+// What building weapon `type` takes, in parts of its rarity.
+export function weaponPartCost(type: number): number {
+  const r = WEAPON_TYPES[type].rarity;
+  const list = WEAPON_PART_COST[r];
+  return list[Math.min(list.length - 1, Math.max(0, typesOf(r).indexOf(type)))];
 }
 export function weaponName(code: number): string {
   return `${wDef(code).name} ${markName(code)}`;
@@ -346,10 +351,12 @@ export const CRATES = {
   rewardsPerCrate: 20,
   crateSeconds: 60,
   priceGrowth: 1.03,
-  // Parts from crates and drops are the rarity of rank (best sector / sectorsPerTier), but never
+  // Parts from other rewards are the rarity of rank (best sector / sectorsPerTier), but never
   // past the rarest one you can build yet.
   sectorsPerTier: 5,
-  bonusTierChances: [70, 25, 5],
+  // Odds (percent) of each part in a supply crate. A rarity you can't find yet (PARTS.findFrom)
+  // comes as the next one down, and parts luck can lift a part one rarity.
+  odds: { common: 50, rare: 32, epic: 14, legendary: 4 } as Record<Rarity, number>,
 };
 
 // Drone slots are bought with credits: Drone 1, then Drone 2.
@@ -493,7 +500,7 @@ export const HOMESTEAD = {
   priceSwing: [0.7, 1.4] as [number, number],
   // A resident asks again this long after a request is filled.
   requestCooldownMinutes: 30,
-  // A filled request is thanked with this many crafting parts of your crates' usual rarity.
+  // A filled request is thanked with this many crafting parts of your progress rarity (Game.partRarity).
   requestGiftParts: 2,
   friendshipMax: 5,
   // A one-time gift of Eon Crystals when a resident reaches full friendship.
@@ -545,15 +552,21 @@ export const WEAPON_UPGRADE = {
 // Common, 3 of 5 Rare, 2 of 3 Epic).
 export const UNLOCK_SHARE = 0.5;
 
-export const WEAPON_PART_COST: Record<Rarity, number> = { common: 10, rare: 50, epic: 100, legendary: 200 };
+// Parts to build each weapon of a rarity, in list order (WEAPON_ORDER): the weakest is cheapest.
+// The same price on the ship and on each drone.
+export const WEAPON_PART_COST: Record<Rarity, number[]> = {
+  common: [10, 25, 50, 75, 100],
+  rare: [50, 75, 100, 250, 500],
+  epic: [100, 250, 500],
+  legendary: [1000, 1000],
+};
 export const SHIP_PART_COST: Record<Rarity, number> = { common: 50, rare: 250, epic: 500, legendary: 1000 };
-// drones take half a ship's parts, weapons a fifth
+// drone skins take half a ship skin's parts
 export const DRONE_PART_COST: Record<Rarity, number> = { common: 25, rare: 125, epic: 250, legendary: 500 };
 
 
 export const PARTS = {
-  // A supply crate holds this many parts (inclusive), of the rarity your progress has reached,
-  // sometimes one or two rarities better (CRATES.bonusTierChances).
+  // A supply crate holds this many parts (inclusive), each rolled on CRATES.odds.
   perCrate: [2, 3] as [number, number],
   // The Supply Depot's scout finds one part this often.
   scoutHours: 8,
@@ -667,7 +680,7 @@ export const regionHasComets = (i: number) => i >= REGIONS.findIndex((r) => r.id
 // ---------------------------------------------------------------- daily supplies
 
 // A seven-day calendar: one reward a day, claimed in order. Only days 5 and 7 give crystals.
-// Parts come `up` rarities above what supply crates hold (topping out at Legendary).
+// Parts come `up` rarities above your progress rarity (Game.partRarity) (topping out at Legendary).
 // Missing a day starts the calendar again from day 1 (see Game.dailyMissed).
 export type DailyReward =
   | { kind: 'credits'; pays: number }

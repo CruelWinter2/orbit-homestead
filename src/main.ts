@@ -1171,6 +1171,7 @@ sideToggle.addEventListener('click', () => {
 });
 // ---------- Hangar and Skins
 const menus = initMenus({
+  calm: reduceMotionNow,
   game,
   speak: (t) => announcer.say(t),
   toast,

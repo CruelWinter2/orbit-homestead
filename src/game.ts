@@ -3,7 +3,7 @@ import { HIDDEN_SKINS,
   BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_HOLD, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
   PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, priceLevelCap, rateLevelCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, GREENHOUSE, HOMESTEAD, BOOSTS, BoostKind,
-  MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, WEAPON_PART_COST,
+  MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, weaponPartCost,
   LANDMARKS, GOLDEN, CRYSTAL_DAY, BLITZ, NOVA, FINISHER, SURGE, SPARK, LOCK, finisherGain, JOURNEY, journeyStars, landmarkAt,
   REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, PART_WORTH, roundParts, UNLOCK_SHARE, ECO,
   MULTIPLIERS, MULTIPLIER_MAX_HOURS, COMMAND, SHIELD, RAID, DUEL, ShieldTrack, tidyPrice, ORDERS, OrderDef, FightKind, duelEdge,
@@ -351,7 +351,7 @@ function oneOfEach(s: SaveData) {
     const type = wType(w.code);
     if (kept.has(type)) {
       const r = WEAPON_TYPES[type].rarity;
-      s.parts[r] = (s.parts[r] ?? 0) + WEAPON_PART_COST[r];
+      s.parts[r] = (s.parts[r] ?? 0) + weaponPartCost(type);
       continue;
     }
     kept.add(type);
@@ -1350,16 +1350,15 @@ export class Game {
     return order[i];
   }
 
-  // One part from a crate or a drop: your progress's rarity, sometimes one or two better.
+  // One part from a supply crate, rolled on CRATES.odds.
   rollPart(): string {
     let roll = Math.random() * 100;
-    let bonus = 0;
-    for (let i = 0; i < CRATES.bonusTierChances.length; i++) {
-      roll -= CRATES.bonusTierChances[i];
-      if (roll < 0) { bonus = i; break; }
-    }
     const order = Object.keys(RARITY) as Rarity[];
-    const r = order[Math.min(order.length - 1, order.indexOf(this.partRarity()) + bonus)];
+    let r = order[0];
+    for (const k of order) {
+      roll -= CRATES.odds[k];
+      if (roll < 0) { r = k; break; }
+    }
     return this.luckyUp(this.findable(r));
   }
 
@@ -1417,10 +1416,10 @@ export class Game {
     return this.s.parts[id] ?? 0;
   }
 
-  // What crafting an item takes: parts of its rarity (ships the most, drones half that, weapons a fifth).
+  // What crafting an item takes: parts of its rarity. Weapons get dearer along their rarity's list
+  // (WEAPON_PART_COST); drone skins take half a ship skin's parts.
   weaponRecipe(type: number): { id: string; n: number } {
-    const r = WEAPON_TYPES[type].rarity;
-    return { id: r, n: WEAPON_PART_COST[r] };
+    return { id: WEAPON_TYPES[type].rarity, n: weaponPartCost(type) };
   }
 
   skinRecipe(kind: 'ship' | 'drone', rarity: Rarity): { id: string; n: number } {

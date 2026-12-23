@@ -229,7 +229,7 @@ export class Homestead {
     };
   }
 
-  // The parts trade pays parts one rarity better than your crates usually hold (Epic at most).
+  // The parts trade pays parts one rarity better than your progress rarity (Epic at most).
   tradePart(): Rarity {
     const order = Object.keys(RARITY) as Rarity[];
     return order[Math.min(2, order.indexOf(this.game.partRarity()) + 1)];

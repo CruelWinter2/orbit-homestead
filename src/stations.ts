@@ -5,6 +5,7 @@
 import type { ToastPart } from './toastPart';
 import { onPage } from './canvasCache';
 import { BOOSTS, VILLAGERS, COLONY, CROPS, DAILY, GREENHOUSE, HOMESTEAD, MEALS, PARTS, PILOTS, RARITY, REGIONS, regionCredits, regionHasComets, regionLuck, regionUnlockSector, type BoostKind, type DailyReward, type Rarity } from './balance';
+import { effectLine } from './effectText';
 import { drawPart, partName } from './partArt';
 import { drawCropIcon, drawPlot, MOVING_CROPS } from './cropArt';
 import { money, sayMoney } from './format';
@@ -653,8 +654,9 @@ export function initStations(d: StationDeps) {
       const pic = onPage(regionPreview(i, PIC.region.w, PIC.region.h, Math.min(window.devicePixelRatio || 1, 2)));
       pic.className = 'region-pic';
       pic.setAttribute('aria-hidden', 'true');
-      const perks = (i ? `+${Math.round(regionCredits(i) * 100)}% coins, +${regionLuck(i)}% luck` : 'No bonus') + (regionHasComets(i) ? ', crystal comets' : '');
-      const text = el('div', { cls: 'region-text' }, el('b', {}, r.name), el('small', {}, r.about), el('span', { cls: 'region-perks' }, perks));
+      const perkEls: Node[] = i ? [`+${Math.round(regionCredits(i) * 100)}% coins`, `+${regionLuck(i)}% luck`].map((t) => effectLine(t, true, 'fx-chip')) : [document.createTextNode('No bonus')];
+      if (regionHasComets(i)) perkEls.push(effectLine('Crystal comets', true, 'fx-chip'));
+      const text = el('div', { cls: 'region-text' }, el('b', {}, r.name), el('small', {}, r.about), el('span', { cls: 'region-perks' }, ...perkEls));
       card.append(pic, text);
       const perksSpoken = (i ? `Plus ${Math.round(regionCredits(i) * 100)} percent coins and ${regionLuck(i)} percent luck.` : 'No bonus.') + (regionHasComets(i) ? ' Crystal comets with Eon Crystals fly past.' : '');
       if (i === here) {
