@@ -130,6 +130,9 @@ function summary() {
     gap: [at(g, 0.5), at(g, 0.9), at(g, 0.99), r1(g[g.length - 1] ?? 0)],
     work: [at(w, 0.5), at(w, 0.9), at(w, 0.99), r1(w[w.length - 1] ?? 0)],
     late,
+    // frames whose own work overran, and the worst one split into [bookkeeping, drawing] ms
+    heavy,
+    worst: [r1(worstUpdate), r1(worstWork - worstUpdate)],
     // share of the time the game's own code kept the page busy, in percent
     busy: r1((w.reduce((a, v) => a + v, 0) / Math.max(1, since * 1000)) * 100),
     pauses,
@@ -144,6 +147,7 @@ function summary() {
   since = 0;
   pauses = 0;
   slow.n = slow.ms = slow.worst = slow.layout = 0;
+  worstWork = worstUpdate = heavy = 0;
   slow.by.clear();
   return s;
 }
@@ -183,8 +187,21 @@ function send() {
 }
 
 // One frame: when it started and how long the game's own work in it took.
-export function perfFrame(now: number, workMs: number) {
+// the slowest frame of the sample so far: its whole work, and how much of that was the game's
+// own bookkeeping (the rest is drawing)
+let worstWork = 0;
+let worstUpdate = 0;
+// frames whose work alone took longer than a 60-a-second frame lasts
+let heavy = 0;
+
+// `updateMs` is the part of `workMs` spent moving the game on, before any drawing.
+export function perfFrame(now: number, workMs: number, updateMs = 0) {
   if (!on) return;
+  if (workMs > worstWork) {
+    worstWork = workMs;
+    worstUpdate = updateMs;
+  }
+  if (workMs > 16.7) heavy++;
   const gap = lastNow ? now - lastNow : 0;
   lastNow = now;
   if (!gap) return;

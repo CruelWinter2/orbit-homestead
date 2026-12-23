@@ -64,6 +64,10 @@ interface Step {
   low?: boolean;
   // runs as the bubble appears
   onShow?: () => void;
+  // a wide bubble along the bottom of the play screen, over the upgrade cards, with its tail up
+  // to what it points at; when it is too tall to sit under that, it narrows to fit between the
+  // two edge tabs instead
+  overCards?: boolean;
   // the tip shown straight after this one
   then?: Step;
 }
@@ -72,6 +76,12 @@ interface Step {
 const TAPS_NEEDED = 5;
 // seconds lined up on the weak spot that finish the steering step
 const ALIGNED_SECONDS = 0.6;
+// the letter sizes a bottom bubble tries, largest first ('' is the usual size)
+const WIDE_SIZES = ['', '0.94rem', '0.87rem', '0.8rem', '0.73rem', '0.66rem'];
+// the width an edge tab (the menu's or Challenge Giant's) takes, outline included
+const TAB_ROOM = 52;
+// the gap kept between an outline (its dark rim included) and the screen's edge
+const RING_EDGE = 5;
 // a step that the player may already have done stays up at least this long, to be read
 const MIN_READ_SECONDS = 2.5;
 
@@ -130,8 +140,8 @@ export function initTutorial(h: Hooks) {
     },
     {
       id: 'tut-upgrade',
-      text: 'Coins buy upgrades. Tap Laser to hit harder.',
-      spoken: 'Coins buy upgrades. Buy a Laser upgrade to hit harder.',
+      text: 'Spend coins on upgrades. Tap the Laser card to hit harder.',
+      spoken: 'Spend coins on upgrades. Buy a Laser upgrade to hit harder.',
       ready: h.canBuy,
       // the cards show one level's price, the one the player can afford
       onShow: () => {
@@ -157,7 +167,7 @@ export function initTutorial(h: Hooks) {
     },
     {
       id: 'tut-hangar',
-      text: 'Open the menu and tap Hangar to gear up your fleet.',
+      text: 'Tap the menu tab, then Hangar, to gear up your fleet.',
       spoken: 'Open the Menus button and choose Hangar to gear up your fleet.',
       at: () => rectBox(document.getElementById(sideOpen() ? 'open-hangar' : 'side-toggle')),
       doneOn: 'hangar',
@@ -176,28 +186,28 @@ export function initTutorial(h: Hooks) {
   const TOUR: Step[] = [
     {
       id: 'tut-h-ship',
-      text: 'Your ship. Better ships hit harder, and the best ones change how you fire.',
+      text: 'This is your ship. Better ships hit harder, and the best ones fire in new ways.',
       at: () => rectBox(document.querySelector('#hangar .ship-btn')),
       button: 'Next',
       inHangar: true,
     },
     {
       id: 'tut-h-weapon',
-      text: 'Your weapon sets your damage. Tap it to see them all, then build and upgrade them up to Mk X.',
+      text: 'Your weapon sets your damage. Tap it to see every weapon, then build and upgrade them up to Mk X.',
       at: () => rectBox(document.querySelector('#hangar .wslot-btn:not(.ship-btn)')),
       button: 'Next',
       inHangar: true,
     },
     {
       id: 'tut-h-parts',
-      text: 'Parts build and upgrade weapons, each rarity its own. Get them from Supply Crates and asteroids.',
+      text: 'Parts build and upgrade weapons, and each rarity uses its own part. Supply Crates and asteroids give them.',
       at: () => rectBox(hangarSection('Supplies')),
       button: 'Next',
       inHangar: true,
     },
     {
       id: 'tut-h-drones',
-      text: 'Drones fly beside your ship with a weapon of their own. Unlock them here with coins.',
+      text: 'Drones fly beside your ship, each with its own weapon. Unlock them here with coins.',
       at: () => rectBox(document.querySelectorAll('#hangar .tab')[1] ?? null),
       button: 'Got It',
       inHangar: true,
@@ -221,8 +231,11 @@ export function initTutorial(h: Hooks) {
       lasts: 9,
       then: {
         id: 'tut-giant-retry',
-        text: 'Ready for a rematch? This red button is Challenge Giant. Tap it and the giant comes back for another try.',
-        spoken: 'Ready for a rematch? Use the Challenge Giant button and the giant comes back for another try.',
+        text: 'This button is the Challenge Giant button. Tap it when you’re ready and the giant comes back.',
+        spoken: 'Use the Challenge Giant button when you’re ready and the giant comes back.',
+        // the cards come up and the bubble sits over them, clear of the fleet and the asteroid
+        onShow: h.showCards,
+        overCards: true,
         at: () => rectBox(document.getElementById('challenge')),
         button: 'Got It',
         lasts: 10,
@@ -340,6 +353,9 @@ export function initTutorial(h: Hooks) {
     drawPips();
     row.hidden = go.hidden && skip.hidden && pips.hidden;
     box.classList.toggle('low', !!s.low);
+    box.classList.toggle('wide', !!s.overCards);
+    box.style.width = '';
+    box.style.fontSize = '';
     box.hidden = false;
     box.classList.remove('coach-in');
     void box.offsetWidth;
@@ -411,12 +427,42 @@ export function initTutorial(h: Hooks) {
     const isBox = p.w !== undefined && p.h !== undefined;
     const pad = 6;
     ring.classList.toggle('box', isBox);
-    ring.style.width = isBox ? `${Math.round(p.w! + pad * 2)}px` : '';
-    ring.style.height = isBox ? `${Math.round(p.h! + pad * 2)}px` : '';
-    putAt(ring, isBox ? p.x - p.w! / 2 - pad : p.x - 22, isBox ? p.y - pad : p.y - 22);
+    // an outline stays whole on screen: against a screen edge it stops RING_EDGE px short of it
+    const rl = isBox ? Math.max(minX + RING_EDGE, p.x - p.w! / 2 - pad) : p.x - 22;
+    const rt = isBox ? Math.max(RING_EDGE, p.y - pad) : p.y - 22;
+    const rr = isBox ? Math.min(maxX - RING_EDGE, p.x + p.w! / 2 + pad) : 0;
+    const rb = isBox ? Math.min(vh - RING_EDGE, p.y + p.h! + pad) : 0;
+    ring.style.width = isBox ? `${Math.round(rr - rl)}px` : '';
+    ring.style.height = isBox ? `${Math.round(rb - rt)}px` : '';
+    putAt(ring, rl, rt);
     // below what it points at when that sits high, or when there's no room above it
     const bottom = p.y + (isBox ? p.h! : 0);
     const gap = isBox ? 18 : 30;
+    if (step.overCards) {
+      box.style.width = '';
+      let w = box.offsetWidth;
+      let top = 0;
+      let under = false;
+      // smaller letters, a step at a time, until it fits under what it points at
+      for (const size of WIDE_SIZES) {
+        box.style.fontSize = size;
+        top = vh - box.offsetHeight - 10;
+        under = top >= bottom + 14;
+        if (under) break;
+      }
+      if (!under) {
+        box.style.fontSize = '';
+        // beside the tabs: as wide as the room between them
+        w = maxX - minX - 2 * (TAB_ROOM + 10);
+        box.style.width = `${w}px`;
+        top = vh - box.offsetHeight - 10;
+      }
+      const left = (minX + maxX - w) / 2;
+      putAt(box, left, Math.max(10, top));
+      box.dataset.tail = under ? 'up' : 'none';
+      box.style.setProperty('--tail-x', `${Math.round(Math.max(18, Math.min(w - 18, p.x - left)))}px`);
+      return;
+    }
     let below = step.side ? step.side === 'below' : p.y < vh * 0.4;
     if (!step.side && !below && p.y - gap - bh < 10 && bottom + gap + bh < vh - 10) below = true;
     // the bubble clears the card's icon even though the outline runs behind it

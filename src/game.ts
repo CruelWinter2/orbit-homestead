@@ -106,6 +106,8 @@ export interface SaveData {
   slots: [number | null, number | null, number | null];
   // 2 once weapons are stored as codes; older saves held bare ranks.
   wv?: number;
+  // which way percent bonuses combine in this save's stored numbers (2: they add up)
+  bv?: number;
   // 2 once regions are numbered without the three retired ones (Coral Nebula, Prism Shoals, Storm Halo)
   rv?: number;
   drones: number;
@@ -283,6 +285,7 @@ export function freshSave(): SaveData {
     stored: [{}, {}, {}],
     slots: [0, null, null],
     wv: 4,
+    bv: 2,
     rv: 2,
     drones: 0,
     cratesBought: 0,
@@ -416,6 +419,9 @@ function normalizeSaveData(raw: Partial<SaveData>): SaveData {
     slots: ([0, 1, 2].map((i) => (data.slots ?? base.slots)[i] ?? null) as SaveData['slots']).map((t) => (t !== null && (data.wv ?? 1) < 2 ? oldCode(t) : t)) as SaveData['slots'],
     stored: [0, 1, 2].map((h) => ({ ...(data.stored?.[h] ?? {}) })) as SaveData['stored'],
     wv: 4,
+    bv: 2,
+    // a best bonus kept from before percentages added up starts again from the one flown with now
+    peakBonus: (data.bv ?? 1) < 2 ? undefined : data.peakBonus,
     droneSkin: data.droneSkin ?? bestOf(_old) ?? base.droneSkin,
     droneNames: [data.droneNames?.[0] ?? '', data.droneNames?.[1] ?? ''],
     home: normalizeHome(data.home),
@@ -493,6 +499,12 @@ export interface Shooter {
 
 // A weapon's average hit against ordinary asteroids (for estimates: crits on average, the
 // common/normal multipliers, no weak spot).
+// A ship's or drone's own damage or fire rate bonus: its skin's percent and its weapon's perk
+// or drawback added together (a +20% skin with a +25% weapon is +45%), never multiplied.
+function craftBonus(skinPercent: number, weapon = 1): number {
+  return Math.max(0.05, 1 + skinPercent / 100 + (weapon - 1));
+}
+
 function averageHit(fx: WeaponEffects, boss = false): number {
   const crit = fx.crit ? 1 + fx.crit[0] * (fx.crit[1] - 1) : 1;
   return crit * finisherGain(fx) * (boss ? (fx.boss ?? 1) * (fx.rare ?? 1) : (fx.normal ?? 1) * (fx.common ?? 1));
@@ -642,9 +654,17 @@ export class Game {
     return this.starMult() * this.cargoMult(cargoLevel) * this.flightBonus();
   }
 
-  // The pilot and region part of the coin bonus.
+  // The pilot and region part of the coin bonus. Percent bonuses add up, they never multiply.
   private flightBonus(): number {
-    return (1 + this.pilotDef().credits / 100) * (1 + regionCredits(this.s.region));
+    return 1 + this.pilotDef().credits / 100 + regionCredits(this.s.region);
+  }
+
+  // What the fleet's coin weapons are worth on top of the pilot and region bonus: their
+  // percentages join the same sum, so +20% from weapons beside +85% from a pilot and a region
+  // makes +105% in all.
+  weaponCoins(): number {
+    const flight = this.flightBonus();
+    return (flight + this.perks().credits - 1) / flight;
   }
 
   // What prices scale with: the coin bonus, but with the pilot and region part held at the best
@@ -672,9 +692,9 @@ export class Game {
         index: i,
         weapon,
         fx,
-        boltDamage: weaponDamage(weapon) * power * (1 + skin.damage / 100) * m.perBolt * (fx.dmg ?? 1),
+        boltDamage: weaponDamage(weapon) * power * craftBonus(skin.damage, fx.dmg) * m.perBolt,
         bolts: m.bolts,
-        rate: rate * (1 + skin.rate / 100) * (fx.rate ?? 1),
+        rate: rate * craftBonus(skin.rate, fx.rate),
         method: skin.method,
       });
     }
@@ -689,8 +709,8 @@ export class Game {
     const skin = i === 0 ? this.shipSkinDef() : this.droneSkinDef();
     const m = FIRE_METHODS[skin.method];
     const fx = wDef(code).fx;
-    const bolt = weaponDamage(code) * power * (1 + skin.damage / 100) * m.perBolt * (fx.dmg ?? 1);
-    const rate = this.upgradeRate() * this.boost('rate') * (1 + skin.rate / 100) * (fx.rate ?? 1);
+    const bolt = weaponDamage(code) * power * craftBonus(skin.damage, fx.dmg) * m.perBolt;
+    const rate = this.upgradeRate() * this.boost('rate') * craftBonus(skin.rate, fx.rate);
     return bolt * Math.max(1, m.bolts) * rate * averageHit(fx, boss);
   }
 
@@ -702,7 +722,7 @@ export class Game {
     const skin = i === 0 ? this.shipSkinDef() : this.droneSkinDef();
     const m = FIRE_METHODS[skin.method];
     const fx = wDef(code).fx;
-    return weaponDamage(code) * power * (1 + skin.damage / 100) * m.perBolt * (fx.dmg ?? 1) * Math.max(1, m.bolts) * averageHit(fx);
+    return weaponDamage(code) * power * craftBonus(skin.damage, fx.dmg) * m.perBolt * Math.max(1, m.bolts) * averageHit(fx);
   }
 
   // `boss`: against a giant, where boss-hunting weapons count.
@@ -725,7 +745,7 @@ export class Game {
 
   shipRate(levels: Partial<Record<UpgradeId, number>> = {}): number {
     const w = this.s.slots[0];
-    return this.upgradeRate(levels.rate) * (1 + this.shipSkinDef().rate / 100) * (w === null ? 1 : wDef(w).fx.rate ?? 1);
+    return this.upgradeRate(levels.rate) * craftBonus(this.shipSkinDef().rate, w === null ? 1 : wDef(w).fx.rate);
   }
 
   // Fleet perks from the equipped weapons, added up across the ship and drones: two +20% coin
@@ -806,7 +826,7 @@ export class Game {
     const dps = this.dps({}, boosted);
     if (dps <= 0) return 0;
     const hp = asteroidHp(this.s.sector, false);
-    const mult = this.creditMult() * (boosted ? this.boost('credits') : 1) * this.perks().credits;
+    const mult = this.creditMult() * (boosted ? this.boost('credits') : 1) * this.weaponCoins();
     const reward = asteroidReward(this.s.sector, false) * mult;
     const gap = BALANCE.respawnSeconds + BALANCE.openFireSeconds;
     let time = 0;
@@ -1165,7 +1185,7 @@ export class Game {
       spill = Math.min(NOVA.cap * perks.overkill, NOVA.perAsteroid * Math.max(0, -a.hp / a.maxHp - NOVA.carryMax));
     }
     const extra = a.golden ? GOLDEN.pay : 1;
-    const reward = asteroidReward(this.s.sector, a.boss) * this.creditMult() * t.rewardMult * this.boost('credits') * perks.credits * extra * (1 + spill);
+    const reward = asteroidReward(this.s.sector, a.boss) * this.creditMult() * t.rewardMult * this.boost('credits') * this.weaponCoins() * extra * (1 + spill);
     this.addCredits(reward);
     if (t.crystals) this.grantFree(t.crystals);
     const crystals = t.crystals;

@@ -194,6 +194,8 @@ export class Renderer {
   private motes = new Motes();
   private planetIn = 20;
   private planetStyle = 0;
+  // the region the stars, clouds and planets on screen were made for (-1 before the first sky)
+  private skyRegion = -1;
   // Where the current asteroid is drawn this frame.
   private ax = 0;
   private ay = 0;
@@ -333,6 +335,7 @@ export class Renderer {
     const r = this.canvas.getBoundingClientRect();
     // a canvas with no size yet (hidden, or still laying out) waits for the next resize
     if (r.width < 1 || r.height < 1) return;
+    const oldW = this.w, oldH = this.h;
     this.w = r.width;
     this.h = r.height;
     this.canvas.width = Math.round(r.width * this.dpr);
@@ -342,25 +345,48 @@ export class Renderer {
     const art = regionArt(this.region);
     const sky = offscreen(this.w, this.h, this.dpr);
     paintRegionSky(sky.g, this.w, this.h, this.region, false);
-    // pictures from the last size are freed at once (phones reclaim them slowly otherwise)
+    // the picture from the last size is freed at once (phones reclaim them slowly otherwise)
     freeCanvas(this.sky);
-    for (const cl of this.clouds) freeCanvas(cl.img);
-    for (const p of this.planets) freeCanvas(p.img);
     this.sky = sky.c;
-    this.motes.reset(art.motes, this.w, this.h, art.hole, this.eco || this.load >= 3);
-    this.stars = [];
-    const layers: [number, number, number, number][] = [[70, 14, 0.8, STAR_ALPHAS[0]], [45, 38, 1.4, STAR_ALPHAS[1]], [18, 90, 2.1, STAR_ALPHAS[2]]];
-    for (const [n, speed, size, alpha] of layers) {
-      for (let i = 0; i < n; i++) this.stars.push({ x: Math.random() * this.w, y: Math.random() * this.h, size: size * (0.7 + Math.random() * 0.6), speed: speed * (0.8 + Math.random() * 0.4), alpha });
+    const sparse = this.eco || this.load >= 3;
+    if (this.skyRegion === this.region && this.stars.length && oldW > 0 && oldH > 0) {
+      // the same sky at a new size or sharpness: every star, cloud, planet and drifting detail
+      // stays where it was on screen, so nothing jumps or appears from nowhere
+      const sx = this.w / oldW, sy = this.h / oldH;
+      for (const st of this.stars) {
+        st.x *= sx;
+        st.y *= sy;
+      }
+      for (const cl of this.clouds) {
+        cl.x *= sx;
+        cl.y *= sy;
+        cl.size *= sx;
+      }
+      for (const pl of this.planets) {
+        pl.x *= sx;
+        pl.y *= sy;
+      }
+      this.motes.resize(this.w, this.h, art.hole, sparse);
+      this.paintBackdrop();
+    } else {
+      this.skyRegion = this.region;
+      for (const cl of this.clouds) freeCanvas(cl.img);
+      for (const p of this.planets) freeCanvas(p.img);
+      this.motes.reset(art.motes, this.w, this.h, art.hole, sparse);
+      this.stars = [];
+      const layers: [number, number, number, number][] = [[70, 14, 0.8, STAR_ALPHAS[0]], [45, 38, 1.4, STAR_ALPHAS[1]], [18, 90, 2.1, STAR_ALPHAS[2]]];
+      for (const [n, speed, size, alpha] of layers) {
+        for (let i = 0; i < n; i++) this.stars.push({ x: Math.random() * this.w, y: Math.random() * this.h, size: size * (0.7 + Math.random() * 0.6), speed: speed * (0.8 + Math.random() * 0.4), alpha });
+      }
+      const cloudColors = art.clouds;
+      this.clouds = cloudColors.map((col, i) => {
+        const size = this.w * (0.9 + Math.random() * 0.5);
+        return { img: makeCloud(size, col, this.dpr), x: Math.random() * this.w - size / 2, y: (i / cloudColors.length) * (this.h + size) - size, size, speed: 6 + Math.random() * 6 };
+      });
+      this.paintBackdrop();
+      this.planets = [];
+      this.addPlanet(this.h * 0.45);
     }
-    const cloudColors = art.clouds;
-    this.clouds = cloudColors.map((col, i) => {
-      const size = this.w * (0.9 + Math.random() * 0.5);
-      return { img: makeCloud(size, col, this.dpr), x: Math.random() * this.w - size / 2, y: (i / cloudColors.length) * (this.h + size) - size, size, speed: 6 + Math.random() * 6 };
-    });
-    this.paintBackdrop();
-    this.planets = [];
-    this.addPlanet(this.h * 0.45);
     if (this.shipX < 0) {
       this.shipX = this.w / 2;
       this.shipY = this.homeY();
@@ -485,9 +511,12 @@ export class Renderer {
       const y = ((cl.y % H) + H) % H;
       for (const off of [-H, 0, H, 2 * H]) g.drawImage(cl.img, cl.x, y + off, cl.size, cl.size);
     }
+    // a repaint carries on from where the clouds had drifted to
+    const drifted = this.cloudAnim?.currentTime ?? null;
     this.cloudAnim?.cancel();
     // one screen height every 110 seconds at full background speed
     this.cloudAnim = this.cloudEl.animate([{ transform: `translateY(${-H}px)` }, { transform: 'translateY(0px)' }], { duration: 110000 / BG_SPEED, iterations: Infinity });
+    if (drifted !== null) this.cloudAnim.currentTime = drifted;
     this.cloudAnim.playbackRate = this.bgSpeed() / BG_SPEED;
   }
 

@@ -1,6 +1,7 @@
 package com.cruelwinter.orbithomestead;
 
 import android.os.Bundle;
+import android.view.WindowManager;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -12,6 +13,11 @@ public class MainActivity extends BridgeActivity {
         // the phone's own load readings for the performance reports
         registerPlugin(DeviceLoadPlugin.class);
         super.onCreate(savedInstanceState);
+        // The game draws 60 frames a second, so a faster screen is asked to run at 60 while the
+        // game is open: less work for the phone, and less heat.
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.preferredRefreshRate = 60f;
+        getWindow().setAttributes(lp);
     }
 
     @Override

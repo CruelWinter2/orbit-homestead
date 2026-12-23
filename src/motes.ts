@@ -32,6 +32,23 @@ export class Motes {
     for (let i = 0; i < n; i++) this.list.push(this.spawn(true));
   }
 
+  // The same details at a new screen size: each stays where it was on screen. Going sparse drops
+  // the extra ones; going back to full lets new ones drift in from the edge.
+  resize(w: number, h: number, hole?: [number, number, number], eco = false) {
+    const sx = this.w > 0 ? w / this.w : 1, sy = this.h > 0 ? h / this.h : 1;
+    this.w = w;
+    this.h = h;
+    if (!this.kind) return;
+    if (hole) this.hole = { x: hole[0] * w, y: hole[1] * h, r: hole[2] * w };
+    for (const m of this.list) {
+      m.x *= sx;
+      m.y *= sy;
+    }
+    const n = Math.round(COUNT[this.kind] * (eco ? 0.5 : 1));
+    if (this.list.length > n) this.list.length = n;
+    while (this.list.length < n) this.list.push(this.spawn(false));
+  }
+
   private spawn(anywhere: boolean): Mote {
     const R = Math.random;
     const m: Mote = { x: R() * this.w, y: anywhere ? R() * this.h : -8, r: 1, v: 20, ph: R() * 6.3, flake: false, a: 0, d: 0 };

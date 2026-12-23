@@ -347,7 +347,7 @@ new ResizeObserver(() => upgradeButtons.forEach(fitCard)).observe($('upgrade-lis
 const hud = document.querySelector<HTMLElement>('.hud')!;
 // The menu tab and the Challenge Giant tab on the other edge are the same size, with their
 // middles level with the x1 / x10 / Max row's, and ride down and up with it when the cards are
-// tucked. The menu opens above its tab; its buttons
+// tucked. The menu always opens above where its tab rests with the cards out; its buttons
 // and the gaps between them shrink (down to SIDE_MIN_H and 4px) when the room between the top
 // bar and the tab runs short. Below SIDE_ICON_H the buttons drop their icons and show the name only,
 // and when even that doesn't fit they sit in two columns.
@@ -1936,6 +1936,14 @@ let fpsCount = 0;
 // Eco mode draws at 30 frames a second: frames that come sooner are skipped, and the next
 // one moves everything on by the full time since the last, so motion keeps its speed.
 const ECO_FRAME_MS = 1000 / 30;
+// The most frames drawn a second. A faster screen (120 a second on many phones) would have the
+// game draw twice as often for no gain a player can see here, and run the phone hot.
+const MAX_FPS = 60;
+// a frame arriving sooner than this after the last one drawn is skipped (the slack lets a
+// 90-a-second screen keep its own pace)
+const MIN_FRAME_MS = 1000 / MAX_FPS - 6;
+// how long the last frame spent moving the game on, before drawing (for the performance reports)
+let updateMs = 0;
 
 // whether any pop-up is open, kept up to date as dialogs open and close instead of searching
 // the page every frame
@@ -1949,13 +1957,16 @@ function step(now: number): boolean {
   if (launchCovering && now - last < LAUNCH.coveredFrameMs) return false;
   const capped = game.s.settings.eco || dialogOpen;
   if (capped && now - last < ECO_FRAME_MS - 4) return false;
+  if (now - last < MIN_FRAME_MS) return false;
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   // Developer speed-up runs the game in small steps so nothing is skipped.
   // Mining waits while the fleet is away at a raid's duel.
   const fighting = duel.on();
+  const u0 = performance.now();
   if (fighting) duel.step(dt);
   else for (let left = dt * speed; left > 0; left -= 0.05) game.update(Math.min(0.05, left));
+  updateMs = performance.now() - u0;
   // The Eon Laser hum follows the beam exactly: silent whenever no laser is firing.
   sfx.setLaserSound(colony.isActive() ? 'off' : fighting ? (duel.laser() ? 'passive' : 'off') : game.laserSoundState(sfx.groups));
   // Only one scene is drawn: the colony while you're home, the asteroid field otherwise.
@@ -2044,7 +2055,7 @@ function frame(now: number) {
     if (step(now)) {
       const work = performance.now() - t0;
       sweepFrame(now, work, game.s.settings.eco || dialogOpen);
-      perfFrame(now, work);
+      perfFrame(now, work, updateMs);
     }
   } catch (e) {
     noteError('Frame', e);

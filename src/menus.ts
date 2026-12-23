@@ -257,6 +257,9 @@ export function initMenus(d: MenuDeps) {
     return box;
   }
 
+  // the merged effect lines whose shares are dropped down (kept while the Hangar redraws)
+  const fxOpen = new Set<string>();
+
   // the arrow in a big card's corner: points down to open what's beneath it, up to close it
   function chevron(open: boolean) {
     const c = el('span', { cls: 'w-chev' + (open ? ' up' : '') });
@@ -479,8 +482,10 @@ export function initMenus(d: MenuDeps) {
         const shown = openInfo.has(key);
         const info = el('p', { cls: 'trait-info', id: `ti-${key}` }, x.info);
         info.hidden = !shown;
-        const q = el('span', { cls: 'trait-q' }, shown ? '−' : '?');
+        // a round arrow, pointing down to drop the explanation open and up to fold it away
+        const q = el('span', { cls: 'trait-q' });
         q.setAttribute('aria-hidden', 'true');
+        q.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
         const b = el('button', { cls: 'trait trait-tip' + named }, effectBadge(x.text, good), words, q);
         b.dataset.fk = `trait-${key}`;
         b.setAttribute('aria-expanded', String(shown));
@@ -489,7 +494,6 @@ export function initMenus(d: MenuDeps) {
           const open = info.hidden;
           info.hidden = !open;
           b.setAttribute('aria-expanded', String(open));
-          q.textContent = open ? '−' : '?';
           if (open) openInfo.add(key); else openInfo.delete(key);
         };
         box.append(b, info);
@@ -767,19 +771,43 @@ export function initMenus(d: MenuDeps) {
   // weapon's own effects), then the fleet's, added up across every ship (weapon fleet perks,
   // boosts, journey stars, pilot and region). Built from the same numbers the game uses.
   function effectsPanel(i: number) {
-    type Line = [string, boolean];
+    // text, whether it helps, and for an effect that comes from several places, each one's share
+    type Line = [string, boolean, Line[]?];
     const pc = (n: number) => `${Math.round(Math.abs(n) * 100)}%`;
     const signed = (m: number, what: string): Line => [`${m >= 1 ? '+' : '−'}${pc(m - 1)} ${what}`, m >= 1];
+    // The same kind of effect from several places (damage from a skin and a weapon, coins from
+    // weapons, a pilot and a region) shows as one line with the total, the shares added together,
+    // and its shares listed under it. `alone` is the wording when it turns out to be the only one.
+    type Pool = Map<string, { m: number; src: string; alone: string }[]>;
+    const share = (list: Line[], pool: Pool, kind: string, m: number, src: string, alone = `${kind} (${src})`) => {
+      const had = pool.get(kind);
+      if (had) had.push({ m, src, alone });
+      else {
+        pool.set(kind, [{ m, src, alone }]);
+        // holds the kind's place in the list until every share is in
+        list.push([`\0${kind}`, true]);
+      }
+    };
+    const settle = (list: Line[], pool: Pool): Line[] => list.map((l) => {
+      if (!l[0].startsWith('\0')) return l;
+      const kind = l[0].slice(1);
+      const parts = pool.get(kind)!;
+      if (parts.length === 1) return signed(parts[0].m, parts[0].alone);
+      const total = parts.reduce((a, q) => a + q.m - 1, 1);
+      return [signed(total, kind)[0], total >= 1, parts.map((q) => signed(q.m, `from ${q.src}`))];
+    });
     const mine: Line[] = [];
+    const minePool: Pool = new Map();
+    const fleetPool: Pool = new Map();
     const skin = i === 0 ? game.shipSkinDef() : game.droneSkinDef();
-    if (skin.damage) mine.push(signed(1 + skin.damage / 100, `damage (${skin.name})`));
-    if (skin.rate) mine.push(signed(1 + skin.rate / 100, `fire rate (${skin.name})`));
+    if (skin.damage) share(mine, minePool, 'damage', 1 + skin.damage / 100, skin.name);
+    if (skin.rate) share(mine, minePool, 'fire rate', 1 + skin.rate / 100, skin.name);
     const w = game.s.slots[i];
     if (w !== null) {
       const fx = wDef(w).fx;
       const from = ` (${wDef(w).name})`;
-      if (fx.dmg) mine.push(signed(fx.dmg, 'damage' + from));
-      if (fx.rate) mine.push(signed(fx.rate, 'fire rate' + from));
+      if (fx.dmg) share(mine, minePool, 'damage', fx.dmg, wDef(w).name);
+      if (fx.rate) share(mine, minePool, 'fire rate', fx.rate, wDef(w).name);
       if (fx.boss) mine.push(signed(fx.boss, 'damage to giants' + from));
       if (fx.normal) mine.push(signed(fx.normal, 'damage to other asteroids' + from));
       if (fx.rare) mine.push(signed(fx.rare, 'damage to giants and Rare and better asteroids' + from));
@@ -793,7 +821,7 @@ export function initMenus(d: MenuDeps) {
     }
     const fleet: Line[] = [];
     const pk = game.perks();
-    if (pk.credits !== 1) fleet.push(signed(pk.credits, 'coins per break from weapons'));
+    if (pk.credits !== 1) share(fleet, fleetPool, 'coins', pk.credits, 'weapons', 'coins per break from weapons');
     if (pk.parts !== 1) fleet.push([`${pk.parts}x part drops`, true]);
     if (pk.partUp) fleet.push([`${pc(pk.partUp)} chance a part comes one rarity better`, true]);
     if (pk.bossTime) fleet.push([`+${pk.bossTime} seconds against giants`, true]);
@@ -810,18 +838,39 @@ export function initMenus(d: MenuDeps) {
     const stars = game.starMult();
     if (stars !== 1) fleet.push(signed(stars, 'damage and coins (journey stars)'));
     const pilot = game.pilotDef();
-    if (pilot.credits) fleet.push(signed(1 + pilot.credits / 100, `coins (${pilot.name})`));
+    if (pilot.credits) share(fleet, fleetPool, 'coins', 1 + pilot.credits / 100, pilot.name);
     const luck = game.partLuck();
     if (luck) fleet.push([`+${Math.round(luck)}% parts luck (pilot and region)`, true]);
     const region = regionCredits(game.s.region);
-    if (region) fleet.push(signed(1 + region, `coins (${REGIONS[game.s.region]?.name ?? 'region'})`));
+    if (region) share(fleet, fleetPool, 'coins', 1 + region, REGIONS[game.s.region]?.name ?? 'the region');
 
     const list = (title: string, lines: Line[], empty: string) => {
       const ul = el('ul', { cls: 'fx-list' });
       if (!lines.length) ul.append(el('li', { cls: 'fx-none' }, empty));
-      for (const [text, good] of numbersFirst(lines, (l) => l[0])) {
+      for (const [text, good, parts] of numbersFirst(lines, (l) => l[0])) {
         const words = effectWords(text);
-        const li = el('li', { cls: (good ? 'fx-up' : 'fx-down') + (words.classList.contains('fx-named') ? ' named' : '') }, effectBadge(text, good), words);
+        const li = el('li', { cls: (good ? 'fx-up' : 'fx-down') + (words.classList.contains('fx-named') ? ' named' : '') }, effectBadge(text, good));
+        if (parts) {
+          // one line for the total; its arrow button drops the shares down under it
+          const key = `${i}|${title}|${text.replace(/^\S+ /, '')}`;
+          const sub = el('ul', { cls: 'fx-parts' }, ...parts.map(([t, g]) => el('li', { cls: g ? 'fx-up' : 'fx-down' }, effectWords(t))));
+          const arrow = el('span', { cls: 'fx-chev' });
+          arrow.setAttribute('aria-hidden', 'true');
+          arrow.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+          const more = el('button', { cls: 'fx-more' }, words, arrow) as HTMLButtonElement;
+          more.type = 'button';
+          const set = (open: boolean) => {
+            sub.hidden = !open;
+            more.setAttribute('aria-expanded', String(open));
+            more.classList.toggle('open', open);
+          };
+          set(fxOpen.has(key));
+          more.addEventListener('click', () => {
+            if (!fxOpen.delete(key)) fxOpen.add(key);
+            set(fxOpen.has(key));
+          });
+          li.append(el('div', { cls: 'fx-col' }, more, sub));
+        } else li.append(words);
         // a weapon's effect carries that weapon's rarity colour, for a named ability's tag
         const from = WEAPON_TYPES.find((w) => text.endsWith(`(${w.name})`));
         if (from) tint(li, from.rarity);
@@ -833,8 +882,8 @@ export function initMenus(d: MenuDeps) {
     return el('div', { cls: 'fx-card' },
       el('h4', { cls: 'fx-title' }, 'Active Effects'),
       el('p', { cls: 'hint' }, 'Everything changing your numbers right now. Fleet effects add up across your ship and drones.'),
-      list(who, mine, w === null ? 'No weapon equipped' : 'No changes'),
-      list('Whole Fleet', fleet, 'None running'));
+      list(who, settle(mine, minePool), w === null ? 'No weapon equipped' : 'No changes'),
+      list('Whole Fleet', settle(fleet, fleetPool), 'None running'));
   }
 
   // ------------------------------------------------------------ tabs

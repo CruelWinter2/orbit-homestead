@@ -15,7 +15,7 @@ export const TIPS: Record<TipId, Tip> = {
     title: 'The Hangar',
     icon: 'i-hangar',
     lines: [
-      'Better ships hit harder, and the best ones change how you fire.',
+      'Better ships hit harder, and the best ones fire in new ways.',
       'Your weapon sets your damage. Build weapons from parts and upgrade them up to Mk X.',
       'Supply Crates and asteroids give parts. Drones add guns of their own.',
     ],
@@ -28,7 +28,7 @@ export const TIPS: Record<TipId, Tip> = {
   'colony-open': {
     title: 'The Colony Is Open!',
     icon: 'i-colony',
-    lines: ['Open the side menu and tap Colony to visit your new home.'],
+    lines: ['Tap the menu tab, then Colony, to visit your new home.'],
   },
   colony: {
     title: 'Welcome Home',
