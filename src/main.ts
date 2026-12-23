@@ -906,13 +906,13 @@ game.on((e: GameEvent) => {
       if (e.source === 'drop') {
         if (inOrbit()) sfx.sfxCrate();
         const what = e.n > 1 ? String(e.n) : /^[AEIOU]/.test(partName(e.id)) ? 'an' : 'a';
-        toast([{ text: `Found ${what} `, color: TOAST_GREY }, { text: partName(e.id, e.n), color: RARITY[partRarity(e.id)].color }, { text: '!', color: TOAST_GREY }]);
+        toast([{ text: `Found ${what} `, color: TOAST_PLAIN }, { text: partName(e.id, e.n), color: RARITY[partRarity(e.id)].color }, { text: '!', color: TOAST_PLAIN }]);
         announcer.say(`The asteroid dropped ${what} ${partName(e.id, e.n)}.`);
       }
       menus.refresh();
       break;
     case 'golden':
-      toast([{ text: 'Golden giant! ', color: '#ffd23c' }, { text: `+${e.parts} Legendary Parts, +${e.crystals} Eon Crystals`, color: TOAST_GREY }]);
+      toast([{ text: 'Golden giant! ', color: '#ffd23c' }, { text: `+${e.parts} Legendary Parts, +${e.crystals} Eon Crystals`, color: TOAST_PLAIN }]);
       announcer.say(`Golden giant broken! Plus ${e.parts} Legendary Parts and ${e.crystals} Eon Crystals.`);
       menus.refresh();
       break;
@@ -920,7 +920,7 @@ game.on((e: GameEvent) => {
       log.event('landmark', { name: e.name });
       if (inOrbit()) sfx.sfxCollect();
       const gems = e.crystals ? `+${e.crystals} Eon Crystals, ` : '';
-      toast([{ text: `${e.name} broken! `, color: '#ffd23c' }, { text: `${gems}+${e.parts} Legendary Parts`, color: TOAST_GREY }]);
+      toast([{ text: `${e.name} broken! `, color: '#ffd23c' }, { text: `${gems}+${e.parts} Legendary Parts`, color: TOAST_PLAIN }]);
       announcer.say(`${e.name} is broken! Plus ${e.crystals ? `${e.crystals} Eon Crystals and ` : ''}${e.parts} Legendary Parts.`);
       menus.refresh();
       save();
@@ -1169,8 +1169,8 @@ document.querySelectorAll<HTMLButtonElement>('.side-btn[data-soon]').forEach((b)
 // A short message over the scene. Parts given as { text, color } are drawn in that colour
 // (for example a weapon's name in its rarity colour).
 export type { ToastPart } from './toastPart';
-// the plain words of a toast that names something in its rarity colour
-const TOAST_GREY = '#a7a1b8';
+// the plain words of a toast that names something in its rarity colour (a pale sky blue)
+const TOAST_PLAIN = '#a8ecff';
 
 function toast(text: ToastPart | ToastPart[]) {
   const t = document.createElement('div');
