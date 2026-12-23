@@ -149,8 +149,9 @@ function pad(k: number, w: number, h: number) {
 const RIM = 0.007;
 
 // Turned pictures are kept and reused, the least recently used going past TURNED_CAP: a resident
-// walking side-on uses the same turned head and torso for every step.
-const TURNED_CAP = 48;
+// walking side-on uses the same turned torso for every step.
+const TURNED_CAP = 96;
+const TURN_STEP = Math.PI / 64;
 const turned = new Map<string, Img>();
 const ids = new WeakMap<Img, number>();
 let nextId = 1;
@@ -170,15 +171,47 @@ export function drawTurned(c: C, v: Views, yaw: number, x: number, y: number, w:
     c.drawImage(v.front, x, y, w, h);
     return;
   }
-  const key = `${idOf(v.front)},${idOf(v.back)},${idOf(v.side)}|${a.toFixed(4)}|${deep}`;
+  // turned pictures are made in steps of TURN_STEP, so a resident painted fresh every frame
+  // reuses them through a turn
+  const q = Math.round(a / TURN_STEP) * TURN_STEP;
+  const key = `${idOf(v.front)},${idOf(v.back)},${idOf(v.side)}|${q.toFixed(4)}|${deep}`;
   let pic = turned.get(key);
   if (pic) turned.delete(key);
   else {
-    pic = paintTurned(v, a, deep);
+    pic = paintTurned(v, q, deep);
     if (turned.size >= TURNED_CAP) turned.delete(turned.keys().next().value!);
   }
   turned.set(key, pic);
   c.drawImage(pic, x, y, w, h);
+}
+
+// A face can't be wrapped round a ball without smearing it, so heads are never warped: they
+// show the nearest drawn picture (front, right side or back; the side mirrored for the left),
+// crisp, and swap at the angle halfway between. Around each swap the head narrows a little and
+// widens again, like a card turning, so the change reads as a turn. FLIP_SPAN is how near the
+// swap (radians) the narrowing starts and FLIP_DEPTH how much narrower it gets at the swap.
+const FLIP_SPAN = 0.32;
+const FLIP_DEPTH = 0.22;
+// Where a snapped head is: the angle of the picture it shows (0, PI/2 or PI) and how wide it
+// is drawn (1, or narrower near a swap).
+export function snapYaw(yaw: number, hasSide = true) {
+  const a = Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw)));
+  const swaps = hasSide ? [Math.PI / 4, (Math.PI * 3) / 4] : [Math.PI / 2];
+  const at = hasSide ? (a < swaps[0] ? 0 : a < swaps[1] ? Math.PI / 2 : Math.PI) : a < swaps[0] ? 0 : Math.PI;
+  const near = Math.min(...swaps.map((b) => Math.abs(a - b)));
+  const k = Math.max(0, 1 - near / FLIP_SPAN);
+  return { at, sx: 1 - FLIP_DEPTH * k * k * (3 - 2 * k) };
+}
+
+export function drawSnapped(c: C, v: Views, yaw: number, x: number, y: number, w: number, h: number) {
+  const { at, sx } = snapYaw(yaw, !!v.side);
+  const pic = at === 0 ? v.front : at === Math.PI ? v.back ?? v.front : v.side!;
+  // the side picture faces right; a figure facing left is drawn mirrored by its caller
+  c.save();
+  c.translate(x + w / 2, 0);
+  c.scale(sx, 1);
+  c.drawImage(pic, -w / 2, y, w, h);
+  c.restore();
 }
 
 function paintTurned(v: Views, yaw: number, deep: number): Img {

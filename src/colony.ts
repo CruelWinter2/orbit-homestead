@@ -161,6 +161,11 @@ export function initColony(d: ColonyDeps) {
       scene.eco = on;
       if (active) scene.resize();
     },
+    // the lag sweeper's load level and its sweep (see sweeper.ts)
+    setLoad: (level: number) => {
+      if (scene.setLoad(level) && active) scene.resize();
+    },
+    sweep: () => scene.sweep(),
     enter,
     // The steps that paint the colony out of sight ahead of a visit, so going home doesn't
     // pause (run them with whenIdle). The screen is shown invisibly just to measure it.

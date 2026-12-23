@@ -32,6 +32,9 @@ interface Resident {
   // the way they face (0 towards you, PI/2 right, -PI/2 left, PI away) and the way they are
   // turning to; a turn round at the end of a walk goes by the front or the back at random
   yaw: number; aim: number;
+  // walking speed right now (points a second, negative to the left): eases towards the walking
+  // pace and back to 0, so starts and stops glide
+  vel: number;
 }
 interface Lantern { x: number; y: number; phase: number; speed: number; hue: string }
 interface Puff { x: number; y: number; r: number; life: number; max: number; vy: number; vx: number; color: string }
@@ -226,7 +229,7 @@ export class ColonyScene {
   // The work of a resize as small steps, so it can also be spread over quiet moments (whenIdle)
   // without one long pause. Empty when the painted scene still fits the screen.
   paintSteps(): (() => (() => void)[] | void)[] {
-    const dpr = Math.min(window.devicePixelRatio || 1, this.eco ? 1.5 : ColonyScene.maxDpr);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.eco ? 1.5 : ColonyScene.maxDpr, ColonyScene.LOAD_DPR[this.load]);
     const r = this.canvas.getBoundingClientRect();
     if (!r.width || !r.height) return [];
     const band = this.ground();
@@ -392,7 +395,7 @@ export class ColonyScene {
       const r: Resident = {
         id, name: NAMES[id] ?? id, suit: SUITS[i % SUITS.length], x: 0, dir: Math.random() < 0.5 ? -1 : 1,
         speed: 18 + Math.random() * 14, pause: Math.random() * 3, wave: 0, minX: 0, maxX: 0,
-        lane: (i % 3) * 10, say: '', sayFor: 0, walk: 0, turn: 0, yaw: 0, aim: 0,
+        lane: (i % 3) * 10, say: '', sayFor: 0, walk: 0, turn: 0, yaw: 0, aim: 0, vel: 0,
         waveWait: 0, out: false, since: this.time,
       };
       this.spread(r, i);
@@ -2581,10 +2584,10 @@ export class ColonyScene {
   // How big an outfitted resident is drawn relative to `size`: the fuller body stands a little taller.
   private static readonly OUTFIT_SIZE = 0.9;
 
-  // Each pose is painted once into a small picture and stamped after that: drawing a whole
-  // figure shape by shape every frame is slow on phone graphics chips. Poses are rounded to
-  // POSE_STEPS so the same ones come round again (`yaw` is steps per half turn); the least
-  // recently used go past POSE_CAP. A standing figure's breath and sway aren't painted in: the
+  // Poses are painted into small pictures and stamped: a moving resident is painted fresh each
+  // frame while the live budget allows (LIVE_BUDGET, below), and otherwise a kept pose is used.
+  // Kept poses are rounded to POSE_STEPS so the same ones come round again (`yaw` is steps per
+  // half turn); the least recently used go past the level's cap (POSE_CAPS). A standing figure's breath and sway aren't painted in: the
   // pose is stretched and leaned as it is stamped (BREATH_SPAN, SWAY_SHARE).
   private poses = new Map<string, HTMLCanvasElement>();
   private static readonly POSE_STEPS = { walk: 32, ease: 8, idle: 16, turn: 10, wave: 10, hand: 8, yaw: 16 };
@@ -2592,7 +2595,9 @@ export class ColonyScene {
   // body's sway the whole stamped figure leans by
   private static readonly BREATH_SPAN = 70;
   private static readonly SWAY_SHARE = 0.6;
-  private static readonly POSE_CAP = 400;
+  // kept poses at most, by the lag sweeper's load level
+  private static readonly POSE_CAPS = [400, 260, 160, 110];
+  private poseCap = 400;
   // Painting new poses takes POSE_BUDGET ms a frame on average: time spent past it is paid back
   // over the next frames, and anyone waiting keeps their last pose meanwhile, so a crowd walking
   // at once (or a slow phone) steps a little less often instead of slowing the whole scene.
@@ -2601,6 +2606,42 @@ export class ColonyScene {
   private lastPose = new Map<string, string>();
   // room around the feet a pose picture covers, in screen points at size 1.35
   private static readonly POSE_BOX = { side: 44, up: 104, down: 12 };
+  // Moving residents are painted fresh every frame, with every joint and turn exactly where it
+  // is, while the frame's LIVE_BUDGET (ms, by the lag sweeper's load level) lasts; the rest use
+  // the kept poses. The cost of one painting is learned as the scene runs (paintMs).
+  private static readonly LIVE_BUDGET = [6, 3, 0, 0];
+  // the sharpest the scene is painted at each load level
+  private static readonly LOAD_DPR = [2, 2, 1.5, 1.25];
+  // The lag sweeper's load level (see sweeper.ts). Returns whether the scene must be repainted
+  // at a new sharpness.
+  load = 0;
+  setLoad(level: number) {
+    const before = ColonyScene.LOAD_DPR[this.load];
+    this.load = level;
+    this.poseCap = ColonyScene.POSE_CAPS[level];
+    return ColonyScene.LOAD_DPR[level] !== before;
+  }
+  // One sweep: kept poses over the level's cap go, oldest first, with their pictures, and so do
+  // the live pictures of residents who have gone indoors. Returns how many went.
+  sweep() {
+    let n = 0;
+    while (this.poses.size > this.poseCap) {
+      const [k, img] = this.poses.entries().next().value!;
+      this.poses.delete(k);
+      freeCanvas(img);
+      n++;
+    }
+    for (const [id, cv] of this.live) {
+      if (this.residents.some((r) => r.id === id && r.out)) continue;
+      freeCanvas(cv);
+      this.live.delete(id);
+      n++;
+    }
+    return n;
+  }
+  private liveLeft = 0;
+  private paintMs = 1;
+  private live = new Map<string, HTMLCanvasElement>();
   private person(x: number, y: number, suit: string, step: number, wave: number, faceId: string, size: number, flip = false, turn = 0, yaw = 0) {
     const N = ColonyScene.POSE_STEPS;
     const loop = (v: number, n: number) => (Math.round((v - Math.floor(v)) * n) % n) / n;
@@ -2608,6 +2649,7 @@ export class ColonyScene {
     const moving = step !== 0;
     let key: string;
     let paint: (g: Ctx) => void;
+    let fresh: ((g: Ctx) => void) | null = null;
     let lift = { rise: 0, lean: 0 };
     if (outfit) {
       const raw = Math.max(0, Math.min(1, turn));
@@ -2617,7 +2659,7 @@ export class ColonyScene {
       // easing into or out of a walk it moves in coarser steps
       const ph = t > 0 ? loop(step / (Math.PI * 2), t >= 1 ? N.walk : N.ease) * Math.PI * 2 : 0;
       const idle = idlePhase(this.reduceMotion ? 0 : this.time + x * 0.013);
-      lift = t >= 1 ? lift : idleBody(idle, 1 - t);
+      lift = raw >= 0.97 ? lift : idleBody(idle, 1 - raw);
       const a = Math.atan2(Math.sin(yaw), Math.cos(yaw));
       const yq = Math.round((a / Math.PI) * N.yaw) / N.yaw;
       // the head's idle tilt only while standing still facing you, so turns and waves reuse their poses
@@ -2629,6 +2671,14 @@ export class ColonyScene {
         g.scale(k, k);
         drawResidentAt(g, faceId, this.headViews(faceId), ph, t, w, q, yq * Math.PI);
       };
+      // anyone walking, turning or waving can be painted exactly as they are this frame
+      if ((raw > 0 || a !== 0 || wave > 0) && this.liveLeft >= this.paintMs) {
+        const exact = { breath: 0, sway: 0, look: 0 };
+        fresh = (g) => {
+          g.scale(k, k);
+          drawResidentAt(g, faceId, this.headViews(faceId), raw > 0 ? step : 0, raw, wave, exact, a);
+        };
+      }
     } else {
       // the plain suit reads the scene clock for its breathing and waving hand
       const ph = moving ? loop(step / (Math.PI * 2), N.walk) * Math.PI * 2 : 0;
@@ -2648,14 +2698,28 @@ export class ColonyScene {
         }
       };
     }
-    const last = this.lastPose.get(faceId);
     let img: HTMLCanvasElement;
-    if (!this.poses.has(key) && this.poseSpent >= ColonyScene.POSE_BUDGET && last && this.poses.has(last)) img = this.pose(last, size, paint);
-    else {
-      const t0 = this.poses.has(key) ? 0 : performance.now();
-      img = this.pose(key, size, paint);
-      if (t0) this.poseSpent += performance.now() - t0;
-      this.lastPose.set(faceId, key);
+    if (fresh) {
+      const t0 = performance.now();
+      let cv = this.live.get(faceId);
+      if (!cv) this.live.set(faceId, (cv = document.createElement('canvas')));
+      img = this.paintPose(cv, size, fresh);
+      const ms = performance.now() - t0;
+      this.liveLeft -= ms;
+      this.paintMs += (ms - this.paintMs) * 0.1;
+    } else {
+      const last = this.lastPose.get(faceId);
+      if (!this.poses.has(key) && this.poseSpent >= ColonyScene.POSE_BUDGET && last && this.poses.has(last)) img = this.pose(last, size, paint);
+      else {
+        const t0 = this.poses.has(key) ? 0 : performance.now();
+        img = this.pose(key, size, paint);
+        if (t0) {
+          const ms = performance.now() - t0;
+          this.poseSpent += ms;
+          this.paintMs += (ms - this.paintMs) * 0.1;
+        }
+        this.lastPose.set(faceId, key);
+      }
     }
     const B = ColonyScene.POSE_BOX;
     const sz = size / 1.35;
@@ -2679,19 +2743,32 @@ export class ColonyScene {
       this.poses.set(key, img);
       return img;
     }
-    const B = ColonyScene.POSE_BOX;
-    const sz = size / 1.35;
-    const w = Math.ceil(B.side * 2 * sz * this.dpr);
-    const h = Math.ceil((B.up + B.down) * sz * this.dpr);
-    if (this.poses.size >= ColonyScene.POSE_CAP) {
+    const [w, h] = this.poseSize(size);
+    if (this.poses.size >= this.poseCap) {
       const [oldKey, old] = this.poses.entries().next().value!;
       this.poses.delete(oldKey);
       // reused when it's the same size, which is nearly always
       if (old.width === w && old.height === h) img = old;
       else freeCanvas(old);
     }
-    if (!img) {
-      img = document.createElement('canvas');
+    img = this.paintPose(img ?? document.createElement('canvas'), size, paint);
+    this.poses.set(key, img);
+    return img;
+  }
+
+  // a pose picture's size in pixels
+  private poseSize(size: number) {
+    const B = ColonyScene.POSE_BOX;
+    const sz = size / 1.35;
+    return [Math.ceil(B.side * 2 * sz * this.dpr), Math.ceil((B.up + B.down) * sz * this.dpr)];
+  }
+
+  // Paints one pose into `img`, sized to fit, feet at the box's anchor.
+  private paintPose(img: HTMLCanvasElement, size: number, paint: (g: Ctx) => void) {
+    const B = ColonyScene.POSE_BOX;
+    const sz = size / 1.35;
+    const [w, h] = this.poseSize(size);
+    if (img.width !== w || img.height !== h) {
       img.width = w;
       img.height = h;
     }
@@ -2708,9 +2785,9 @@ export class ColonyScene {
     } finally {
       this.c = real;
     }
-    this.poses.set(key, img);
     return img;
   }
+
 
   private drawOndra() {
     let { x } = this.spots.ondra;
@@ -2753,6 +2830,7 @@ export class ColonyScene {
 
   private drawResidents(dt: number) {
     this.poseSpent = Math.max(0, this.poseSpent - ColonyScene.POSE_BUDGET);
+    this.liveLeft = ColonyScene.LIVE_BUDGET[this.load];
     const py = this.pathY();
     // drawn far lane first, so whoever walks nearer the viewer passes in front
     this.takeTurns(dt);
@@ -2760,30 +2838,31 @@ export class ColonyScene {
     const said: { x: number; y: number; text: string }[] = [];
     for (const r of byDepth) {
       const outfit = hasOutfit(r.id);
-      // outfitted residents turn on the spot before walking off, so they only stride once facing
-      // the way they go
-      const facing = !outfit || Math.abs(r.yaw - r.aim) < 0.05;
+      // outfitted residents turn before walking off, setting out as the turn finishes
+      const facing = !outfit || Math.abs(r.yaw - r.aim) < ColonyScene.SET_OFF;
       r.waveWait = Math.max(0, r.waveWait - dt);
+      let want = 0;
       if (r.pause > 0) {
         r.pause -= dt;
         r.wave = Math.max(0, r.wave - dt);
         r.sayFor = Math.max(0, r.sayFor - dt);
       } else if (facing && this.blocked(r)) {
-        // someone close ahead on the same path: stop a moment, then turn back
+        // someone close ahead on the same path: slow to a stop, then turn back
         r.dir *= -1;
         r.pause = 0.5 + Math.random() * 0.8;
       } else if (facing) {
-        r.x += r.dir * r.speed * dt * (outfit ? r.turn : 1);
-        // one step (half a cycle) per stride walked, so planted feet stay put on the ground
-        const k = 1.35 * ColonyScene.PERSON_SIZE * ColonyScene.OUTFIT_SIZE;
-        r.walk += (Math.PI * r.speed * dt * (outfit ? r.turn : 1)) / (strideOf(r.id) * k);
-        if (r.x < r.minX || r.x > r.maxX) {
+        want = r.dir * r.speed;
+        // turn back near the end of the path, early enough that the slowing down ends at its edge
+        const brake = Math.abs(r.vel) / ColonyScene.EASE;
+        if (r.dir > 0 ? r.x + brake >= r.maxX : r.x - brake <= r.minX) {
           r.dir *= -1;
-          r.x = Math.max(r.minX, Math.min(r.maxX, r.x));
+          r.pause = 0.15 + Math.random() * 0.35;
+          want = 0;
         }
         // a rest stop only where nobody else stands, so no two stand one over the other
-        if (Math.random() < dt * 0.25 && !this.residents.some((o) => o !== r && o.out && Math.abs(o.x - r.x) < ColonyScene.SPACE)) {
+        if (want && Math.random() < dt * 0.25 && !this.residents.some((o) => o !== r && o.out && Math.abs(o.x - r.x) < ColonyScene.SPACE)) {
           r.pause = 2 + Math.random() * 3;
+          want = 0;
           // one speaker at a time nearby, so speech bubbles never pile up
           const talking = this.residents.some((o) => o !== r && o.out && o.sayFor > 0 && Math.abs(o.x - r.x) < ColonyScene.TALK_ROOM);
           if ((talking || Math.random() < 0.5) && r.waveWait <= 0) {
@@ -2798,15 +2877,22 @@ export class ColonyScene {
           }
         }
       }
+      // speed eases to the pace wanted, so setting off and stopping glide instead of jolting
+      r.vel += (want - r.vel) * Math.min(1, dt * ColonyScene.EASE);
+      if (Math.abs(r.vel) < 0.05 && !want) r.vel = 0;
+      r.x = Math.max(r.minX, Math.min(r.maxX, r.x + r.vel * dt));
+      // one step (half a cycle) per stride walked, so planted feet stay put on the ground
+      const k = 1.35 * ColonyScene.PERSON_SIZE * ColonyScene.OUTFIT_SIZE;
+      r.walk += (Math.PI * Math.abs(r.vel) * dt) / (strideOf(r.id) * k);
       if (outfit) this.turnResident(r, dt);
       if (!this.visible(r.x)) continue;
       const yy = py + 8 + r.lane;
       if (outfit) this.person(r.x, yy, r.suit, r.walk, r.wave, r.id, 1.35, false, r.turn, r.yaw);
       else {
         // turn to walk, and back to face you when stopping
-        r.turn += ((r.pause > 0 ? 0 : 1) - r.turn) * Math.min(1, dt * 7);
-        const step = r.pause > 0 ? 0 : this.time * 9;
-        this.person(r.x, yy - (r.pause > 0 ? 0 : Math.abs(Math.sin(step)) * 2), r.suit, step, r.wave, r.id, 1.35, r.dir < 0);
+        r.turn += ((r.vel ? 1 : 0) - r.turn) * Math.min(1, dt * 7);
+        const step = r.vel ? this.time * 9 : 0;
+        this.person(r.x, yy - (r.vel ? Math.abs(Math.sin(step)) * 2 * Math.min(1, Math.abs(r.vel) / r.speed) : 0), r.suit, step, r.wave, r.id, 1.35, r.dir < 0);
       }
       if (r.sayFor > 0) said.push({ x: r.x, y: yy - 100 * ColonyScene.PERSON_SIZE, text: r.say });
     }
@@ -2839,9 +2925,13 @@ export class ColonyScene {
   }
 
   // Residents face you while stopped and side-on while walking. They turn at TURN_RATE
-  // (radians a second), easing in and out, and settle into a stride only once facing the way
-  // they walk; a half turn at the end of a walk goes by the front or the back at random.
+  // (radians a second), easing in and out, and set off once the turn is nearly done (SET_OFF);
+  // a half turn at the end of a walk goes by the front or the back at random.
   private static readonly TURN_RATE = 6.5;
+  // how near (radians) a turn must be to finished before a resident sets off, and how quickly
+  // walking speed eases in and out (per second)
+  private static readonly SET_OFF = 0.45;
+  private static readonly EASE = 5;
   private turnResident(r: Resident, dt: number) {
     const want = r.pause > 0 ? 0 : (r.dir * Math.PI) / 2;
     const wrap = (v: number) => Math.atan2(Math.sin(v), Math.cos(v));
@@ -2861,8 +2951,8 @@ export class ColonyScene {
       r.yaw = wrap(r.yaw);
       r.aim = r.yaw;
     }
-    const facing = Math.abs(r.yaw - r.aim) < 0.05;
-    r.turn += ((r.pause > 0 || !facing ? 0 : 1) - r.turn) * Math.min(1, dt * 7);
+    // the stride follows how fast they are actually going, so the legs slow with the body
+    r.turn += (Math.min(1, Math.abs(r.vel) / r.speed) - r.turn) * Math.min(1, dt * 9);
   }
 
   // A speech bubble whose bottom edge is at y, its tail pointing down to the speaker at

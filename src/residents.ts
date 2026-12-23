@@ -1,7 +1,7 @@
 // Residents' bodies in the colony: an athletic build with jointed, tapered limbs, a shaped
 // torso and hands and feet to suit each pilot, wearing that pilot's outfit, with a walk cycle.
 import { INK } from './sprites';
-import { drawRimmed, drawTurned, forLeft, type Views } from './turning';
+import { drawRimmed, drawSnapped, drawTurned, forLeft, snapYaw, type Views } from './turning';
 
 type C = CanvasRenderingContext2D;
 type P = { x: number; y: number };
@@ -1196,46 +1196,104 @@ function capsule(c: C, a: P, b: P, wa: number, wb: number) {
   c.closePath();
 }
 
-// A limb as a chain of joints: one ink silhouette, then the cloth, a shadow down the right
-// side, a highlight down the left, a crease at each bend and a cuff at the end.
+// A limb's centre line, with the bend at each middle joint rounded off: straight runs, then a
+// curve that starts JOINT_ROUND of the shorter bone before the joint and ends as far after it.
+// Widths follow the distance along the line, so the limb tapers evenly through the bend.
+const JOINT_ROUND = 0.42;
+function smoothLimb(pts: P[], ws: number[]): { pts: P[]; ws: number[] } {
+  if (pts.length < 3) return { pts, ws };
+  const op: P[] = [pts[0]];
+  const ow: number[] = [ws[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1], j = pts[i], b = pts[i + 1];
+    const la = Math.hypot(j.x - a.x, j.y - a.y) || 1;
+    const lb = Math.hypot(b.x - j.x, b.y - j.y) || 1;
+    const r = Math.min(la, lb) * JOINT_ROUND;
+    const p0 = { x: j.x + ((a.x - j.x) / la) * r, y: j.y + ((a.y - j.y) / la) * r };
+    const p2 = { x: j.x + ((b.x - j.x) / lb) * r, y: j.y + ((b.y - j.y) / lb) * r };
+    const w0 = lerp(ws[i - 1], ws[i], 1 - r / la);
+    const w2 = lerp(ws[i], ws[i + 1], r / lb);
+    const N = 6;
+    for (let k = 0; k <= N; k++) {
+      const t = k / N;
+      const u = 1 - t;
+      op.push({ x: u * u * p0.x + 2 * u * t * j.x + t * t * p2.x, y: u * u * p0.y + 2 * u * t * j.y + t * t * p2.y });
+      ow.push(lerp(w0, w2, t) + Math.sin(t * Math.PI) * (ws[i] - (w0 + w2) / 2));
+    }
+  }
+  op.push(pts[pts.length - 1]);
+  ow.push(ws[ws.length - 1]);
+  return { pts: op, ws: ow };
+}
+
+// One closed outline around a centre line with a width at each point and round ends, so a
+// limb fills, shades and outlines as a single shape with no seams at the joints.
+function tubePath(c: C, pts: P[], ws: number[], dx = 0) {
+  const n = pts.length;
+  const L: P[] = [];
+  const R: P[] = [];
+  for (let i = 0; i < n; i++) {
+    const p = pts[Math.max(0, i - 1)];
+    const q = pts[Math.min(n - 1, i + 1)];
+    const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+    const nx = -(q.y - p.y) / len;
+    const ny = (q.x - p.x) / len;
+    const h = ws[i] / 2;
+    L.push({ x: pts[i].x + dx + nx * h, y: pts[i].y + ny * h });
+    R.push({ x: pts[i].x + dx - nx * h, y: pts[i].y - ny * h });
+  }
+  const end = Math.atan2(pts[n - 1].y - pts[n - 2].y, pts[n - 1].x - pts[n - 2].x);
+  const start = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+  c.beginPath();
+  c.moveTo(L[0].x, L[0].y);
+  for (let i = 1; i < n; i++) c.lineTo(L[i].x, L[i].y);
+  c.arc(pts[n - 1].x + dx, pts[n - 1].y, ws[n - 1] / 2, end + Math.PI / 2, end - Math.PI / 2, true);
+  for (let i = n - 1; i >= 0; i--) c.lineTo(R[i].x, R[i].y);
+  c.arc(pts[0].x + dx, pts[0].y, ws[0] / 2, start - Math.PI / 2, start + Math.PI / 2, true);
+  c.closePath();
+}
+
+// A limb through its joints (shoulder, elbow, wrist or hip, knee, ankle): an ink silhouette,
+// the cloth, a shadow down the right side, a highlight down the left, a soft crease inside each
+// bend and a cuff at the end.
 function limb(c: C, pts: P[], ws: number[], col: string, ink: number, cuff?: string) {
   const base = hexOf(col);
+  const sm = smoothLimb(pts, ws);
+  tubePath(c, sm.pts, sm.ws.map((w) => w + ink));
   c.fillStyle = INK;
-  for (let i = 0; i < pts.length - 1; i++) {
-    capsule(c, pts[i], pts[i + 1], ws[i] + ink, ws[i + 1] + ink);
-    c.fill();
-  }
-  for (let i = 0; i < pts.length - 1; i++) {
-    capsule(c, pts[i], pts[i + 1], ws[i], ws[i + 1]);
-    c.fillStyle = base;
-    c.fill();
-    c.save();
-    c.clip();
-    const off = (ws[i] + ws[i + 1]) * 0.17;
-    capsule(c, { x: pts[i].x + off, y: pts[i].y }, { x: pts[i + 1].x + off, y: pts[i + 1].y }, ws[i] * 0.55, ws[i + 1] * 0.55);
-    c.fillStyle = mix(base, -45);
-    c.globalAlpha = 0.55;
-    c.fill();
-    c.globalAlpha = 1;
-    c.strokeStyle = mix(base, 70);
-    c.globalAlpha = 0.45;
-    c.lineWidth = 0.9;
-    c.beginPath();
-    c.moveTo(pts[i].x - ws[i] * 0.28, pts[i].y + 0.5);
-    c.lineTo(pts[i + 1].x - ws[i + 1] * 0.28, pts[i + 1].y - 0.5);
-    c.stroke();
-    c.globalAlpha = 1;
-    c.restore();
-  }
-  // creases at the bends
-  c.strokeStyle = mix(base, -40);
+  c.fill();
+  tubePath(c, sm.pts, sm.ws);
+  c.fillStyle = base;
+  c.fill();
+  c.save();
+  c.clip();
+  const avg = sm.ws.reduce((t, w) => t + w, 0) / sm.ws.length;
+  tubePath(c, sm.pts, sm.ws.map((w) => w * 0.55), avg * 0.34);
+  c.fillStyle = mix(base, -45);
+  c.globalAlpha = 0.55;
+  c.fill();
+  c.strokeStyle = mix(base, 70);
   c.globalAlpha = 0.45;
+  c.lineWidth = 0.9;
+  c.beginPath();
+  sm.pts.forEach((p, i) => (i ? c.lineTo : c.moveTo).call(c, p.x - sm.ws[i] * 0.28, p.y));
+  c.stroke();
+  c.globalAlpha = 1;
+  c.restore();
+  // a crease on the inside of each bend, only when it actually bends
+  c.strokeStyle = mix(base, -40);
   c.lineWidth = 0.6;
   for (let i = 1; i < pts.length - 1; i++) {
-    const p = pts[i];
+    const a = pts[i - 1], j = pts[i], b = pts[i + 1];
+    const bend = Math.abs(Math.atan2((j.x - a.x) * (b.y - j.y) - (j.y - a.y) * (b.x - j.x), (j.x - a.x) * (b.x - j.x) + (j.y - a.y) * (b.y - j.y)));
+    if (bend < 0.35) continue;
+    const ix = (a.x + b.x) / 2 - j.x, iy = (a.y + b.y) / 2 - j.y;
+    const il = Math.hypot(ix, iy) || 1;
+    const ox = (ix / il) * ws[i] * 0.3, oy = (iy / il) * ws[i] * 0.3;
+    c.globalAlpha = Math.min(0.45, bend * 0.4);
     c.beginPath();
-    c.moveTo(p.x - ws[i] * 0.3, p.y - 0.8);
-    c.quadraticCurveTo(p.x, p.y + 0.4, p.x + ws[i] * 0.3, p.y - 0.8);
+    c.moveTo(j.x + ox - oy * 0.8, j.y + oy + ox * 0.8);
+    c.quadraticCurveTo(j.x + ox * 0.4, j.y + oy * 0.4, j.x + ox + oy * 0.8, j.y + oy - ox * 0.8);
     c.stroke();
   }
   c.globalAlpha = 1;
@@ -1451,15 +1509,14 @@ function tentacles(c: C, hipY: number, col: string, spread: number, phase = 0) {
 }
 
 // ---------------------------------------------------------------- species and builds
-// `headDeep` is how round a head is as it turns, 0.9 unless given; a low one turns more like a card.
-const SPECIES: Record<string, { hand: HandKind; skin: string | null; feet: FootKind | 'tentacles'; handR?: number; headDeep?: number; helmet?: boolean }> = {
+const SPECIES: Record<string, { hand: HandKind; skin: string | null; feet: FootKind | 'tentacles'; handR?: number; helmet?: boolean }> = {
   zib: { hand: 'claw3', skin: '#8ee07a', feet: 'boot' },
   pip: { hand: 'clamp', skin: '#c7ced8', feet: 'robot' },
   mason: { hand: 'mitten', skin: '#e8b48a', feet: 'boot' },
   quill: { hand: 'tentacle', skin: '#b48be8', feet: 'tentacles' },
   grizz: { hand: 'paw', skin: '#8a5a3a', feet: 'paw', handR: 1.15 },
   fenn: { hand: 'paw', skin: '#e8742c', feet: 'boot' },
-  lumi: { hand: 'glow', skin: '#fff6c4', feet: 'boot', headDeep: 0.15, helmet: true },
+  lumi: { hand: 'glow', skin: '#fff6c4', feet: 'boot', helmet: true },
   vex: { hand: 'mitten', skin: null, feet: 'boot' },
   navigator: { hand: 'glow', skin: '#c9faff', feet: 'boot' },
   ela: { hand: 'mitten', skin: '#f0b892', feet: 'boot' },
@@ -1513,11 +1570,14 @@ function buildOf(id: string): Build {
   const hx = s.half * s.hip * 0.42;
   const arm = s.torso * 0.66;
   const lw = [6.6, 5.2, 4.2].map((w) => w * s.limb);
-  const aw = [6, 5, 4.2].map((w) => w * s.limb);
+  // arms thicken with a bigger build at half the rate legs do, so a stocky figure keeps
+  // sleeves narrower than its body's edge
+  const aw = [5.6, 4.6, 3.9].map((w) => w * (1 + (s.limb - 1) * 0.5));
   return {
     ink: 2.2, top, bottom, half: s.half, waist: s.waist, hip: s.hip, chest: s.chest,
     legs: [-1, 1].map((d) => ({ hip: { x: d * hx, y: hipY }, knee: { x: d * (hx + 0.5), y: hipY + s.leg * 0.53 }, ankle: { x: d * (hx + 1.1), y: ankleY }, ws: lw })),
-    arms: [-1, 1].map((d) => ({ sh: { x: d * (s.half - 0.9), y: top + 4.5 }, el: { x: d * (s.half + 2.1), y: top + 4.5 + arm * 0.51 }, wr: { x: d * (s.half + 2.5), y: top + 4.5 + arm }, ws: aw, dir: -d * 0.05 })),
+    // hanging arms clear the chest at the elbow and fall back in a little at the wrist, relaxed
+    arms: [-1, 1].map((d) => ({ sh: { x: d * (s.half - 0.9), y: top + 4.5 }, el: { x: d * (s.half * Math.max(1, s.chest) + aw[1] * 0.5 + 0.6), y: top + 4.5 + arm * 0.5 }, wr: { x: d * (s.half * Math.max(1, s.chest) + aw[2] * 0.5), y: top + 4.5 + arm }, ws: aw, dir: -d * 0.12 })),
     head: top - (s.neck ?? 11), footSize: 5 * (s.foot ?? 1), handR: 2.7 * (s.hand ?? 1), legLen: s.leg, headSize: 72 * (s.head ?? 1),
   };
 }
@@ -1532,6 +1592,9 @@ const WALK = { stride: 0.9, lift: 0.28, bob: 1.9, armSwing: 0.6, turn: 0.2, lead
 // each step; headTilt: the head's own rock per step. Standing still: breathe is how far the chest
 // rises on each breath (body units, one breath every 2.9 seconds); sway, a slow side-to-side lean
 // in radians (one every 7 seconds); look, the head's idle tilt.
+// The wave: upper is the upper arm's lift above level, lean the forearm's tilt outwards from
+// upright and rock how far it swings either way (all radians).
+const WAVE = { upper: 0.55, lean: 0.18, rock: 0.32 };
 const MOTION = { lean: 0.07, rock: 0.04, headTilt: 0.06, breathe: 0.8, sway: 0.03, look: 0.05 };
 
 // How far one step carries a resident, in body units, so the colony can advance the walk by
@@ -1771,9 +1834,16 @@ function figure(out: C, id: string, look: Look, b: Build, head: Views, phase: nu
     return { ...A, sh, el: lerpP(el0, elW, t), wr: lerpP(wr0, wrW, t), dir: lerp(dir0, -fore, t) };
   });
   if (wave > 0) {
-    const w = Math.sin(wave * 9) * 2.5;
-    // the hand turns to point up, fingers to the sky, and rocks with the wave
-    arms[0] = { ...arms[0], el: { x: -b.half - 4.5, y: b.arms[0].sh.y - 2.5 }, wr: { x: -b.half - 5.5 + w, y: b.arms[0].sh.y - 15.5 }, dir: Math.PI - 0.25 + w * 0.06 };
+    // a wave with the arm's own lengths: the upper arm raised out and up (WAVE.upper radians
+    // above level), the forearm near upright, rocking side to side from the elbow
+    const A0 = b.arms[0];
+    const sh = arms[0].sh;
+    const lu = Math.hypot(A0.el.x - A0.sh.x, A0.el.y - A0.sh.y);
+    const ll = Math.hypot(A0.wr.x - A0.el.x, A0.wr.y - A0.el.y);
+    const el = { x: sh.x - Math.cos(WAVE.upper) * lu, y: sh.y - Math.sin(WAVE.upper) * lu };
+    const th = WAVE.lean + Math.sin(wave * 9) * WAVE.rock;
+    const wr = { x: el.x - Math.sin(th) * ll, y: el.y - Math.cos(th) * ll };
+    arms[0] = { ...arms[0], el, wr, dir: Math.PI - th };
   }
   const handCol = sp.hand === 'mitten' && !sp.skin ? look.hands ?? '#f4f1ea' : sp.skin ?? look.hands ?? '#f4f1ea';
   const sleeve = look.sleeve ?? '#888888';
@@ -1910,14 +1980,17 @@ function figure(out: C, id: string, look: Look, b: Build, head: Views, phase: nu
     bubble();
     c.fill();
   }
-  drawTurned(c, mirror ? forLeft(head) : head, Y, -hs / 2, -hs * 0.8, hs, hs, sp.headDeep);
+  drawSnapped(c, mirror ? forLeft(head) : head, Y, -hs / 2, -hs * 0.8, hs, hs);
   if (look.hat) {
     // the head picture is 72 across with the 16-wide head drawn at 11/8 scale in its middle;
     // a figure flipped to face left gets the hat drawn for that side, then flipped with it
     const u = (hs / 72) * (11 / 8);
+    // the hat turns with the head: the same drawn angle, narrowed the same way near a swap
+    const hv = snapYaw(Y, !!head.side);
     c.save();
     c.translate(0, -hs * 0.3);
-    look.hat(c, Y, u, mirror);
+    c.scale(hv.sx, 1);
+    look.hat(c, hv.at, u, mirror);
     c.restore();
   }
   if (sp.helmet) {

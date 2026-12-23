@@ -9,7 +9,8 @@ import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
 import './fonts.css';
 import { ASTEROID_TYPES, BALANCE, JOURNEY, PILOTS, VILLAGERS, GOLDEN, LANDMARKS, BOOSTS, BoostKind, MULTIPLIERS, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
-import { runSoon } from './canvasCache';
+import { runSoon, sweepCopies } from './canvasCache';
+import { addCleaner, onLoadLevel, sweepFrame, sweepPause, sweepStats } from './sweeper';
 import { startLaunchShow } from './launchShow';
 import { weaponWarmups } from './weaponArt';
 import { makePilotPortrait, portraitWarmups } from './pilotPortrait';
@@ -1897,10 +1898,11 @@ new MutationObserver(() => (dialogOpen = !!document.querySelector('dialog[open]'
 
 // While a menu or pop-up is open, the scene behind it is mostly covered and dimmed, so it is
 // drawn at 30 frames a second too; the menu itself is unaffected.
-function step(now: number) {
-  if (launchCovering && now - last < LAUNCH.coveredFrameMs) return;
+// Returns whether the frame was drawn (frames held back by the 30 a second limit aren't).
+function step(now: number): boolean {
+  if (launchCovering && now - last < LAUNCH.coveredFrameMs) return false;
   const capped = game.s.settings.eco || dialogOpen;
-  if (capped && now - last < ECO_FRAME_MS - 4) return;
+  if (capped && now - last < ECO_FRAME_MS - 4) return false;
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   // Developer speed-up runs the game in small steps so nothing is skipped.
@@ -1943,8 +1945,10 @@ function step(now: number) {
       frames = 0;
       fpsFrom = now;
       const a = game.asteroid;
+      const sw = sweepStats;
       $('dev-overlay').textContent = `${fpsCount} fps · x${speed} · dmg ${fmt(game.dps())}/s · ${fmt(game.incomePerSecond())}/s · `
-        + `${a ? `${TIERS[a.tier].name} ${fmt(Math.max(0, a.hp))}/${fmt(a.maxHp)}` : 'next asteroid'} · weak ${game.weakAligned ? 'ON' : 'off'}`;
+        + `${a ? `${TIERS[a.tier].name} ${fmt(Math.max(0, a.hp))}/${fmt(a.maxHp)}` : 'next asteroid'} · weak ${game.weakAligned ? 'ON' : 'off'}`
+        + ` · sweep ${sw.sweeps} load ${sw.level} work ${sw.p90}/${sw.budget}ms late ${sw.late}% freed ${sw.freed}`;
     }
   }
   frames++;
@@ -1952,7 +1956,17 @@ function step(now: number) {
     saveTimer = 0;
     save();
   }
+  return true;
 }
+
+// The lag sweeper (sweeper.ts): what each part tidies on a sweep, and the load level it sets.
+addCleaner(() => sweepCopies());
+addCleaner(() => renderer.sweep());
+addCleaner(() => colony.sweep());
+onLoadLevel((level) => {
+  renderer.setLoad(level);
+  colony.setLoad(level);
+});
 
 // One frame of the game. A frame that fails is logged and skipped; the next one still runs,
 // so a single bad draw can never freeze the game.
@@ -1968,7 +1982,8 @@ function frame(now: number) {
   lastFrame = performance.now();
   if (!running) return;
   try {
-    step(now);
+    const t0 = performance.now();
+    if (step(now)) sweepFrame(now, performance.now() - t0, game.s.settings.eco || dialogOpen);
   } catch (e) {
     noteError('Frame', e);
     const msg = e instanceof Error ? e.message : String(e);
@@ -2003,6 +2018,7 @@ function leave() {
   log.event('hidden');
   log.flush();
   running = false;
+  sweepPause();
 }
 function comeBack() {
   if (running) return;

@@ -119,6 +119,12 @@ const BG_SPEED = 0.85;
 const SKY_PACE = { reduced: 0.45, eco: 0.08 };
 // Eco mode draws fewer pixels.
 const ECO = { maxDpr: 1.5 };
+// The lag sweeper's load levels (see sweeper.ts): the sharpest the scene is drawn at each level,
+// the share of chips and dust puffs left out, and how many of each passing effect may be on
+// screen at once at level 0 (scaled down by LOAD_CAP_SCALE at the higher levels).
+const LOAD = { maxDpr: [2, 2, 1.5, 1.25], skipFx: [0, 0.35, 0.65, 0.65] };
+const LOAD_CAPS = { chips: 140, puffs: 90, sparks: 140, bursts: 70, shards: 60, aura: 60, floaters: 50, streaks: 12 };
+const LOAD_CAP_SCALE = [1, 0.7, 0.5, 0.35];
 // Weak-spot damage numbers.
 const WEAK_TEXT = '#ff5c4d';
 // Number sizes (px) and colours by kind.
@@ -311,7 +317,7 @@ export class Renderer {
 
   private resize() {
     this.areaNow = null;
-    const dpr = Math.min(window.devicePixelRatio || 1, this.eco ? ECO.maxDpr : 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.eco ? ECO.maxDpr : 2, LOAD.maxDpr[this.load]);
     if (dpr !== this.dpr) {
       // pre-drawn images are made for one pixel density
       for (const c of this.chipSheets.values()) freeCanvas(c);
@@ -340,7 +346,7 @@ export class Renderer {
     for (const cl of this.clouds) freeCanvas(cl.img);
     for (const p of this.planets) freeCanvas(p.img);
     this.sky = sky.c;
-    this.motes.reset(art.motes, this.w, this.h, art.hole, this.eco);
+    this.motes.reset(art.motes, this.w, this.h, art.hole, this.eco || this.load >= 3);
     this.stars = [];
     const layers: [number, number, number, number][] = [[70, 14, 0.8, STAR_ALPHAS[0]], [45, 38, 1.4, STAR_ALPHAS[1]], [18, 90, 2.1, STAR_ALPHAS[2]]];
     for (const [n, speed, size, alpha] of layers) {
@@ -636,6 +642,44 @@ export class Renderer {
     if (on === this.eco) return;
     this.eco = on;
     this.resize();
+  }
+
+  // The lag sweeper's load level: fewer passing effects from 1, fewer pixels from 2, fewer
+  // drifting background details from 3.
+  private load = 0;
+  setLoad(level: number) {
+    if (level === this.load) return;
+    const before = Math.min(LOAD.maxDpr[this.load], 2);
+    this.load = level;
+    if (LOAD.maxDpr[level] !== before || level >= 3) this.resize();
+  }
+
+  // One sweep: passing effects over the level's cap lose their oldest, and kept number
+  // pictures are dropped once there are many. Returns how many things went.
+  sweep() {
+    const k = LOAD_CAP_SCALE[this.load];
+    const C = LOAD_CAPS;
+    let n = 0;
+    const cut = <T>(list: T[], cap: number, free?: (x: T) => void) => {
+      const over = list.length - Math.floor(cap * k);
+      if (over <= 0) return;
+      if (free) for (const x of list.slice(0, over)) free(x);
+      list.splice(0, over);
+      n += over;
+    };
+    cut(this.chips, C.chips);
+    cut(this.puffs, C.puffs);
+    cut(this.sparks, C.sparks);
+    cut(this.bursts, C.bursts);
+    cut(this.shards, C.shards, (x) => freeCanvas(x.img));
+    cut(this.aura, C.aura);
+    cut(this.floaters, C.floaters);
+    cut(this.streaks, C.streaks);
+    if (this.numbers.size > 150) {
+      n += this.numbers.size;
+      this.clearNumbers();
+    }
+    return n;
   }
 
   // Moves the scene to another region: a fresh sky, clouds, planets and drifting details.
@@ -1294,9 +1338,11 @@ export class Renderer {
     c.globalAlpha = 1;
   }
 
-  // Reduced effects and Eco mode both drop about two of every three chips and dust puffs.
+  // Reduced effects and Eco mode both drop about two of every three chips and dust puffs; the
+  // lag sweeper drops some too at its higher load levels (LOAD.skipFx).
   private lessFx() {
-    return (this.opts.effects === 'reduced' || this.eco) && Math.random() < 0.65;
+    const skip = Math.max(this.opts.effects === 'reduced' || this.eco ? 0.65 : 0, LOAD.skipFx[this.load]);
+    return skip > 0 && Math.random() < skip;
   }
   private puff(p: (typeof this.puffs)[number]) {
     if (!this.lessFx()) this.puffs.push(p);
@@ -1740,7 +1786,7 @@ export class Renderer {
       c.fill();
     }
     this.motes.draw(c, dt, this.bgSpeed(), this.time, this.reduceMotion);
-    if (!this.eco && !this.reduceMotion && Math.random() < dt * 1.2) {
+    if (!this.eco && !this.reduceMotion && this.load < 3 && Math.random() < dt * 1.2) {
       this.streaks.push({ x: Math.random() * this.w, y: -60, len: 40 + Math.random() * 50, speed: 500 + Math.random() * 300, life: 2 });
     }
     c.strokeStyle = 'rgba(200,230,255,0.35)';

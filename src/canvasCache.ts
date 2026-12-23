@@ -18,6 +18,7 @@ export function onPage<T extends HTMLCanvasElement>(c: T): T {
   keepCopy(c);
   return c;
 }
+// Returns how many it freed.
 export function sweepCopies() {
   const now = performance.now();
   let n = 0;
@@ -27,7 +28,9 @@ export function sweepCopies() {
       h.c.height = 0;
     } else handed[n++] = h;
   }
+  const freed = handed.length - n;
   handed.length = n;
+  return freed;
 }
 
 // With `warm` set it only paints into the store (for warm-ups) and hands back the stored picture,
