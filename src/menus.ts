@@ -6,7 +6,7 @@ import {
   SHIP_SKINS, HIDDEN_SKINS, WEAPON_TYPES, WEAPON_ORDER, weaponDamage, weaponName, weaponRarity, PARTS, wDef, wTier, wType, markOf, markName, wCode, rarityStart,
   pilotLuck, type Trait, type BoostKind, FINISHER, SURGE, SPARK, NOVA, LOCK, REGIONS, regionCredits,
 } from './balance';
-import { effectBadge, effectLine, effectWords, numbersFirst } from './effectText';
+import { effectBadge, effectLine, effectWords, numbersFirst, splitEffect } from './effectText';
 import { showCrate } from './crateShow';
 
 // A weapon's damage for each shot, with its own damage trait applied (Pulse Laser's -10% and so on).
@@ -88,12 +88,31 @@ function pips(code: number) {
 // A perk as its card pill says it: a named one by its name alone, and "Rare and better" as "Rare+".
 const short = (x: Trait) => x.text.split(':')[0].replace('Rare and better', 'Rare+');
 const spoken = (list: Trait[]) => list.map((x) => x.text.replace(/−/g, 'minus ')).join(', ');
-// One pill a line, each sized to stay on its line (its letter count sets how far it may shrink).
+// How wide a pill's words are, in ems of the pill's own letter size: the number in the display
+// face a touch larger (as .fx-chip .fx-val sets it), the rest in the body face.
+let ruler: CanvasRenderingContext2D | null = null;
+function pillEms(text: string) {
+  ruler ??= document.createElement('canvas').getContext('2d');
+  if (!ruler) return text.length * 0.55;
+  const { lead, rest, named } = splitEffect(text);
+  const css = getComputedStyle(document.documentElement);
+  const body = `700 100px ${css.getPropertyValue('--body')}`;
+  if (!lead || named) {
+    ruler.font = body;
+    return ruler.measureText(text).width / 100;
+  }
+  ruler.font = `400 105px ${css.getPropertyValue('--display')}`;
+  const a = ruler.measureText(lead).width + lead.length * 1.05;
+  ruler.font = body;
+  return (a + ruler.measureText(` ${rest}`).width) / 100;
+}
+// One pill a line. Each carries its words' width (--em) so the styles can size its letters to
+// fill the pill without ever running to a second line.
 function traits(type: number) {
   const t = WEAPON_TYPES[type];
   const pill = (x: Trait, good: boolean) => {
     const p = effectLine(short(x), good, 'fx-chip');
-    p.style.setProperty('--len', String(short(x).length));
+    p.style.setProperty('--em', pillEms(short(x)).toFixed(2));
     return p;
   };
   return el('span', { cls: 'w-traits' }, ...t.perks.map((x) => pill(x, true)), ...t.drawbacks.map((x) => pill(x, false)));
@@ -197,7 +216,7 @@ export function initMenus(d: MenuDeps) {
     // the picture, name and damage figures on top; the perks and drawbacks under them, a line each
     card.append(
       el('div', { cls: 'w-top' },
-        weaponArt(tier, 64),
+        el('span', { cls: 'w-frame' }, weaponArt(tier, 84)),
         el('div', { cls: 'w-meta' },
           rarityTag(r),
           el('b', {}, wDef(tier).name),
@@ -766,7 +785,7 @@ export function initMenus(d: MenuDeps) {
     if (pk.partUp) fleet.push([`${pc(pk.partUp)} chance a part comes one rarity better`, true]);
     if (pk.bossTime) fleet.push([`+${pk.bossTime} seconds against giants`, true]);
     if (pk.offline !== 1) fleet.push(signed(pk.offline, 'offline earnings'));
-    if (pk.overkill) fleet.push([`Leftover damage carries over, paying up to +${pc(NOVA.cap * pk.overkill)} coins`, true]);
+    if (pk.overkill) fleet.push([`Soulrock: leftover damage carries over, paying up to +${pc(NOVA.cap * pk.overkill)} coins (Nova Cannon)`, true]);
     if (pk.lode !== 1) fleet.push([`Rare and better asteroids ${pc(pk.lode - 1)} more often`, true]);
     if (pk.comets !== 1) fleet.push([`Crystal comets ${pk.comets}x as often`, true]);
     if (pk.lock) fleet.push([`Giant weak spot holds still ${1 + pk.lock * LOCK.per}x as long`, true]);

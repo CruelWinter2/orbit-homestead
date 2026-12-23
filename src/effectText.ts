@@ -21,7 +21,7 @@ const ICONS: [RegExp, string][] = [
   [/triple|chance of 3x/i, 'i-x3'],
   [/double-damage|chance of 2x/i, 'i-x2'],
   [/surge|builds up/i, 'i-surge'],
-  [/leftover/i, 'i-carry'],
+  [/soulrock|leftover/i, 'i-carry'],
   [/motherlode|more often/i, 'i-motherlode'],
   [/coin/i, 'i-coin'],
   [/\btaps?\b/i, 'i-tap'],

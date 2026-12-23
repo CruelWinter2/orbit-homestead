@@ -789,7 +789,14 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
   box-shadow: 0 4px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent);
 }
 .w-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.wslot .w-art { width: 64px; height: 64px; flex: none; }
+/* the equipped weapon's picture in a raised tile of its rarity colour */
+.w-frame {
+  display: grid; place-items: center; flex: none; width: 96px; height: 96px; box-sizing: border-box;
+  border: 3px solid var(--ink); border-radius: 18px;
+  background: radial-gradient(circle at 30% 22%, #fff, color-mix(in srgb, var(--rar, #c9ccd8) 55%, #fff) 55%, color-mix(in srgb, var(--rar, #c9ccd8) 85%, #fff));
+  box-shadow: 0 4px 0 var(--ink), inset 0 2px 0 rgb(255 255 255 / 0.8);
+}
+.wslot .w-art { width: 84px; height: 84px; flex: none; }
 .wslot-btn {
   display: block; width: 100%; padding: 0; margin: 0 0 4px; border: 0; border-radius: 18px; background: none;
   font: inherit; color: inherit; text-align: inherit; cursor: pointer;
@@ -809,7 +816,7 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .w-chev.up svg { transform: rotate(180deg); }
 .w-meta { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; justify-items: start; flex: 1; min-width: 0; }
 .wslot .mk, .wdetail .mk { flex-wrap: wrap; row-gap: 2px; }
-@media (max-width: 380px) { .wslot { gap: 8px; padding: 10px; } .wslot .w-art { width: 52px; height: 52px; } }
+@media (max-width: 380px) { .wslot { gap: 8px; padding: 10px; } .w-frame { width: 62px; height: 62px; border-radius: 13px; border-width: 2px; box-shadow: 0 3px 0 var(--ink), inset 0 2px 0 rgb(255 255 255 / 0.8); } .wslot .w-art { width: 54px; height: 54px; } }
 /* on a narrow phone the arrow tucks into the card's top-right corner and the content keeps the width */
 @media (max-width: 380px) { .wslot-btn .h-hero { padding-right: 10px; } .wslot-btn .w-top { padding-right: 0; } .w-chev, .wslot-btn .wslot .w-chev { top: 6px; right: 6px; margin-top: 0; } .wslot-btn .w-stats { align-self: stretch; align-content: center; padding-top: 28px; } }
 /* a small phone with big text: the ship picture shrinks, and the damage figure moves under the weapon's name as one line, so names, stats and perks keep the width */
@@ -1670,11 +1677,11 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 
 /* a weapon's perk and drawback */
 .w-traits { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; container-type: inline-size; }
-/* Each pill fills the card's width and stays on one line: a long one shrinks its letters to fit,
-   by its letter count (--len) against the width, never under 9px. */
+/* Each pill fills the card's width and stays on one line. Its letters are as large as its words'
+   width (--em, in ems) lets them be inside the pill, from 9px up to 0.9rem. */
 .w-traits .fx-chip {
   display: flex; box-sizing: border-box; padding: 2px 10px 2px 2px; white-space: nowrap;
-  font-size: clamp(9px, calc((100cqw - 50px) / (var(--len, 20) * 0.51)), 0.86rem);
+  font-size: clamp(9px, calc((100cqw - 52px) / var(--em, 12)), 0.9rem);
 }
 .w-traits .fx-chip .fx-ico { width: 24px; height: 24px; flex: none; }
 .w-traits .fx-chip .fx-words { min-width: 0; white-space: nowrap; }
