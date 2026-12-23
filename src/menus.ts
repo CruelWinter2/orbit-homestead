@@ -10,7 +10,8 @@ import { effectBadge, effectLine, effectWords, numbersFirst, splitEffect } from 
 import { showCrate } from './crateShow';
 
 // A weapon's damage for each shot, with its own damage trait applied (Pulse Laser's -10% and so on).
-const shotDamage = (t: number) => weaponDamage(t) * (wDef(t).fx.dmg ?? 1);
+// a weapon's base damage a shot: the weapon alone, before any perk or drawback
+const shotDamage = (t: number) => weaponDamage(t);
 import { makeDrone, makePilotPortrait, makeShip, makeTierEmblem } from './art';
 import { makeWeaponIcon } from './weaponArt';
 import { fmt, say, money, sayMoney } from './format';
@@ -228,8 +229,17 @@ export function initMenus(d: MenuDeps) {
     const dpsBoss = game.weaponDps(tier, slot, true);
     const giants = Math.abs(dpsBoss - dps) > dps * 0.005 ? `, ${say(dpsBoss)} against giants` : '';
     card.setAttribute('role', 'group');
-    card.setAttribute('aria-label', `Equipped: ${weaponName(tier)}, ${RARITY[r].name}, ${markName(tier)}, ${say(shotDamage(tier))} damage a shot, ${say(dps)} damage a second${giants}. ${traitsSaid(wType(tier))}.`);
+    card.setAttribute('aria-label', `Equipped: ${weaponName(tier)}, ${RARITY[r].name}, ${markName(tier)}, ${say(weaponDamage(tier))} base damage a shot, ${say(game.weaponVolley(tier, slot))} in all on this craft, ${say(dps)} damage a second${giants}. ${traitsSaid(wType(tier))}.`);
     return card;
+  }
+
+  // A weapon's damage figure: its own base damage a shot in white, and under it in green
+  // brackets what a volley really does on the ship or drone in `slot` (see weaponVolley).
+  function baseAndTotal(tier: number, slot: number, label: string) {
+    return el('span', { cls: 'w-dmg' },
+      el('b', {}, fmt(weaponDamage(tier))),
+      el('span', { cls: 'w-tot' }, `(${fmt(game.weaponVolley(tier, slot))})`),
+      el('small', {}, label));
   }
 
   // Damage a shot, then DPS on the ship or drone in `slot` (and against giants when that differs).
@@ -237,7 +247,7 @@ export function initMenus(d: MenuDeps) {
     const dps = game.weaponDps(tier, slot);
     const dpsBoss = game.weaponDps(tier, slot, true);
     const box = el('div', { cls: 'w-stats' },
-      el('span', { cls: 'w-dmg' }, el('b', {}, fmt(shotDamage(tier))), el('small', {}, 'damage')),
+      baseAndTotal(tier, slot, 'damage'),
       el('span', { cls: 'w-dmg w-dps' }, el('b', {}, fmt(dps)), el('small', {}, 'DPS')));
     if (Math.abs(dpsBoss - dps) > dps * 0.005) box.append(el('small', { cls: 'w-giants' }, `Giants ${fmt(dpsBoss)}`));
     box.setAttribute('aria-hidden', 'true');
@@ -452,7 +462,7 @@ export function initMenus(d: MenuDeps) {
     if (code !== null) name.append(el('span', { cls: 'mk' }, markName(code), pips(code)));
     else name.append(el('small', {}, open ? 'Not built' : 'Locked'));
     head.append(art(`wi${f}:84`, () => makeWeaponIcon(wt.name, 84, dpr, RARITY[wt.rarity].color), 'wd-art'), name,
-      el('span', { cls: 'w-dmg' }, el('b', {}, fmt(shotDamage(shown))), el('small', {}, code === null ? 'at Mk I' : 'damage')));
+      baseAndTotal(shown, target, code === null ? 'at Mk I' : 'damage'));
     card.append(head);
     // one line per perk and drawback; one with more to say opens its explanation when tapped
     const lines = (list: Trait[], cls: string, good: boolean, side: string) => {

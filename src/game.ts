@@ -694,6 +694,17 @@ export class Game {
     return bolt * Math.max(1, m.bolts) * rate * averageHit(fx, boss);
   }
 
+  // What one volley of weapon `code` does on ship or drone `i`, everything on that craft counted:
+  // the Laser upgrade, journey stars, running boosts, its skin and fire mode, and the weapon's
+  // own perks and drawbacks (crits at their average, against ordinary asteroids).
+  weaponVolley(code: number, i: number): number {
+    const power = this.powerMult() * this.starMult() * this.boost('damage');
+    const skin = i === 0 ? this.shipSkinDef() : this.droneSkinDef();
+    const m = FIRE_METHODS[skin.method];
+    const fx = wDef(code).fx;
+    return weaponDamage(code) * power * (1 + skin.damage / 100) * m.perBolt * (fx.dmg ?? 1) * Math.max(1, m.bolts) * averageHit(fx);
+  }
+
   // `boss`: against a giant, where boss-hunting weapons count.
   dps(levels: Partial<Record<UpgradeId, number>> = {}, boosted = true, boss = false): number {
     return this.shooters(levels, boosted).reduce((sum, sh) => sum + sh.boltDamage * Math.max(1, sh.bolts) * sh.rate * averageHit(sh.fx, boss), 0);
