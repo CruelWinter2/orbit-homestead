@@ -2,7 +2,7 @@
 // Opened from Settings. Remove before store release.
 import { BALANCE, BOOSTS, SHOP_STARTER, CROPS, DRONE_SKINS, MARKS, MAX_WEAPON_TIER, RARITY, SHIELD, WEAPON_TYPES, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName, typesOf, tierRarity, wCode, markOf } from './balance';
 import type { BoostKind, Rarity, ShieldTrack } from './balance';
-import { loadLevel, pinLoadLevel, pinnedLevel, sweepNow, sweepStats } from './sweeper';
+import { SWEEP, loadLevel, pinLoadLevel, pinnedLevel, sweepNow, sweepStats } from './sweeper';
 import { fmt, say } from './format';
 import { audioRate } from './audio';
 import type { Game } from './game';
@@ -158,7 +158,12 @@ export function initDevPanel(d: DevDeps) {
   // ---- Overview: what the game is doing right now, and how hard the phone is working
   function overview(s: Game['s']) {
     const lvl = pinnedLevel();
-    const levels: [string, number | null, string][] = [['Auto', null, 'Auto'], ['0', 0, 'Level 0, full'], ['1', 1, 'Level 1'], ['2', 2, 'Level 2'], ['3', 3, 'Level 3']];
+    // the load levels by name, best first
+    const names = ['Full', 'High', 'Mid', 'Low'];
+    const levels: [string, number | null][] = [['Auto', null], ...names.map((n, i): [string, number] => [n, i])];
+    // the last check, in a word: within the target, and few frames late
+    const checked = sweepStats.budget > 0;
+    const smooth = sweepStats.p90 <= sweepStats.budget && sweepStats.late <= SWEEP.late * 100;
     const speeds = [0.5, 1, 2, 4, 10];
     return [
       section('Right Now',
@@ -169,12 +174,13 @@ export function initDevPanel(d: DevDeps) {
       ),
       section('Game Speed', radios('Game speed', speeds.map((n) => [`x${n}`, n === d.speed.get(), () => { d.speed.set(n); done('speed', `Game speed times ${n}.`, { n }); }]))),
       section('Lag Sweeper',
-        el('p', { cls: 'dev-stats' },
-          `Load level ${loadLevel()}${lvl === null ? ' (set by the sweeper)' : ' (held here)'}. ${sweepStats.sweeps} sweeps, ${fmt(sweepStats.freed)} things tidied. `
-          + `Last check: 9 in 10 frames took ${sweepStats.p90} ms or less against a target of ${sweepStats.budget} ms, ${sweepStats.late}% arrived late.`),
-        el('p', { cls: 'hint dev-note' }, 'Auto lets the sweeper choose. Level 0 draws everything; each level after it trims effects, then sharpness, then background detail.'),
-        radios('Load level', levels.map(([label, v, said]) => [label, v === lvl, () => { pinLoadLevel(v); done('load-level', v === null ? 'The sweeper picks the load level again.' : `Load level held at ${label}.`, { v }); }, said])),
-        row(btn('Sweep Now', () => { const n = sweepNow(); done('sweep', `Swept: ${n} things tidied.`, { n }); })),
+        el('p', { cls: 'dev-stats' }, `Detail right now: ${names[loadLevel()]}${lvl === null ? ' (picked by the game)' : ' (held by you)'}.`),
+        el('p', { cls: 'dev-stats' }, checked
+          ? `Last speed check: ${smooth ? 'running smoothly' : 'running slow'}. Speed checks so far: ${sweepStats.sweeps}. Leftovers cleared so far: ${fmt(sweepStats.freed)}.`
+          : `No speed check yet; the first comes after ${SWEEP.every} seconds of play. Leftovers cleared so far: ${fmt(sweepStats.freed)}.`),
+        el('p', { cls: 'hint dev-note' }, `Every ${SWEEP.every} seconds of play the game checks its own speed and clears out leftover effects. If it is running slow it drops the detail one step, and brings it back once things are smooth. Auto leaves that to the game. The other choices hold one detail level so you can see how it looks and runs.`),
+        radios('Detail level', levels.map(([label, v]) => [label, v === lvl, () => { pinLoadLevel(v); done('load-level', v === null ? 'The game picks the detail level again.' : `Detail held at ${label}.`, { v }); }])),
+        row(btn('Clear Leftovers Now', () => { const n = sweepNow(); done('sweep', `Cleared ${n} leftover effects and pictures.`, { n }); })),
       ),
     ];
   }

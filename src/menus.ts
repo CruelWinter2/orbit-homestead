@@ -313,7 +313,7 @@ export function initMenus(d: MenuDeps) {
       const code = game.ownedOf(f, target);
       const open = game.rarityOpen(wt.rarity);
       const isOn = code !== null && code === current;
-      const t = el('button', { type: 'button', cls: 'pick' + (f === picked ? ' sel' : '') + (code === null ? ' unbuilt' : '') + (open ? '' : ' locked') });
+      const t = el('button', { type: 'button', cls: `pick r-${wt.rarity}` + (f === picked ? ' sel' : '') + (code === null ? ' unbuilt' : '') + (open ? '' : ' locked') });
       tint(t, wt.rarity);
       t.dataset.fk = `pick-${f}`;
       t.style.setProperty('--rar-bg', PALE[wt.rarity]);
@@ -776,7 +776,13 @@ export function initMenus(d: MenuDeps) {
     const list = (title: string, lines: Line[], empty: string) => {
       const ul = el('ul', { cls: 'fx-list' });
       if (!lines.length) ul.append(el('li', { cls: 'fx-none' }, empty));
-      for (const [text, good] of lines) ul.append(el('li', { cls: good ? 'fx-up' : 'fx-down' }, effectBadge(text, good), effectWords(text)));
+      for (const [text, good] of lines) {
+        const li = el('li', { cls: good ? 'fx-up' : 'fx-down' }, effectBadge(text, good), effectWords(text));
+        // a weapon's effect carries that weapon's rarity colour, for a named ability's tag
+        const from = WEAPON_TYPES.find((w) => text.endsWith(`(${w.name})`));
+        if (from) tint(li, from.rarity);
+        ul.append(li);
+      }
       return el('div', { cls: 'fx-group' }, el('h4', {}, title), ul);
     };
     const who = i === 0 ? 'This Ship' : `${game.droneName(i)} Only`;

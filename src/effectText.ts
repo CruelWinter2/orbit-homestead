@@ -73,7 +73,16 @@ export function effectWords(text: string) {
   const src = rest.match(/^(.*) \(([^()]+)\)$/);
   const tail: (Node | string)[] = src ? [src[1], ' ', span('fx-src', `(${src[2]})`)] : [rest];
   if (!lead) return span('fx-words', ...tail);
-  return span('fx-words', span(named ? 'fx-name' : 'fx-val', lead), ' ', ...tail);
+  if (named) {
+    // a named ability: its name as a tag, what it does on the line under it, starting with a
+    // capital; the colon stays for screen readers only
+    const said = span('sr-only', ': ');
+    const desc = span('fx-desc', ...tail);
+    const first = desc.firstChild;
+    if (first?.nodeType === Node.TEXT_NODE) first.textContent = first.textContent!.charAt(0).toUpperCase() + first.textContent!.slice(1);
+    return span('fx-words fx-named', span('fx-name', lead), said, desc);
+  }
+  return span('fx-words', span('fx-val', lead), ' ', ...tail);
 }
 
 // A whole effect line: badge then words, for lists.

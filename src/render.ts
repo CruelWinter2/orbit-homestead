@@ -164,7 +164,9 @@ const BOLT_COLORS = { ship: '#ff9f2e', drone: '#4bb8ff' };
 // Spacing (px) between multi-shot bolts at the ship and at the target.
 const MULTI_SHOT = { startGap: 22, endGap: 18 };
 
-export interface PlayArea { top: number; bottom: number }
+// top and bottom bound the asteroid's field; floor is how low the fleet may go (lower than
+// bottom while the upgrade cards are tucked away)
+export interface PlayArea { top: number; bottom: number; floor: number }
 // A fleet to duel: its ship, pilot and how many drones of which kind fly with it.
 export interface DuelFoe { skin: string; pilot: string; drone: string; drones: number }
 interface FoeUnit { ship: ShipSprite | null; drone: DroneSprite | null; x: number; y: number; r: number; hp: number; dead: boolean; recoil: number; flash: number }
@@ -381,7 +383,7 @@ export class Renderer {
   }
 
   private homeY() {
-    return this.area().bottom - 70 * this.shipScale();
+    return this.area().floor - 70 * this.shipScale();
   }
 
   // Puts the fleet back in the middle of the screen at its resting height.

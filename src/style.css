@@ -206,7 +206,8 @@ dialog.sheet.lit { height: min(calc(var(--view-h, 100vh) - var(--lit-top, 8vh)),
 
 /* ---------- right actions */
 .right-actions {
-  position: absolute; right: 12px; bottom: calc(var(--safe-b) + 196px);
+  /* --right-bottom (main.ts placeSide) keeps it clear of the x1 / x10 / Max row */
+  position: absolute; right: 12px; bottom: var(--right-bottom, calc(var(--safe-b) + 196px));
   display: grid; gap: 12px; justify-items: end;
 }
 .fire {
@@ -871,12 +872,20 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 }
 /* not built yet but buildable: pale, flat and outlined in dashes, with its parts cost */
 .pick.unbuilt { background: var(--rar-bg, #fff); border-style: dashed; box-shadow: 0 3px 0 var(--ink); }
-/* its rarity is still locked: grey, faded, padlocked */
-.pick.locked { background: #e6e3ec; border-style: solid; box-shadow: 0 3px 0 var(--ink); }
+/* its rarity is still locked: its rarity colour dimmed under a pale veil, padlocked
+   (gold gets a lighter veil so a locked Legendary still reads as gold) */
+.pick.locked {
+  --veil: 0.5;
+  background:
+    linear-gradient(rgb(240 236 246 / var(--veil)), rgb(240 236 246 / var(--veil))),
+    linear-gradient(160deg, color-mix(in srgb, var(--rar, #ccc) 80%, #fff), color-mix(in srgb, var(--rar-deep, #555) 75%, var(--rar, #ccc)));
+  border-style: solid; box-shadow: 0 3px 0 var(--ink);
+}
+.pick.locked.r-legendary { --veil: 0.34; }
 /* the picked tile: a mint ring (no rarity uses mint), drawn above its neighbours */
-.pick.sel { z-index: 1; box-shadow: 0 3px 0 var(--ink), 0 0 0 4px #2fd3a5, 0 0 0 6px var(--ink); }
+.pick.sel { z-index: 1; box-shadow: 0 0 0 3px #2fd3a5, 0 0 0 5px var(--ink); }
 .pick.unbuilt .pick-art { opacity: 0.9; }
-.pick.locked .pick-art { opacity: 0.38; filter: grayscale(1); }
+.pick.locked .pick-art { opacity: 0.5; filter: grayscale(0.7); }
 .pick-cost {
   position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 2px;
   padding: 2px 8px 2px 4px; border: 2px solid var(--ink); border-radius: 999px; background: #fff;
@@ -929,7 +938,17 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .fx-ico svg { width: 24px; height: 24px; }
 .fx-words { min-width: 0; overflow-wrap: anywhere; }
 .fx-val { font-family: var(--display); font-weight: 400; font-size: 1.15em; letter-spacing: 0.01em; white-space: nowrap; }
-.fx-name { font-family: var(--display); font-weight: 400; color: var(--ink); background: linear-gradient(transparent 58%, #ffe27a 58%); padding: 0 2px; }
+/* a named ability: the name as a tag in its weapon's rarity colour (--rar, gold where no weapon
+   is known), what it does on its own line beneath */
+.fx-named { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.fx-name {
+  display: inline-block; font-family: var(--display); font-weight: 400; font-size: 1.02em; line-height: 1.25;
+  color: var(--ink); letter-spacing: 0.02em; padding: 2px 9px 3px;
+  background: linear-gradient(color-mix(in srgb, var(--rar, #ffd45c) 45%, #fff), color-mix(in srgb, var(--rar, #ffd45c) 88%, #fff));
+  border: 2px solid var(--ink); border-radius: 8px;
+  box-shadow: 0 2px 0 var(--ink);
+}
+.fx-desc { align-self: stretch; line-height: 1.3; text-wrap: pretty; }
 .fx-src { font-size: 0.82em; opacity: 0.75; white-space: nowrap; }
 .fx-line { display: flex; align-items: center; gap: 8px; }
 /* the small pill form, for cards */

@@ -167,13 +167,22 @@ const game = new Game(load());
 // time away is read before anything at start-up can save (a save stamps lastSeen as now)
 const awayAtStart = (Date.now() - game.s.lastSeen) / 1000;
 // The scene leaves room for the HUD at the top and the upgrade cards at the bottom.
+// How far the upgrade panel is slid down right now (the cards button tucks the cards away).
+// Layout that must not move with it measures from where the panel rests with the cards out.
+function cardsShift(): number {
+  const t = getComputedStyle(document.querySelector<HTMLElement>('.upgrades')!).transform;
+  return t && t !== 'none' ? new DOMMatrixReadOnly(t).m42 : 0;
+}
 const renderer = new Renderer($('space'), game, () => {
   const app = $('app').getBoundingClientRect();
   // in a duel the field runs between the duel's own two bars
   const dueling = !$('duel').hidden;
   const hud = document.querySelector(dueling ? '.duel-top' : '.hud')!.getBoundingClientRect();
   const cards = document.querySelector(dueling ? '.duel-bottom' : '.upgrades')!.getBoundingClientRect();
-  return { top: hud.bottom - app.top + (dueling ? 10 : 30), bottom: cards.top - app.top - (dueling ? 44 : 0) };
+  const top = hud.bottom - app.top + (dueling ? 10 : 30);
+  if (dueling) return { top, bottom: cards.top - app.top - 44, floor: cards.top - app.top - 44 };
+  // the asteroid's field stays where it is with the cards tucked away; only the fleet gets the room
+  return { top, bottom: cards.top - cardsShift() - app.top, floor: cards.top - app.top };
 });
 // the sky of the region the save is in
 renderer.setRegion(game.s.region);
@@ -342,8 +351,13 @@ const SIDE_MIN_H = 30;
 const SIDE_ICON_H = 62;
 const SIDE_GAP = 10;
 const TAB_H = 60;
+// Challenge Giant keeps this far above the x1 / x10 / Max row and the cards button beside it.
+const RIGHT_CLEAR = 12;
 function placeSide() {
   const app = $('app').getBoundingClientRect();
+  // measured from where that row rests with the cards out, so tucking them never moves it
+  const headTop = document.querySelector<HTMLElement>('.upgrades-head')!.getBoundingClientRect().top - cardsShift();
+  $('app').style.setProperty('--right-bottom', `${Math.round(app.bottom - headTop + RIGHT_CLEAR)}px`);
   const ch = $('challenge');
   const hidden = ch.hidden;
   if (hidden) {
