@@ -605,8 +605,44 @@ function refreshUpgrades(force = false) {
     b.setAttribute('aria-disabled', String(!afford));
     b.hidden = maxed && !sendingOff.has(def.id);
   }
-  // with every upgrade maxed, the x1 / x10 / Max picker has nothing left to buy
-  document.querySelector<HTMLElement>('.buy-amount')!.hidden = [...upgradeButtons.values()].every((o) => o.hidden);
+  // with every upgrade maxed, the x1 / x10 / Max picker and the cards button have nothing to do
+  const allMaxed = [...upgradeButtons.values()].every((o) => o.hidden);
+  document.querySelector<HTMLElement>('.buy-amount')!.hidden = allMaxed;
+  cardsToggle.hidden = allMaxed;
+  if (allMaxed && cardsTucked) setCardsTucked(false);
+}
+
+// ---------- the cards button beside x1 / x10 / Max: slides the upgrade cards down out of the
+// way and back up. The choice is kept on this device (CARDS_KEY).
+const CARDS_KEY = 'orbit.cardsTucked';
+const cardsToggle = $<HTMLButtonElement>('cards-toggle');
+const upgradesPanel = document.querySelector<HTMLElement>('.upgrades')!;
+let cardsTucked = false;
+function setCardsTucked(on: boolean) {
+  cardsTucked = on;
+  const list = $('upgrade-list');
+  // the cards' height and the gap above them, so the x1 / x10 / Max row ends where the cards did
+  if (on) upgradesPanel.style.setProperty('--tuck', `${list.offsetHeight + parseFloat(getComputedStyle(list.previousElementSibling as Element).marginBottom)}px`);
+  upgradesPanel.classList.toggle('tucked', on);
+  list.inert = on;
+  cardsToggle.setAttribute('aria-expanded', String(!on));
+  try {
+    localStorage.setItem(CARDS_KEY, on ? '1' : '');
+  } catch {
+    // private browsing: the choice just isn't kept
+  }
+}
+cardsToggle.addEventListener('click', () => {
+  sfx.sfxUpgrade();
+  setCardsTucked(!cardsTucked);
+});
+// the cards can change height (bigger text, a maxed card leaving), so a tucked panel follows
+new ResizeObserver(() => cardsTucked && setCardsTucked(true)).observe($('upgrade-list'));
+try {
+  // tucked last time: tucked again once the cards are laid out
+  if (localStorage.getItem(CARDS_KEY)) requestAnimationFrame(() => setCardsTucked(true));
+} catch {
+  // no storage: the cards start out showing
 }
 
 const amountOf = (btn: HTMLButtonElement) => (btn.dataset.amount === 'max' ? 0 : Number(btn.dataset.amount));
@@ -1825,6 +1861,7 @@ const tutorial = initTutorial({
   hangarFree: () => document.querySelectorAll('dialog[open]').length === 1 && !!document.querySelector('#hangar[open]'),
   fire: () => $('fire').click(),
   buyOne: () => document.querySelector<HTMLButtonElement>('.buy-amount button[data-amount="1"]')?.click(),
+  showCards: () => cardsTucked && setCardsTucked(false),
   canBuy: () => UPGRADES.some((u) => { const q = game.quote(u.id, 1); return q.count > 0 && q.total <= game.s.credits; }),
   aligned: () => game.weakAligned,
   points: () => renderer.tutorialPoints(),

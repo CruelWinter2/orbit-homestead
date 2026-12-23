@@ -27,6 +27,8 @@ interface Hooks {
   canBuy: () => boolean;
   // sets the cards to buy one level at a time
   buyOne: () => void;
+  // slides the upgrade cards back up if they're tucked away, for tips that point at them
+  showCards: () => void;
   aligned: () => boolean;
   points: () => { ship: Pt; rock: { x: number; y: number; r: number } | null; target: Pt | null };
 }
@@ -130,7 +132,10 @@ export function initTutorial(h: Hooks) {
       spoken: 'Coins buy upgrades. Buy a Laser upgrade to hit harder.',
       ready: h.canBuy,
       // the cards show one level's price, the one the player can afford
-      onShow: h.buyOne,
+      onShow: () => {
+        h.showCards();
+        h.buyOne();
+      },
       at: () => rectBox(document.querySelector('#upgrade-list .card:not([hidden])'), false),
       underIcons: true,
       doneOn: 'buy',
@@ -207,6 +212,7 @@ export function initTutorial(h: Hooks) {
     bossFail: {
       id: 'tut-giant-away',
       text: 'The giant got away. Buy upgrades to hit harder, and it comes back for another try.',
+      onShow: h.showCards,
       at: () => rectBox(document.querySelector('#upgrade-list .card:not([hidden])'), false),
       underIcons: true,
       button: 'Got It',
