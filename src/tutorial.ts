@@ -64,6 +64,8 @@ interface Step {
   low?: boolean;
   // runs as the bubble appears
   onShow?: () => void;
+  // the tip shown straight after this one
+  then?: Step;
 }
 
 // taps on the scene that finish the "tap to fire" step
@@ -211,12 +213,20 @@ export function initTutorial(h: Hooks) {
     },
     bossFail: {
       id: 'tut-giant-away',
-      text: 'The giant got away. Buy upgrades to hit harder, and it comes back for another try.',
+      text: 'The giant got away. Buy upgrades to hit harder before you face it again.',
       onShow: h.showCards,
       at: () => rectBox(document.querySelector('#upgrade-list .card:not([hidden])'), false),
       underIcons: true,
       button: 'Got It',
       lasts: 9,
+      then: {
+        id: 'tut-giant-retry',
+        text: 'Ready for a rematch? This red button is Challenge Giant. Tap it and the giant comes back for another try.',
+        spoken: 'Ready for a rematch? Use the Challenge Giant button and the giant comes back for another try.',
+        at: () => rectBox(document.getElementById('challenge')),
+        button: 'Got It',
+        lasts: 10,
+      },
     },
   };
 
@@ -273,8 +283,10 @@ export function initTutorial(h: Hooks) {
       h.done();
     }
     if (step.inHangar && !nextTour()) touring = false;
+    const next = step.then;
     step = null;
     hide();
+    if (next && !h.seen().includes(next.id)) show(next);
   }
 
   // where focus was before a bubble took it, given back when the bubble goes
@@ -499,8 +511,10 @@ export function initTutorial(h: Hooks) {
         return false;
       }
       if ((e === 'bossStart' || e === 'bossFail') && !opening && later()) {
-        const s = LATER[e];
-        if (h.seen().includes(s.id)) return false;
+        let s: Step | undefined = LATER[e];
+        // a tip already read gives way to the one that follows it, if that one is still unread
+        while (s && h.seen().includes(s.id)) s = s.then;
+        if (!s) return false;
         if (step) finish();
         show(s);
       }

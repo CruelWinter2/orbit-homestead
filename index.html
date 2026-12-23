@@ -191,6 +191,16 @@
         <circle cx="20.5" cy="20" r="2.6" fill="#8a6fe0" stroke="#1d1433" stroke-width="1.8"/>
         <path d="M10 8.5 L15 6" stroke="#e6dcff" stroke-width="2" stroke-linecap="round"/>
       </symbol>
+      <symbol id="i-challenge" viewBox="0 0 32 32">
+        <path d="M7.5 7.5 L15 3 L24 5 L29.5 12 L28.5 21.5 L22 28.5 L11.5 29 L4 23 L2.5 14 Z" fill="#c9b6ff" stroke="#1d1433" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M28.3 13.5 L28.5 21.5 L22 28.5 L11.5 29 L5.5 24.2 C13 26.5 23.5 23.5 28.3 13.5 Z" fill="#9a7fe8"/>
+        <path d="M8.5 9.3 L14.5 5.8" stroke="#f3ecff" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="16" cy="16" r="6" fill="none" stroke="#1d1433" stroke-width="4.2"/>
+        <path d="M16 5.6 V9.6 M16 22.4 V26.4 M5.6 16 H9.6 M22.4 16 H26.4" stroke="#1d1433" stroke-width="4.2" stroke-linecap="round"/>
+        <circle cx="16" cy="16" r="6" fill="none" stroke="#ffd23f" stroke-width="2"/>
+        <path d="M16 5.6 V9.6 M16 22.4 V26.4 M5.6 16 H9.6 M22.4 16 H26.4" stroke="#ffd23f" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="16" cy="16" r="2" fill="#ffd23f" stroke="#1d1433" stroke-width="1.4"/>
+      </symbol>
       <symbol id="i-aim" viewBox="0 0 32 32">
         <circle cx="16" cy="16" r="11.5" fill="#ffe3e3" stroke="#1d1433" stroke-width="2.4"/>
         <circle cx="16" cy="16" r="5.5" fill="#ff5f6d" stroke="#1d1433" stroke-width="2.2"/>
@@ -354,7 +364,7 @@
     </nav>
 
     <div class="right-actions">
-      <button id="challenge" class="challenge" type="button" hidden>Challenge<br>Giant</button>
+      <button id="challenge" class="challenge" type="button" aria-label="Challenge Giant" hidden><svg aria-hidden="true"><use href="#i-challenge"/></svg></button>
       <!-- Sighted players tap the scene; this stays for screen reader users. -->
       <button id="fire" class="sr-only" type="button">Fire an extra shot</button>
       <button id="line-up" class="sr-only" type="button">Line up on the weak spot</button>

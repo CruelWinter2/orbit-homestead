@@ -71,7 +71,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 /* Chunky outlined text used on every label that sits over the scene. */
-.outlined, .stage-pill, .pill .num, .income, .side-btn span, .boss-pill, .fire span, .challenge {
+.outlined, .stage-pill, .pill .num, .income, .side-btn span, .boss-pill, .fire span {
   -webkit-text-stroke: 5px var(--ink);
   paint-order: stroke fill;
 }
@@ -171,10 +171,15 @@ dialog.sheet.lit { height: min(calc(var(--view-h, 100vh) - var(--lit-top, 8vh)),
 
 /* ---------- side menu */
 .side {
-  /* the tab sits level with the x1 / x10 / Max row and never moves; the menu slides out above
-     it (--side-bottom, --side-btn-h and --side-gap are set from main.ts to fit the screen) */
+  /* the tab's middle is level with the x1 / x10 / Max row's and it rides down and up with that
+     row when the cards are tucked; the menu slides out above it (--side-bottom, --side-btn-h
+     and --side-gap are set from main.ts to fit the screen) */
   position: absolute; left: 0; bottom: var(--side-bottom, 260px);
+  transition: transform 0.22s ease-out;
 }
+/* cards tucked away: the tab and Challenge Giant go down with the x1 / x10 / Max row */
+.cards-tucked .side, .cards-tucked .right-actions { transform: translateY(var(--tuck, 0px)); }
+@media (prefers-reduced-motion: reduce) { .side, .right-actions { transition: none; } }
 .side-list {
   position: absolute; left: 0; bottom: calc(100% + var(--side-gap, 10px));
   display: grid; gap: var(--side-gap, 10px); width: 82px; transition: transform 0.22s ease-out, visibility 0s;
@@ -182,7 +187,7 @@ dialog.sheet.lit { height: min(calc(var(--view-h, 100vh) - var(--lit-top, 8vh)),
 /* tucked away: only the tab shows at the screen's edge */
 .side.shut .side-list { transform: translateX(-100%); visibility: hidden; transition: transform 0.22s ease-out, visibility 0s 0.22s; }
 .side-toggle {
-  position: relative; width: 40px; height: 60px; padding: 0 3px 0 0; display: grid; place-items: center;
+  position: relative; box-sizing: border-box; width: 44px; height: 56px; padding: 0 3px 0 0; display: grid; place-items: center;
   background: linear-gradient(#ffd08a, #f5a94a); border: 3px solid var(--ink); border-left: 0;
   border-radius: 0 12px 12px 0; box-shadow: 0 4px 0 var(--ink); color: var(--ink);
 }
@@ -206,9 +211,9 @@ dialog.sheet.lit { height: min(calc(var(--view-h, 100vh) - var(--lit-top, 8vh)),
 
 /* ---------- right actions */
 .right-actions {
-  /* --right-bottom (main.ts placeSide) keeps it clear of the x1 / x10 / Max row */
+  /* --right-bottom (main.ts placeSide) puts it level with the menu tab on the other edge */
   position: absolute; right: 12px; bottom: var(--right-bottom, calc(var(--safe-b) + 196px));
-  display: grid; gap: 12px; justify-items: end;
+  display: grid; gap: 12px; justify-items: end; transition: transform 0.22s ease-out;
 }
 .fire {
   width: 78px; height: 78px; border-radius: 50%;
@@ -220,13 +225,17 @@ dialog.sheet.lit { height: min(calc(var(--view-h, 100vh) - var(--lit-top, 8vh)),
 .fire span { font-family: var(--display); font-size: 1rem; color: #fff; -webkit-text-stroke-width: 4px; margin-top: -4px; }
 .fire:active { transform: translateY(4px) scale(0.96); box-shadow: 0 1px 0 var(--ink); }
 .challenge {
-  font-family: var(--display); font-size: 0.85rem; line-height: 1.05; color: #fff; -webkit-text-stroke-width: 3.5px;
-  /* a tab against the right edge, the mirror image of the side menu's buttons, so a centred
-     fleet sits as far from it as from the open menu */
-  width: 82px; margin-right: -12px; padding: 9px 4px 9px 0; border-radius: 14px 0 0 14px;
+  /* a tab against the right edge, the mirror image of the menu tab in size and shape */
+  position: relative; box-sizing: border-box; width: 44px; height: 56px; margin-right: -12px; padding: 0 0 0 3px;
+  display: grid; place-items: center; border-radius: 12px 0 0 12px;
   border: 3px solid var(--ink); border-right: 0;
   background: linear-gradient(#ff8a8a, #e84a5f); box-shadow: 0 4px 0 var(--ink);
 }
+.challenge[hidden] { display: none; }
+.challenge svg { width: 34px; height: 34px; }
+/* a little more touch area to the left of the tab */
+.challenge::before { content: ''; position: absolute; inset: -6px 0 -6px -8px; }
+.challenge:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 
 /* ---------- upgrade cards */
 .upgrades {
@@ -243,11 +252,11 @@ dialog.sheet.lit { height: min(calc(var(--view-h, 100vh) - var(--lit-top, 8vh)),
 .upgrades .buy-amount, .upgrades .card, .upgrades .cards-toggle { pointer-events: auto; }
 .side, .right-actions { pointer-events: none; }
 .side-btn, .side-toggle, .right-actions button { pointer-events: auto; }
-/* the buy amounts stay centred; the cards button sits just to their right */
-.upgrades-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 8px; }
+/* the buy amounts stay centred; the cards button sits centred just above them */
+.upgrades-head { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 14px; }
 .upgrades-head .buy-amount { grid-column: 2; }
 .cards-toggle {
-  grid-column: 3; justify-self: start; position: relative; margin-left: 8px;
+  grid-column: 1 / -1; position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0;
   width: 44px; height: 26px; padding: 0; display: grid; place-items: center;
   background: linear-gradient(#d9ccff, #a68cf2); border: 3px solid var(--ink); border-radius: 10px;
   box-shadow: 0 3px 0 var(--ink); color: var(--ink);
@@ -717,7 +726,8 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .menu-right .side:not(.shut) .side-arrow { transform: none; }
 .menu-right .side-btn.ready::after { right: auto; left: -6px; }
 .menu-right .right-actions { right: auto; left: 12px; justify-items: start; }
-.menu-right .challenge { margin-right: 0; margin-left: -12px; padding: 9px 0 9px 4px; border-radius: 0 14px 14px 0; border-left: 0; border-right: 3px solid var(--ink); }
+.menu-right .challenge { margin-right: 0; margin-left: -12px; padding: 0 3px 0 0; border-radius: 0 12px 12px 0; border-left: 0; border-right: 3px solid var(--ink); }
+.menu-right .challenge::before { inset: -6px -8px -6px 0; }
 
 /* The colony replaces the whole belt view. */
 #app.in-colony > :not(.colony-screen):not(#announcer):not(.toast):not(.warp) { visibility: hidden; }
@@ -872,8 +882,9 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 /* too narrow for four across (small phones, large text): two by two */
 @container (max-width: 20em) { .rfilter { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* one tile per weapon; the picked one is outlined and shown in the card below */
-.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; --col-min: 60px; --cols: 5; }
-@media (max-width: 380px) { .picks { gap: 5px; } }
+/* the gaps keep a picked tile's ring (5px out all round), the 3px base under the tile above it
+   and a price tag hanging 8px below its tile clear of every neighbour */
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 18px 10px; padding-bottom: 8px; --col-min: 60px; --cols: 5; }
 /* a built weapon: deep, saturated rarity colour with a glossy raised face */
 .pick {
   position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 2px;
@@ -884,7 +895,9 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
   box-shadow: 0 3px 0 var(--ink), inset 0 3px 0 rgb(255 255 255 / 0.6), inset 0 -4px 0 rgb(0 0 0 / 0.16);
 }
 /* not built yet but buildable: pale, flat and outlined in dashes, with its parts cost */
-.pick.unbuilt { background: var(--rar-bg, #fff); border-style: dashed; box-shadow: 0 3px 0 var(--ink); }
+/* the dashes run round the tile's whole footprint, down to where a built tile's base ends */
+.pick.unbuilt:not(.locked) { isolation: isolate; background: none; border-color: transparent; box-shadow: none; }
+.pick.unbuilt:not(.locked)::before { content: ''; position: absolute; z-index: -1; inset: -3px -3px -6px; border: 3px dashed var(--ink); border-radius: 14px; background: var(--rar-bg, #fff); }
 /* its rarity is still locked: its rarity colour dimmed under a pale veil, padlocked
    (gold gets a lighter veil so a locked Legendary still reads as gold) */
 .pick.locked {
@@ -898,9 +911,12 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 /* the picked tile: a mint ring (no rarity uses mint), drawn above its neighbours */
 .pick.sel { z-index: 1; box-shadow: 0 0 0 3px #2fd3a5, 0 0 0 5px var(--ink); }
 .pick.unbuilt .pick-art { opacity: 0.9; }
+/* lifted clear of the price tag */
+.pick.unbuilt:not(.locked) .pick-art { translate: 0 -4px; }
 .pick.locked .pick-art { opacity: 0.5; filter: grayscale(0.7); }
 .pick-cost {
-  position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 2px;
+  /* straddles the tile's bottom edge, so the weapon above it stays in view */
+  position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 2px;
   padding: 2px 8px 2px 4px; border: 2px solid var(--ink); border-radius: 999px; background: #fff;
   font-family: var(--display); font-size: 0.66rem; line-height: 1; white-space: nowrap;
 }
