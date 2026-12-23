@@ -37,6 +37,8 @@ let slow = 0;
 let lastNow = 0;
 let level = 0;
 let refreshMs = 1000 / 60;
+// a level held by the developer panel; the sweeps still tidy and measure but leave the level alone
+let pinned: number | null = null;
 
 // what the overlay shows: sweeps run, items tidied in all, and the last check
 export const sweepStats = { sweeps: 0, freed: 0, level: 0, p90: 0, budget: 0, late: 0 };
@@ -73,7 +75,7 @@ function setLevel(to: number) {
   n = 0;
   at = 0;
   try {
-    localStorage.setItem(KEY, String(to));
+    if (pinned === null) localStorage.setItem(KEY, String(to));
   } catch {
     // private browsing: the level just isn't remembered
   }
@@ -112,7 +114,20 @@ export function sweepPause() {
   lastNow = 0;
 }
 
-function tidy() {
+// Holds the load level at `to` (0 to SWEEP.maxLevel), or hands it back to the sweeps with null.
+export function pinLoadLevel(to: number | null) {
+  pinned = to === null ? null : Math.max(0, Math.min(SWEEP.maxLevel, Math.round(to)));
+  slow = 0;
+  calm = 0;
+  if (pinned !== null) setLevel(pinned);
+}
+export const pinnedLevel = () => pinned;
+// Runs every cleaner straight away; returns how many things they let go.
+export function sweepNow(): number {
+  sweepStats.sweeps++;
+  return tidy();
+}
+function tidy(): number {
   let freed = 0;
   for (const f of cleaners) {
     try {
@@ -122,6 +137,7 @@ function tidy() {
     }
   }
   sweepStats.freed += freed;
+  return freed;
 }
 
 function sweep() {
@@ -140,6 +156,7 @@ function sweep() {
   sweepStats.late = Math.round(lateShare * 100);
   n = 0;
   at = 0;
+  if (pinned !== null) return;
   if (p90 > SWEEP.aim || lateShare > SWEEP.late) {
     calm = 0;
     if ((++slow >= SWEEP.downAfter || p90 > SWEEP.severe) && level < SWEEP.maxLevel) {

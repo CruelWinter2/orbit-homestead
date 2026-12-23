@@ -642,6 +642,35 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .dev-field input, .dev-field select { font: inherit; padding: 6px 8px; border: 2px solid var(--ink); border-radius: 10px; min-width: 0; width: 130px; background: #fff; color: var(--ink); }
 .dev-sec textarea { font: 0.8rem ui-monospace, monospace; width: 100%; border: 2px solid var(--ink); border-radius: 10px; padding: 6px; color: var(--ink); background: #fff; }
 .dev-stats { margin: 0; font-size: 0.9rem; color: #3b3160; text-align: left; }
+/* the panel's categories: three to a row, so every tab fits on any phone */
+.dev-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+.dev-tabs .tab { min-height: 40px; padding: 6px 4px; font-size: 0.95rem; text-align: center; }
+.dev-panel { display: grid; gap: 10px; }
+/* plain buttons two to a line, all one width; a lone last one takes the whole line */
+.dev-panel .dev-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.dev-panel .dev-row > :last-child:nth-child(odd), .dev-panel .dev-row > .switch { grid-column: 1 / -1; }
+.dev-panel .mini { align-self: stretch; white-space: normal; }
+.dev-panel .dev-row .mini { min-width: 0; text-wrap: balance; }
+.dev-label { font-weight: 700; }
+.dev-pick { font: inherit; width: 100%; padding: 6px 8px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); }
+/* one choice of several, --n to a line, all the same width */
+.dev-radios { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 6px; }
+.dev-radios .tab { min-width: 0; min-height: 40px; padding: 6px 4px; font-size: 0.95rem; overflow-wrap: anywhere; }
+.dev-note { margin: 0; text-align: left; }
+/* one adjustable number: its name, its box and Set, the minus and plus steps, then the rest */
+.dev-qty { display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 2px dashed #d8d2ea; }
+.dev-qty:last-child { border-bottom: 0; padding-bottom: 0; }
+.dev-qty > label { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.dev-set { display: flex; gap: 6px; }
+.dev-set input { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); }
+.dev-steps { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 6px; }
+.dev-steps .mini, .dev-more .mini { min-width: 0; padding-left: 6px; padding-right: 6px; }
+.dev-panel .dev-more { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+.dev-panel .dev-more > :last-child:nth-child(odd) { grid-column: auto; }
+.dev-fold { border: 2px solid var(--ink); border-radius: 12px; padding: 8px 10px; }
+.dev-fold summary { font-family: var(--display); cursor: pointer; }
+.dev-fold-body { display: grid; gap: 10px; margin-top: 10px; }
+.dev-swatch { width: 14px; height: 14px; border-radius: 4px; border: 2px solid; flex: none; }
 .dev-overlay {
   position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 128px); transform: translateX(-50%);
   margin: 0; padding: 3px 10px; border-radius: 8px; background: rgba(10,8,30,0.75); color: #9ff0ff;

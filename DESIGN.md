@@ -502,7 +502,7 @@ The colony's forcefield has three upgrade tracks, each bought with coins and lev
 Nothing happens live and players never connect to each other. The game reports a small snapshot of its colony (name, the three track levels, stage, furthest sector, Fleet Power, the fleet's ship, pilot, drones and how each fires, and what it earns a second while away) to the same account server that holds the leaderboards and saved games (`server/orbit-api/index.php`, actions `colony`, `outposts`, `raid_start`, `raid_end`, `inbox`, `card`), when it changes and every 5 minutes while the game is on screen. The server picks rivals by class, works out each colony's haul from its earning rate and how long ago it last reported or was robbed, decides how many raids are left, refuses a second raid on one colony in a day and a raid on a protected colony, and only counts a win that took between 6 seconds and 3 minutes. It works out how hard the fight is when the raid starts (`fight_lead`, the same sum as the game's) and keeps easy wins off the Raids board, though they still rob the rival. The duel itself is fought on the raider's device against the snapshot. Raids Won is counted by the server, never taken from the game.
 
 ### Trying it in a test build
-The Developer Panel has a **Command Center and Raids** section: Play the Reveal, Build Stage 1, 2 or 3 (plays the construction), Practice Fight against a Weaker, Even or Stronger fleet (150 Fleet Power either side; no account or server needed, pays nothing), Get Raided Now (a raid lands on this colony, with the pop-up, the dented buffs and coins owed from the next Offline Earnings; its Raid Back is a practice fight) and Clear Raid Damage. A save changed with the Developer Panel only meets drifting outposts, is never listed for other players, and its wins stay off the boards.
+The Developer Panel's **Colony** tab has Command Center and Raids sections: set the stage straight away (None, Command Post, Fortified Command or Shield Citadel), Play the Reveal, Watch Stage 1, 2 or 3 Build (plays the construction), each shield track's level, Finish Today's Orders and New Orders, Practice Fight against a Weaker, Even or Stronger fleet (150 Fleet Power either side; no account or server needed, pays nothing), Get Raided Now (a raid lands on this colony, with the pop-up, the dented buffs and coins owed from the next Offline Earnings; its Raid Back is a practice fight) and Clear Raid Damage. A save changed with the Developer Panel only meets drifting outposts, is never listed for other players, and its wins stay off the boards.
 
 ## Leaderboards
 
@@ -714,4 +714,15 @@ The game is wrapped with Capacitor (`capacitor.config.ts`, app id `com.cruelwint
 
 
 ## Store builds
+- **Developer Panel** (Settings, test builds and the web version only; `devpanel.ts`): nine tabs, three to a row, and it reopens on the last one used.
+  - **Overview:** live stats, the on-screen stats overlay, game speed, and the lag sweeper's counts. You can hold the load level at 0 to 3 or leave it on Auto, and sweep on demand.
+  - **Money:** coins and Eon Crystals.
+  - **Parts:** each rarity's count, a drop of any rarity (with its message), Kip ready and free supply crates.
+  - **Progress:** sector and upgrade levels (capped at each upgrade's max), plus Fire Rate one below max.
+  - **Combat:** spawning asteroids and giants, the weak-spot and timer switches, and the comet.
+  - **Hangar:** giving weapons, equipped weapons to Mk I, up a mark or to Mk X, drones, skins, and starting or ending every Shop multiplier and meal boost for 30 minutes.
+  - **Colony:** residents (friendship one by one in a fold-out), the greenhouse (crop counts in a fold-out), the Command Center, shield, orders and raids.
+  - **Time:** time away, daily supplies, the Starter Pack, and the tutorial and tips.
+  - **Save:** the play log, save data and Start Over.
+  - **Number controls:** every number has its own box with Set, matching minus and plus steps, x10 and /10 for coins and crystals, and a button back to its lowest value. After a change, focus returns to the button that was pressed.
 - `npm run build:store` (vite `--mode store`) builds what goes to Google Play and the App Store: the same game with the Developer Panel left out (`__STORE__`). Test builds and the web version keep it. Real-money purchases (`src/billing.ts`) and rewarded ads (`src/ads.ts`) stay in test mode until the store billing and AdMob are connected and their `LIVE` switches are set.
