@@ -119,10 +119,10 @@ const BG_SPEED = 0.85;
 const SKY_PACE = { reduced: 0.45, eco: 0.08 };
 // Eco mode draws fewer pixels.
 const ECO = { maxDpr: 1.5 };
-// The lag sweeper's load levels (see sweeper.ts): the sharpest the scene is drawn at each level,
-// the share of chips and dust puffs left out, and how many of each passing effect may be on
-// screen at once at level 0 (scaled down by LOAD_CAP_SCALE at the higher levels).
-const LOAD = { maxDpr: [2, 2, 1.5, 1.25], skipFx: [0, 0.35, 0.65, 0.65] };
+// The lag sweeper's load levels (see sweeper.ts): the share of chips and dust puffs left out at
+// each level, and how many of each passing effect may be on screen at once at level 0 (scaled
+// down by LOAD_CAP_SCALE at the higher levels). The scene's sharpness is the same at every level.
+const LOAD = { skipFx: [0, 0.35, 0.65, 0.65] };
 const LOAD_CAPS = { chips: 140, puffs: 90, sparks: 140, bursts: 70, shards: 60, aura: 60, floaters: 50, streaks: 12 };
 const LOAD_CAP_SCALE = [1, 0.7, 0.5, 0.35];
 // Weak-spot damage numbers.
@@ -300,7 +300,6 @@ export class Renderer {
   private skyEl = document.getElementById('sky-bg') as HTMLCanvasElement | null;
   private cloudEl = document.getElementById('clouds-bg') as HTMLCanvasElement | null;
   private cloudAnim: Animation | null = null;
-  private shookBg = false;
 
   // The play area comes from the page layout. Reading it forces the browser to lay the page
   // out, so it is read on resize and twice a second, not several times every frame.
@@ -319,7 +318,7 @@ export class Renderer {
 
   private resize() {
     this.areaNow = null;
-    const dpr = Math.min(window.devicePixelRatio || 1, this.eco ? ECO.maxDpr : 2, LOAD.maxDpr[this.load]);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.eco ? ECO.maxDpr : 2);
     if (dpr !== this.dpr) {
       // pre-drawn images are made for one pixel density
       for (const c of this.chipSheets.values()) freeCanvas(c);
@@ -646,18 +645,24 @@ export class Renderer {
     this.resize();
   }
 
-  // The lag sweeper's load level: fewer passing effects from 1, fewer pixels from 2, fewer
+  // The lag sweeper's load level: fewer passing effects from 1, fewer still from 2, fewer
   // drifting background details from 3.
   private load = 0;
   setLoad(level: number) {
     if (level === this.load) return;
-    const before = Math.min(LOAD.maxDpr[this.load], 2);
+    const was = this.load;
     this.load = level;
-    if (LOAD.maxDpr[level] !== before || level >= 3) this.resize();
+    if ((level >= 3) !== (was >= 3)) this.resize();
   }
 
   // One sweep: passing effects over the level's cap lose their oldest, and kept number
   // pictures are dropped once there are many. Returns how many things went.
+  // How much the scene is holding right now, for the performance reports: passing effects,
+  // then pictures kept for reuse.
+  keeps(): string {
+    const fx = this.chips.length + this.puffs.length + this.sparks.length + this.bursts.length + this.shards.length + this.aura.length + this.floaters.length + this.streaks.length;
+    return `${fx} effects, ${this.numbers.size} numbers, ${this.chipSheets.size} chip sheets`;
+  }
   sweep() {
     const k = LOAD_CAP_SCALE[this.load];
     const C = LOAD_CAPS;
@@ -1387,13 +1392,6 @@ export class Renderer {
       this.offX = sx;
       this.offY = sy;
       this.shake = Math.max(0, this.shake - dt * 45);
-    }
-    // the sky layers shake with the scene (the CSS translate property stacks with the drift)
-    if (sx || sy || this.shookBg) {
-      const t = sx || sy ? `${sx}px ${sy}px` : '';
-      if (this.skyEl) this.skyEl.style.translate = t;
-      if (this.cloudEl) this.cloudEl.style.translate = t;
-      this.shookBg = !!(sx || sy);
     }
     this.drawSpace(dt);
     this.drawTwinkles();

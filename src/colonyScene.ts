@@ -229,7 +229,7 @@ export class ColonyScene {
   // The work of a resize as small steps, so it can also be spread over quiet moments (whenIdle)
   // without one long pause. Empty when the painted scene still fits the screen.
   paintSteps(): (() => (() => void)[] | void)[] {
-    const dpr = Math.min(window.devicePixelRatio || 1, this.eco ? 1.5 : ColonyScene.maxDpr, ColonyScene.LOAD_DPR[this.load]);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.eco ? 1.5 : ColonyScene.maxDpr);
     const r = this.canvas.getBoundingClientRect();
     if (!r.width || !r.height) return [];
     const band = this.ground();
@@ -2610,16 +2610,11 @@ export class ColonyScene {
   // is, while the frame's LIVE_BUDGET (ms, by the lag sweeper's load level) lasts; the rest use
   // the kept poses. The cost of one painting is learned as the scene runs (paintMs).
   private static readonly LIVE_BUDGET = [6, 3, 0, 0];
-  // the sharpest the scene is painted at each load level
-  private static readonly LOAD_DPR = [2, 2, 1.5, 1.25];
-  // The lag sweeper's load level (see sweeper.ts). Returns whether the scene must be repainted
-  // at a new sharpness.
+  // The lag sweeper's load level (see sweeper.ts). The scene's sharpness never changes with it.
   load = 0;
   setLoad(level: number) {
-    const before = ColonyScene.LOAD_DPR[this.load];
     this.load = level;
     this.poseCap = ColonyScene.POSE_CAPS[level];
-    return ColonyScene.LOAD_DPR[level] !== before;
   }
   // One sweep: kept poses over the level's cap go, oldest first, with their pictures, and so do
   // the live pictures of residents who have gone indoors. Returns how many went.

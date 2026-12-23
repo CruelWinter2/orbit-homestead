@@ -6,7 +6,7 @@ import {
   SHIP_SKINS, HIDDEN_SKINS, WEAPON_TYPES, WEAPON_ORDER, weaponDamage, weaponName, weaponRarity, PARTS, wDef, wTier, wType, markOf, markName, wCode, rarityStart,
   pilotLuck, type Trait, type BoostKind, FINISHER, SURGE, SPARK, NOVA, LOCK, REGIONS, regionCredits,
 } from './balance';
-import { effectBadge, effectLine, effectWords } from './effectText';
+import { effectBadge, effectLine, effectWords, numbersFirst } from './effectText';
 import { showCrate } from './crateShow';
 
 // A weapon's damage for each shot, with its own damage trait applied (Pulse Laser's -10% and so on).
@@ -85,12 +85,18 @@ function pips(code: number) {
 }
 
 // A weapon's perks and drawbacks, as two short lines; a named perk shows just its name.
-const short = (x: Trait) => x.text.split(':')[0];
+// A perk as its card pill says it: a named one by its name alone, and "Rare and better" as "Rare+".
+const short = (x: Trait) => x.text.split(':')[0].replace('Rare and better', 'Rare+');
 const spoken = (list: Trait[]) => list.map((x) => x.text.replace(/−/g, 'minus ')).join(', ');
+// One pill a line, each sized to stay on its line (its letter count sets how far it may shrink).
 function traits(type: number) {
   const t = WEAPON_TYPES[type];
-  return el('span', { cls: 'w-traits' }, ...t.perks.map((x) => effectLine(short(x), true, 'fx-chip')),
-    ...t.drawbacks.map((x) => effectLine(short(x), false, 'fx-chip')));
+  const pill = (x: Trait, good: boolean) => {
+    const p = effectLine(short(x), good, 'fx-chip');
+    p.style.setProperty('--len', String(short(x).length));
+    return p;
+  };
+  return el('span', { cls: 'w-traits' }, ...t.perks.map((x) => pill(x, true)), ...t.drawbacks.map((x) => pill(x, false)));
 }
 const traitsSaid = (type: number) => {
   const t = WEAPON_TYPES[type];
@@ -188,14 +194,16 @@ export function initMenus(d: MenuDeps) {
     }
     const r = weaponRarity(tier);
     tint(card, r);
+    // the picture, name and damage figures on top; the perks and drawbacks under them, a line each
     card.append(
-      weaponArt(tier, 64),
-      el('div', { cls: 'w-meta' },
-        rarityTag(r),
-        el('b', {}, wDef(tier).name),
-        el('span', { cls: 'mk' }, markName(tier), pips(tier)),
-        traits(wType(tier))),
-      dmgStats(tier, slot),
+      el('div', { cls: 'w-top' },
+        weaponArt(tier, 64),
+        el('div', { cls: 'w-meta' },
+          rarityTag(r),
+          el('b', {}, wDef(tier).name),
+          el('span', { cls: 'mk' }, markName(tier), pips(tier))),
+        dmgStats(tier, slot)),
+      traits(wType(tier)),
     );
     const dps = game.weaponDps(tier, slot);
     const dpsBoss = game.weaponDps(tier, slot, true);
@@ -779,7 +787,7 @@ export function initMenus(d: MenuDeps) {
     const list = (title: string, lines: Line[], empty: string) => {
       const ul = el('ul', { cls: 'fx-list' });
       if (!lines.length) ul.append(el('li', { cls: 'fx-none' }, empty));
-      for (const [text, good] of lines) {
+      for (const [text, good] of numbersFirst(lines, (l) => l[0])) {
         const words = effectWords(text);
         const li = el('li', { cls: (good ? 'fx-up' : 'fx-down') + (words.classList.contains('fx-named') ? ' named' : '') }, effectBadge(text, good), words);
         // a weapon's effect carries that weapon's rarity colour, for a named ability's tag

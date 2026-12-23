@@ -17,6 +17,7 @@
 //   POST ?a=raid_start {"token", "target"}                 -> {"raid", "target": {...}}
 //   POST ?a=raid_end {"token", "raid", "won"}              -> {"ok": true, "won": total, "haul"}
 //   POST ?a=inbox    {"token"}                             -> {"raids": [...]} (raids lost since last asked)
+//   POST ?a=perf     {"id", "v", "samples": [...]}        -> {"ok": true} (performance reports, kept in data/perf.jsonl)
 // Boards and their sanity caps are listed in BOARDS. Names are unique ignoring case. Reset emails go
 // out through the site's own mail settings (the email block of ../core/config.php).
 
@@ -70,7 +71,10 @@ const LIMITS = [
     'forgot_name' => [3, 3600], // reset emails for one account
     'forgot_addr' => [10, 3600],
     'reset_name' => [10, 3600], // wrong reset codes for one account
+    'perf' => [120, 3600],      // performance reports from one address
 ];
+const PERF_BODY_BYTES = 32768;        // largest performance report taken
+const PERF_MAX_BYTES = 8 * 1024 * 1024; // size at which data/perf.jsonl starts over
 // letters and digits for recovery codes, without ones that are easy to misread (0/O, 1/I/L)
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const MAIL_FROM_NAME = 'Orbit Homestead';
@@ -695,6 +699,21 @@ try {
         }
         $pdo->prepare('UPDATE players SET active_hash = ?, active_at = ?, handoff_hash = NULL, handoff_at = 0 WHERE id = ?')->execute([$h, $now, $p['id']]);
         out(200, save_info($pdo, (int)$p['id']));
+    }
+
+    // Performance reports from a device that has them switched on in the Developer panel. Each
+    // one is kept as a line in data/perf.jsonl; at PERF_MAX_BYTES the file starts over, with the
+    // full one kept beside it as perf.old.jsonl.
+    if ($a === 'perf' && $post) {
+        $b = body(PERF_BODY_BYTES);
+        $id = (string)($b['id'] ?? '');
+        if (!preg_match('/^[0-9a-f]{8}$/', $id) || !is_array($b['samples'] ?? null) || count($b['samples']) > 40) out(400, ['error' => 'bad_report']);
+        limited($pdo, 'perf', addr());
+        attempt($pdo, 'perf', addr());
+        $file = __DIR__ . '/data/perf.jsonl';
+        if (is_file($file) && filesize($file) > PERF_MAX_BYTES) rename($file, __DIR__ . '/data/perf.old.jsonl');
+        file_put_contents($file, json_encode(['at' => gmdate('Y-m-d H:i:s'), 'report' => $b]) . "\n", FILE_APPEND | LOCK_EX);
+        out(200, ['ok' => true]);
     }
 
     // The playing device checking in. `handoff` asks it to save and let go; `held` false means

@@ -26,7 +26,7 @@ const ICONS: [RegExp, string][] = [
   [/coin/i, 'i-coin'],
   [/\btaps?\b/i, 'i-tap'],
   [/fire rate/i, 'i-rate'],
-  [/rare and better/i, 'i-rare-rock'],
+  [/rare and better|rare\+/i, 'i-rare-rock'],
   [/common asteroids|other asteroids/i, 'i-rock'],
   [/giant/i, 'i-giant'],
 ];
@@ -48,6 +48,16 @@ export function splitEffect(text: string): { lead: string; rest: string; named: 
   m = text.match(/^([^:]{2,32}):\s+(.*)$/);
   if (m) return { lead: m[1], rest: m[2], named: true };
   return { lead: '', rest: text, named: false };
+}
+
+// Orders effect lines so the ones that open with a number ("+15%", "2x", "+5s") come before the
+// ones that open with words; lines of the same kind keep their order.
+export function numbersFirst<T>(list: T[], text: (x: T) => string): T[] {
+  const rank = (x: T) => {
+    const { lead, named } = splitEffect(text(x));
+    return lead && !named ? 0 : 1;
+  };
+  return list.map((x, i) => ({ x, i, r: rank(x) })).sort((a, b) => a.r - b.r || a.i - b.i).map((o) => o.x);
 }
 
 function span(cls: string, ...kids: (Node | string)[]) {

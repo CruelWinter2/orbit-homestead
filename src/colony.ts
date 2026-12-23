@@ -163,7 +163,7 @@ export function initColony(d: ColonyDeps) {
     },
     // the lag sweeper's load level and its sweep (see sweeper.ts)
     setLoad: (level: number) => {
-      if (scene.setLoad(level) && active) scene.resize();
+      scene.setLoad(level);
     },
     sweep: () => scene.sweep(),
     enter,

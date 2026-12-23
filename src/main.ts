@@ -11,6 +11,7 @@ import './fonts.css';
 import { ASTEROID_TYPES, BALANCE, JOURNEY, PILOTS, VILLAGERS, GOLDEN, LANDMARKS, BOOSTS, BoostKind, MULTIPLIERS, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
 import { runSoon, sweepCopies } from './canvasCache';
 import { addCleaner, onLoadLevel, sweepFrame, sweepPause, sweepStats } from './sweeper';
+import { perfFrame, perfPause, perfSource } from './perflog';
 import { startLaunchShow } from './launchShow';
 import { weaponWarmups } from './weaponArt';
 import { makePilotPortrait, portraitWarmups } from './pilotPortrait';
@@ -2019,6 +2020,18 @@ onLoadLevel((level) => {
   colony.setLoad(level);
 });
 
+// What each performance report says about the game itself (perflog.ts).
+perfSource(() => ({
+  scene: duel.on() ? 'raid' : colony.isActive() ? 'colony' : game.inBoss() ? 'giant' : 'orbit',
+  menu: dialogOpen ? 1 : 0,
+  eco: game.s.settings.eco ? 1 : 0,
+  level: sweepStats.level,
+  freed: sweepStats.freed,
+  sector: game.s.sector,
+  drones: game.s.drones,
+  keeps: renderer.keeps(),
+}));
+
 // One frame of the game. A frame that fails is logged and skipped; the next one still runs,
 // so a single bad draw can never freeze the game.
 const frameErrors = new Set<string>();
@@ -2034,7 +2047,11 @@ function frame(now: number) {
   if (!running) return;
   try {
     const t0 = performance.now();
-    if (step(now)) sweepFrame(now, performance.now() - t0, game.s.settings.eco || dialogOpen);
+    if (step(now)) {
+      const work = performance.now() - t0;
+      sweepFrame(now, work, game.s.settings.eco || dialogOpen);
+      perfFrame(now, work);
+    }
   } catch (e) {
     noteError('Frame', e);
     const msg = e instanceof Error ? e.message : String(e);
@@ -2070,6 +2087,7 @@ function leave() {
   log.flush();
   running = false;
   sweepPause();
+  perfPause();
 }
 function comeBack() {
   if (running) return;

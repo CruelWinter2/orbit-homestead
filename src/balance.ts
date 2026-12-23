@@ -1,4 +1,5 @@
 // Every tunable number in the Belt lives here.
+import { numbersFirst } from './effectText';
 
 export type UpgradeId = 'power' | 'rate' | 'cargo';
 
@@ -285,6 +286,11 @@ export const WEAPON_TYPES: WeaponType[] = [
   // listed last so saved weapon ids stay put; WEAPON_ORDER puts it first among the Rares
   { name: 'Strobe Repeater', power: 1, rarity: 'rare', role: 'Fast firing', perks: [t('+30% fire rate'), crit([0.1, 2])], drawbacks: [t('−20% damage')], fx: { rate: 1.3, crit: [0.1, 2], dmg: 0.8 } },
 ];
+// perks and drawbacks that open with a number are listed before the ones that open with words
+for (const w of WEAPON_TYPES) {
+  w.perks = numbersFirst(w.perks, (x) => x.text);
+  w.drawbacks = numbersFirst(w.drawbacks, (x) => x.text);
+}
 export const MARKS = 10;
 export const MAX_WEAPON_TIER = 39;
 const RARITY_ORDER: Rarity[] = ['common', 'rare', 'epic', 'legendary'];

@@ -3,6 +3,7 @@
 import { BALANCE, BOOSTS, SHOP_STARTER, CROPS, DRONE_SKINS, MARKS, MAX_WEAPON_TIER, RARITY, SHIELD, WEAPON_TYPES, PILOTS, SHIP_SKINS, TIERS, UPGRADES, weaponName, typesOf, tierRarity, wCode, markOf } from './balance';
 import type { BoostKind, Rarity, ShieldTrack } from './balance';
 import { SWEEP, loadLevel, pinLoadLevel, pinnedLevel, sweepNow, sweepStats } from './sweeper';
+import { PERF, perfOn, perfStatus, setPerf } from './perflog';
 import { fmt, say } from './format';
 import { audioRate } from './audio';
 import type { Game } from './game';
@@ -181,6 +182,11 @@ export function initDevPanel(d: DevDeps) {
         el('p', { cls: 'hint dev-note' }, `Every ${SWEEP.every} seconds of play the game checks its own speed and clears out leftover effects. If it is running slow it drops the detail one step, and brings it back once things are smooth. Auto leaves that to the game. The other choices hold one detail level so you can see how it looks and runs.`),
         radios('Detail level', levels.map(([label, v]) => [label, v === lvl, () => { pinLoadLevel(v); done('load-level', v === null ? 'The game picks the detail level again.' : `Detail held at ${label}.`, { v }); }])),
         row(btn('Clear Leftovers Now', () => { const n = sweepNow(); done('sweep', `Cleared ${n} leftover effects and pictures.`, { n }); })),
+      ),
+      section('Performance Reports',
+        el('p', { cls: 'dev-stats' }, perfStatus()),
+        toggle('Send Performance Reports', perfOn, (v) => { setPerf(v); render(); }),
+        el('p', { cls: 'hint dev-note' }, `While this is on, the game sends a short summary of how smoothly it ran every ${PERF.send} seconds: frame times, a fixed speed test, memory, and what was on screen. No name or account goes with it, only a code for this device. Leave it on while you play, and the slow moments can be read back afterwards.`),
       ),
     ];
   }

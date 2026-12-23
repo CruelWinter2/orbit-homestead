@@ -784,16 +784,19 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 
 /* weapon in a slot: big, rarity-tinted */
 .wslot {
-  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 3px solid var(--ink); border-radius: 16px;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 12px; border: 3px solid var(--ink); border-radius: 16px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--rar, #fff) 45%, #fff), #fff 75%);
   box-shadow: 0 4px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent);
 }
+.w-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .wslot .w-art { width: 64px; height: 64px; flex: none; }
 .wslot-btn {
   display: block; width: 100%; padding: 0; margin: 0 0 4px; border: 0; border-radius: 18px; background: none;
   font: inherit; color: inherit; text-align: inherit; cursor: pointer;
 }
-.wslot-btn .wslot, .wslot-btn .h-hero { position: relative; width: 100%; box-sizing: border-box; text-align: left; padding-right: 40px; }
+.wslot-btn .wslot, .wslot-btn .h-hero { position: relative; width: 100%; box-sizing: border-box; text-align: left; }
+.wslot-btn .h-hero, .wslot-btn .w-top { padding-right: 34px; }
+.wslot-btn .wslot .w-chev { top: 10px; margin-top: 0; }
 .wslot-btn:active .h-hero { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent); }
 .wslot-btn:active .wslot { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent); }
 .wslot-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; border-radius: 16px; }
@@ -808,14 +811,14 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .wslot .mk, .wdetail .mk { flex-wrap: wrap; row-gap: 2px; }
 @media (max-width: 380px) { .wslot { gap: 8px; padding: 10px; } .wslot .w-art { width: 52px; height: 52px; } }
 /* on a narrow phone the arrow tucks into the card's top-right corner and the content keeps the width */
-@media (max-width: 380px) { .wslot-btn .wslot, .wslot-btn .h-hero { padding-right: 10px; } .w-chev { top: 6px; right: 6px; margin-top: 0; } .wslot-btn .w-stats { align-self: stretch; align-content: center; padding-top: 28px; } }
+@media (max-width: 380px) { .wslot-btn .h-hero { padding-right: 10px; } .wslot-btn .w-top { padding-right: 0; } .w-chev, .wslot-btn .wslot .w-chev { top: 6px; right: 6px; margin-top: 0; } .wslot-btn .w-stats { align-self: stretch; align-content: center; padding-top: 28px; } }
 /* a small phone with big text: the ship picture shrinks, and the damage figure moves under the weapon's name as one line, so names, stats and perks keep the width */
 @media (max-width: 380px) {
   .ts-big .h-hero { gap: 8px; }
   .ts-big .h-hero canvas { width: 48px; }
   .ts-big .h-stats { column-gap: 8px; }
   .ts-big .h-hero-text { flex: 1; }
-  .ts-big .wslot { flex-wrap: wrap; }
+  .ts-big .w-top { flex-wrap: wrap; }
   .ts-big .wslot .w-meta { flex: 1 1 0; }
   .ts-big .wslot .w-stats { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 16px; }
   .ts-big .wslot .w-dmg { display: flex; align-items: baseline; justify-content: center; gap: 6px; min-width: 0; }
@@ -1666,7 +1669,15 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .lb-error { margin: 0; font-weight: 700; color: #8a2f3a; }
 
 /* a weapon's perk and drawback */
-.w-traits { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-start; }
+.w-traits { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; container-type: inline-size; }
+/* Each pill fills the card's width and stays on one line: a long one shrinks its letters to fit,
+   by its letter count (--len) against the width, never under 9px. */
+.w-traits .fx-chip {
+  display: flex; box-sizing: border-box; padding: 2px 10px 2px 2px; white-space: nowrap;
+  font-size: clamp(9px, calc((100cqw - 50px) / (var(--len, 20) * 0.51)), 0.86rem);
+}
+.w-traits .fx-chip .fx-ico { width: 24px; height: 24px; flex: none; }
+.w-traits .fx-chip .fx-words { min-width: 0; white-space: nowrap; }
 
 .get-app .hint { margin: 0 0 2px; }
 .get-btn { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; padding-inline: 14px; }

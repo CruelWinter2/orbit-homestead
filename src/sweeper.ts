@@ -1,11 +1,11 @@
 // The lag sweeper. It times every frame and, every SWEEP.every seconds of play, sweeps: each
 // part of the game that piles things up (effects, pictures kept for reuse) tidies itself, then
 // the frames since the last sweep are checked against the target. Over it, the game steps down
-// one load level (fewer effects, fewer pixels) once that happens SWEEP.downAfter sweeps running;
+// one load level (fewer effects) once that happens SWEEP.downAfter sweeps running;
 // comfortably under it for SWEEP.upAfter sweeps running, it steps back up. Nothing is shown or said; the developer overlay shows the counts.
 //
-// Levels: 0 everything at full; 1 fewer passing effects; 2 also fewer pixels on screen;
-// 3 also fewer drifting background details. The player's Eco setting is separate and untouched.
+// Levels: 0 everything at full; 1 fewer passing effects; 2 fewer still; 3 also fewer drifting
+// background details. The picture is drawn at full sharpness at every level. The player's Eco setting is separate and untouched.
 
 export const SWEEP = {
   every: 8, // seconds of play between sweeps
