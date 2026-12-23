@@ -431,14 +431,17 @@ export function initMenus(d: MenuDeps) {
     const lines = (list: Trait[], cls: string, good: boolean, side: string) => {
       const box = el('div', { cls });
       list.forEach((x, i) => {
-        if (!x.info) { box.append(el('div', { cls: 'trait' }, effectBadge(x.text, good), effectWords(x.text))); return; }
+        // a named ability's line is a block of its own in the weapon's rarity colour
+        const words = effectWords(x.text);
+        const named = words.classList.contains('fx-named') ? ' named' : '';
+        if (!x.info) { box.append(el('div', { cls: 'trait' + named }, effectBadge(x.text, good), words)); return; }
         const key = `${f}-${side}${i}`;
         const shown = openInfo.has(key);
         const info = el('p', { cls: 'trait-info', id: `ti-${key}` }, x.info);
         info.hidden = !shown;
         const q = el('span', { cls: 'trait-q' }, shown ? '−' : '?');
         q.setAttribute('aria-hidden', 'true');
-        const b = el('button', { cls: 'trait trait-tip' }, effectBadge(x.text, good), effectWords(x.text), q);
+        const b = el('button', { cls: 'trait trait-tip' + named }, effectBadge(x.text, good), words, q);
         b.dataset.fk = `trait-${key}`;
         b.setAttribute('aria-expanded', String(shown));
         b.setAttribute('aria-controls', info.id);
@@ -777,7 +780,8 @@ export function initMenus(d: MenuDeps) {
       const ul = el('ul', { cls: 'fx-list' });
       if (!lines.length) ul.append(el('li', { cls: 'fx-none' }, empty));
       for (const [text, good] of lines) {
-        const li = el('li', { cls: good ? 'fx-up' : 'fx-down' }, effectBadge(text, good), effectWords(text));
+        const words = effectWords(text);
+        const li = el('li', { cls: (good ? 'fx-up' : 'fx-down') + (words.classList.contains('fx-named') ? ' named' : '') }, effectBadge(text, good), words);
         // a weapon's effect carries that weapon's rarity colour, for a named ability's tag
         const from = WEAPON_TYPES.find((w) => text.endsWith(`(${w.name})`));
         if (from) tint(li, from.rarity);

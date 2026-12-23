@@ -938,17 +938,25 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .fx-ico svg { width: 24px; height: 24px; }
 .fx-words { min-width: 0; overflow-wrap: anywhere; }
 .fx-val { font-family: var(--display); font-weight: 400; font-size: 1.15em; letter-spacing: 0.01em; white-space: nowrap; }
-/* a named ability: the name as a tag in its weapon's rarity colour (--rar, gold where no weapon
-   is known), what it does on its own line beneath */
-.fx-named { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+/* A named ability: its whole line is a block in its weapon's rarity colour (--rar; gold where
+   no weapon is known). The name is big, white and outlined; what it does sits under it in ink. */
+.fx-named { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .fx-name {
-  display: inline-block; font-family: var(--display); font-weight: 400; font-size: 1.02em; line-height: 1.25;
-  color: var(--ink); letter-spacing: 0.02em; padding: 2px 9px 3px;
-  background: linear-gradient(color-mix(in srgb, var(--rar, #ffd45c) 45%, #fff), color-mix(in srgb, var(--rar, #ffd45c) 88%, #fff));
-  border: 2px solid var(--ink); border-radius: 8px;
-  box-shadow: 0 2px 0 var(--ink);
+  font-family: var(--display); font-weight: 400; font-size: 1.3em; line-height: 1.15; letter-spacing: 0.03em;
+  color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill;
 }
-.fx-desc { align-self: stretch; line-height: 1.3; text-wrap: pretty; }
+.fx-desc { align-self: stretch; line-height: 1.3; text-wrap: pretty; color: var(--ink); }
+.wd-traits .trait.named, .fx-list li.named {
+  margin: 7px -4px; padding: 9px 10px; color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 12px;
+  background:
+    radial-gradient(circle at 12% 0%, rgb(255 255 255 / 0.65), transparent 55%),
+    linear-gradient(135deg, color-mix(in srgb, var(--rar, #ffc93c) 55%, #fff), color-mix(in srgb, var(--rar, #ffc93c) 92%, #fff));
+  box-shadow: 0 3px 0 var(--ink), inset 0 2px 0 rgb(255 255 255 / 0.6);
+}
+.wd-traits .trait.named:first-child, .fx-list li.named:first-child { margin-top: 4px; }
+.wd-traits .trait.named:last-child, .fx-list li.named:last-child { margin-bottom: 4px; }
+.trait.named + .trait-info { margin-top: 2px; }
 .fx-src { font-size: 0.82em; opacity: 0.75; white-space: nowrap; }
 .fx-line { display: flex; align-items: center; gap: 8px; }
 /* the small pill form, for cards */
@@ -970,6 +978,10 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .wd-traits .trait { display: flex; align-items: center; gap: 10px; padding: 7px 0; text-align: left; line-height: 1.3; }
 .wd-traits .trait + .trait, .wd-traits .trait-info + .trait { border-top: 1px dashed color-mix(in srgb, currentColor 45%, transparent); }
 .trait-tip { width: 100%; min-height: 36px; margin: 0; background: none; border: 0; border-radius: 0; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
+/* a named ability's block keeps its full outline, and no dashed rule runs against it */
+.wd-traits .trait.trait.named, .fx-list li.named.named { border: 2px solid var(--ink); }
+.wd-traits .trait.named + .trait:not(.named), .wd-traits .trait.named + .trait-info + .trait:not(.named), .fx-list li.named + li:not(.named) { border-top: 0; }
+.wd-traits .trait-tip.named { width: calc(100% + 8px); }
 .trait-tip > .fx-words { flex: 1; min-width: 0; }
 .trait-q { flex: none; align-self: center; display: inline-grid; place-items: center; width: 24px; height: 24px; border: 2px solid currentColor; border-radius: 50%; font-size: 0.8em; line-height: 1; }
 .trait-tip:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
