@@ -6995,9 +6995,15 @@ function ccSlit(g: Ctx, wx: number, wy: number) {
   const sg = g.createLinearGradient(0, wy - 4, 0, wy + 4); sg.addColorStop(0, '#d9f9ff'); sg.addColorStop(1, '#6fd0ea');
   g.fillStyle = sg; g.beginPath(); g.roundRect(wx - 12.5, wy - 3.2, 25, 6.4, 2); g.fill(); g.lineWidth = 1.4; g.stroke();
 }
+// The orbiting shards: solid six-sided gems, pointed at both ends. tall and wide are half their
+// length and their band's radius at size 1 (screen points); near is how much bigger one gets at
+// the front of its orbit (and smaller at the back); light is the direction light comes from;
+// line is the outline's width, thin so the facets still show at this size.
+const SHARD = { sides: 6, tall: 5.4, wide: 2.1, near: 0.18, light: [-0.6, -0.45, 0.66] as const, line: 0.6 };
 // The shield crystal: a six-sided cut gem hanging in the air inside two tilted energy rings.
 // It turns slowly about its upright axis and bobs, its glow breathes, sparks of light run round
-// the rings, and four small shards orbit it, passing in front of and behind it.
+// the rings, and four small solid shards orbit it, each tumbling on its own tilted axis and
+// passing in front of and behind it.
 function ccCrystal(g: Ctx, cx: number, coreY: number, time: number, still: boolean) {
   const t = still ? 0.6 : time;
   const cy = coreY + Math.sin(t * 1.6) * 2.2;
@@ -7018,20 +7024,64 @@ function ccCrystal(g: Ctx, cx: number, coreY: number, time: number, still: boole
     glow(g, px, py, 6, 'rgba(190,246,255,A)', 0.9);
     g.fillStyle = '#ffffff'; g.beginPath(); g.arc(px, py, 1.5, 0, Math.PI * 2); g.fill();
   };
-  // shards: orbit angle, size, height above the middle and how fast each tumbles
-  const shards = [[0, 1, -6, 1.3], [Math.PI * 0.5, 0.8, 4, -1.7], [Math.PI, 0.7, -2, 1.1], [Math.PI * 1.5, 0.6, 7, -2.1]] as const;
+  // shards: orbit angle, size, height above the middle, how fast each tumbles and the tilt of
+  // the axis it tumbles about
+  const shards = [[0, 1, -6, 1.3, 0.35], [Math.PI * 0.5, 0.82, 4, -1.7, -0.45], [Math.PI, 0.72, -2, 1.1, 0.55], [Math.PI * 1.5, 0.64, 7, -2.1, -0.3]] as const;
   const shard = (k: number, front: boolean) => {
-    const [o, hs, hy, tum] = shards[k];
+    const [o, hs, hy, tum, tilt] = shards[k];
     const a = o + t * 0.55;
-    if ((Math.sin(a) > 0) !== front) return;
-    const px = cx + Math.cos(a) * 28.5, py = coreY + hy + Math.sin(a) * 6 + Math.sin(t * 2 + k) * 1.5;
-    const wd = 3 * hs * Math.max(0.25, Math.abs(Math.cos(t * tum + k))), dim = front ? 1 : 0.7;
-    g.globalAlpha = dim;
-    g.fillStyle = '#bff6ff'; g.strokeStyle = INK_CC; g.lineWidth = 1.3; g.lineJoin = 'round';
-    g.beginPath(); g.moveTo(px, py - 5 * hs); g.lineTo(px + wd, py); g.lineTo(px, py + 5 * hs); g.lineTo(px - wd, py); g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.8)';
-    g.beginPath(); g.moveTo(px, py - 5 * hs); g.lineTo(px - wd, py); g.lineTo(px, py); g.closePath(); g.fill();
-    g.globalAlpha = 1;
+    const depth = Math.sin(a);
+    if ((depth > 0) !== front) return;
+    const px = cx + Math.cos(a) * 28.5, py = coreY + hy + depth * 6 + Math.sin(t * 2 + k) * 1.5;
+    // nearer the viewer a little bigger, behind the gem a little smaller and dimmer
+    const sz = hs * (1 + depth * SHARD.near);
+    // spun about the long axis, which rocks gently sideways and towards the viewer
+    const spinA = t * tum * 1.6 + k * 1.7, wob = 0.18 + Math.sin(t * 0.9 + k) * 0.14;
+    const lean = tilt + Math.sin(t * 0.7 + k * 2.1) * 0.3;
+    const cs = Math.cos(spinA), sn = Math.sin(spinA), ct = Math.cos(lean), st = Math.sin(lean), cw = Math.cos(wob), sw = Math.sin(wob);
+    // a point in the shard's own space (y down the long axis), turned about that axis, leaned
+    // back towards the viewer (wob) and tipped sideways (tilt); z comes out of the screen
+    const turnPt = (x: number, y: number, z: number): [number, number, number] => {
+      const x1 = x * cs + z * sn, z1 = -x * sn + z * cs;
+      const y2 = y * cw - z1 * sw, z2 = y * sw + z1 * cw;
+      return [x1 * ct - y2 * st, x1 * st + y2 * ct, z2];
+    };
+    const N = SHARD.sides, H = SHARD.tall * sz, Rr = SHARD.wide * sz;
+    const top = turnPt(0, -H, 0), bot = turnPt(0, H * 0.8, 0);
+    const band = Array.from({ length: N }, (_, i) => turnPt(Math.cos((i / N) * Math.PI * 2) * Rr, -H * 0.12, Math.sin((i / N) * Math.PI * 2) * Rr));
+    const faces: [number, number, number][][] = [];
+    for (let i = 0; i < N; i++) {
+      const p0 = band[i], p1 = band[(i + 1) % N];
+      faces.push([top, p0, p1], [bot, p1, p0]);
+    }
+    g.save();
+    g.globalAlpha = front ? 1 : 0.72;
+    g.lineJoin = 'round';
+    const scr = (q: [number, number, number]): [number, number] => [px + q[0], py + q[1]];
+    for (const f of faces) {
+      const [p0, p1, p2] = f;
+      const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+      const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      // point the normal outwards, away from the shard's middle
+      const mx = p0[0] + p1[0] + p2[0], my = p0[1] + p1[1] + p2[1], mz = p0[2] + p1[2] + p2[2];
+      if (nx * mx + ny * my + nz * mz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      if (nz / nl <= 0.02) continue;
+      // lit from the upper left and in front, with a bright glint on facets facing the light
+      const L = SHARD.light;
+      const d = Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2]) / nl);
+      const lum = 0.08 + Math.pow(d, 1.6) * 0.92 + Math.pow(d, 14) * 0.4;
+      const c0 = [18, 84, 134], c1 = [240, 253, 255];
+      const mixc = (i: number) => Math.round(Math.min(255, c0[i] + (c1[i] - c0[i]) * lum));
+      g.fillStyle = `rgb(${mixc(0)},${mixc(1)},${mixc(2)})`;
+      g.beginPath(); f.forEach((q, i) => { const [sx, sy] = scr(q); if (i) g.lineTo(sx, sy); else g.moveTo(sx, sy); }); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 0.4; g.stroke();
+    }
+    const outline = hull2([top, bot, ...band].map(scr));
+    g.strokeStyle = INK_CC; g.lineWidth = SHARD.line;
+    g.beginPath(); outline.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); g.stroke();
+    g.restore();
   };
   g.save();
   glow(g, cx, cy, 50, 'rgba(120,220,255,A)', still ? 0.6 : 0.5 + 0.15 * Math.sin(t * 2.4));
