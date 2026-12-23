@@ -233,12 +233,15 @@ export function initMenus(d: MenuDeps) {
     return card;
   }
 
-  // A weapon's damage figure: its own base damage a shot in white, and under it in green
-  // brackets what a volley really does on the ship or drone in `slot` (see weaponVolley).
+  // A weapon's damage figure: its own base damage a shot in white, and under it in green (red
+  // when it is less than the base) brackets what a volley really does on the ship or drone in `slot` (see weaponVolley).
   function baseAndTotal(tier: number, slot: number, label: string) {
+    const base = weaponDamage(tier);
+    const total = game.weaponVolley(tier, slot);
+    // a total under the base (a damage drawback with nothing yet to make up for it) shows in red
     return el('span', { cls: 'w-dmg' },
-      el('b', {}, fmt(weaponDamage(tier))),
-      el('span', { cls: 'w-tot' }, `(${fmt(game.weaponVolley(tier, slot))})`),
+      el('b', {}, fmt(base)),
+      el('span', { cls: 'w-tot' + (total < base ? ' low' : '') }, `(${fmt(total)})`),
       el('small', {}, label));
   }
 

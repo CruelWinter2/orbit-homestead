@@ -3,7 +3,11 @@
 // summaries to the game's server every PERF.send seconds, so slowdowns on a real phone can be
 // read back later. Each summary holds frame timings, a fixed speed test (the same sum every
 // time, so a phone slowing itself down shows as that test taking longer), memory, how much the
-// game is keeping around, and the slow frames the browser reported with what ran in them.
+// game is keeping around, and the slow frames the browser reported with what ran in them. In
+// the Android app each summary also carries the phone's own readings (DeviceLoadPlugin.java):
+// how hot it is, whether it is holding its processor back, each core's clock speed, and the
+// processor time the app's own process used.
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { call } from './leaderboard';
 
 export const PERF = {
@@ -25,6 +29,31 @@ try {
   on = false;
 }
 export const perfOn = () => on;
+
+// The phone's own load readings, in the Android app.
+interface DeviceLoad { thermal?: number; headroom?: number; battery?: number; cpuMs?: number; cores?: number[] }
+const deviceLoad = Capacitor.getPlatform() === 'android' ? registerPlugin<{ read(): Promise<DeviceLoad> }>('DeviceLoad') : null;
+let lastCpuMs = -1;
+let lastCpuAt = 0;
+// The readings as they go in a summary: `cpu` is the app process's processor use since the last
+// reading, as a share of one core (the page's drawing runs in a separate process the phone does
+// not let an app measure); `clock` is the cores' speeds now against their top speeds.
+async function deviceNow(): Promise<Record<string, unknown> | null> {
+  if (!deviceLoad) return null;
+  try {
+    const d = await deviceLoad.read();
+    const now = performance.now();
+    const out: Record<string, unknown> = { thermal: d.thermal, headroom: d.headroom, battery: d.battery, clock: d.cores };
+    if (d.cpuMs !== undefined) {
+      if (lastCpuMs >= 0 && now > lastCpuAt) out.cpu = Math.round(((d.cpuMs - lastCpuMs) / (now - lastCpuAt)) * 100) / 100;
+      lastCpuMs = d.cpuMs;
+      lastCpuAt = now;
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
 
 type Extra = () => Record<string, number | string>;
 let extra: Extra = () => ({});
@@ -101,6 +130,8 @@ function summary() {
     gap: [at(g, 0.5), at(g, 0.9), at(g, 0.99), r1(g[g.length - 1] ?? 0)],
     work: [at(w, 0.5), at(w, 0.9), at(w, 0.99), r1(w[w.length - 1] ?? 0)],
     late,
+    // share of the time the game's own code kept the page busy, in percent
+    busy: r1((w.reduce((a, v) => a + v, 0) / Math.max(1, since * 1000)) * 100),
     pauses,
     test: r1(Math.min(speedTest(), speedTest())),
     heap: mem ? r1(mem.usedJSHeapSize / 1e6) : 0,
@@ -169,8 +200,13 @@ export function perfFrame(now: number, workMs: number) {
     n++;
   }
   if (since >= PERF.sample) {
-    waiting.push(summary());
+    const s: Record<string, unknown> = summary();
+    waiting.push(s);
     if (waiting.length > PERF.keep) waiting.shift();
+    // the phone's readings arrive a moment later and join the same summary
+    void deviceNow().then((d) => {
+      if (d) s.phone = d;
+    });
   }
 }
 
@@ -200,6 +236,8 @@ function start() {
     return;
   }
   startedAt = performance.now();
+  // a first reading, so the first summary has processor use to compare against
+  void deviceNow();
   n = 0;
   since = 0;
   lastNow = 0;

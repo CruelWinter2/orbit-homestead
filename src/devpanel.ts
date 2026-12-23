@@ -186,7 +186,7 @@ export function initDevPanel(d: DevDeps) {
       section('Performance Reports',
         el('p', { cls: 'dev-stats' }, perfStatus()),
         toggle('Send Performance Reports', perfOn, (v) => { setPerf(v); render(); }),
-        el('p', { cls: 'hint dev-note' }, `While this is on, the game sends a short summary of how smoothly it ran every ${PERF.send} seconds: frame times, a fixed speed test, memory, and what was on screen. No name or account goes with it, only a code for this device. Leave it on while you play, and the slow moments can be read back afterwards.`),
+        el('p', { cls: 'hint dev-note' }, `While this is on, the game sends a short summary of how smoothly it ran every ${PERF.send} seconds: frame times, a fixed speed test, memory, and what was on screen. In the Android app it also sends the phone's own readings: how hot it is, whether it is holding its processor back, and how fast its cores are running. No name or account goes with it, only a code for this device. Leave it on while you play, and the slow moments can be read back afterwards.`),
       ),
     ];
   }

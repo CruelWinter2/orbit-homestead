@@ -846,6 +846,7 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .w-dmg small { color: #5b4f7a; font-weight: 700; }
 /* the damage with everything on the craft counted, in green brackets under the base figure */
 .w-tot { margin-top: 2px; font-family: var(--display); font-size: 1.05rem; line-height: 1; color: #46d17f; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; white-space: nowrap; }
+.w-tot.low { color: #ff7a85; }
 .w-dmg.small { justify-items: center; }
 .w-dmg.small b { font-size: 1.2rem; -webkit-text-stroke-width: 4px; }
 
