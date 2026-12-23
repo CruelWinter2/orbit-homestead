@@ -271,12 +271,15 @@ dialog.sheet.lit { height: min(calc(var(--view-h, 100vh) - var(--lit-top, 8vh)),
 .cards-toggle:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .cards-toggle[hidden] { display: none; }
 .buy-amount {
-  display: flex; gap: 2px; background: var(--ink); border-radius: 999px; padding: 3px;
+  /* three equal parts, each as wide as the widest label needs, so the middle one sits dead
+     centre under the cards button */
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; background: var(--ink); border-radius: 999px; padding: 3px;
   box-shadow: 0 3px 0 rgba(0,0,0,0.35);
 }
 .buy-amount[hidden] { display: none; }
 .buy-amount button {
-  border: 0; background: transparent; padding: 4px 16px; border-radius: 999px; min-height: 34px;
+  /* the side padding eases off on a narrow screen so the bar stays clear of the edge tabs */
+  border: 0; background: transparent; padding: 4px min(16px, 3.4vw); border-radius: 999px; min-height: 34px;
   font-family: var(--display); font-size: 1rem; color: #b6abe0;
 }
 .buy-amount button[aria-checked="true"] { background: var(--gold); color: var(--ink); }
