@@ -374,20 +374,24 @@ dialog.sheet.lit { height: min(calc(var(--view-h, 100vh) - var(--lit-top, 8vh)),
 .coach[data-tail="none"]::after { display: none; }
 .coach.coach-in { animation: coach-in 0.35s cubic-bezier(0.3, 1.5, 0.6, 1); }
 @keyframes coach-in { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: none; } }
-.coach-ring {
-  position: fixed; left: 0; top: 0; width: 44px; height: 44px; z-index: 7; pointer-events: none;
-  border: 4px solid var(--gold); border-radius: 50%; box-sizing: border-box;
+.coach-ring { position: fixed; left: 0; top: 0; width: 44px; height: 44px; z-index: 7; pointer-events: none; border-radius: 50%; }
+/* the line itself: it breathes out and back by the same distance on every side, so it stays
+   centred on what it marks whatever that thing's shape */
+.coach-ring::before {
+  content: ""; position: absolute; inset: 0; box-sizing: border-box;
+  border: 4px solid var(--gold); border-radius: 50%;
   box-shadow: 0 0 0 3px var(--ink), 0 0 16px 4px rgba(255,201,60,0.6);
   animation: coach-ring 1.1s ease-in-out infinite;
 }
 .coach-ring[hidden] { display: none; }
-.coach-ring.box { border-radius: 22px; animation-name: coach-box; }
-@keyframes coach-box { 50% { transform: scale(1.05); opacity: 0.7; } }
-@keyframes coach-ring { 50% { transform: scale(1.25); opacity: 0.7; } }
+.coach-ring.box { border-radius: 14px; }
+.coach-ring.box::before { border-radius: inherit; animation-name: coach-box; }
+@keyframes coach-box { 50% { inset: -4px; opacity: 0.7; } }
+@keyframes coach-ring { 50% { inset: -6px; opacity: 0.7; } }
 /* on an upgrade card step the outline passes behind the round icons (the bubble, z 8 and later, stays on top) */
 body.coach-card .card .c-icon { z-index: 8; }
 @media (prefers-reduced-motion: reduce) {
-  .coach.coach-in, .coach-ring { animation: none; }
+  .coach.coach-in, .coach-ring::before { animation: none; }
 }
 
 /* ---------- dialogs */
@@ -1892,20 +1896,78 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .lb-name small { display: block; font-weight: 400; font-size: 0.8rem; color: #5b4f7a; }
 .cc-pop { width: min(380px, calc(var(--view-w, 100vw) - 24px)); }
 /* the report after a raid's fight */
-.raid-report { width: min(400px, calc(var(--view-w, 100vw) - 24px)); }
-.raid-report h2 { margin-bottom: 2px; }
-.raid-report[data-result="won"] h2 { color: #1f8f5f; }
-.raid-report[data-result="lost"] h2 { color: #c2410c; }
-.raid-report .rr-sub { margin: 0 0 10px; font-weight: 700; overflow-wrap: anywhere; }
-.raid-report .rr-h { margin: 10px 0 6px; text-align: left; font-size: 1.05rem; }
-.raid-report dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0; margin: 0; border: 3px solid var(--ink); border-radius: 14px; overflow: hidden; background: #fff; text-align: left; }
+/* the raid report: a dark control-room card with the result, the prizes and the fight in brief */
+.raid-report { width: min(400px, calc(var(--view-w, 100vw) - 24px)); padding: 20px 14px 16px; background: #101a3c; color: #fff; box-shadow: 0 8px 0 var(--ink), inset 0 0 0 2px rgba(125, 242, 213, 0.3); }
+.raid-report[open] { display: grid; justify-items: center; gap: 10px; }
+.raid-report[data-result="won"] { box-shadow: 0 8px 0 var(--ink), inset 0 0 0 2px rgba(255, 201, 60, 0.55), 0 0 34px rgba(255, 201, 60, 0.3); }
+.raid-report[data-result="lost"] { box-shadow: 0 8px 0 var(--ink), inset 0 0 0 2px rgba(255, 107, 107, 0.5); }
+.raid-report h2 { margin: 0; font-size: 2.3rem; line-height: 1.1; color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; overflow-wrap: anywhere; }
+.raid-report[data-result="won"] h2 { color: #ffd166; text-shadow: 0 0 18px rgba(255, 201, 60, 0.5); }
+.raid-report[data-result="lost"] h2 { color: #ff9a8a; }
+.raid-report .rr-sub { margin: -6px 0 0; color: #c3ccf0; font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }
+.raid-report .rr-tag { justify-content: center; text-align: center; }
+.raid-report dl { width: 100%; margin: 0; }
 .raid-report dl[hidden] { display: none; }
-.raid-report dt, .raid-report dd { margin: 0; padding: 7px 12px; border-top: 2px solid rgba(29, 20, 51, 0.12); overflow-wrap: anywhere; }
-.raid-report dt:first-of-type, .raid-report dt:first-of-type + dd { border-top: 0; }
-.raid-report dd { font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
-.raid-report .rr-gains { background: #fff7dc; }
-.raid-report .rr-notes { display: grid; gap: 8px; margin-top: 10px; text-align: left; }
-.raid-report .rr-notes p { margin: 0; }
+.raid-report .rr-loot { margin-top: 4px; }
+.raid-report .rr-loot .cc-tile { padding: 10px 6px 8px; box-shadow: inset 0 0 0 2px rgba(255, 201, 60, 0.4); }
+.raid-report .rr-loot .cc-tile dd { font-size: 1.5rem; }
+/* narrow phones and bigger text (`compact`, set as the report opens): the prizes become a list,
+   one a row, and the badge shrinks */
+.raid-report.compact { padding-top: 14px; gap: 8px; }
+.raid-report.compact h2 { font-size: 2rem; }
+.raid-report.compact .rr-badge { width: 52px; height: 52px; }
+.raid-report.compact .rr-badge svg { width: 30px; height: 30px; }
+.raid-report.compact .rr-loot { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.raid-report.compact .rr-loot .cc-tile { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; justify-items: start; gap: 10px; padding: 6px 12px; text-align: left; }
+.raid-report.compact .rr-loot .cc-tile dt { grid-column: 2; grid-row: 1; font-size: 0.95rem; }
+.raid-report.compact .rr-loot .cc-tile dd { grid-column: 3; grid-row: 1; }
+/* big text on a short screen: no badge and tighter rows, so the button stays in view */
+@media (max-height: 680px) { .ts-big .raid-report .rr-badge { display: none; } .ts-big .raid-report { padding: 12px 12px; gap: 6px; } .ts-big .raid-report .rr-sub { margin-top: -2px; } .ts-big .raid-report .rr-stats { padding: 5px 0; } .ts-big .raid-report .rr-loot .cc-tile { padding: 3px 12px; } }
+.rr-ico { display: grid; place-items: center; height: 34px; }
+.rr-ico svg { width: 32px; height: 32px; }
+.rr-ico canvas { width: 34px; height: 34px; }
+.raid-report .rr-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); box-sizing: border-box; padding: 8px 0; background: #18224f; border: 3px solid var(--ink); border-radius: 14px; }
+.raid-report .rr-stats div { display: grid; align-content: start; gap: 2px; padding: 0 6px; min-width: 0; }
+.raid-report .rr-stats div + div { border-left: 2px solid rgba(125, 242, 213, 0.22); }
+.raid-report .rr-stats dd { margin: 0; font-family: var(--display); font-size: 1.2rem; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.raid-report .rr-stats dt { color: #c3ccf0; font-size: 0.78rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.raid-report .rr-note { margin: 0; color: #c3ccf0; font-size: 0.95rem; line-height: 1.35; text-wrap: balance; }
+.raid-report .row-actions { width: 100%; margin-top: 4px; }
+/* the report's show: parts come in one after another; a win adds turning rays, sparks and stars */
+.raid-report { overflow-x: hidden; }
+.raid-report .rr-loot .cc-tile { position: relative; }
+.rr-fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.raid-report > :not(.rr-fx) { position: relative; }
+.rr-rays { position: absolute; left: 50%; top: 54px; width: 340px; height: 340px; margin: -170px 0 0 -170px; border-radius: 50%; background: repeating-conic-gradient(rgb(255 214 110 / 0.34) 0 9deg, transparent 9deg 22deg); mask: radial-gradient(circle, #000 12%, transparent 66%); animation: rr-fade 0.6s ease-out 0.2s both, rr-turn 18s linear infinite; }
+.raid-report.compact .rr-rays, .raid-report.compact .rr-spark { top: 40px; }
+.rr-spark { position: absolute; left: 50%; top: 54px; width: var(--w); height: var(--w); margin: calc(var(--w) / -2); border-radius: 50%; opacity: 0; box-shadow: 0 0 8px currentColor; animation: rr-spark 0.95s cubic-bezier(0.15, 0.7, 0.3, 1) var(--at) both; }
+.rr-star { position: absolute; width: var(--w); height: var(--w); margin: calc(var(--w) / -2); background: #fff7d6; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); opacity: 0; animation: rr-twinkle 2.2s ease-in-out var(--at) infinite; }
+.raid-report .rr-badge { animation: rr-pop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.5) 0.1s both; }
+.raid-report[data-result="won"] .rr-badge svg { animation: rr-bob 2.4s ease-in-out 0.8s infinite; }
+.raid-report[data-result="lost"] .rr-badge { animation: rr-pop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.5) 0.1s both, rr-shake 0.5s ease-in-out 0.7s; }
+.raid-report h2 { animation: rr-slam 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.4) 0.22s both; }
+.raid-report .rr-sub { animation: rr-rise 0.4s ease-out 0.34s both; }
+.raid-report .rr-tag { animation: rr-rise 0.4s ease-out 0.4s both; }
+.raid-report .rr-loot .cc-tile { overflow: hidden; animation: rr-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.4) var(--at, 0.45s) both; }
+.raid-report .rr-loot .cc-tile::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.35) 50%, transparent 65%) 160% 0 / 300% 100% no-repeat; animation: rr-shine 0.8s ease-out calc(var(--at, 0.45s) + 0.9s) both; }
+.raid-report .rr-loot .cc-tile .rr-ico { animation: rr-bob 2.4s ease-in-out calc(var(--at, 0.45s) + 0.6s) infinite; }
+.raid-report .rr-stats { animation: rr-rise 0.4s ease-out 0.95s both; }
+.raid-report .rr-note { animation: rr-rise 0.4s ease-out 1.05s both; }
+.raid-report .row-actions { animation: rr-rise 0.4s ease-out 1.15s both; }
+.raid-report[data-result="won"][open] { animation: popup-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.25), rr-glow 2.4s ease-in-out 0.6s infinite alternate; }
+@keyframes rr-fade { from { opacity: 0; } }
+@keyframes rr-turn { to { rotate: 360deg; } }
+@keyframes rr-spark { from { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1.2); } 70% { opacity: 1; } to { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) scale(0.3); } }
+@keyframes rr-twinkle { 0%, 100% { opacity: 0; transform: scale(0.4) rotate(0deg); } 50% { opacity: 0.9; transform: scale(1) rotate(45deg); } }
+@keyframes rr-pop { from { opacity: 0; transform: scale(0.3); } }
+@keyframes rr-slam { from { opacity: 0; transform: scale(1.9); } }
+@keyframes rr-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes rr-bob { 50% { transform: translateY(-3px) scale(1.06); } }
+@keyframes rr-shake { 20% { translate: -5px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 3px 0; } }
+@keyframes rr-shine { to { background-position: -60% 0; } }
+@keyframes rr-glow { to { box-shadow: 0 8px 0 var(--ink), inset 0 0 0 2px rgba(255, 201, 60, 0.85), 0 0 54px rgba(255, 201, 60, 0.5); } }
+.raid-report.calm, .raid-report.calm * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .raid-report, .raid-report * { animation: none !important; } }
 .raid-report .row-actions > * { flex: 1 1 8em; }
 .cc-pop-art:empty { display: none; }
 .cc-pop-art { display: flex; justify-content: center; margin-bottom: 6px; }
@@ -1921,6 +1983,24 @@ dialog.sheet.st-command { background: #101a3c; }
 .st-command .sheet-body > .hint, .st-command .basket > .empty { color: #c3ccf0; }
 .st-command .sheet-body > h3, .st-command .rewards > h3, .st-command .basket > h3 { color: #7df2d5; }
 .st-command[data-view="radar"] .sheet-body { color: #fff; gap: 14px; }
+/* Supplies: the depot's cards in the control room's dark blue, with pale text and a teal rim */
+.st-command .seed, .st-command .offer, .st-command .reward { color: #fff; background: #18224f; box-shadow: inset 0 0 0 2px rgba(125, 242, 213, 0.22); }
+.st-command .offer { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rar, #7df2d5) 45%, transparent); }
+.st-command .seed-text small, .st-command .scout-hint, .st-command .scout-odds .odd-name { color: #c3ccf0; }
+.st-command .seed-text small.up { color: #7ee8a0; }
+.st-command .seed-text small.down { color: #ff9a8a; }
+.st-command .seed-text small.found { border-color: #6fb8ec; background: #1d3f6b; color: #d9f1ff; }
+.st-command .chip { background: #2a3770; color: #e6ebff; }
+.st-command .scout-streak { border-top-color: rgba(125, 242, 213, 0.3); }
+.st-command .scout-label, .st-command .day-what { color: #fff; }
+.st-command .scout-streak .pips i { background: #2a3770; }
+.st-command .scout-streak .pips i.on { background: #ffc93c; box-shadow: 0 0 8px rgba(255, 197, 61, 0.8); }
+.st-command .scout-odds .odd { background: #24306a; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rar) 70%, transparent); }
+.st-command .cal .day { background: #24306a; }
+.st-command .cal .day.k-crystals, .st-command .cal .day.k-crystals:last-child { background: #44337a; }
+.st-command .cal .day.today { background: #5a4310; color: #ffdc7a; box-shadow: 0 0 0 3px #ffc93c, 0 0 14px rgba(255, 201, 60, 0.45); }
+.st-command .cal .day.today .day-what { color: #ffdc7a; }
+.hc .st-command .seed-text small, .hc .st-command .scout-hint, .hc .st-command .scout-odds .odd-name { color: #fff; }
 .cc-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 10px 12px; background: #18224f; border: 3px solid var(--ink); border-radius: 16px; box-shadow: inset 0 0 0 2px rgba(125, 242, 213, 0.35); }
 .cc-strip p { margin: 0; display: grid; gap: 2px; align-content: start; min-width: 0; overflow-wrap: anywhere; text-align: left; }
 .cc-strip b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; line-height: 1.2; color: #7df2d5; }
@@ -2037,6 +2117,11 @@ dialog.sheet.st-command { background: #101a3c; }
 .cc-big { font-family: var(--display); font-weight: 400; font-size: 2.3rem; line-height: 1; color: #7df2d5; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--ink); }
 .cc-hero.bad .cc-big { color: #ff8f7a; }
 .cc-hero-line { margin: 0; color: #e6ebff; font-size: 0.95rem; }
+/* the protection after a lost defence: a teal box with the time left */
+.cc-safe { display: grid; justify-items: center; gap: 4px; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 14px; background: #1f5c58; box-shadow: inset 0 0 0 2px rgba(125, 242, 213, 0.5); }
+.cc-safe-k { display: inline-flex; align-items: center; gap: 6px; color: #9ff5de; font-weight: 800; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.cc-safe-time { font-family: var(--display); font-weight: 400; font-size: 1.7rem; line-height: 1.1; color: #fff; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; font-variant-numeric: tabular-nums; }
+.cc-safe small { color: #dff9f2; font-size: 0.85rem; line-height: 1.3; text-wrap: balance; }
 /* a shield track's level, big and gold at the card's right */
 .cc-lv { display: grid; justify-items: center; flex: none; min-width: 3.2rem; }
 .cc-lv small { color: #c3ccf0; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -2100,9 +2185,10 @@ dialog.sheet.st-command { background: #101a3c; }
 .duel-ab.repair.ready { box-shadow: 0 4px 0 var(--ink), 0 0 12px rgba(126, 232, 160, 0.6); }
 .duel-ab.shield.up::before { background: linear-gradient(#9ff5de, #4ecdc4); }
 .duel-ab.shield.up { color: var(--ink); }
-/* a broadside is coming and the shield is ready: the button flashes red */
-.duel-ab.shield.warn { animation: ab-warn 0.4s ease-in-out infinite alternate; }
-@keyframes ab-warn { to { box-shadow: 0 4px 0 var(--ink), 0 0 0 3px #ff5a5a, 0 0 18px rgba(255, 90, 90, 0.9); } }
+/* a broadside is coming and the shield is ready: a red line pulses round the button */
+.duel-ab.shield.warn { outline: 3px solid #ff5a5a; outline-offset: 0; box-shadow: 0 4px 0 var(--ink), 0 0 14px 2px rgba(255, 90, 90, 0.8); animation: ab-warn 0.4s ease-in-out infinite alternate; }
+/* the red line moves out and back by the same distance on every side of the button */
+@keyframes ab-warn { to { outline-offset: 3px; } }
 .duel-ab:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 .duel-ab:disabled { opacity: 0.55; }
 /* Fire's fill is the Overdrive gauge (--charge, 0 to 1): it glows while full, burns gold while
@@ -2117,7 +2203,7 @@ dialog.sheet.st-command { background: #101a3c; }
 @keyframes od-burn { to { filter: brightness(1.15) saturate(1.2); } }
 @media (prefers-reduced-motion: reduce) {
   .duel-acts .primary.surge::before { animation: none; }
-  .duel-ab.shield.warn { animation: none; box-shadow: 0 4px 0 var(--ink), 0 0 0 3px #ff5a5a; }
+  .duel-ab.shield.warn { animation: none; outline-offset: 2px; }
 }
 .duel-acts .primary:active { box-shadow: 0 1px 0 var(--ink); }
 .duel-acts .primary:disabled { opacity: 0.55; }

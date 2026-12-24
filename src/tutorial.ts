@@ -7,7 +7,8 @@
 // whose seen list holds "intro" has had its welcome and skips the opening run.
 
 // a point, or (with w and h) a box whose top edge is centred on x, y
-type Pt = { x: number; y: number; w?: number; h?: number };
+// a point, or a box with its corner radii (top-left, top-right, bottom-right, bottom-left)
+type Pt = { x: number; y: number; w?: number; h?: number; r?: number[] };
 export type TutorialEvent = 'tap' | 'buy' | 'menu' | 'hangar' | 'hangarClose' | 'bossStart' | 'bossFail';
 
 interface Hooks {
@@ -82,6 +83,8 @@ const WIDE_SIZES = ['', '0.94rem', '0.87rem', '0.8rem', '0.73rem', '0.66rem'];
 const TAB_ROOM = 52;
 // the gap kept between an outline (its dark rim included) and the screen's edge
 const RING_EDGE = 5;
+// corner radius of the outline round a target with square corners
+const RING_ROUND = 14;
 // a step that the player may already have done stays up at least this long, to be read
 const MIN_READ_SECONDS = 2.5;
 
@@ -100,7 +103,9 @@ const rectBox = (el: Element | null, overhang = true): Pt | null => {
     right = Math.max(right, c.right);
     bottom = Math.max(bottom, c.bottom);
   }
-  return { x: (left + right) / 2, y: top, w: right - left, h: bottom - top };
+  const cs = getComputedStyle(el);
+  const round = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map((v) => parseFloat(v) || 0);
+  return { x: (left + right) / 2, y: top, w: right - left, h: bottom - top, r: round };
 };
 
 // the Hangar section headed `title`
@@ -381,7 +386,14 @@ export function initTutorial(h: Hooks) {
   }
 
   // moves an element to a spot on screen, whatever its containing block is
-  function putAt(elm: HTMLElement, left: number, top: number) {
+  function putAt(elm: HTMLElement, left: number, top: number, exact = false) {
+    // the bubble sits on whole pixels; the outline keeps fractions, to stay centred on its target
+    if (exact) {
+      const at = elm.getBoundingClientRect();
+      elm.style.left = `${parseFloat(elm.style.left || '0') + left - at.left}px`;
+      elm.style.top = `${parseFloat(elm.style.top || '0') + top - at.top}px`;
+      return;
+    }
     elm.style.left = `${Math.round(left)}px`;
     elm.style.top = `${Math.round(top)}px`;
     // measured at rest: a pulse or pop scales round the centre, so take that growth back out
@@ -425,16 +437,23 @@ export function initTutorial(h: Hooks) {
     document.body.classList.toggle('coach-card', !!step.underIcons);
     // a box gets an outline around it; a point gets the round ring centred on it
     const isBox = p.w !== undefined && p.h !== undefined;
-    const pad = 6;
+    // the outline stands the same distance off every side of a box, so it is centred on it:
+    // up to 6 px, less when a screen edge is nearer than that (RING_EDGE px stay clear of it)
+    const half = isBox ? p.w! / 2 : 0;
+    const room = isBox ? Math.min(p.x - half - minX, maxX - (p.x + half), p.y, vh - (p.y + p.h!)) - RING_EDGE : 0;
+    const pad = Math.max(0, Math.min(6, Math.floor(room)));
     ring.classList.toggle('box', isBox);
-    // an outline stays whole on screen: against a screen edge it stops RING_EDGE px short of it
-    const rl = isBox ? Math.max(minX + RING_EDGE, p.x - p.w! / 2 - pad) : p.x - 22;
-    const rt = isBox ? Math.max(RING_EDGE, p.y - pad) : p.y - 22;
-    const rr = isBox ? Math.min(maxX - RING_EDGE, p.x + p.w! / 2 + pad) : 0;
-    const rb = isBox ? Math.min(vh - RING_EDGE, p.y + p.h! + pad) : 0;
-    ring.style.width = isBox ? `${Math.round(rr - rl)}px` : '';
-    ring.style.height = isBox ? `${Math.round(rb - rt)}px` : '';
-    putAt(ring, rl, rt);
+    const rl = isBox ? p.x - half - pad : p.x - 22;
+    const rt = isBox ? p.y - pad : p.y - 22;
+    const rr = isBox ? p.x + half + pad : 0;
+    const rb = isBox ? p.y + p.h! + pad : 0;
+    // the outline takes its target's own corners, a little rounder for standing off it; a
+    // square-cornered target gets softly rounded ones
+    const corners = p.r && p.r.some((v) => v > 0) ? p.r : [RING_ROUND, RING_ROUND, RING_ROUND, RING_ROUND];
+    ring.style.borderRadius = isBox ? corners.map((v) => `${Math.min(v + pad, (rb - rt) / 2)}px`).join(' ') : '';
+    ring.style.width = isBox ? `${rr - rl}px` : '';
+    ring.style.height = isBox ? `${rb - rt}px` : '';
+    putAt(ring, rl, rt, true);
     // below what it points at when that sits high, or when there's no room above it
     const bottom = p.y + (isBox ? p.h! : 0);
     const gap = isBox ? 18 : 30;

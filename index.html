@@ -542,6 +542,7 @@
           <label><input type="radio" name="menuside" value="right"> Right</label>
         </fieldset>
         <label class="toggle"><input type="checkbox" id="set-autoboss"> Retry Giant Asteroids Automatically</label>
+        <label class="toggle"><input type="checkbox" id="set-raidhints"> <span class="t-text">Raid Hints<small>advice during a raid: spoken tips and the Shield button flashing when a broadside is coming</small></span></label>
         <label class="toggle"><input type="checkbox" id="set-autoequip"> Auto-Equip the Best Weapons</label>
         <label class="toggle"><input type="checkbox" id="set-confirm"> Confirm Before Spending Eon Crystals</label>
         <label class="toggle"><input type="checkbox" id="set-offline"> <span class="t-text">Start in Offline Mode<small>signed in: don't save to your account or play online until you turn this off</small></span></label>
@@ -634,13 +635,14 @@
   <div class="row-actions center"><button id="cloud-here" type="button" class="primary">Play Here</button>
   <button id="cloud-offline" type="button" class="mini">Play Offline</button></div></dialog>
 <dialog id="raid-report" class="quit-dlg raid-report" aria-labelledby="rr-title" aria-describedby="rr-sub">
+    <div class="rr-fx" aria-hidden="true"></div>
+    <span class="rr-badge cc-badge big" aria-hidden="true"></span>
     <h2 id="rr-title" tabindex="-1" autofocus></h2>
     <p id="rr-sub" class="rr-sub"></p>
-    <h3 class="rr-h">The Fight</h3>
+    <span class="rr-tag cc-pill"></span>
+    <dl class="rr-loot cc-tiles"></dl>
     <dl class="rr-stats"></dl>
-    <h3 class="rr-h rr-gains-h"></h3>
-    <dl class="rr-gains"></dl>
-    <div class="rr-notes"></div>
+    <p class="rr-note"></p>
     <div class="row-actions center"><button type="button" class="primary rr-go"></button></div>
   </dialog>
 <dialog id="cc-pop" class="quit-dlg cc-pop" aria-labelledby="cc-pop-title" aria-describedby="cc-pop-text">

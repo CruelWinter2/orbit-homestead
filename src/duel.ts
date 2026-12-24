@@ -48,6 +48,9 @@ export function initDuel(o: DuelDeps) {
   // screen reader switched it on, the fight time a tap keeps it on until, and seconds since it ran
   let gauge = 0;
   let holding = false;
+  let releasedAt = 0;
+  // a finger rests on the field with an Eon Laser ship, which runs Overdrive like holding Fire
+  let fieldHeld = false;
   let toggled = false;
   let onUntil = 0;
   let idle = 0;
@@ -120,7 +123,7 @@ export function initDuel(o: DuelDeps) {
     t = 0;
     left = DUEL.seconds;
     lastFire = 0;
-    holding = toggled = surging = false;
+    holding = fieldHeld = toggled = surging = false;
     gauge = DUEL.overdrive.gauge;
     onUntil = idle = 0;
     shieldLeft = shieldCool = repairCool = warnLeft = foeShieldLeft = 0;
@@ -215,6 +218,10 @@ export function initDuel(o: DuelDeps) {
   }
 
   // The Fire button's fill is the Overdrive gauge; it glows while full and burns while running.
+  // Raid Hints (a setting): spoken advice and the Shield button's flash. Off, only what happens is told.
+  const hints = () => o.game.s.settings.raidHints;
+  const laserShip = () => !!mine[0]?.laser;
+
   function paintCharge() {
     const k = Math.round((gauge / DUEL.overdrive.gauge) * 50) / 50;
     const key = `${k}:${surging}`;
@@ -248,7 +255,7 @@ export function initDuel(o: DuelDeps) {
     set(shieldBtn, sh, 'Shield', shieldLeft > 0 ? 'up now' : '');
     set(repairBtn, rp, 'Repair', '');
     shieldBtn.classList.toggle('up', shieldLeft > 0);
-    shieldBtn.classList.toggle('warn', warnLeft > 0 && shieldLeft <= 0 && shieldCool <= 0);
+    shieldBtn.classList.toggle('warn', hints() && warnLeft > 0 && shieldLeft <= 0 && shieldCool <= 0);
   }
 
   // Red pills over the player's panel for each cost running, with its seconds left.
@@ -271,7 +278,7 @@ export function initDuel(o: DuelDeps) {
     shieldCool = DUEL.shield.cool;
     weak = DUEL.shield.secs + DUEL.weakened.after;
     renderer.duelGuard(true);
-    o.speak('Shield up. Your fleet hits half as hard while it holds.');
+    o.speak(hints() ? 'Shield up. Your fleet hits half as hard while it holds.' : 'Shield up.');
     paintAbilities();
   }
 
@@ -309,7 +316,7 @@ export function initDuel(o: DuelDeps) {
         broadT = b.every;
         warnLeft = b.warn;
         renderer.duelWarn(true);
-        o.speak(shieldCool <= 0 ? 'Broadside incoming! Raise your shield.' : 'Broadside incoming!');
+        o.speak(hints() && shieldCool <= 0 ? 'Broadside incoming! Raise your shield.' : 'Broadside incoming!');
       }
     } else if (warnLeft > 0) {
       warnLeft = 0;
@@ -326,7 +333,7 @@ export function initDuel(o: DuelDeps) {
       foeShieldT = f.every;
       foeShieldLeft = f.secs;
       renderer.duelFoeShield(true);
-      o.speak('Enemy shield up. Save your overdrive.');
+      o.speak(hints() ? 'Enemy shield up. Save your overdrive.' : 'Enemy shield up.');
     }
     if (!foeRepaired && total(theirs) <= DUEL.foeRepair.at) {
       foeRepaired = true;
@@ -372,9 +379,10 @@ export function initDuel(o: DuelDeps) {
   }
 
   // A press starts Overdrive for at least `minOn` seconds; it fires a volley at once if the
-  // last one has reloaded.
+  // last one has reloaded. A ship with the Eon Laser has no tap burst: its Overdrive runs only
+  // while Fire or the field is held.
   function press() {
-    if (phase !== 'fight' || !mine[0]?.alive || gauge <= 0) return;
+    if (phase !== 'fight' || !mine[0]?.alive || gauge <= 0 || laserShip()) return;
     onUntil = Math.max(onUntil, t + DUEL.overdrive.minOn);
     if (performance.now() - lastFire >= reload() * 1000) fire();
   }
@@ -398,7 +406,11 @@ export function initDuel(o: DuelDeps) {
   function tap(x: number, y: number) {
     const i = renderer.duelPick(x, y);
     if (i >= 0 && i !== focus) setFocus(i, true);
-    else press();
+    else {
+      // an Eon Laser ship is held, as in orbit; guns fire a burst on each tap
+      fieldHeld = laserShip();
+      press();
+    }
   }
 
   function finish(w: boolean) {
@@ -406,7 +418,7 @@ export function initDuel(o: DuelDeps) {
     won = w;
     phase = 'over';
     t = 0;
-    holding = toggled = surging = false;
+    holding = fieldHeld = toggled = surging = false;
     renderer.duelOverdrive(false);
     renderer.duelGuard(false);
     renderer.duelWarn(false);
@@ -466,7 +478,7 @@ export function initDuel(o: DuelDeps) {
         t = 0;
         count.textContent = 'Fight!';
         fireBtn.disabled = false;
-        o.speak(`Fight! Your fleet fires by itself. Hold Fire for Overdrive. Raise your Shield when a broadside is coming, and Repair when you're hurt${theirs.length > 1 ? '. Pick which enemy to focus' : ''}.`);
+        o.speak(hints() ? `Fight! Your fleet fires by itself. Hold Fire for Overdrive. Raise your Shield when a broadside is coming, and Repair when you're hurt${theirs.length > 1 ? '. Pick which enemy to focus' : ''}.` : 'Fight!');
         paintAbilities();
         paintTargets();
       }
@@ -508,8 +520,11 @@ export function initDuel(o: DuelDeps) {
     mine.forEach((u, i) => {
       if (!u || !u.alive || u.dps <= 0 || focus < 0) return;
       if (u.laser) {
-        renderer.beam(i, u.dps * boost * pace * dt, false);
-        hurt(false, focus, u.dps * boost * pace * dt);
+        // the ship's held Overdrive beam carries what volleys would add, spread evenly, and is drawn thick
+        const held = i === 0 && surging;
+        const dmg = u.dps * (boost + (held ? DUEL.fireVolley / DUEL.fireEvery : 0)) * pace * dt;
+        renderer.beam(i, dmg, false, held);
+        hurt(false, focus, dmg);
         return;
       }
       u.cd -= dt * pace;
@@ -555,17 +570,18 @@ export function initDuel(o: DuelDeps) {
   // with a volley every `fireEvery` seconds, and refills after `wait` seconds at rest.
   function overdrive(dt: number) {
     const od = DUEL.overdrive;
-    const want = (holding || toggled || t < onUntil) && !!mine[0]?.alive;
+    const want = (holding || fieldHeld || toggled || t < onUntil) && !!mine[0]?.alive;
     const on = want && gauge > 0;
     if (on) {
       gauge = Math.max(0, gauge - dt);
       idle = 0;
       if (exposed <= 0) o.speak('Overdrive. Your fleet is exposed.');
       exposed = DUEL.exposed.after;
-      if (performance.now() - lastFire >= reload() * 1000) fire();
+      // guns add volleys; the Eon Laser burns its share in steadily (see the fleet's fire)
+      if (!laserShip() && performance.now() - lastFire >= reload() * 1000) fire();
       if (gauge <= 0) {
         toggled = false;
-        o.speak('Overdrive spent. It refills when you let go.');
+        o.speak(hints() ? 'Overdrive spent. It refills when you let go.' : 'Overdrive spent.');
       }
     } else if (!want) {
       idle += dt;
@@ -597,9 +613,17 @@ export function initDuel(o: DuelDeps) {
     holding = true;
     press();
   });
-  for (const end of ['pointerup', 'pointercancel', 'pointerleave'] as const) fireBtn.addEventListener(end, () => { holding = false; });
+  for (const end of ['pointerup', 'pointercancel', 'pointerleave'] as const) {
+    fireBtn.addEventListener(end, () => {
+      // a quick tap does nothing for an Eon Laser ship, so say what does
+      if (holding && laserShip() && hints() && phase === 'fight' && performance.now() - pressedAt < 250) o.speak('Hold Fire to run Overdrive.');
+      if (holding) releasedAt = performance.now();
+      holding = false;
+    });
+  }
   fireBtn.addEventListener('click', () => {
-    if (performance.now() - pressedAt <= 600) return;
+    // the click that follows a finger's press or hold is not a switch
+    if (performance.now() - pressedAt <= 600 || performance.now() - releasedAt <= 700) return;
     if (toggled) {
       toggled = false;
       o.speak('Overdrive off.');
@@ -621,6 +645,8 @@ export function initDuel(o: DuelDeps) {
     retreat,
     close,
     // the Eon Laser hums while one of the player's lasers is firing
+    // the finger left the field
+    release: () => { fieldHeld = false; },
     laser: () => phase === 'fight' && mine.some((u) => u?.alive && u.laser && u.dps > 0),
   };
 }

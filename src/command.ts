@@ -6,7 +6,7 @@
 import type { FleetLook, Game, RaidNote } from './game';
 import type { ColonyScene } from './colonyScene';
 import type { Duel, DuelResult } from './duel';
-import { COMMAND, DRONE_SKINS, DUEL, HIDDEN_SKINS, ORDERS, PILOTS, RAID, RARITY, SHIELD, SHIP_SKINS, ShieldTrack, raidClass, tidyPrice } from './balance';
+import { COMMAND, DRONE_SKINS, DUEL, HIDDEN_SKINS, ORDERS, PILOTS, RAID, RARITY, Rarity, SHIELD, SHIP_SKINS, ShieldTrack, raidClass, tidyPrice } from './balance';
 import { fmt, money, sayMoney } from './format';
 import { call } from './leaderboard';
 import { closePopup } from './popups';
@@ -14,7 +14,7 @@ import { warp } from './warp';
 import { isOnline } from './net';
 import { makePilotPortrait } from './pilotPortrait';
 import { makeDrone, makeShip } from './art';
-import { withCoin } from './stations';
+import { drawPart } from './partArt';
 import type { ToastPart } from './toastPart';
 
 // true in the builds for Google Play and the App Store (vite --mode store), which have no
@@ -350,45 +350,126 @@ export function initCommand(o: CommandDeps) {
   }
 
   // ---------------------------------------------------------------- the raid report
-  // Shown over the battlefield once a fight ends: the result, the fight in numbers, and what it
-  // won or cost. Closing it warps back to wherever the raid was started from.
+  // Shown over the battlefield once a fight ends: a badge and the result, what the win paid as
+  // big tiles, the fight in three figures and one line of advice. Closing it warps back to
+  // wherever the raid was started from.
   const rep = document.getElementById('raid-report') as HTMLDialogElement;
   let repGo: () => void = () => {};
-  // an amount of coins as the number and a coin, heard as "N coins"
-  function coinsFor(n: number): Node[] {
-    const shown = withCoin(money(n))[0] as HTMLElement;
-    shown.setAttribute('aria-hidden', 'true');
-    return [shown, Object.assign(document.createElement('span'), { className: 'sr-only', textContent: `${sayMoney(n)} coins` })];
+  const node = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, ...kids: (Node | string)[]) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    n.append(...kids);
+    return n;
+  };
+  const ico = (html: string) => {
+    const i = node('span', 'rr-ico');
+    i.setAttribute('aria-hidden', 'true');
+    i.innerHTML = html;
+    return i;
+  };
+  const useArt = (id: string) => ico(`<svg><use href="#${id}"/></svg>`);
+  // a crafting part of one rarity, drawn as the Hangar draws it
+  function partArt(rarity: Rarity) {
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const c = document.createElement('canvas');
+    c.width = c.height = 34 * dpr;
+    const g = c.getContext('2d')!;
+    g.scale(dpr, dpr);
+    drawPart(g, rarity, 17, 17, 14);
+    const i = node('span', 'rr-ico', c);
+    i.setAttribute('aria-hidden', 'true');
+    return i;
   }
-  type Row = [string, string | Node[]];
-  function report(r: DuelResult, title: string, sub: string, gainsHead: string, gains: Row[], notes: string[], button: string, go: () => void) {
+  // one prize: its picture, the amount and what it is
+  // `count` is the amount and how to write a part of it while it counts up
+  type Prize = { icon: HTMLElement; value: string; spoken?: string; label: string; count: { to: number; show: (n: number) => string } };
+  type Report = { title: string; sub: string; badge: [art: string, tone: string]; tag: [text: string, tone: string]; prizes: Prize[]; note: string; button: string };
+  // The report's show. Everything comes in one after another; a win also gets turning rays
+  // behind the trophy, two bursts of sparks, twinkling stars and prizes that count up. With
+  // reduced motion (`calm`) it all stands still, complete.
+  const SPARKS = { n: 16, hues: ['#ffd166', '#7df2d5', '#fff', '#ff9a8a', '#b9a6ff'], stars: 7, countMs: 900 };
+  let counting = 0;
+  function celebrate(won: boolean, prizes: Prize[]) {
+    const fx = rep.querySelector('.rr-fx') as HTMLElement;
+    const calm = o.calm();
+    rep.classList.toggle('calm', calm);
+    fx.replaceChildren();
+    cancelAnimationFrame(counting);
+    if (calm) return;
+    if (won) {
+      fx.append(node('i', 'rr-rays'));
+      for (let burst = 0; burst < 2; burst++) {
+        for (let i = 0; i < SPARKS.n; i++) {
+          const s = node('i', 'rr-spark');
+          s.style.setProperty('--a', `${(360 / SPARKS.n) * (i + burst / 2) + Math.random() * 14}deg`);
+          s.style.setProperty('--d', `${70 + Math.random() * 90 + burst * 30}px`);
+          s.style.setProperty('--w', `${4 + Math.random() * 5}px`);
+          s.style.setProperty('--at', `${250 + burst * 380 + Math.random() * 120}ms`);
+          s.style.background = SPARKS.hues[(i + burst) % SPARKS.hues.length];
+          fx.append(s);
+        }
+      }
+      for (let i = 0; i < SPARKS.stars; i++) {
+        const s = node('i', 'rr-star');
+        s.style.left = `${8 + Math.random() * 84}%`;
+        s.style.top = `${4 + Math.random() * 150}px`;
+        s.style.setProperty('--at', `${600 + Math.random() * 1800}ms`);
+        s.style.setProperty('--w', `${8 + Math.random() * 8}px`);
+        fx.append(s);
+      }
+    }
+    // each prize counts up from nothing once its tile has landed
+    const tiles = [...rep.querySelectorAll<HTMLElement>('.rr-loot .cc-tile')];
+    tiles.forEach((tile, i) => tile.style.setProperty('--at', `${450 + i * 140}ms`));
+    const shown = tiles.map((tile) => (tile.querySelector('dd span[aria-hidden]') ?? tile.querySelector('dd')) as HTMLElement);
+    const ends = prizes.map((z) => z.count);
+    const t0 = performance.now();
+    const step = (now: number) => {
+      let busy = false;
+      ends.forEach((end, i) => {
+        const k = Math.max(0, Math.min(1, (now - t0 - 520 - i * 140) / SPARKS.countMs));
+        if (k < 1) busy = true;
+        const eased = 1 - (1 - k) ** 3;
+        const text = k >= 1 ? prizes[i].value : end.show(end.to * eased);
+        if (shown[i].textContent !== text) shown[i].textContent = text;
+      });
+      if (busy && rep.open) counting = requestAnimationFrame(step);
+    };
+    counting = requestAnimationFrame(step);
+  }
+
+  function report(r: DuelResult, v: Report, go: () => void) {
     const st = r.stats;
-    const whole = (n: number) => Math.round(n).toLocaleString('en-US');
-    const rows: Row[] = [
-      ['Damage Dealt', whole(st.dealt)],
-      ['Damage Taken', whole(st.taken)],
-      ['Enemies Destroyed', `${st.killed} of ${st.foes}`],
-      ['Your Units Lost', `${st.lost} of ${st.units}`],
+    const figures: [string, string][] = [
       ['Fight Time', `${Math.round(st.time)}s`],
-      ['Fire Volleys', String(st.volleys)],
-      ['Fleet Health Left', `${Math.ceil(st.health * 100)}%`],
+      r.won ? ['Health Left', `${Math.ceil(st.health * 100)}%`] : ['Enemies Destroyed', `${st.killed} of ${st.foes}`],
+      ['Units Lost', `${st.lost} of ${st.units}`],
     ];
-    const list = (pairs: Row[]) => pairs.flatMap(([k, v]) => {
-      const dd = document.createElement('dd');
-      dd.append(...(typeof v === 'string' ? [v] : v));
-      return [Object.assign(document.createElement('dt'), { textContent: k }), dd];
-    });
     rep.dataset.result = r.won ? 'won' : 'lost';
-    (rep.querySelector('h2') as HTMLElement).textContent = title;
-    (rep.querySelector('.rr-sub') as HTMLElement).textContent = sub;
-    (rep.querySelector('.rr-stats') as HTMLElement).replaceChildren(...list(rows));
-    (rep.querySelector('.rr-gains-h') as HTMLElement).textContent = gainsHead;
-    const gl = rep.querySelector('.rr-gains') as HTMLElement;
-    gl.replaceChildren(...list(gains));
-    gl.hidden = !gains.length;
-    (rep.querySelector('.rr-notes') as HTMLElement).replaceChildren(...notes.map((l) => Object.assign(document.createElement('p'), { textContent: l })));
-    const b = rep.querySelector('.rr-go') as HTMLButtonElement;
-    b.textContent = button;
+    // three tiles need a wide screen and normal text
+    rep.classList.toggle('compact', window.innerWidth <= 380 || document.documentElement.classList.contains('ts-big'));
+    const b = rep.querySelector('.rr-badge') as HTMLElement;
+    b.className = `rr-badge cc-badge big ${v.badge[1]}`;
+    b.innerHTML = v.badge[0].startsWith('<') ? v.badge[0] : `<svg><use href="#${v.badge[0]}"/></svg>`;
+    (rep.querySelector('h2') as HTMLElement).textContent = v.title;
+    (rep.querySelector('.rr-sub') as HTMLElement).textContent = v.sub;
+    const tag = rep.querySelector('.rr-tag') as HTMLElement;
+    tag.className = `rr-tag cc-pill ${v.tag[1]}`;
+    tag.textContent = v.tag[0];
+    const loot = rep.querySelector('.rr-loot') as HTMLElement;
+    loot.replaceChildren(...v.prizes.map((z) => {
+      const dd = node('dd', '');
+      // the amount as seen counts up; the full amount is there for a screen reader from the start
+      const seen = node('span', '', z.value);
+      seen.setAttribute('aria-hidden', 'true');
+      dd.append(seen, node('span', 'sr-only', z.spoken ?? z.value));
+      return node('div', 'cc-tile', z.icon, dd, node('dt', '', z.label));
+    }));
+    loot.hidden = !v.prizes.length;
+    celebrate(r.won, v.prizes);
+    (rep.querySelector('.rr-stats') as HTMLElement).replaceChildren(...figures.map(([k, n]) => node('div', '', node('dd', '', n), node('dt', '', k))));
+    (rep.querySelector('.rr-note') as HTMLElement).textContent = v.note;
+    (rep.querySelector('.rr-go') as HTMLButtonElement).textContent = v.button;
     repGo = go;
     rep.showModal();
   }
@@ -430,11 +511,13 @@ export function initCommand(o: CommandDeps) {
       if (!warp(null, home ? 'Heading Home' : 'Back to Orbit', home ? 'i-colony' : 'i-hangar', o.calm(), go)) go();
     };
     const outcome = r.won ? 'Victory!' : r.retreated ? 'Retreated' : 'Defeat';
+    const lostBadge: [string, string] = [SHIELD_ART(true), 'red'];
     if (practice) {
-      report(r, outcome, `Practice Fight: ${t.name}`, 'Practice', [], [
-        r.won ? `You beat the practice fleet with ${Math.ceil(r.left)} seconds left.` : 'The practice fleet held.',
-        'Practice fights pay nothing and use none of your raids.',
-      ], 'OK', back);
+      report(r, {
+        title: outcome, sub: `Practice Fight: ${t.name}`, badge: r.won ? ['i-trophy', 'teal'] : lostBadge,
+        tag: ['Practice: No Raid Used', ''], prizes: [],
+        note: r.won ? 'Practice fights pay nothing.' : lossTip(t, r), button: 'OK',
+      }, back);
       return;
     }
     let haul = r.won ? haulOf(t) : 0;
@@ -448,14 +531,10 @@ export function initCommand(o: CommandDeps) {
     if (!r.won) {
       await loadOutposts(true);
       o.sound.no();
-      report(r, outcome, sub, 'Losses', [
-        ['Coins Lost', 'None'],
-        ['Raid Used', '1'],
-        ...(list ? [['Raids Left', String(list.left)] as Row] : []),
-      ], [
-        r.retreated ? `You pulled your fleet back from ${t.name}.` : `${t.name}'s fleet held you off.`,
-        lossTip(t, r),
-      ], 'OK', back);
+      report(r, {
+        title: outcome, sub, badge: lostBadge, tag: ['No Coins Lost', ''], prizes: [],
+        note: lossTip(t, r), button: 'OK',
+      }, back);
       return;
     }
     void loadOutposts(true);
@@ -465,18 +544,20 @@ export function initCommand(o: CommandDeps) {
     o.save();
     o.changed();
     o.toast([{ coin: `+${money(loot.coins + loot.haul)}` }, ...(loot.crystals ? [`+${loot.crystals} Eon Crystals`] : [])]);
-    report(r, outcome, sub, 'Winnings', [
-      ["Rovers' Haul", coinsFor(loot.haul)],
-      ['Raid Pay', coinsFor(loot.coins)],
-      ...(loot.crystals ? [['Eon Crystals', String(loot.crystals)] as Row] : []),
-      [`${RARITY[loot.part].name} Parts`, String(loot.parts)],
-      ['Pay Rate', rateText(odds.rate)],
-      ...(list ? [['Raids Left', String(list.left)] as Row] : []),
-    ], [
-      `You beat ${t.name}'s fleet with ${Math.ceil(r.left)} seconds left and caught their rovers on the way home.`,
-      odds.kind === 'easy' ? 'An easy win pays little and doesn\'t count towards Raids Won. Stronger rivals pay far more.'
-        : odds.kind === 'hard' ? `A win over a stronger fleet pays the most${loot.part !== game.partRarity() ? ', with rarer parts' : ''}.` : 'Even fights pay the usual rate. Stronger rivals pay more.',
-    ], 'Collect', back);
+    const coins = loot.coins + loot.haul;
+    const whole = (n: number) => String(Math.round(n));
+    report(r, {
+      title: outcome, sub, badge: ['i-trophy', 'gold'],
+      tag: [`${odds.kind === 'easy' ? 'Easy Win' : odds.kind === 'hard' ? 'Stronger Rival' : 'Even Fight'}: ${rateText(odds.rate)} Pay`, odds.kind === 'easy' ? '' : odds.kind === 'hard' ? 'good' : 'gold'],
+      prizes: [
+        { icon: useArt('i-coin'), value: money(coins), spoken: sayMoney(coins), label: 'Coins', count: { to: coins, show: money } },
+        ...(loot.crystals ? [{ icon: useArt('i-crystal'), value: String(loot.crystals), label: loot.crystals === 1 ? 'Eon Crystal' : 'Eon Crystals', count: { to: loot.crystals, show: whole } }] : []),
+        { icon: partArt(loot.part), value: String(loot.parts), label: `${RARITY[loot.part].name} ${loot.parts === 1 ? 'Part' : 'Parts'}`, count: { to: loot.parts, show: whole } },
+      ],
+      note: odds.kind === 'easy' ? 'Easy wins pay little and stay off Raids Won. Stronger rivals pay far more.'
+        : odds.kind === 'hard' ? 'Beating a stronger fleet pays the most.' : 'Stronger rivals pay more.',
+      button: 'Collect',
+    }, back);
   }
 
   // ---------------------------------------------------------------- the menu
@@ -606,21 +687,41 @@ export function initCommand(o: CommandDeps) {
     body.append(bonus);
   }
 
+  // the time left of the protection after a lost defence, to the second
+  const countdown = (ms: number) => {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    const two = (n: number) => String(n).padStart(2, '0');
+    return `${Math.floor(s / 3600)}h ${two(Math.floor(s / 60) % 60)}m ${two(s % 60)}s`;
+  };
+  let safeClock: HTMLElement | null = null;
+  setInterval(() => {
+    if (!safeClock?.isConnected) return;
+    const v = countdown(game.safeUntil() - Date.now());
+    if (safeClock.textContent !== v) safeClock.textContent = v;
+  }, 1000);
+
   function shieldTab(body: HTMLElement, k: MenuKit) {
     const now = Date.now();
     const dent = game.shieldDent(now);
     const down = game.shieldDown(now);
     body.append(banner(k, 'defence'));
     // the forcefield's state, big, with what it means as pills
-    const lastAt = game.s.cc.log[0]?.at ?? 0;
     const hero = k.el('div', { cls: 'cc-card cc-hero' + (down ? ' bad' : ' good') });
     hero.append(badge(k, SHIELD_ART(down), down ? 'red' : 'teal', true),
       k.el('p', { cls: 'cc-hero-k' }, 'Forcefield'),
       k.el('b', { cls: 'cc-big' }, down ? 'Down' : 'Holding'),
-      k.el('p', { cls: 'cc-hero-line' }, down ? 'Down after a raid.' : 'Raiders can try their luck.'),
-      pills(k,
-        ...(down ? [pill(k, `Raiders leave you alone for ${hours(lastAt + RAID.protectHours * 3600e3 - now).short}`, '', 'i-clock')] : []),
-        dent > 0 ? pill(k, `Greenhouse and Civilization ${pct(dent)} down`, 'bad') : pill(k, 'All bonuses at full', 'good')));
+      k.el('p', { cls: 'cc-hero-line' }, down ? 'Down after a raid.' : game.safeUntil() > now ? 'Repaired, and raiders are still held off.' : 'Raiders can try their luck.'),
+      pills(k, dent > 0 ? pill(k, `Greenhouse and Civilization ${pct(dent)} down`, 'bad') : pill(k, 'All bonuses at full', 'good')));
+    // after a lost defence nobody can raid for a while: said outright, with the time left counting down
+    safeClock = null;
+    if (game.safeUntil() > now) {
+      const clock = k.el('b', { cls: 'cc-safe-time' }, countdown(game.safeUntil() - now));
+      const art = k.el('span', { cls: 'cc-pill-icon' });
+      art.setAttribute('aria-hidden', 'true');
+      art.innerHTML = '<svg><use href="#i-clock"/></svg>';
+      hero.append(k.el('div', { cls: 'cc-safe' }, k.el('span', { cls: 'cc-safe-k' }, art, 'Safe From Raids'), clock, k.el('small', {}, `Nobody can raid your colony for ${RAID.protectHours} hours after a lost defence.`)));
+      safeClock = clock;
+    }
     const fix = game.repairPrice(now);
     if (fix !== null) {
       hero.append(k.button('repair', ['Repair ', ...k.coins(money(fix))], `Repair the forcefield for ${sayMoney(fix)} coins. The bonuses come back to full straight away.`, game.s.credits >= fix, () => {
@@ -956,7 +1057,7 @@ export function initCommand(o: CommandDeps) {
     signature(): string {
       const c = game.s.cc;
       const now = Date.now();
-      return [tab, picked, practiceEdge, JSON.stringify(c.orders), c.stage, c.name, JSON.stringify(c.tracks), c.hits.length, c.log.length, c.won, game.shieldDown(now), Math.round(game.shieldDent(now) * 200),
+      return [tab, picked, practiceEdge, JSON.stringify(c.orders), c.stage, c.name, JSON.stringify(c.tracks), c.hits.length, c.log.length, c.won, game.shieldDown(now), game.safeUntil() > now, Math.round(game.shieldDent(now) * 200),
         (['green', 'civ', 'fort'] as ShieldTrack[]).map((id) => { const p = game.trackPrice(id); return p === null ? 'max' : game.s.credits >= p; }).join(','),
         game.stagePrice() !== null && game.s.credits >= game.stagePrice()!, listState, listAt, nameNote, !!token(), game.fleetPower(), Math.floor(now / 60000)].join('|');
     },

@@ -1067,6 +1067,7 @@ canvas.addEventListener('pointerdown', (ev) => {
 });
 canvas.addEventListener('pointermove', (ev) => renderer.dragMove(...local(ev), ev.pointerId));
 const lift = (ev: PointerEvent) => {
+  duel.release();
   touching.delete(ev.pointerId);
   if (!touching.size) setHold(false);
   return renderer.dragEnd(ev.pointerId);
@@ -1513,7 +1514,7 @@ ecoBtn.addEventListener('click', () => {
 
 const checks: [string, keyof Settings][] = [
   ['set-sound', 'sound'], ['set-snd-ship', 'soundShip'], ['set-snd-drone', 'soundDrone'], ['set-snd-asteroid', 'soundAsteroid'],
-  ['set-snd-ui', 'soundUi'], ['set-shake', 'shake'], ['set-contrast', 'highContrast'], ['set-colourblind', 'colourBlind'], ['set-mono', 'monoAudio'], ['set-captions', 'captions'], ['set-autoboss', 'autoBoss'],
+  ['set-snd-ui', 'soundUi'], ['set-shake', 'shake'], ['set-contrast', 'highContrast'], ['set-colourblind', 'colourBlind'], ['set-mono', 'monoAudio'], ['set-captions', 'captions'], ['set-autoboss', 'autoBoss'], ['set-raidhints', 'raidHints'],
   ['set-autoequip', 'autoEquip'], ['set-confirm', 'confirmCrystals'], ['set-haptics', 'haptics'], ['set-exact', 'exactAmounts'],
   ['set-eco', 'eco'], ['set-music', 'music'], ['set-ambience', 'ambience'], ['set-notify', 'notifications'], ['set-offline', 'startOffline'],
 ];

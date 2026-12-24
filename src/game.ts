@@ -15,6 +15,8 @@ export interface Settings {
   // off: nothing spoken; key: sectors, bosses and purchases; all: also every asteroid
   speech: 'off' | 'key' | 'all';
   autoBoss: boolean;
+  // advice during a raid: spoken tips and the Shield button's flash
+  raidHints: boolean;
   autoEquip: boolean;
   // 0 to 100
   volume: number;
@@ -310,7 +312,7 @@ export function freshSave(): SaveData {
     run: newRun(),
     cc: freshCommand(),
     settings: {
-      sound: true, haptics: true, speech: 'key', autoBoss: true, autoEquip: true,
+      sound: true, haptics: true, speech: 'key', autoBoss: true, raidHints: true, autoEquip: true,
       volume: 100, soundShip: true, soundDrone: true, soundAsteroid: true, soundUi: true,
       shake: true, damageNumbers: 'all', damageStyle: 'floating', effects: 'full', motion: 'device', confirmCrystals: true, exactAmounts: false, swipeSensitivity: 130, eco: false, buyAmount: 1, song: '', songsHeard: [], songPaused: false, musicVolume: 100, soundsVolume: 100, menuSide: 'left', textSize: 'normal', highContrast: false, colourBlind: false, monoAudio: false, captions: false, speechPace: 'normal',
       music: true, ambience: true, notifications: true, startOffline: false,
@@ -1807,6 +1809,12 @@ export class Game {
       return tidyPrice((DUEL.drifterHaul[0] + (DUEL.drifterHaul[1] - DUEL.drifterHaul[0]) * k) * one);
     }
     return tidyPrice(Math.max(DUEL.haulMin * one, Math.min(DUEL.haulMax * one, haul)));
+  }
+
+  // When raiders may next attack: RAID.protectHours after the last lost defence (0 if never raided).
+  safeUntil(): number {
+    const last = this.s.cc.log[0]?.at ?? 0;
+    return last ? last + RAID.protectHours * 3600e3 : 0;
   }
 
   // The forcefield is down for RAID.protectHours after a lost raid.

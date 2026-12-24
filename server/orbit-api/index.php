@@ -33,8 +33,8 @@ const BOARDS = [
 ];
 const SERVER_BOARDS = ['raids'];        // boards the game can't post to
 const WEEKLY = ['sector', 'raids'];     // boards that also rank this week's gain
-const RAIDS_PER_DAY = 5;      // raids one colony may fly in 24 hours, before its stage's extra
-const STAGE_RAIDS = [0, 0, 1, 2];
+const RAIDS_PER_DAY = 3;      // raids one colony may fly a day, before its stage's extra
+const STAGE_RAIDS = [0, 0, 2, 5];
 const RAID_MIN = 6;           // a raid reported sooner than this many seconds after it began is refused
 const RAID_MAX = 180;
 const PROTECT = 8 * 3600;     // seconds a beaten colony is left alone
@@ -257,12 +257,13 @@ function rival(array $c, int $now): array {
         'stage' => (int)$c['stage'], 'power' => (int)$c['power'], 'fleet' => json_decode((string)$c['fleet'], true) ?: null, 'haul' => haul_of($c, $now)];
 }
 
-// Raids a player has begun in the last 24 hours, and when the earliest of them stops counting.
+// Raids a player has begun today, and when the count starts over. A raid day runs from
+// midnight to midnight UTC, the same for every player.
 function raids_flown(PDO $pdo, int $player): array {
-    $q = $pdo->prepare('SELECT started FROM raids WHERE attacker = ? AND started > ? ORDER BY started');
-    $q->execute([$player, time() - 86400]);
-    $at = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
-    return [count($at), $at ? $at[0] + 86400 : 0];
+    $day = intdiv(time(), 86400) * 86400;
+    $q = $pdo->prepare('SELECT COUNT(*) FROM raids WHERE attacker = ? AND started >= ?');
+    $q->execute([$player, $day]);
+    return [(int)$q->fetchColumn(), $day + 86400];
 }
 
 // How many times faster the raider's fleet would strip the rival's health than the rival strips
@@ -864,7 +865,7 @@ try {
         }
         [$flown, $next] = raids_flown($pdo, (int)$p['id']);
         $limit = raid_limit($mine);
-        out(200, ['outposts' => $list, 'left' => max(0, $limit - $flown), 'limit' => $limit, 'nextAt' => $flown >= $limit ? $next : 0,
+        out(200, ['outposts' => $list, 'left' => max(0, $limit - $flown), 'limit' => $limit, 'nextAt' => $flown >= $limit ? $next : 0, 'resetAt' => $next,
             'changeAt' => ($window + 1) * OUTPOST_WINDOW, 'won' => (int)$mine['won']]);
     }
 

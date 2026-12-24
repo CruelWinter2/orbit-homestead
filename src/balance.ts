@@ -800,8 +800,8 @@ export const COMMAND = {
   buildSeconds: 10,
   stages: [
     { name: 'Command Post', pays: 0, shield: 1, raids: 0, loot: 1 },
-    { name: 'Fortified Command', pays: 300, shield: 1.1, raids: 1, loot: 1 },
-    { name: 'Shield Citadel', pays: 1000, shield: 1.25, raids: 2, loot: 1.25 },
+    { name: 'Fortified Command', pays: 300, shield: 1.1, raids: 2, loot: 1 },
+    { name: 'Shield Citadel', pays: 1000, shield: 1.25, raids: 5, loot: 1.25 },
   ],
   nameMax: 20,
 };
@@ -829,7 +829,7 @@ export const SHIELD = {
   } as Record<ShieldTrack, { name: string; gives: string }>,
 };
 
-// Raids: `perDay` duels a day. A beaten colony is left alone for `protectHours`.
+// Raids: `perDay` duels a day, counted afresh at midnight UTC. A beaten colony is left alone for `protectHours`.
 // A win pays `winPays` asteroids' worth and the haul the other colony's rovers were carrying,
 // both times the fight's pay rate: 1 for an even fight, and as many times more as the rival's
 // fleet would strip yours faster than you strip theirs (or less, for a weaker rival), kept
@@ -838,7 +838,7 @@ export const SHIELD = {
 // even and harder wins count towards Raids Won.
 export type FightKind = 'easy' | 'even' | 'hard';
 export const RAID = {
-  perDay: 5, winPays: 30, protectHours: 8, outposts: 5,
+  perDay: 3, winPays: 30, protectHours: 8, outposts: 5,
   rateMin: 0.25, rateMax: 2.5,
   kinds: {
     easy: { crystals: 1, parts: 1, up: 0 },
