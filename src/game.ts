@@ -6,7 +6,7 @@ import { HIDDEN_SKINS,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, weaponPartCost,
   LANDMARKS, GOLDEN, CRYSTAL_DAY, BLITZ, NOVA, FINISHER, SURGE, SPARK, LOCK, finisherGain, JOURNEY, journeyStars, landmarkAt,
   REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, PART_WORTH, roundParts, UNLOCK_SHARE, ECO,
-  MULTIPLIERS, MULTIPLIER_MAX_HOURS, COMMAND, SHIELD, RAID, DUEL, ShieldTrack, tidyPrice, ORDERS, OrderDef, FightKind, duelEdge,
+  MULTIPLIERS, MULTIPLIER_MAX_HOURS, COMMAND, SHIELD, RAID, DUEL, ShieldTrack, tidyPrice, ORDERS, OrderDef, FightKind, duelEdge, Tactic, isTactic, Medal, DREAD, CROPS,
 } from './balance';
 
 export interface Settings {
@@ -169,6 +169,11 @@ export interface SaveData {
 export interface RaidNote { by: string; colony: string; at: number; id: string; took?: number }
 // A fleet as another colony meets it in a duel: the ship, its pilot, the drones flying and how
 // each of them shoots (ship first).
+// What one of the sealed crates after a won raid holds.
+export interface CratePrize { kind: 'coins' | 'parts' | 'crystals' | 'crops'; n: number; part?: Rarity; crop?: string; name?: string }
+// whether a saved crate can still be opened
+const isCrate = (z: CratePrize | null): z is CratePrize => !!z && Number.isFinite(z.n) && z.n > 0
+  && (z.kind === 'coins' || z.kind === 'crystals' || (z.kind === 'parts' && !!z.part && z.part in RARITY) || (z.kind === 'crops' && CROPS.some((c) => c.id === z.crop)));
 export interface FleetLook { skin: string; pilot: string; drone: string; drones: number; methods: string[] }
 export interface CommandData {
   stage: number;
@@ -181,9 +186,17 @@ export interface CommandData {
   stolen: number;
   // today's orders (ORDERS): their ids, how far along each is, which are claimed, and the bonus
   orders: { day: number; ids: string[]; done: number[]; claimed: boolean[]; bonus: boolean };
+  // how the fleet fights when the colony is raided (TACTICS)
+  tactic: Tactic;
+  // medals earned in won raids, by kind (MEDALS)
+  medals: Record<Medal, number>;
+  // the sealed crates of a won raid until one is picked
+  crates: CratePrize[];
+  // the weeks whose dreadnought bounty has been paid
+  bounties: string[];
 }
 export function freshCommand(): CommandData {
-  return { stage: 0, name: '', tracks: { green: 0, civ: 0, fort: 0 }, hits: [], won: 0, log: [], stolen: 0, orders: { day: 0, ids: [], done: [], claimed: [], bonus: false } };
+  return { stage: 0, name: '', tracks: { green: 0, civ: 0, fort: 0 }, hits: [], won: 0, log: [], stolen: 0, orders: { day: 0, ids: [], done: [], claimed: [], bonus: false }, tactic: 'aggressor', medals: { flawless: 0, blitz: 0, steady: 0 }, crates: [], bounties: [] };
 }
 
 // The colony's greenhouse, trading post and cantina. Times are ms since 1970.
@@ -443,7 +456,8 @@ function normalizeSaveData(raw: Partial<SaveData>): SaveData {
     legendaryAt: data.legendaryAt ?? 0,
     purchases: { ...data.purchases },
     seen: [...(data.seen ?? [])],
-    cc: { ...base.cc, ...data.cc, tracks: { ...base.cc.tracks, ...data.cc?.tracks }, hits: [...(data.cc?.hits ?? [])], log: [...(data.cc?.log ?? [])], orders: { ...base.cc.orders, ...data.cc?.orders } },
+    cc: { ...base.cc, ...data.cc, tracks: { ...base.cc.tracks, ...data.cc?.tracks }, hits: [...(data.cc?.hits ?? [])], log: [...(data.cc?.log ?? [])], orders: { ...base.cc.orders, ...data.cc?.orders }, tactic: isTactic(data.cc?.tactic) ? data.cc.tactic : base.cc.tactic, medals: { ...base.cc.medals, ...data.cc?.medals },
+      crates: Array.isArray(data.cc?.crates) ? data.cc.crates.filter(isCrate) : [], bounties: Array.isArray(data.cc?.bounties) ? data.cc.bounties.filter((w: unknown) => typeof w === 'string').slice(-8) : [] },
   };
 }
 
@@ -1762,6 +1776,18 @@ export class Game {
     return true;
   }
 
+  // The Eon Crystals launching a raid costs, and paying them. Practice fights and dreadnought
+  // strikes are free.
+  raidCost(): number {
+    return RAID.launchCrystals;
+  }
+  payRaid(): boolean {
+    const price = this.raidCost();
+    if (price > this.s.crystals) return false;
+    this.s.crystals -= price;
+    return true;
+  }
+
   // A lost raid lands: the buffs take a dent and the raid goes in the log.
   raided(note: RaidNote) {
     const span = SHIELD.healHours * 3600e3;
@@ -1906,14 +1932,73 @@ export class Game {
   }
 
   // A won raid: the pay, the rovers' `haul` (already at the fight's pay rate) and crafting
-  // parts for the Hangar. An easy win stays off the Raids Won count.
-  raidWon(haul: number, odds: { kind: FightKind; rate: number }, now = Date.now()): { coins: number; haul: number; crystals: number; parts: number; part: Rarity } {
+  // parts for the Hangar. Each medal adds RAID.medalPays to the coins (`bonus`). An easy win
+  // stays off the Raids Won count.
+  raidWon(haul: number, odds: { kind: FightKind; rate: number }, medals: Medal[] = [], now = Date.now()): { coins: number; haul: number; bonus: number; crystals: number; parts: number; part: Rarity } {
     const loot = this.raidLoot(odds, now);
-    this.addCredits(loot.coins + haul);
+    const bonus = medals.length ? tidyPrice((loot.coins + haul) * RAID.medalPays * medals.length) : 0;
+    this.addCredits(loot.coins + haul + bonus);
     if (loot.crystals) this.grantFree(loot.crystals, now);
     this.addPart(loot.part, loot.parts, 'raid');
     if (odds.kind !== 'easy') this.s.cc.won++;
-    return { ...loot, haul };
+    for (const m of medals) this.s.cc.medals[m]++;
+    return { ...loot, haul, bonus };
+  }
+
+  // The three sealed crates a won raid offers, in a shuffled order: coins, crafting parts, and
+  // a third that holds Eon Crystals while today's free crystal limit has room, or crops once
+  // the colony grows any, or else a bigger sum of coins. They are kept with the save until one
+  // is taken.
+  raidCrates(odds: { rate: number }, now = Date.now()): CratePrize[] {
+    const k = RAID.crates;
+    const coins = k.coins * this.bigPay() * odds.rate;
+    const crops = this.colonyOpen() ? CROPS.filter((c) => this.s.maxSector >= c.fromSector) : [];
+    const crop = crops[Math.floor(Math.random() * crops.length)];
+    const third: CratePrize[] = [];
+    if (this.crystalRoom(now) >= k.crystals) third.push({ kind: 'crystals', n: k.crystals });
+    if (crop) third.push({ kind: 'crops', n: k.crops, crop: crop.id, name: crop.plural });
+    const list: CratePrize[] = [
+      { kind: 'coins', n: tidyPrice(coins) },
+      { kind: 'parts', n: k.parts, part: this.partRarity() },
+      third[Math.floor(Math.random() * third.length)] ?? { kind: 'coins', n: tidyPrice(coins * 2) },
+    ];
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    this.s.cc.crates = list;
+    return list;
+  }
+
+  takeCrate(z: CratePrize, now = Date.now()): void {
+    this.s.cc.crates = [];
+    if (z.kind === 'coins') this.addCredits(z.n);
+    else if (z.kind === 'parts') this.addPart(z.part!, z.n, 'raid');
+    else if (z.kind === 'crystals') this.grantFree(Math.min(z.n, this.crystalRoom(now)), now);
+    else if (z.crop) this.s.home.crops[z.crop] = (this.s.home.crops[z.crop] ?? 0) + z.n;
+  }
+
+  // Pays a dreadnought strike for the Hull Damage it scored.
+  dreadPay(damage: number): number {
+    const pay = tidyPrice((DREAD.strikePays * this.bigPay() * damage) / 100);
+    this.addCredits(pay);
+    return pay;
+  }
+
+  // What a felled dreadnought's bounty holds for this colony right now.
+  dreadLoot(now = Date.now()): { coins: number; crystals: number; parts: number; part: Rarity } {
+    const b = DREAD.bounty;
+    return { coins: tidyPrice(b.coins * this.bigPay()), crystals: Math.min(b.crystals, this.crystalRoom(now)), parts: b.parts, part: this.partRarity(b.up) };
+  }
+
+  // Pays the bounty for the dreadnought felled in `week`, and notes the week as paid.
+  dreadBounty(week: string, now = Date.now()): { coins: number; crystals: number; parts: number; part: Rarity } {
+    const loot = this.dreadLoot(now);
+    this.s.cc.bounties = [...this.s.cc.bounties, week].slice(-8);
+    this.addCredits(loot.coins);
+    if (loot.crystals) this.grantFree(loot.crystals, now);
+    this.addPart(loot.part, loot.parts, 'raid');
+    return loot;
   }
 
   // ---- regions

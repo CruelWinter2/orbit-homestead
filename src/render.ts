@@ -156,7 +156,7 @@ function mixHex(a: string, b: string, t: number) {
 // count's size next to the number, the gap between the ship's and drones' lines (px), and how far
 // above the rock's centre the lines sit (share of its radius). Lines keep the ship's and drones'
 // colours, weak-spot hits included, so the two never look alike.
-const TALLY = { pop: 0.14, grow: 0.22, countScale: 0.62, gap: 4, lift: 0.12 };
+const TALLY = { pop: 0.14, grow: 0.22, countScale: 0.62, gap: 4, lift: 0.12, under: 34, clear: 6, row: 14 };
 const FLOAT_SIZE = { ship: 21, tap: 26, drone: 18, cash: 28, boss: 40, crystal: 28, cue: 30 };
 const FLOAT_COLOR = { ship: '#ffd23c', tap: '#ffd23c', drone: '#ffffff', cash: '#8dff8a', boss: '#ffd23c', crystal: '#7fe3ff', cue: '#c9f6ff' };
 // Bolt colours by shooter.
@@ -172,8 +172,13 @@ const SLIDE_WATCH = 0.35;
 export interface PlayArea { top: number; bottom: number; floor: number; slide?: number }
 // A fleet to duel: its ship, pilot and how many drones of which kind fly with it.
 export interface DuelFoe { skin: string; pilot: string; drone: string; drones: number }
-interface FoeUnit { ship: ShipSprite | null; drone: DroneSprite | null; x: number; y: number; r: number; hp: number; dead: boolean; recoil: number; flash: number }
+interface FoeUnit { ship: ShipSprite | null; drone: DroneSprite | null; x: number; y: number; r: number; hp: number; dead: boolean; recoil: number; flash: number; flee?: number }
 interface FoeShot { x: number; y: number; to: number; t: number; dur: number; drone: boolean }
+// A fight on a short field: the least room kept over the enemy flagship and between the two
+// fleets (both times the ship scale), and the smallest both fleets may be drawn.
+const DUEL_LEAD_MIN = 44;
+const DUEL_GAP_MIN = 56;
+const DUEL_FIT_MIN = 0.7;
 // Enemy bolts are tinted this colour, so the two sides' fire can be told apart.
 const FOE_BOLT = '#ff8f7a';
 
@@ -415,8 +420,10 @@ export class Renderer {
     this.twinkles = Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random() * 0.8, s: 1.5 + Math.random() * 2.5, p: Math.random() * 6 }));
   }
 
+  // In a fight on a short field both fleets are drawn smaller (`duelFit`), so each has room.
+  private duelFit = 1;
   private shipScale() {
-    return Math.max(0.55, Math.min(0.85, this.w / 520));
+    return Math.max(0.55, Math.min(0.85, this.w / 520)) * (this.duel ? this.duelFit : 1);
   }
 
   private homeY() {
@@ -1355,12 +1362,37 @@ export class Renderer {
     const c = this.c;
     const foe = this.duel?.units[this.duel.focus];
     const live = !!this.game.asteroid || !!foe;
-    // in a duel the counters sit in the open space under the nose of the enemy being hit
-    if (foe) this.tallyAt = { x: this.ax, y: this.ay + (foe.ship ? foe.ship.h * 0.5 : foe.r) + 34 };
-    else if (live) this.tallyAt = { x: this.ax, y: this.ay - this.ar * TALLY.lift };
+    // each line's two sprites (the number and its count), looked up once a frame
+    const build = (k: 'ship' | 'drone') => {
+      const num = this.numberSprite(this.tallies[k]!.text, k, false);
+      const cnt = this.numberSprite('×' + this.tallies[k]!.n, k, false);
+      return { num, cnt, cw: cnt.w * TALLY.countScale, ch: cnt.h * TALLY.countScale };
+    };
+    const built = { ship: this.tallies.ship ? build('ship') : null, drone: this.tallies.drone ? build('drone') : null };
+    const parts = (k: 'ship' | 'drone') => built[k]!;
+    let stack = TALLY.gap * (lines.length - 1);
+    let wide = TALLY.row * (lines.length - 1);
+    let tall = 0;
+    for (const k of lines) {
+      const q = parts(k);
+      stack += q.num.h;
+      wide += q.num.w + q.cw;
+      tall = Math.max(tall, q.num.h);
+    }
+    // In a duel the counters sit in the open space under the nose of the enemy being hit, kept
+    // above the player's own flagship. Where that space is too short for two lines they share
+    // one row.
+    let row = false;
+    if (foe) {
+      const under = this.ay + (foe.ship ? foe.ship.h * 0.5 : foe.r);
+      const roof = this.shipY - this.shipReach() - TALLY.clear;
+      row = lines.length > 1 && under + TALLY.under + stack / 2 > roof;
+      const h = row ? tall : stack;
+      this.tallyAt = { x: this.ax, y: Math.min(under + TALLY.under, Math.max(roof - h / 2, (under + roof) / 2)) };
+    } else if (live) this.tallyAt = { x: this.ax, y: this.ay - this.ar * TALLY.lift };
     // the block of lines is centred a little above the rock's middle, clear of the hits along its near edge
-    const lineH = (k: 'ship' | 'drone') => this.numberSprite(this.tallies[k]!.text, k, false).h;
-    let y = this.tallyAt.y - (lines.reduce((h, k) => h + lineH(k), 0) + TALLY.gap * (lines.length - 1)) / 2;
+    let y = this.tallyAt.y - stack / 2;
+    let x = this.tallyAt.x - wide / 2;
     for (const k of lines) {
       const t = this.tallies[k]!;
       t.pop += dt;
@@ -1370,18 +1402,15 @@ export class Renderer {
         continue;
       }
       const grow = t.pop < TALLY.pop ? 1 + TALLY.grow * Math.sin((t.pop / TALLY.pop) * Math.PI) : 1;
-      const kind = k === 'drone' ? 'drone' : 'ship';
-      const num = this.numberSprite(t.text, kind, false);
-      const cnt = this.numberSprite('×' + t.n, kind, false);
-      const cw = cnt.w * TALLY.countScale;
-      const ch = cnt.h * TALLY.countScale;
+      const { num, cnt, cw, ch } = parts(k);
       // the pair is centred on the rock; the number grows about its own centre on each hit
-      const left = this.tallyAt.x - (num.w + cw) / 2;
-      const mid = y + num.h / 2;
+      const left = row ? x : this.tallyAt.x - (num.w + cw) / 2;
+      const mid = row ? this.tallyAt.y : y + num.h / 2;
       c.globalAlpha = Math.max(0, Math.min(1, t.fade));
       c.drawImage(num.img, left + (num.w - num.w * grow) / 2, mid - (num.h * grow) / 2, num.w * grow, num.h * grow);
       c.drawImage(cnt.img, left + num.w, mid - ch / 2 + num.h * 0.08, cw, ch);
       y += num.h + TALLY.gap;
+      x += num.w + cw + TALLY.row;
     }
     c.globalAlpha = 1;
   }
@@ -1486,7 +1515,7 @@ export class Renderer {
   // player's fleet flies and fires exactly as it does in play: its shots go to whichever enemy
   // is focused. duel.ts runs the fight and tells this what to show.
   private duel: {
-    units: FoeUnit[]; focus: number; t: number; floor: number; intro: number;
+    units: FoeUnit[]; focus: number; t: number; floor: number; intro: number; foe: DuelFoe; size: number; fitted: boolean;
     mine: number[]; mineDead: boolean[]; mineFlash: number[]; shots: FoeShot[]; od: boolean;
     guard: boolean; warn: boolean; foeShield: boolean; mendMine: number[]; mendFoe: number[];
   } | null = null;
@@ -1496,14 +1525,13 @@ export class Renderer {
   }
 
   // Both fleets fly in over `intro` seconds: the enemy from the top, the player's from below.
-  duelBegin(foe: DuelFoe, intro: number) {
+  // `size` scales the flagship (a dreadnought is drawn bigger).
+  duelBegin(foe: DuelFoe, intro: number, size = 1) {
     this.clearFx();
-    const scale = this.shipScale();
-    const units: FoeUnit[] = [{ ship: makeShip(foe.skin, foe.pilot, scale, this.dpr, false, false, true), drone: null, x: 0, y: 0, r: 26 * scale, hp: 1, dead: false, recoil: 0, flash: 0 }];
-    for (let i = 0; i < Math.min(2, foe.drones); i++) {
-      units.push({ ship: null, drone: makeDrone(foe.drone, scale, this.dpr, i === 0), x: 0, y: 0, r: 17 * scale, hp: 1, dead: false, recoil: 0, flash: 0 });
-    }
-    this.duel = { units, focus: 0, t: 0, floor: 0, intro, mine: [1, 1, 1], mineDead: [false, false, false], mineFlash: [0, 0, 0], shots: [], od: false, guard: false, warn: false, foeShield: false, mendMine: [0, 0, 0], mendFoe: [0, 0, 0] };
+    this.duel = null;
+    this.duelFit = 1;
+    const units = this.foeUnits(foe, size);
+    this.duel = { units, focus: 0, t: 0, floor: 0, intro, foe, size, fitted: false, mine: [1, 1, 1], mineDead: [false, false, false], mineFlash: [0, 0, 0], shots: [], od: false, guard: false, warn: false, foeShield: false, mendMine: [0, 0, 0], mendFoe: [0, 0, 0] };
     this.aimX = this.w / 2;
     this.aimY = this.homeY();
     if (!this.reduceMotion) {
@@ -1513,10 +1541,41 @@ export class Renderer {
     }
   }
 
+  // The enemy fleet's art at the fight's present size.
+  private foeUnits(foe: DuelFoe, size: number): FoeUnit[] {
+    const scale = this.shipScale();
+    const units: FoeUnit[] = [{ ship: makeShip(foe.skin, foe.pilot, scale * size, this.dpr), drone: null, x: 0, y: 0, r: 26 * scale * size, hp: 1, dead: false, recoil: 0, flash: 0 }];
+    for (let i = 0; i < Math.min(2, foe.drones); i++) {
+      units.push({ ship: null, drone: makeDrone(foe.drone, scale, this.dpr, i === 0), x: 0, y: 0, r: 17 * scale, hp: 1, dead: false, recoil: 0, flash: 0 });
+    }
+    return units;
+  }
+
+  // Once the fight's own bars are on screen: if the field between them is too short for both
+  // fleets even at their closest, both are redrawn smaller, down to DUEL_FIT_MIN.
+  private fitDuel() {
+    const d = this.duel!;
+    d.fitted = true;
+    // measured afresh: the fight's bars have only just replaced the mining screen's
+    this.areaNow = null;
+    const a = this.area();
+    const scale = this.shipScale();
+    const need = (d.units[0].ship?.h ?? 0) * 0.45 + (DUEL_LEAD_MIN + DUEL_GAP_MIN + 70) * scale + this.shipReach();
+    const fit = Math.max(DUEL_FIT_MIN, Math.min(1, (a.bottom - a.top) / need));
+    if (fit > 0.98) return;
+    this.duelFit = fit;
+    for (const u of d.units) freeCanvas(u.ship?.canvas ?? u.drone?.canvas);
+    const fresh = this.foeUnits(d.foe, d.size);
+    d.units.forEach((u, i) => Object.assign(u, { ship: fresh[i].ship, drone: fresh[i].drone, r: fresh[i].r }));
+    this.refreshSprites();
+    this.aimY = this.homeY();
+  }
+
   duelEnd() {
     if (!this.duel) return;
     for (const u of this.duel.units) freeCanvas(u.ship?.canvas ?? u.drone?.canvas);
     this.duel = null;
+    this.duelFit = 1;
     this.clearFx();
     this.recentre();
   }
@@ -1627,6 +1686,15 @@ export class Renderer {
     u.recoil = 1;
   }
 
+  // An enemy drone breaks off: it turns about and flies out over the top of the field.
+  duelFlee(i: number) {
+    const u = this.duel?.units[i];
+    if (!u || u.dead) return;
+    u.dead = true;
+    u.flee = 0.001;
+    if (this.duel!.focus === i) this.duel!.focus = Math.max(0, this.duel!.units.findIndex((x) => !x.dead));
+  }
+
   // A unit is destroyed: it goes up in a burst of fire, sparks and smoke.
   duelDown(side: 'foe' | 'mine', i: number) {
     const d = this.duel;
@@ -1670,16 +1738,22 @@ export class Renderer {
   private drawFoes(dt: number) {
     const d = this.duel!;
     const c = this.c;
+    // sized on the second frame, once the fight's bars have settled
+    if (!d.fitted && d.t > 0) this.fitDuel();
     d.t += dt;
     const a = this.area();
     const scale = this.shipScale();
     const span = Math.max(a.bottom - a.top, 160);
     const k = this.reduceMotion ? 1 : Math.min(1, d.t / d.intro);
     const ease = 1 - (1 - k) * (1 - k);
-    // far enough down that the flagship's tail, flames and health bar clear the top of the field
-    const lead = Math.max(span * 0.2, (d.units[0].ship?.h ?? 0) * 0.45 + 60 * scale);
+    // far enough down that the flagship's tail, flames and health bar clear the top of the field.
+    // On a short field the two fleets close up, and the enemy sits nearer the top, before
+    // the player's fleet is pushed off its resting place.
+    const tail = (d.units[0].ship?.h ?? 0) * 0.45;
+    const room = a.bottom - 70 * scale - this.shipReach() - a.top;
+    const lead = Math.max(tail + DUEL_LEAD_MIN * scale, Math.min(Math.max(span * 0.2, tail + 60 * scale), room - DUEL_GAP_MIN * scale));
     const top = a.top + lead - (1 - ease) * (a.top + lead + 140);
-    d.floor = a.top + lead + 120 * scale;
+    d.floor = a.top + lead + Math.max(DUEL_GAP_MIN * scale, Math.min(120 * scale, room - lead));
     const sway = this.reduceMotion ? 0 : Math.sin(this.time * 0.9) * this.w * 0.03;
     d.units.forEach((u, i) => {
       const side = i === 0 ? 0 : i === 1 ? -1 : 1;
@@ -1687,12 +1761,23 @@ export class Renderer {
       u.y = top + (i ? 30 * scale : 0) + (this.reduceMotion ? 0 : Math.sin(this.time * 2.3 + i * 2) * 3);
       u.recoil = Math.max(0, u.recoil - dt * 10);
       u.flash = Math.max(0, u.flash - dt * 6);
-      if (u.dead) return;
+      if (u.dead && !u.flee) return;
       // noses down, turned a little towards the player's ship
       const lean = Math.max(-0.5, Math.min(0.5, Math.atan2(u.x - this.shipX, this.shipY - u.y) * 0.6));
+      // a fleeing drone swings its nose round and runs for the top of the screen
+      let turn = 1;
+      if (u.flee) {
+        u.flee += dt;
+        turn = this.reduceMotion ? 0 : Math.max(0, 1 - u.flee * 3.5);
+        u.y -= Math.max(0, u.flee - 0.2) ** 2 * 900;
+        if (u.y < -80 || (this.reduceMotion && u.flee > 0.3)) {
+          u.flee = 0;
+          return;
+        }
+      }
       c.save();
       c.translate(u.x, u.y);
-      c.rotate(Math.PI + lean);
+      c.rotate((Math.PI + lean) * turn);
       c.translate(0, u.recoil * 4);
       if (u.ship) {
         this.flames(u.ship.engines, scale);
@@ -1715,7 +1800,7 @@ export class Renderer {
       this.ax = f.x;
       this.ay = f.y;
       this.ar = f.r;
-      if (k >= 1 && d.units.filter((u) => !u.dead).length > 1) this.drawLock(f.x, f.y, f.r * 1.5, 1, 0);
+      if (k >= 1 && d.units.reduce((n, u) => n + (u.dead ? 0 : 1), 0) > 1) this.drawLock(f.x, f.y, f.r * 1.5, 1, 0);
     }
   }
 

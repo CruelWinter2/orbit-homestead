@@ -8,7 +8,7 @@ import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
 import './fonts.css';
-import { ASTEROID_TYPES, BALANCE, JOURNEY, PILOTS, VILLAGERS, GOLDEN, LANDMARKS, BOOSTS, BoostKind, MULTIPLIERS, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
+import { ASTEROID_TYPES, DUEL, TACTICS, DREAD, BALANCE, JOURNEY, PILOTS, VILLAGERS, GOLDEN, LANDMARKS, BOOSTS, BoostKind, MULTIPLIERS, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
 import { runSoon, sweepCopies } from './canvasCache';
 import { addCleaner, onLoadLevel, sweepFrame, sweepPause, sweepStats } from './sweeper';
 import { perfFrame, perfPause, perfSource } from './perflog';
@@ -183,7 +183,7 @@ const renderer = new Renderer($('space'), game, () => {
   const hud = document.querySelector(dueling ? '.duel-top' : '.hud')!.getBoundingClientRect();
   const cards = document.querySelector(dueling ? '.duel-bottom' : '.upgrades')!.getBoundingClientRect();
   const top = hud.bottom - app.top + (dueling ? 10 : 30);
-  if (dueling) return { top, bottom: cards.top - app.top - 44, floor: cards.top - app.top - 44 };
+  if (dueling) return { top, bottom: cards.top - app.top - 56, floor: cards.top - app.top - 56 };
   // the fleet, exhaust included, stops above the cards button over the x1 / x10 / Max row
   const handle = $('cards-toggle').getBoundingClientRect().top - CARDS_BTN_CLEAR;
   // The panel slides when the cards are tucked or brought back. The floor is where it will come
@@ -1982,7 +1982,10 @@ function step(now: number): boolean {
   // Mining waits while the fleet is away at a raid's duel.
   const fighting = duel.on();
   const u0 = performance.now();
-  if (fighting) duel.step(dt);
+  if (fighting) {
+    for (let left = dt * speed; left > 0; left -= 0.05) duel.step(Math.min(0.05, left));
+    duel.draw();
+  }
   else for (let left = dt * speed; left > 0; left -= 0.05) game.update(Math.min(0.05, left));
   updateMs = performance.now() - u0;
   // The Eon Laser hum follows the beam exactly: silent whenever no laser is firing.
@@ -2223,7 +2226,7 @@ const showAway = (coins: number, raided: number, seconds: number, full: boolean)
   storageFull = full;
   showOffline();
 };
-(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony, jukebox, stations, tips, command, ranks, showAway };
+(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony, jukebox, stations, tips, command, ranks, showAway, duel, DUEL, TACTICS, DREAD, setSpeed: (n: number) => (speed = n) };
 // the web version reloads itself when a newer build is published
 watchForUpdates({
   save,

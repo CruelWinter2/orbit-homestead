@@ -390,23 +390,28 @@
     <section id="duel" class="duel" aria-labelledby="duel-heading" hidden>
       <h2 id="duel-heading" class="sr-only">Raid</h2>
       <div class="duel-top">
-        <p id="duel-foe" class="duel-name"></p>
-        <div id="duel-foe-hp" class="duel-bar foe" role="progressbar" aria-label="Enemy fleet health" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+        <div class="duel-vs">
+          <div class="duel-side mine">
+            <p id="duel-me" class="duel-name"></p>
+            <div id="duel-my-hp" class="duel-bar mine" role="progressbar" aria-label="Your fleet health" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+          </div>
+          <p id="duel-time" class="duel-time" role="timer" aria-label="Time left"></p>
+          <div class="duel-side foe">
+            <p id="duel-foe" class="duel-name"></p>
+            <div id="duel-foe-hp" class="duel-bar foe" role="progressbar" aria-label="Enemy fleet health" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+          </div>
+        </div>
         <div id="duel-targets" class="duel-targets" role="group" aria-label="Enemy to focus"></div>
       </div>
       <p id="duel-count" class="duel-count" aria-hidden="true"></p>
       <div class="duel-bottom">
         <div id="duel-status" class="duel-status" aria-hidden="true"></div>
-        <div class="duel-row">
-          <p id="duel-me" class="duel-name"></p>
-          <p id="duel-time" class="duel-time" role="timer" aria-label="Time left"></p>
-          <button id="duel-retreat" type="button" class="mini">Retreat</button>
-        </div>
-        <div id="duel-my-hp" class="duel-bar mine" role="progressbar" aria-label="Your fleet health" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+        <button id="duel-retreat" type="button" class="mini">Retreat</button>
         <div class="duel-acts">
+          <div id="duel-brief" class="duel-brief" aria-hidden="true" hidden></div>
           <button id="duel-shield" type="button" class="duel-ab shield"><svg aria-hidden="true"><use href="#i-guard"/></svg><span>Shield</span></button>
-          <button id="duel-repair" type="button" class="duel-ab repair"><svg aria-hidden="true"><use href="#i-mend"/></svg><span>Repair</span></button>
           <button id="duel-fire" type="button" class="primary"><svg aria-hidden="true"><use href="#i-bolt"/></svg><span>Fire!</span></button>
+          <button id="duel-repair" type="button" class="duel-ab repair"><svg aria-hidden="true"><use href="#i-mend"/></svg><span>Repair</span></button>
         </div>
       </div>
     </section>
@@ -640,9 +645,14 @@
     <h2 id="rr-title" tabindex="-1" autofocus></h2>
     <p id="rr-sub" class="rr-sub"></p>
     <span class="rr-tag cc-pill"></span>
+    <ul class="rr-medals" aria-label="Medals earned" hidden></ul>
     <dl class="rr-loot cc-tiles"></dl>
     <dl class="rr-stats"></dl>
     <p class="rr-note"></p>
+    <div class="rr-crates" hidden>
+      <div class="rr-crate-row" role="group" aria-label="Sealed crates"></div>
+      <p class="rr-crate-note" role="status"></p>
+    </div>
     <div class="row-actions center"><button type="button" class="primary rr-go"></button></div>
   </dialog>
 <dialog id="cc-pop" class="quit-dlg cc-pop" aria-labelledby="cc-pop-title" aria-describedby="cc-pop-text">

@@ -3,12 +3,15 @@
 // and buttons. Rules and numbers are DUEL's (balance.ts).
 import type { FleetLook, Game } from './game';
 import type { Renderer } from './render';
-import { DUEL, FIRE_METHODS, FireMethod, duelEdge } from './balance';
+import { DREAD, DUEL, FIRE_METHODS, FireMethod, TACTICS, Tactic, duelEdge, raidCondition } from './balance';
 
-export interface DuelFoe { name: string; owner: string; power: number; fort: number; stage: number; look: FleetLook }
+// `tactic` is how the fleet fights (TACTICS). `boss` marks a dreadnought's hull section: one
+// huge ship scaled to the raider's own fleet, fought for Hull Damage until the clock runs out.
+export interface DuelFoe { name: string; owner: string; power: number; fort: number; stage: number; look: FleetLook; tactic?: Tactic; boss?: boolean }
 // What happened in a fight, for the report after it: health stripped each way, units destroyed
-// on each side out of how many flew, seconds fought and Fire button volleys.
-export interface DuelStats { dealt: number; taken: number; killed: number; foes: number; lost: number; units: number; time: number; volleys: number; health: number }
+// on each side out of how many flew, seconds fought, Fire button volleys, the raider's repairs,
+// whether it went to sudden death and, against a dreadnought, the Hull Damage scored.
+export interface DuelStats { dealt: number; taken: number; killed: number; foes: number; lost: number; units: number; time: number; volleys: number; health: number; repairs: number; sudden: boolean; damage: number }
 export interface DuelResult { won: boolean; left: number; retreated: boolean; stats: DuelStats }
 
 export interface DuelDeps {
@@ -20,8 +23,11 @@ export interface DuelDeps {
   myName: () => string;
 }
 
-interface Unit { hp: number; max: number; dps: number; cd: number; every: number; bolts: number; laser: boolean; alive: boolean }
+// `fled`: an enemy drone that broke off when its flagship fell
+interface Unit { hp: number; max: number; dps: number; cd: number; every: number; bolts: number; laser: boolean; alive: boolean; fled?: boolean }
 const FOE_NAMES = ['Flagship', 'Left Drone', 'Right Drone'];
+// the shares of a fleet's health that are called out as it falls
+const MARKS = [0.5, 0.25];
 const MY_NAMES = ['Your ship', 'Your left drone', 'Your right drone'];
 
 export function initDuel(o: DuelDeps) {
@@ -66,14 +72,33 @@ export function initDuel(o: DuelDeps) {
   let warnLeft = 0;
   let foeShieldT = 0;
   let foeShieldLeft = 0;
-  let foeRepaired = false;
+  let foeRepairs = 0;
+  let foeRepairAt = 0;
+  // the fight as today's sector condition and the rival's tactic set it: seconds each shield
+  // lasts, the broadside's pace and weight, Overdrive's refill, what repairs heal and the clock
+  let rules = { shield: DUEL.shield.secs, foeShield: DUEL.foeShield.secs, broadFirst: DUEL.broadside.first, broadEvery: DUEL.broadside.every, broadHit: DUEL.broadside.hit, refill: DUEL.overdrive.refill, heal: 1, clock: DUEL.seconds };
+  let boss = false;
+  // seconds fought, sudden death once the clock has run out, and the raider's repairs
+  let fought = 0;
+  // the fight time at which the big word in the middle of the screen goes
+  let clearAt = 0.8;
+  let sudden = false;
+  let repairs = 0;
+  // a fleet's plain damage a second, which a dreadnought's Hull Damage is measured against
+  let plain = 1;
   let abilityKey = '';
   // seconds left on each cost: Exposed (from Overdrive), Weakened (Shield), Slowed (Repair)
   let exposed = 0;
   let weak = 0;
   let slow = 0;
   let statusKey = '';
+  // what each target button last showed, and whether the fight has moved on since the last paint
+  let targetKeys: string[] = [];
+  let stale = false;
+  const foeHp: number[] = [];
+  const myHp: number[] = [];
   const status = $('duel-status');
+  const brief = $('duel-brief');
   let won = false;
   let retreated = false;
   let counted = 0;
@@ -99,8 +124,29 @@ export function initDuel(o: DuelDeps) {
     myResist = myBody.resist;
     theirResist = theirBody.resist;
     // an even fleet strips a plain fleet's health in DUEL.kill seconds
-    const myDps = (DUEL.hp / DUEL.kill) * duelEdge(myPower - target.power);
-    const theirDps = (DUEL.hp / DUEL.kill) * duelEdge(target.power - myPower);
+    boss = !!target.boss;
+    const cond = raidCondition();
+    const tac = target.tactic ? TACTICS[target.tactic] : null;
+    rules = {
+      shield: DUEL.shield.secs * (cond.shield ?? 1),
+      foeShield: (tac?.foeShield?.secs ?? DUEL.foeShield.secs) * (cond.shield ?? 1),
+      broadFirst: tac?.broadside?.first ?? DUEL.broadside.first,
+      broadEvery: tac?.broadside?.every ?? DUEL.broadside.every,
+      broadHit: DUEL.broadside.hit * (cond.broadside ?? 1),
+      refill: DUEL.overdrive.refill * (cond.refill ?? 1),
+      heal: cond.repair ?? 1,
+      // a strike always runs the full clock: its Hull Damage is measured against it
+      clock: boss ? DUEL.seconds : Math.max(20, DUEL.seconds + (cond.clock ?? 0)),
+    };
+    const myDps = (DUEL.hp / DUEL.kill) * (boss ? 1 : duelEdge(myPower - target.power));
+    const theirDps = (DUEL.hp / DUEL.kill) * (boss ? DREAD.fire : duelEdge(target.power - myPower));
+    plain = myDps;
+    // a dreadnought's hull section takes DREAD.section clocks of the fleet's plain fire
+    if (boss) {
+      theirBody.hp = myDps * DUEL.seconds * DREAD.section;
+      theirBody.resist = 0;
+      theirResist = 0;
+    }
     const shooters = game.shooters({}, false);
     const myDrones = shooters.filter((s) => s.index > 0).length;
     mine = [0, 1, 2].map((i) => {
@@ -112,7 +158,7 @@ export function initDuel(o: DuelDeps) {
     });
     // a fleet with no ship weapon still flies its ship
     if (!mine[0]) mine[0] = { hp: myBody.hp, max: myBody.hp, dps: 0, cd: 1, every: 1, bolts: 1, laser: false, alive: true };
-    const drones = Math.max(0, Math.min(2, target.look.drones));
+    const drones = boss ? 0 : Math.max(0, Math.min(2, target.look.drones));
     theirs = Array.from({ length: 1 + drones }, (_, i) => {
       const part = split(theirBody.hp, theirDps, drones, i);
       const method = (target.look.methods[i] ?? 'single') as FireMethod;
@@ -121,15 +167,21 @@ export function initDuel(o: DuelDeps) {
     });
     focus = 0;
     t = 0;
-    left = DUEL.seconds;
-    lastFire = 0;
+    left = rules.clock;
+    fought = repairs = 0;
+    sudden = false;
+    clearAt = 0.8;
+    root.classList.remove('sudden');
+    $('duel-time').setAttribute('aria-label', 'Time left');
+    lastFire = -9;
     holding = fieldHeld = toggled = surging = false;
     gauge = DUEL.overdrive.gauge;
     onUntil = idle = 0;
     shieldLeft = shieldCool = repairCool = warnLeft = foeShieldLeft = 0;
-    broadT = DUEL.broadside.first;
+    broadT = rules.broadFirst;
     foeShieldT = DUEL.foeShield.first;
-    foeRepaired = false;
+    foeRepairs = boss ? 0 : tac?.repairs ?? 1;
+    foeRepairAt = 0;
     abilityKey = statusKey = '';
     exposed = weak = slow = 0;
     disarm();
@@ -139,31 +191,69 @@ export function initDuel(o: DuelDeps) {
     said = { foe: 1, mine: 1, time: 99 };
     dealt = taken = volleys = 0;
     phase = 'intro';
-    renderer.duelBegin({ skin: target.look.skin, pilot: target.look.pilot, drone: target.look.drone, drones }, DUEL.intro);
+    renderer.duelBegin({ skin: target.look.skin, pilot: target.look.pilot, drone: target.look.drone, drones }, DUEL.intro, boss ? DREAD.scale : 1);
     app.classList.add('in-duel');
     root.hidden = false;
-    name('duel-foe', target.name, target.power);
+    name('duel-foe', target.name, target.power, boss ? 'Hull Section' : tac?.name);
     name('duel-me', o.myName(), myPower);
     count.textContent = '';
+    count.classList.remove('phrase');
+    // what is different about this fight, on a card until the countdown ends
+    const lines: [string, string][] = [];
+    if (boss) lines.push(['Dreadnought Strike', 'Deal all the Hull Damage you can']);
+    else if (tac) lines.push([`${tac.name} Rival`, tac.line]);
+    // a condition that only moves sudden death changes nothing in a strike, so it is left out there
+    const calm = boss && !!cond.clock;
+    if (!calm) lines.push([cond.name, cond.line]);
+    brief.replaceChildren(...lines.map(([a, b]) => {
+      const row = document.createElement('p');
+      const head = document.createElement('b');
+      head.textContent = a;
+      const what = document.createElement('span');
+      what.textContent = b;
+      row.append(head, what);
+      return row;
+    }));
+    brief.hidden = false;
     fireBtn.disabled = shieldBtn.disabled = repairBtn.disabled = true;
     paintTargets(true);
     paint();
-    o.speak(`Raid on ${target.name}${target.owner ? `, ${target.owner}'s colony` : ', a drifting outpost'}. Their Fleet Power is ${target.power}, yours is ${myPower}. The fleets are closing in.`);
+    const today = calm ? '' : `Today's sector condition is ${cond.name}: ${cond.line.toLowerCase()}.`;
+    o.speak(boss
+      ? `Strike on ${target.name}. Deal all the Hull Damage you can before the clock runs out. ${today}`
+      : `Raid on ${target.name}${target.owner ? `, ${target.owner}'s colony` : ', a drifting outpost'}. Their Fleet Power is ${target.power}, yours is ${myPower}.${tac ? ` Their tactic is ${tac.name}: ${tac.line.toLowerCase()}.` : ''} ${today} The fleets are closing in.`);
   }
 
-  function name(id: string, who: string, power: number) {
+  function name(id: string, who: string, power: number, tag?: string) {
     const b = document.createElement('b');
     const p = document.createElement('span');
     b.textContent = who;
     p.className = 'duel-power';
-    p.textContent = `Power ${power}`;
+    p.textContent = tag && boss ? tag : `Power ${power}`;
+    if (tag && !boss) {
+      const chip = document.createElement('span');
+      chip.className = 'duel-tactic';
+      chip.textContent = tag;
+      p.append(chip);
+    }
     $(id).replaceChildren(b, ' ', p);
   }
 
-  const total = (list: (Unit | null)[]) => list.reduce((a, u) => a + (u ? Math.max(0, u.hp) : 0), 0) / Math.max(1, list.reduce((a, u) => a + (u ? u.max : 0), 0));
+  // A fleet's health as a share of its full health. Units that fled count as gone.
+  const total = (list: (Unit | null)[]) => {
+    let hp = 0;
+    let max = 0;
+    for (const u of list) {
+      if (!u) continue;
+      if (!u.fled) hp += Math.max(0, u.hp);
+      max += u.max;
+    }
+    return hp / Math.max(1, max);
+  };
 
   function paintTargets(rebuild = false) {
     if (rebuild) {
+      targetKeys = [];
       targets.replaceChildren(...theirs.map((_, i) => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -180,16 +270,20 @@ export function initDuel(o: DuelDeps) {
     theirs.forEach((u, i) => {
       const b = targets.children[i] as HTMLButtonElement;
       const pc = Math.ceil((Math.max(0, u.hp) / u.max) * 100);
-      const text = u.alive ? `${pc}%` : 'Down';
+      const text = u.alive ? `${pc}%` : u.fled ? 'Fled' : 'Down';
       const note = b.children[1] as HTMLElement;
       if (note.textContent !== text) {
         note.textContent = text;
         ((b.children[2] as HTMLElement).firstElementChild as HTMLElement).style.width = `${pc}%`;
       }
+      // the button is only touched when something about it changed
+      const key = `${text}:${i === focus}:${phase === 'fight'}`;
+      if (targetKeys[i] === key) return;
+      targetKeys[i] = key;
       b.disabled = !u.alive || phase !== 'fight';
       b.classList.toggle('on', u.alive && i === focus);
       b.setAttribute('aria-pressed', String(u.alive && i === focus));
-      b.setAttribute('aria-label', u.alive ? `Focus fire on the enemy ${FOE_NAMES[i].toLowerCase()}, ${pc} percent health${i === focus ? ', focused now' : ''}` : `Enemy ${FOE_NAMES[i].toLowerCase()} destroyed`);
+      b.setAttribute('aria-label', u.alive ? `Focus fire on the enemy ${FOE_NAMES[i].toLowerCase()}, ${pc} percent health${i === focus ? ', focused now' : ''}` : `Enemy ${FOE_NAMES[i].toLowerCase()} ${u.fled ? 'fled' : 'destroyed'}`);
     });
     targets.hidden = theirs.length < 2;
   }
@@ -197,24 +291,29 @@ export function initDuel(o: DuelDeps) {
   function bar(id: string, k: number, label: string) {
     const el = $(id);
     const pc = Math.ceil(Math.max(0, Math.min(1, k)) * 100);
-    (el.firstElementChild as HTMLElement).style.width = `${pc}%`;
     if (el.getAttribute('aria-valuenow') !== String(pc)) {
+      (el.firstElementChild as HTMLElement).style.width = `${pc}%`;
       el.setAttribute('aria-valuenow', String(pc));
       el.setAttribute('aria-valuetext', `${label}: ${pc} percent`);
     }
   }
 
-  function paint() {
-    bar('duel-foe-hp', total(theirs), 'Enemy fleet health');
-    bar('duel-my-hp', total(mine), 'Your fleet health');
-    const s = `${Math.ceil(left)}s`;
+  function paint(foe = total(theirs), me = total(mine)) {
+    stale = false;
+    bar('duel-foe-hp', foe, 'Enemy fleet health');
+    bar('duel-my-hp', me, 'Your fleet health');
+    const s = sudden ? `${DUEL.sudden}x` : `${Math.ceil(left)}s`;
     const time = $('duel-time');
     if (time.textContent !== s) time.textContent = s;
     paintTargets();
     paintCharge();
     paintAbilities();
     paintStatus();
-    renderer.duelHealth(theirs.map((u) => Math.max(0, u.hp) / u.max), mine.map((u) => (u ? Math.max(0, u.hp) / u.max : 0)));
+    foeHp.length = theirs.length;
+    myHp.length = mine.length;
+    for (let i = 0; i < theirs.length; i++) foeHp[i] = Math.max(0, theirs[i].hp) / theirs[i].max;
+    for (let i = 0; i < mine.length; i++) myHp[i] = mine[i] ? Math.max(0, mine[i]!.hp) / mine[i]!.max : 0;
+    renderer.duelHealth(foeHp, myHp);
   }
 
   // The Fire button's fill is the Overdrive gauge; it glows while full and burns while running.
@@ -274,9 +373,9 @@ export function initDuel(o: DuelDeps) {
 
   function raiseShield() {
     if (phase !== 'fight' || shieldCool > 0 || !mine.some((u) => u?.alive)) return;
-    shieldLeft = DUEL.shield.secs;
+    shieldLeft = rules.shield;
     shieldCool = DUEL.shield.cool;
-    weak = DUEL.shield.secs + DUEL.weakened.after;
+    weak = rules.shield + DUEL.weakened.after;
     renderer.duelGuard(true);
     o.speak(hints() ? 'Shield up. Your fleet hits half as hard while it holds.' : 'Shield up.');
     paintAbilities();
@@ -286,19 +385,22 @@ export function initDuel(o: DuelDeps) {
     if (phase !== 'fight' || repairCool > 0 || !mine.some((u) => u?.alive)) return;
     repairCool = DUEL.repair.cool;
     slow = DUEL.slowed.secs;
+    repairs++;
     mine.forEach((u, i) => {
       if (!u?.alive) return;
-      u.hp = Math.min(u.max, u.hp + u.max * DUEL.repair.heal);
+      u.hp = Math.min(u.max, u.hp + u.max * DUEL.repair.heal * rules.heal);
       renderer.duelMend('mine', i);
     });
     o.speak(`Repaired. Your fleet is at ${Math.ceil(total(mine) * 100)} percent, and fires slower for ${DUEL.slowed.secs} seconds.`);
     paint();
   }
 
-  // The enemy's moves: broadsides from its flagship, its shield and its one repair.
+  // The enemy's moves. Its flagship gives the orders: broadsides and shields stop once it is
+  // down. Repairs go on without it.
   function foeMoves(dt: number) {
     const b = DUEL.broadside;
-    if (theirs[0]?.alive) {
+    const flag = !!theirs[0]?.alive;
+    if (flag) {
       if (warnLeft > 0) {
         warnLeft -= dt;
         if (warnLeft <= 0) {
@@ -308,12 +410,13 @@ export function initDuel(o: DuelDeps) {
           const fleetDps = theirs.reduce((a, u) => a + (u.alive ? u.dps : 0), 0);
           for (const i of living) {
             renderer.duelFoeFire(0, i, 5);
-            hurt(true, i, (fleetDps * b.hit) / living.length);
+            // a broadside is aimed at every unit alike, so drones don't guard the ship from it
+            hurt(true, i, (fleetDps * rules.broadHit) / living.length, true);
           }
           o.sound.boom();
         }
       } else if ((broadT -= dt) <= 0) {
-        broadT = b.every;
+        broadT = rules.broadEvery;
         warnLeft = b.warn;
         renderer.duelWarn(true);
         o.speak(hints() && shieldCool <= 0 ? 'Broadside incoming! Raise your shield.' : 'Broadside incoming!');
@@ -324,22 +427,29 @@ export function initDuel(o: DuelDeps) {
     }
     const f = DUEL.foeShield;
     if (foeShieldLeft > 0) {
-      foeShieldLeft -= dt;
+      foeShieldLeft = flag ? foeShieldLeft - dt : 0;
       if (foeShieldLeft <= 0) {
+        foeShieldLeft = 0;
         renderer.duelFoeShield(false);
         o.speak('Enemy shield down.');
       }
-    } else if ((foeShieldT -= dt) <= 0) {
+    } else if (flag && (foeShieldT -= dt) <= 0) {
       foeShieldT = f.every;
-      foeShieldLeft = f.secs;
+      foeShieldLeft = rules.foeShield;
       renderer.duelFoeShield(true);
       o.speak(hints() ? 'Enemy shield up. Save your overdrive.' : 'Enemy shield up.');
     }
-    if (!foeRepaired && total(theirs) <= DUEL.foeRepair.at) {
-      foeRepaired = true;
+    const r = DUEL.foeRepair;
+    if (foeRepairs > 0 && t >= foeRepairAt && theirs.some((u) => u.alive && u.hp <= u.max * r.at)) {
+      foeRepairs--;
+      foeRepairAt = t + r.gap;
+      // one pot for the whole fleet, shared out by what each unit still flying is missing
+      const pot = theirs.reduce((a, u) => a + u.max, 0) * r.heal * rules.heal;
+      const missing = theirs.reduce((a, u) => a + (u.alive ? u.max - u.hp : 0), 0);
+      const share = Math.min(1, pot / Math.max(1, missing));
       theirs.forEach((u, i) => {
         if (!u.alive) return;
-        u.hp = Math.min(u.max, u.hp + u.max * DUEL.foeRepair.heal);
+        u.hp += (u.max - u.hp) * share;
         renderer.duelMend('foe', i);
       });
       o.speak('The enemy repaired their fleet.');
@@ -354,13 +464,18 @@ export function initDuel(o: DuelDeps) {
     paintTargets();
   }
 
-  // Damage to an enemy unit, or to one of the player's (`mineSide`).
-  function hurt(mineSide: boolean, i: number, dmg: number) {
+  // Damage to an enemy unit, or to one of the player's (`mineSide`). A ship is guarded by its
+  // own drones still flying, except from a blast that hits every unit (`all`). In sudden death
+  // everything hits harder.
+  function hurt(mineSide: boolean, i: number, dmg: number, all = false) {
     const u = mineSide ? mine[i] : theirs[i];
     if (!u || !u.alive) return;
-    const guard = mineSide
+    const side: (Unit | null)[] = mineSide ? mine : theirs;
+    const escorts = i === 0 && !all ? side.filter((x, j) => j > 0 && x?.alive).length : 0;
+    const guard = (mineSide
       ? (shieldLeft > 0 ? 1 - DUEL.shield.cut : 1) * (exposed > 0 ? 1 + DUEL.exposed.more : 1)
-      : (foeShieldLeft > 0 ? 1 - DUEL.foeShield.cut : 1) * (weak > 0 ? 1 - DUEL.weakened.less : 1);
+      : (foeShieldLeft > 0 ? 1 - DUEL.foeShield.cut : 1) * (weak > 0 ? 1 - DUEL.weakened.less : 1))
+      * (1 - DUEL.guard * escorts) * (sudden ? DUEL.sudden : 1);
     const hit = Math.min(u.hp, dmg * guard * (1 - (mineSide ? myResist : theirResist)));
     if (mineSide) taken += hit;
     else dealt += hit;
@@ -370,7 +485,14 @@ export function initDuel(o: DuelDeps) {
     u.alive = false;
     renderer.duelDown(mineSide ? 'mine' : 'foe', i);
     o.sound.boom();
-    o.speak(mineSide ? `${MY_NAMES[i]} is down.` : `Enemy ${FOE_NAMES[i].toLowerCase()} destroyed.`);
+    // with their flagship gone the enemy's drones break off, and the raid is won
+    const flee = !mineSide && i === 0 ? theirs.map((x, j) => (j > 0 && x.alive ? j : -1)).filter((j) => j > 0) : [];
+    for (const j of flee) {
+      theirs[j].alive = false;
+      theirs[j].fled = true;
+      renderer.duelFlee(j);
+    }
+    o.speak(mineSide ? `${MY_NAMES[i]} is down.` : flee.length ? `Enemy flagship destroyed. Their drone${flee.length > 1 ? 's flee' : ' flees'}.` : `Enemy ${FOE_NAMES[i].toLowerCase()} destroyed.`);
     if (mineSide && i === 0) fireBtn.disabled = true;
     if (!mineSide && focus === i) {
       focus = theirs.findIndex((x) => x.alive);
@@ -384,7 +506,7 @@ export function initDuel(o: DuelDeps) {
   function press() {
     if (phase !== 'fight' || !mine[0]?.alive || gauge <= 0 || laserShip()) return;
     onUntil = Math.max(onUntil, t + DUEL.overdrive.minOn);
-    if (performance.now() - lastFire >= reload() * 1000) fire();
+    if (t - lastFire >= reload()) fire();
   }
 
   // Seconds between volleys, longer while Slowed.
@@ -393,7 +515,7 @@ export function initDuel(o: DuelDeps) {
   function fire() {
     const ship = mine[0];
     if (phase !== 'fight' || !ship?.alive || focus < 0) return;
-    lastFire = performance.now();
+    lastFire = t;
     volleys++;
     const dmg = ship.dps * DUEL.fireVolley;
     if (ship.laser) renderer.beam(0, dmg, false, true);
@@ -424,7 +546,10 @@ export function initDuel(o: DuelDeps) {
     renderer.duelWarn(false);
     renderer.duelFoeShield(false);
     fireBtn.disabled = shieldBtn.disabled = repairBtn.disabled = true;
-    count.textContent = w ? 'Victory!' : retreated ? 'Retreat' : 'Defeat';
+    brief.hidden = true;
+    count.textContent = boss ? (w ? 'Section Destroyed!' : retreated ? 'Retreat' : 'Strike Over') : w ? 'Victory!' : retreated ? 'Retreat' : 'Defeat';
+    count.dataset.tone = w ? 'win' : retreated || boss ? 'calm' : 'loss';
+    count.classList.toggle('phrase', boss && !retreated);
     paint();
   }
 
@@ -470,6 +595,7 @@ export function initDuel(o: DuelDeps) {
       if (n !== counted && n > 0) {
         counted = n;
         count.textContent = String(n);
+        count.dataset.tone = `n${n}`;
         o.sound.count();
         o.speak(String(n));
       }
@@ -477,8 +603,10 @@ export function initDuel(o: DuelDeps) {
         phase = 'fight';
         t = 0;
         count.textContent = 'Fight!';
+        count.dataset.tone = 'go';
+        brief.hidden = true;
         fireBtn.disabled = false;
-        o.speak(hints() ? `Fight! Your fleet fires by itself. Hold Fire for Overdrive. Raise your Shield when a broadside is coming, and Repair when you're hurt${theirs.length > 1 ? '. Pick which enemy to focus' : ''}.` : 'Fight!');
+        o.speak(hints() ? `Fight! Your fleet fires by itself. Hold Fire for Overdrive. Raise your Shield when a broadside is coming, and Repair when you're hurt${theirs.length > 1 ? '. Pick which enemy to focus: drones guard their flagship, and the flagship gives the orders' : ''}.` : 'Fight!');
         paintAbilities();
         paintTargets();
       }
@@ -493,16 +621,33 @@ export function initDuel(o: DuelDeps) {
           won, left, retreated,
           stats: {
             dealt, taken,
-            killed: theirs.filter((u) => !u.alive).length, foes: theirs.length,
+            killed: theirs.filter((u) => !u.alive && !u.fled).length, foes: theirs.length,
             lost: mine.filter((u) => u && !u.alive).length, units,
-            time: DUEL.seconds - left, volleys, health: total(mine),
+            time: fought, volleys, health: total(mine), repairs, sudden,
+            damage: Math.round((dealt / (plain * DUEL.seconds)) * 100),
           },
         });
       }
       return;
     }
-    if (t > 0.8 && count.textContent) count.textContent = '';
+    if (t > clearAt && count.textContent) {
+      count.textContent = '';
+      count.classList.remove('phrase');
+    }
     left = Math.max(0, left - dt);
+    fought += dt;
+    // the clock has run out: a dreadnought pulls away, any other fight goes to sudden death
+    if (left <= 0 && !sudden && !boss) {
+      sudden = true;
+      root.classList.add('sudden');
+      count.textContent = 'Sudden Death!';
+      count.dataset.tone = 'danger';
+      count.classList.add('phrase');
+      clearAt = t + 1.4;
+      $('duel-time').setAttribute('aria-label', 'Sudden death');
+      o.sound.count();
+      o.speak(`Sudden death! Both fleets take ${DUEL.sudden === 2 ? 'double' : `${DUEL.sudden} times the`} damage.`);
+    }
     overdrive(dt);
     if (shieldLeft > 0 && (shieldLeft -= dt) <= 0) {
       renderer.duelGuard(false);
@@ -547,23 +692,32 @@ export function initDuel(o: DuelDeps) {
       renderer.duelFoeFire(i, to, u.bolts);
       hurt(true, to, u.dps * u.every);
     });
-    for (const mark of [0.5, 0.25]) {
-      if (total(theirs) <= mark && said.foe > mark) {
-        said.foe = mark;
-        o.speak(`Enemy fleet at ${mark * 100} percent.`);
-      }
-      if (total(mine) <= mark && said.mine > mark) {
-        said.mine = mark;
-        o.speak(`Your fleet is at ${mark * 100} percent.`);
-      }
+    // each fleet's health is called out at the lowest mark it has just passed, while it still flies
+    const foeUp = theirs.some((u) => u.alive);
+    const meUp = mine.some((u) => u?.alive);
+    const foe = total(theirs);
+    const me = total(mine);
+    let foeMark = 0;
+    let myMark = 0;
+    for (const mark of MARKS) {
+      if (foe <= mark && said.foe > mark) foeMark = mark;
+      if (me <= mark && said.mine > mark) myMark = mark;
+    }
+    if (foeMark && foeUp) {
+      said.foe = foeMark;
+      o.speak(`Enemy fleet at ${foeMark * 100} percent.`);
+    }
+    if (myMark && meUp) {
+      said.mine = myMark;
+      o.speak(`Your fleet is at ${myMark * 100} percent.`);
     }
     if (left <= 10 && said.time > 10) {
       said.time = 10;
-      o.speak('10 seconds left.');
+      o.speak(boss ? '10 seconds left.' : '10 seconds to sudden death.');
     }
-    if (!theirs.some((u) => u.alive)) finish(true);
-    else if (!mine.some((u) => u?.alive) || left <= 0) finish(false);
-    else paint();
+    if (!foeUp) finish(true);
+    else if (!meUp || (boss && left <= 0)) finish(false);
+    else stale = true;
   }
 
   // Runs the Overdrive gauge: it burns while Fire is held, switched on or inside a tap's burst,
@@ -578,7 +732,7 @@ export function initDuel(o: DuelDeps) {
       if (exposed <= 0) o.speak('Overdrive. Your fleet is exposed.');
       exposed = DUEL.exposed.after;
       // guns add volleys; the Eon Laser burns its share in steadily (see the fleet's fire)
-      if (!laserShip() && performance.now() - lastFire >= reload() * 1000) fire();
+      if (!laserShip() && t - lastFire >= reload()) fire();
       if (gauge <= 0) {
         toggled = false;
         o.speak(hints() ? 'Overdrive spent. It refills when you let go.' : 'Overdrive spent.');
@@ -586,7 +740,7 @@ export function initDuel(o: DuelDeps) {
     } else if (!want) {
       idle += dt;
       if (idle >= od.wait && gauge < od.gauge) {
-        gauge = Math.min(od.gauge, gauge + (dt * od.gauge) / od.refill);
+        gauge = Math.min(od.gauge, gauge + (dt * od.gauge) / rules.refill);
         if (gauge >= od.gauge) o.speak('Overdrive ready.');
       }
     }
@@ -641,6 +795,8 @@ export function initDuel(o: DuelDeps) {
     on: () => phase !== 'off',
     start,
     step,
+    // paints the fight once after a frame's steps
+    draw: () => { if (stale && phase !== 'off') paint(); },
     tap,
     retreat,
     close,
@@ -648,6 +804,11 @@ export function initDuel(o: DuelDeps) {
     // the finger left the field
     release: () => { fieldHeld = false; },
     laser: () => phase === 'fight' && mine.some((u) => u?.alive && u.laser && u.dps > 0),
+    // the fight as it stands, for the Developer Panel and tests
+    peek: () => ({
+      phase, t, left, fought, sudden, gauge, surging, shieldLeft, shieldCool, repairCool, warnLeft, foeShieldLeft, foeRepairs, focus,
+      mine: mine.map((u) => (u ? u.hp / u.max : -1)), theirs: theirs.map((u) => u.hp / u.max), dealt, taken,
+    }),
   };
 }
 export type Duel = ReturnType<typeof initDuel>;

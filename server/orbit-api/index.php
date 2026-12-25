@@ -37,6 +37,12 @@ const RAIDS_PER_DAY = 3;      // raids one colony may fly a day, before its stag
 const STAGE_RAIDS = [0, 0, 2, 5];
 const RAID_MIN = 6;           // a raid reported sooner than this many seconds after it began is refused
 const RAID_MAX = 180;
+// The weekly dreadnought: its hull holds DREAD_HULL for each colony played in the last week, a
+// colony may strike it once a day (UTC), and no strike scores more than DREAD_STRIKE_MAX.
+const DREAD_HULL = 300;
+const DREAD_STRIKE_MAX = 120;
+const DREAD_NAMES = ['Black Meridian', 'Iron Vesper', 'Grave Lantern', 'Hollow Crown', 'Ashen Tide', 'Night Anvil', 'Cinder Maw', 'Pale Leviathan'];
+const TACTICS = ['aggressor', 'defender', 'medic'];
 const PROTECT = 8 * 3600;     // seconds a beaten colony is left alone
 const CLASS_WIDTH = 300;      // Fleet Power in one strength class; rivals come from the raider's own class
 // The duel's numbers, as the game's DUEL and COMMAND have them, for how hard a raid's fight is
@@ -179,7 +185,7 @@ function db(): PDO {
     $pdo->exec('CREATE INDEX IF NOT EXISTS colonies_sector ON colonies (sector)');
     // the fleet a colony duels with, what it earns a second while away, and when raiders last emptied its rovers
     $have = array_column($pdo->query('PRAGMA table_info(colonies)')->fetchAll(PDO::FETCH_ASSOC), 'name');
-    foreach (['power INTEGER NOT NULL DEFAULT 0', "fleet TEXT NOT NULL DEFAULT ''", 'rate REAL NOT NULL DEFAULT 0', 'hauled INTEGER NOT NULL DEFAULT 0'] as $col) {
+    foreach (['power INTEGER NOT NULL DEFAULT 0', "fleet TEXT NOT NULL DEFAULT ''", 'rate REAL NOT NULL DEFAULT 0', 'hauled INTEGER NOT NULL DEFAULT 0', "tactic TEXT NOT NULL DEFAULT ''"] as $col) {
         if (!in_array(explode(' ', $col)[0], $have, true)) $pdo->exec("ALTER TABLE colonies ADD COLUMN $col");
     }
     $pdo->exec('CREATE INDEX IF NOT EXISTS colonies_power ON colonies (power)');
@@ -195,12 +201,65 @@ function db(): PDO {
     $pdo->exec('CREATE TABLE IF NOT EXISTS week_scores (
         player INTEGER NOT NULL, board TEXT NOT NULL, week TEXT NOT NULL, value REAL NOT NULL, base REAL NOT NULL DEFAULT 0,
         updated INTEGER NOT NULL, PRIMARY KEY (player, board, week))');
+    // the weekly dreadnought: one shared hull a week, each strike flown at it, and bounties paid
+    $pdo->exec('CREATE TABLE IF NOT EXISTS dreads (week TEXT PRIMARY KEY, hull REAL NOT NULL, damage REAL NOT NULL DEFAULT 0, felled INTEGER NOT NULL DEFAULT 0)');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS dread_strikes (
+        id INTEGER PRIMARY KEY, player INTEGER NOT NULL, week TEXT NOT NULL, started INTEGER NOT NULL,
+        ended INTEGER NOT NULL DEFAULT 0, damage REAL NOT NULL DEFAULT 0)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS dread_strikes_player ON dread_strikes (player, week)');
+    // one strike a player a day (UTC)
+    $pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS dread_strikes_day ON dread_strikes (player, started / 86400)');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS dread_claims (player INTEGER NOT NULL, week TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player, week))');
     return $pdo;
 }
 
 // The week the weekly boards are counting, Monday to Sunday (UTC).
 function week(): string {
     return gmdate('o-W');
+}
+
+// This week's dreadnought, made the first time anyone asks after it.
+function dread_of(PDO $pdo, string $week): array {
+    $q = $pdo->prepare('SELECT * FROM dreads WHERE week = ?');
+    $q->execute([$week]);
+    $d = $q->fetch(PDO::FETCH_ASSOC);
+    if ($d) return $d;
+    $n = $pdo->prepare('SELECT COUNT(*) FROM colonies WHERE hidden = 0 AND updated > ?');
+    $n->execute([time() - 7 * 86400]);
+    $pdo->prepare('INSERT OR IGNORE INTO dreads (week, hull) VALUES (?, ?)')->execute([$week, DREAD_HULL * max(1, (int)$n->fetchColumn())]);
+    $q->execute([$week]);
+    return $q->fetch(PDO::FETCH_ASSOC);
+}
+
+// A felled dreadnought this player struck and hasn't been paid for: this week's, else last week's.
+function dread_owed(PDO $pdo, int $player): string {
+    $q = $pdo->prepare('SELECT d.week FROM dreads d WHERE d.week IN (?, ?) AND d.felled > 0
+        AND EXISTS (SELECT 1 FROM dread_strikes s WHERE s.player = ? AND s.week = d.week AND s.damage > 0)
+        AND NOT EXISTS (SELECT 1 FROM dread_claims c WHERE c.player = ? AND c.week = d.week) ORDER BY d.week LIMIT 1');
+    $q->execute([gmdate('o-W', time() - 7 * 86400), week(), $player, $player]);
+    return (string)($q->fetchColumn() ?: '');
+}
+
+// The dreadnought as one player sees it: the hull left, their own part in it and what they may do.
+function dread_state(PDO $pdo, int $player): array {
+    $w = week();
+    $d = dread_of($pdo, $w);
+    $now = time();
+    $day = intdiv($now, 86400) * 86400;
+    $q = $pdo->prepare('SELECT COALESCE(SUM(damage), 0) AS dealt, COUNT(*) AS strikes, COALESCE(SUM(started >= ?), 0) AS today FROM dread_strikes WHERE player = ? AND week = ?');
+    $q->execute([$day, $player, $w]);
+    $mine = $q->fetch(PDO::FETCH_ASSOC);
+    $crew = $pdo->prepare('SELECT COUNT(DISTINCT player) FROM dread_strikes WHERE week = ? AND damage > 0');
+    $crew->execute([$w]);
+    $owed = dread_owed($pdo, $player);
+    $paid = $pdo->prepare('SELECT week FROM dread_claims WHERE player = ? AND week IN (?, ?) ORDER BY week');
+    $paid->execute([$player, gmdate('o-W', $now - 7 * 86400), $w]);
+    // weeks begin on Monday (UTC), so the ship leaves at the next one
+    $ends = $day + (8 - (int)gmdate('N', $now)) * 86400;
+    return ['name' => DREAD_NAMES[crc32($w) % count(DREAD_NAMES)], 'max' => (float)$d['hull'], 'hull' => max(0.0, (float)$d['hull'] - (float)$d['damage']),
+        'mine' => (float)$mine['dealt'], 'strikes' => (int)$mine['strikes'], 'struckToday' => (int)$mine['today'] > 0, 'nextAt' => $day + 86400,
+        'endsAt' => $ends, 'felled' => (int)$d['felled'], 'crew' => (int)$crew->fetchColumn(), 'bounty' => $owed !== '',
+        'bountyName' => $owed === '' ? '' : DREAD_NAMES[crc32($owed) % count(DREAD_NAMES)], 'claimed' => $paid->fetchAll(PDO::FETCH_COLUMN)];
 }
 
 function colony_of(PDO $pdo, int $player): ?array {
@@ -254,7 +313,8 @@ function haul_of(array $c, int $now): float {
 // A colony as a raider meets it.
 function rival(array $c, int $now): array {
     return ['id' => 'p' . $c['player'], 'name' => colony_name($c, $c['owner']), 'owner' => $c['owner'], 'fort' => (int)$c['fort'],
-        'stage' => (int)$c['stage'], 'power' => (int)$c['power'], 'fleet' => json_decode((string)$c['fleet'], true) ?: null, 'haul' => haul_of($c, $now)];
+        'stage' => (int)$c['stage'], 'power' => (int)$c['power'], 'fleet' => json_decode((string)$c['fleet'], true) ?: null, 'haul' => haul_of($c, $now),
+        'tactic' => in_array($c['tactic'] ?? '', TACTICS, true) ? $c['tactic'] : null];
 }
 
 // Raids a player has begun today, and when the count starts over. A raid day runs from
@@ -827,12 +887,14 @@ try {
         // outposts, is never listed for others and stays off the boards
         $rate = is_int($b['rate'] ?? null) || is_float($b['rate'] ?? null) ? (float)$b['rate'] : 0.0;
         if (!is_finite($rate) || $rate < 0) $rate = 0.0;
-        $pdo->prepare('INSERT INTO colonies (player, name, fort, green, civ, stage, sector, updated, hidden, power, fleet, rate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        // how the colony's fleet fights when it is raided
+        $tactic = in_array($b['tactic'] ?? null, TACTICS, true) ? $b['tactic'] : '';
+        $pdo->prepare('INSERT INTO colonies (player, name, fort, green, civ, stage, sector, updated, hidden, power, fleet, rate, tactic) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (player) DO UPDATE SET name = excluded.name, fort = excluded.fort, green = excluded.green, civ = excluded.civ,
             stage = excluded.stage, sector = excluded.sector, updated = excluded.updated, hidden = excluded.hidden,
-            power = excluded.power, fleet = excluded.fleet, rate = excluded.rate')
+            power = excluded.power, fleet = excluded.fleet, rate = excluded.rate, tactic = excluded.tactic')
             ->execute([$p['id'], $name, $n('fort', 50), $n('green', 50), $n('civ', 50), max(1, $n('stage', 3)), max(1, $n('sector', 1000000)), time(), empty($b['hidden']) ? 0 : 1,
-                $n('power', 100000), fleet_clean($b['fleet'] ?? null), min($rate, 1e300)]);
+                $n('power', 100000), fleet_clean($b['fleet'] ?? null), min($rate, 1e300), $tactic]);
         out(200, ['name' => $name, 'colony' => colony_name(['name' => $name], $p['name'])]);
     }
 
@@ -918,7 +980,13 @@ try {
         // an easy win still robs the rival, but stays off the Raids board
         $board = $counts && (float)$r['lead'] < EVEN_BAND;
         $pdo->beginTransaction();
-        $pdo->prepare('UPDATE raids SET ended = ?, won = ? WHERE id = ?')->execute([$now, $won ? 1 : 0, $r['id']]);
+        // only the first answer for a raid counts
+        $end = $pdo->prepare('UPDATE raids SET ended = ?, won = ? WHERE id = ? AND ended = 0');
+        $end->execute([$now, $won ? 1 : 0, $r['id']]);
+        if ($end->rowCount() < 1) {
+            $pdo->rollBack();
+            out(404, ['error' => 'unknown_raid']);
+        }
         if ($counts && $r['target'] !== null) $pdo->prepare('UPDATE colonies SET safe_until = ?, hauled = ? WHERE player = ?')->execute([$now + PROTECT, $now, $r['target']]);
         if ($board) {
             $pdo->prepare('UPDATE colonies SET won = won + 1 WHERE player = ?')->execute([$p['id']]);
@@ -944,6 +1012,66 @@ try {
         $pdo->prepare('UPDATE raids SET seen = 1 WHERE target = ? AND won = 1 AND seen = 0')->execute([$p['id']]);
         $mine = colony_of($pdo, (int)$p['id']);
         out(200, ['raids' => $rows, 'safeUntil' => (int)($mine['safe_until'] ?? 0)]);
+    }
+
+    // The weekly dreadnought as this player sees it.
+    if ($a === 'dread') {
+        [$p] = signed($pdo, $_GET['token'] ?? null);
+        out(200, dread_state($pdo, (int)$p['id']));
+    }
+
+    // Begins the day's strike on the dreadnought.
+    if ($a === 'dread_start' && $post) {
+        [$p] = signed($pdo, body()['token'] ?? null);
+        if (!colony_of($pdo, (int)$p['id'])) out(409, ['error' => 'no_colony']);
+        $s = dread_state($pdo, (int)$p['id']);
+        if ($s['felled']) out(409, ['error' => 'felled']);
+        if ($s['struckToday']) out(429, ['error' => 'struck_today', 'nextAt' => $s['nextAt']]);
+        $ins = $pdo->prepare('INSERT OR IGNORE INTO dread_strikes (player, week, started) VALUES (?, ?, ?)');
+        $ins->execute([$p['id'], week(), time()]);
+        if ($ins->rowCount() < 1) out(429, ['error' => 'struck_today', 'nextAt' => $s['nextAt']]);
+        out(200, ['strike' => (int)$pdo->lastInsertId()]);
+    }
+
+    // The strike's result: its Hull Damage comes off the shared hull. A colony changed with the
+    // game's testing tools leaves the hull as it was.
+    if ($a === 'dread_end' && $post) {
+        $b = body();
+        [$p] = signed($pdo, $b['token'] ?? null);
+        $q = $pdo->prepare('SELECT * FROM dread_strikes WHERE id = ? AND player = ? AND ended = 0');
+        $q->execute([(int)($b['strike'] ?? 0), $p['id']]);
+        $r = $q->fetch(PDO::FETCH_ASSOC);
+        $q->closeCursor();
+        if (!$r) out(404, ['error' => 'unknown_strike']);
+        $now = time();
+        $took = $now - (int)$r['started'];
+        $mine = colony_of($pdo, (int)$p['id']);
+        $raw = is_int($b['damage'] ?? null) || is_float($b['damage'] ?? null) ? (float)$b['damage'] : 0.0;
+        $counts = $took >= RAID_MIN && $took <= RAID_MAX && empty($mine['hidden']) && is_finite($raw);
+        $dealt = $counts ? max(0.0, min(DREAD_STRIKE_MAX, $raw)) : 0.0;
+        $pdo->beginTransaction();
+        // only the first answer for a strike counts
+        $end = $pdo->prepare('UPDATE dread_strikes SET ended = ?, damage = ? WHERE id = ? AND ended = 0');
+        $end->execute([$now, $dealt, $r['id']]);
+        if ($end->rowCount() < 1) {
+            $pdo->rollBack();
+            out(404, ['error' => 'unknown_strike']);
+        }
+        $pdo->prepare('UPDATE dreads SET damage = MIN(hull, damage + ?) WHERE week = ?')->execute([$dealt, $r['week']]);
+        $pdo->prepare('UPDATE dreads SET felled = ? WHERE week = ? AND felled = 0 AND damage >= hull')->execute([$now, $r['week']]);
+        $pdo->commit();
+        out(200, ['scored' => $dealt] + dread_state($pdo, (int)$p['id']));
+    }
+
+    // Marks a felled dreadnought's bounty as claimed by this player. The answer lists the weeks
+    // claimed (`claimed`), and the game pays each one once, so asking again is safe.
+    if ($a === 'dread_claim' && $post) {
+        [$p] = signed($pdo, body()['token'] ?? null);
+        $week = dread_owed($pdo, (int)$p['id']);
+        if ($week !== '') $pdo->prepare('INSERT OR IGNORE INTO dread_claims (player, week, at) VALUES (?, ?, ?)')->execute([$p['id'], $week, time()]);
+        $s = dread_state($pdo, (int)$p['id']);
+        if (!$s['claimed']) out(409, ['error' => 'nothing_owed']);
+        out(200, ['ok' => true] + $s);
     }
     out(404, ['error' => 'unknown_action']);
 } catch (Throwable $e) {

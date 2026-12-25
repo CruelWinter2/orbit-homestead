@@ -50,14 +50,21 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') 
 }
 
 // One request to the account server. `keepalive` lets a request finish as the game closes
-// (bodies up to 64 KB).
-export async function call(action: string, init?: { body?: unknown; query?: Record<string, string> }, keepalive = false) {
+// (bodies up to 64 KB). With `wait` (milliseconds) a request that has not answered by then is
+// given up and fails like one made offline.
+export async function call(action: string, init?: { body?: unknown; query?: Record<string, string> }, keepalive = false, wait = 0) {
   const q = new URLSearchParams({ a: action, ...(init?.query ?? {}) });
-  const res = await fetch(`${API}?${q}`, init?.body === undefined ? { cache: 'no-store' } : {
-    method: 'POST', cache: 'no-store', keepalive, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(init.body),
-  });
-  const data = await res.json().catch(() => ({}));
-  return { status: res.status, data };
+  const stop = wait > 0 && typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = stop ? setTimeout(() => stop.abort(), wait) : 0;
+  try {
+    const res = await fetch(`${API}?${q}`, init?.body === undefined ? { cache: 'no-store', signal: stop?.signal } : {
+      method: 'POST', cache: 'no-store', keepalive, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(init.body), signal: stop?.signal,
+    });
+    const data = await res.json().catch(() => ({}));
+    return { status: res.status, data };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function initLeaderboard(o: {

@@ -471,6 +471,27 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; accent-
 }
 @keyframes toast { 0% { opacity: 0; transform: translate(-50%, 10px); } 15%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -16px); } }
 
+/* A finished order: a dark Command Center card with a gold rim and a ticked gold badge. It drops in
+   near the top, rests, then lifts away, and never takes a touch. */
+.order-pops { position: fixed; z-index: 30; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 14%); translate: -50% 0; width: min(calc(var(--view-w, 100vw) - 28px), 380px); display: grid; gap: 10px; pointer-events: none; }
+.order-pop {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 12px 16px 12px 12px;
+  border: 3px solid var(--ink); border-radius: 18px; background: linear-gradient(#1f2b62, #141d47); color: #fff;
+  box-shadow: inset 0 0 0 2px var(--gold), 0 6px 0 var(--ink), 0 0 22px 4px rgba(255, 201, 60, 0.55);
+  animation: order-pop var(--stay, 4200ms) ease-out forwards;
+}
+.order-pop > div { display: grid; gap: 2px; min-width: 0; text-align: left; }
+.order-pop b { font-family: var(--display); font-weight: 400; font-size: min(1.25rem, 22px); line-height: 1.15; color: #ffd166; }
+.order-pop span { font-size: min(1rem, 18px); line-height: 1.25; overflow-wrap: anywhere; }
+.order-pop small { font-size: min(0.8rem, 15px); line-height: 1.25; color: #c3ccf0; overflow-wrap: anywhere; }
+.order-pop-badge { position: relative; width: 44px; height: 44px; border: 3px solid var(--ink); border-radius: 50%; background: radial-gradient(circle at 50% 30%, #ffe08a, #ffb03c); box-shadow: 0 3px 0 var(--ink); }
+.order-pop-badge::after { content: ""; position: absolute; left: 50%; top: 46%; width: 10px; height: 19px; border: solid var(--ink); border-width: 0 5px 5px 0; border-radius: 2px; translate: -50% -50%; rotate: 45deg; }
+@keyframes order-pop { 0% { opacity: 0; transform: translateY(-26px) scale(0.92); } 7% { opacity: 1; transform: translateY(4px) scale(1.03); } 11%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) { .order-pop { animation-name: order-pop-calm; } }
+.reduce-motion .order-pop { animation-name: order-pop-calm; }
+@keyframes order-pop-calm { 0% { opacity: 0; } 6%, 90% { opacity: 1; } 100% { opacity: 0; } }
+.hc .order-pop small { color: #fff; }
+
 /* ---------- menus (Hangar, Skins) */
 dialog.sheet {
   width: min(500px, var(--view-w, 100vw)); max-width: var(--view-w, 100vw); height: min(calc(var(--view-h, 100vh) * 0.92), 900px); max-height: var(--view-h, 100vh);
@@ -745,7 +766,7 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .menu-right .challenge::before { inset: -6px -8px -6px 0; }
 
 /* The colony replaces the whole belt view. */
-#app.in-colony > :not(.colony-screen):not(#announcer):not(.toast):not(.warp) { visibility: hidden; }
+#app.in-colony > :not(.colony-screen):not(#announcer):not(.toast):not(.order-pops):not(.warp) { visibility: hidden; }
 .colony-screen { position: absolute; inset: 0; z-index: 5; background: #1b1450; }
 @keyframes colony-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
 .colony-screen > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -1923,6 +1944,51 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .raid-report.compact .rr-loot .cc-tile dd { grid-column: 3; grid-row: 1; }
 /* big text on a short screen: no badge and tighter rows, so the button stays in view */
 @media (max-height: 680px) { .ts-big .raid-report .rr-badge { display: none; } .ts-big .raid-report { padding: 12px 12px; gap: 6px; } .ts-big .raid-report .rr-sub { margin-top: -2px; } .ts-big .raid-report .rr-stats { padding: 5px 0; } .ts-big .raid-report .rr-loot .cc-tile { padding: 3px 12px; } }
+/* medals a win earned: a row of gold-rimmed chips, then what they add to the coins */
+.raid-report .rr-medals { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; animation: rr-rise 0.4s ease-out 0.44s both; }
+.raid-report .rr-medals[hidden] { display: none; }
+.rr-medal { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 10px 4px 6px; border: 2px solid var(--ink); border-radius: 12px; background: #3d2f0e; box-shadow: inset 0 0 0 2px rgba(255, 201, 60, 0.45); text-align: left; }
+.rr-medal .rr-ico { height: 28px; }
+.rr-medal .rr-ico svg { width: 28px; height: 28px; }
+.rr-medal > span:last-child { display: grid; min-width: 0; }
+.rr-medal b { font-family: var(--display); font-weight: 400; font-size: 0.95rem; line-height: 1.15; color: #ffd166; }
+.rr-medal small { color: #e9d9a8; font-size: 0.72rem; font-weight: 800; line-height: 1.2; }
+.rr-medal-pay { flex: 1 1 100%; text-align: center; color: #ffd166; font-weight: 800; font-size: 0.85rem; line-height: 1.2; }
+/* picking a crate: the report's figures give way to three sealed crates */
+.raid-report.picking .rr-tag, .raid-report.picking .rr-medals, .raid-report.picking .rr-loot, .raid-report.picking .rr-stats, .raid-report.picking .rr-note, .raid-report.picking .rr-fx { display: none; }
+.rr-crates { width: 100%; display: grid; gap: 10px; }
+.rr-crates[hidden] { display: none; }
+.rr-crate-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rr-crate { min-width: 0; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 10px 4px 8px; border: 3px solid var(--ink); border-radius: 14px; background: #18224f; color: #ffd166; font: inherit; box-shadow: 0 4px 0 var(--ink), inset 0 0 0 2px rgba(255, 201, 60, 0.35); animation: rr-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
+.rr-crate:nth-child(2) { animation-delay: 0.1s; }
+.rr-crate:nth-child(3) { animation-delay: 0.2s; }
+.rr-crate:not(:disabled):active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink), inset 0 0 0 2px rgba(255, 201, 60, 0.35); }
+.rr-crate-art { display: block; width: min(100%, 86px); }
+.rr-crate-art svg { display: block; width: 100%; height: auto; overflow: visible; }
+.rr-crate .cs-shut { animation: none; }
+.rr-crate .cs-open { animation: none; opacity: 0; }
+.rr-crate.open .cs-shut { animation: cs-lid 0.5s cubic-bezier(.2,.8,.4,1) forwards; }
+.rr-crate.open .cs-open { animation: cs-fade 0.18s ease-out forwards; }
+.rr-crate-what { display: grid; justify-items: center; gap: 2px; min-width: 0; font-family: var(--display); font-size: 0.95rem; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.rr-crate-what .rr-ico { height: 26px; }
+.rr-crate-what .rr-ico svg { width: 24px; height: 24px; }
+.rr-crate-what .rr-ico canvas { width: 26px; height: 26px; }
+.rr-crate.open:not(.mine) { opacity: 0.55; color: #c3ccf0; box-shadow: 0 4px 0 var(--ink); }
+.rr-crate.open.mine { background: #3d2f0e; box-shadow: 0 4px 0 var(--ink), inset 0 0 0 2px #ffc93c, 0 0 16px rgba(255, 201, 60, 0.5); }
+.rr-inline { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; vertical-align: bottom; }
+.rr-inline .rr-ico { height: auto; }
+.rr-inline .rr-ico svg { width: 18px; height: 18px; display: block; }
+/* narrow or big-text screens: the crates stack as rows, art on the left and the words beside it */
+.raid-report.compact .rr-crate-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.raid-report.compact .rr-crate { grid-template-columns: 52px minmax(0, 1fr); align-items: center; justify-items: start; gap: 10px; padding: 6px 12px; }
+.raid-report.compact .rr-crate-what { grid-auto-flow: column; justify-content: start; align-items: center; gap: 8px; text-align: left; font-size: 1.05rem; overflow-wrap: break-word; }
+.rr-crate-note { margin: 0; min-height: 1.35em; color: #ffd166; font-weight: 800; font-size: 1rem; line-height: 1.35; text-align: center; }
+.raid-report.calm .rr-crate.open .cs-shut, .reduce-motion .rr-crate.open .cs-shut { opacity: 0; }
+.raid-report.calm .rr-crate.open .cs-open, .reduce-motion .rr-crate.open .cs-open { opacity: 1; }
+.raid-report .rr-go:disabled { opacity: 0.5; }
+/* the medals in Your Record */
+.cc-medals { justify-content: center; }
+.cc-medals .cc-art svg { width: 18px; height: 18px; display: block; }
 .rr-ico { display: grid; place-items: center; height: 34px; }
 .rr-ico svg { width: 32px; height: 32px; }
 .rr-ico canvas { width: 34px; height: 34px; }
@@ -1930,7 +1996,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .raid-report .rr-stats div { display: grid; align-content: start; gap: 2px; padding: 0 6px; min-width: 0; }
 .raid-report .rr-stats div + div { border-left: 2px solid rgba(125, 242, 213, 0.22); }
 .raid-report .rr-stats dd { margin: 0; font-family: var(--display); font-size: 1.2rem; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.raid-report .rr-stats dt { color: #c3ccf0; font-size: 0.78rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.raid-report .rr-stats dt { color: #c3ccf0; font-size: min(0.78rem, 3.8vw); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
 .raid-report .rr-note { margin: 0; color: #c3ccf0; font-size: 0.95rem; line-height: 1.35; text-wrap: balance; }
 .raid-report .row-actions { width: 100%; margin-top: 4px; }
 /* the report's show: parts come in one after another; a win adds turning rays, sparks and stars */
@@ -2030,6 +2096,22 @@ dialog.sheet.st-command { background: #101a3c; }
 .cc-blip small { font-size: 1em; font-weight: 400; color: #c3ccf0; font-variant-numeric: tabular-nums; }
 .cc-blip.on { background: rgba(125, 242, 213, 0.18); box-shadow: 0 0 0 2px #7df2d5; }
 .cc-blip.on u { box-shadow: 0 0 0 3px #fff; }
+/* one fact with its badge: today's sector condition, a rival's tactic */
+.cc-fact { margin: 0; display: flex; align-items: center; gap: 10px; min-width: 0; text-align: left; }
+.cc-fact > span:last-child { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.cc-fact b { font-family: var(--display); font-weight: 400; font-size: 1rem; line-height: 1.2; color: #ffd166; }
+.cc-fact small { color: #c3ccf0; font-size: 0.85rem; font-weight: 700; line-height: 1.3; }
+.cc-fact.cond { padding: 8px 12px; background: #221b52; border: 3px solid var(--ink); border-radius: 16px; box-shadow: inset 0 0 0 2px rgba(185, 166, 255, 0.4); }
+.cc-fact.cond b { color: #d9ccff; }
+.cc-fact.tactic b { color: #ffb4a8; }
+/* the three tactics to defend with, one a row; the one in use is rimmed in gold */
+.cc-tactics { display: grid; gap: 8px; }
+.cc-card.cc-tactic { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; font: inherit; }
+.cc-tactic .cc-card-text { flex: 1; min-width: 0; }
+.cc-tactic .cc-card-text b { color: #ffb4a8; }
+.cc-tactic.on .cc-card-text b { color: #ffd166; }
+.cc-tactic .cc-pill { flex: none; }
+.cc-card.cc-tactic.on { box-shadow: inset 0 0 0 2px #ffc93c, 0 0 12px rgba(255, 201, 60, 0.35); }
 .cc-rival { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; background: #18224f; border: 3px solid var(--ink); border-radius: 18px; box-shadow: inset 0 0 0 2px rgba(255, 201, 60, 0.4); overflow-wrap: anywhere; }
 .cc-rival p { margin: 0; font-size: 0.95rem; line-height: 1.35; text-align: left; }
 .cc-rival small { color: #c3ccf0; font-size: 0.85rem; font-weight: 700; line-height: 1.3; }
@@ -2053,6 +2135,13 @@ dialog.sheet.st-command { background: #101a3c; }
 .cc-vs-bar i { flex-basis: 0; }
 .cc-vs-bar i:first-child { background: #7df2d5; }
 .cc-vs-bar i:last-child { background: #ff6b6b; }
+/* the weekly dreadnought: its shared hull as a red bar that empties from the right */
+.cc-dread { box-shadow: inset 0 0 0 2px rgba(255, 107, 107, 0.45); }
+.cc-hull { display: grid; gap: 4px; }
+.cc-hull-lbl { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; font: 400 0.95rem var(--display); color: #ff9a8a; }
+.cc-hull-bar { display: block; height: 16px; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; background: #2a1830; }
+.cc-hull-bar i { display: block; height: 100%; background: linear-gradient(#ff8f7a, #e8363d); }
+.cc-dread-go { min-height: 56px; }
 .cc-act {
   width: 100%; min-height: 54px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 10px;
   border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); color: var(--ink); font: 400 1.2rem var(--display); white-space: normal;
@@ -2062,7 +2151,15 @@ dialog.sheet.st-command { background: #101a3c; }
 .cc-act-text { display: grid; min-width: 0; text-align: left; line-height: 1.1; overflow-wrap: anywhere; }
 .cc-rival .cc-act small { font: 700 0.8rem/1.25 var(--body, inherit); color: inherit; opacity: 0.85; }
 .cc-raid-go { min-height: 62px; font-size: 1.3rem; background: linear-gradient(#ffb36b, #ff6b5e); }
-.cc-raid-go[aria-disabled="true"] { opacity: 0.6; filter: grayscale(0.9); }
+/* the Raid button: the bolt and the word centred, and under them two equal dark pills, the
+   crystals it costs and the raids left of the day's, meeting on the button's centre line */
+.cc-raid-go.stack { flex-direction: column; gap: 7px; padding: 9px 12px 12px; }
+.cc-raid-word { display: flex; align-items: center; justify-content: center; gap: 8px; line-height: 1.1; }
+.cc-raid-facts { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; max-width: 100%; }
+.cc-raid-fact { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 3px 12px; border-radius: 999px; background: #23295e; color: #fff; font: 800 0.82rem/1.25 var(--body, inherit); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cc-raid-fact .cc-art svg { width: 1.1em; height: 1.1em; }
+/* greyed without going see-through, so nothing scrolling under it shows through */
+.cc-raid-go[aria-disabled="true"] { opacity: 1; filter: grayscale(0.9) brightness(0.7); }
 .cc-practice { background: #24306a; color: #dff9f2; box-shadow: 0 4px 0 var(--ink), inset 0 0 0 2px rgba(125, 242, 213, 0.55); }
 .cc-fleet { display: flex; justify-content: center; align-items: center; gap: 2px; padding: 6px; border: 2px solid rgba(255, 107, 107, 0.35); border-radius: 14px; background: radial-gradient(ellipse at center, #2a2152 0, #120f2c 75%); }
 .cc-fleet canvas { display: block; flex: none; max-width: 40%; height: auto; }
@@ -2140,29 +2237,43 @@ dialog.sheet.st-command { background: #101a3c; }
 .cc-tile dt { color: #c3ccf0; font-size: 0.8rem; font-weight: 800; line-height: 1.2; }
 
 /* A raid's duel: bars and buttons over the orbit view, with everything else put away. */
-#app.in-duel > :not(#space):not(#sky-bg):not(#clouds-bg):not(#duel):not(#announcer):not(.toast):not(.warp) { visibility: hidden; }
+#app.in-duel > :not(#space):not(#sky-bg):not(#clouds-bg):not(#duel):not(#announcer):not(.toast):not(.order-pops):not(.warp) { visibility: hidden; }
 .duel { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; color: #fff; }
 .duel[hidden] { display: none; }
-.duel-top, .duel-bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 14px; pointer-events: auto; border: 0 solid var(--ink); }
-/* each fleet's panel is dark glass edged in its colour: red for the enemy above, teal for the player below */
-.duel-top { padding-top: calc(12px + env(safe-area-inset-top, 0px)); border-bottom-width: 3px; background: linear-gradient(rgba(14, 18, 46, 0.94), rgba(34, 22, 58, 0.88)); box-shadow: 0 2px 0 rgba(255, 107, 107, 0.55), 0 8px 18px rgba(0, 0, 0, 0.35); }
-.duel-bottom { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); border-top-width: 3px; background: linear-gradient(rgba(14, 34, 56, 0.88), rgba(10, 16, 40, 0.95)); box-shadow: 0 -2px 0 rgba(78, 205, 196, 0.55), 0 -8px 18px rgba(0, 0, 0, 0.35); }
+.duel-top, .duel-bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 12px; border: 0 solid var(--ink); }
+/* the top strip sets the two fleets head to head: the player on the teal side, the enemy on the red,
+   the seconds left in a gold-ringed dial between them */
+.duel-top { padding-top: calc(12px + env(safe-area-inset-top, 0px)); border-bottom-width: 3px; pointer-events: auto; background: linear-gradient(90deg, rgba(12, 40, 58, 0.95), rgba(20, 18, 50, 0.95) 50%, rgba(58, 20, 44, 0.95)); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35); }
+/* Retreat floats over the field above the tray of three buttons; touches between them reach the field */
+.duel-bottom { gap: 10px; justify-items: center; padding-top: 0; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
+.duel-bottom > * { pointer-events: auto; }
+/* names share one row, bars the next and Power the third, so the two bars stay level whatever the names' length */
+.duel-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 5px 10px; align-items: center; }
+.duel-side, .duel-side .duel-name { display: contents; }
+.duel-side.mine > *, .duel-side.mine .duel-name > * { grid-column: 1; }
+.duel-side.foe > *, .duel-side.foe .duel-name > * { grid-column: 3; text-align: right; }
 /* the bars' text stops growing at these sizes, so the field between them keeps its room */
-.duel-name { margin: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; font-family: var(--display); font-size: min(1.05rem, 19px); line-height: 1.2; overflow-wrap: anywhere; }
-.duel-name b { font-weight: 400; min-width: 0; }
-.duel-power { padding: 1px 8px; border: 2px solid var(--ink); border-radius: 999px; background: #2a2d6a; font-size: 0.82em; white-space: nowrap; }
-.duel-top .duel-power { color: #ffb0a0; }
-.duel-bottom .duel-power { color: #9ff5de; }
+.duel-name { margin: 0; font-family: var(--display); }
+.duel-name b { grid-row: 1; align-self: end; min-width: 0; font-weight: 400; font-size: min(1rem, 17px); line-height: 1.15; overflow-wrap: anywhere; }
+.duel-power { grid-row: 3; align-self: start; min-width: 0; font-size: min(0.8rem, 14px); line-height: 1.15; overflow-wrap: anywhere; }
+.duel-side.foe .duel-power { color: #ffb0a0; }
+.duel-side.mine .duel-power { color: #9ff5de; }
+.duel-side.mine .duel-name b { color: #7df2d5; }
+.duel-side.foe .duel-name b { color: #ff9d8c; }
 /* the costs running (Exposed, Weakened, Slowed) float just above the player's panel */
 .duel-bottom { position: relative; }
 .duel-status { position: absolute; left: 12px; right: 12px; bottom: calc(100% + 8px); display: flex; flex-wrap: wrap-reverse; gap: 6px; pointer-events: none; }
 .duel-debuff { padding: 2px 10px; border: 2px solid var(--ink); border-radius: 999px; background: #ff8f7a; color: var(--ink); font-family: var(--display); font-size: min(0.85rem, 15px); line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 2px 0 var(--ink); }
-.duel-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
-.duel-row .mini { min-height: 36px; padding: 3px 10px; font-size: min(0.9rem, 16px); color: #d6defa; background: #23295e; box-shadow: 0 3px 0 var(--ink); }
-.duel-row .mini.armed { color: var(--ink); background: #ff8f7a; box-shadow: 0 3px 0 var(--ink), 0 0 12px rgba(255, 143, 122, 0.6); }
-.duel-time { margin: 0; padding: 1px 10px; border: 2px solid var(--ink); border-radius: 999px; background: #241c4c; font-family: var(--display); font-size: min(1.2rem, 21px); line-height: 1.2; font-variant-numeric: tabular-nums; color: #ffe08a; }
+.duel-vs .duel-bar { grid-row: 2; }
+/* Retreat is a small pill; its touch area reaches past its edge */
+.duel-bottom .mini { position: relative; min-height: 0; padding: 4px 14px; border-width: 2px; border-radius: 999px; font-size: 15px; line-height: 1.2; color: #d6defa; background: rgba(35, 41, 94, 0.9); box-shadow: 0 3px 0 var(--ink); }
+.duel-bottom .mini::after { content: ""; position: absolute; inset: -8px -12px; }
+.duel-bottom .mini.armed { color: var(--ink); background: #ff8f7a; box-shadow: 0 3px 0 var(--ink), 0 0 12px rgba(255, 143, 122, 0.6); }
+.duel-time { grid-column: 2; grid-row: 1 / 4; width: 60px; height: 60px; margin: 3px; display: grid; place-content: center; border: 3px solid var(--ink); border-radius: 50%; background: #241c4c; box-shadow: 0 0 0 3px var(--gold), 0 4px 0 3px var(--ink); color: #ffe08a; font-family: var(--display); font-size: min(1.2rem, 21px); line-height: 1; font-variant-numeric: tabular-nums; }
 .duel-bar { height: 16px; border: 3px solid var(--ink); border-radius: 10px; background: #2a2460; overflow: hidden; }
 .duel-bar span { display: block; height: 100%; width: 100%; background: linear-gradient(#ffb0a0, #ff6b6b); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.3); }
+/* the player's bar drains towards the screen's edge, as the enemy's does */
+.duel-bar.mine { display: flex; justify-content: flex-end; }
 .duel-bar.mine span { background: linear-gradient(#b6f5df, #4ecdc4); }
 .duel-targets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 3px; }
 .duel-targets[hidden] { display: none; }
@@ -2173,14 +2284,16 @@ dialog.sheet.st-command { background: #101a3c; }
 .duel-target-hp > i { display: block; height: 100%; width: 100%; background: #ff6b6b; }
 .duel-targets .duel-target.on { color: #ffe08a; background: #3a2f2a; box-shadow: 0 3px 0 var(--ink), inset 0 0 0 2px #ffc93c, 0 0 12px rgba(255, 201, 60, 0.55); }
 .duel-targets .duel-target:disabled { opacity: 0.45; box-shadow: 0 1px 0 var(--ink); }
-.duel-acts { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 1.5fr); gap: 8px; align-items: stretch; margin-bottom: 5px; }
+/* Fire stands taller in the middle of the tray, Shield and Repair either side */
+.duel-acts { width: 100%; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px; border: 3px solid var(--ink); border-radius: 22px; background: rgba(12, 16, 42, 0.9); }
 /* Shield and Repair fill from the bottom as they come back (--charge, 0 to 1) and glow when ready */
-.duel-ab { position: relative; isolation: isolate; overflow: hidden; min-width: 0; min-height: 54px; padding: 4px 4px; display: grid; justify-items: center; align-content: center; gap: 1px; border: 3px solid var(--ink); border-radius: 14px; background: #1c2254; color: #d6defa; box-shadow: 0 4px 0 var(--ink); font-family: var(--display); font-size: min(0.85rem, 15px, 3.6vw); line-height: 1.1; overflow-wrap: anywhere; }
+.duel-ab { position: relative; isolation: isolate; overflow: hidden; min-width: 0; min-height: 62px; padding: 4px 4px; display: grid; justify-items: center; align-content: center; gap: 1px; border: 3px solid var(--ink); border-radius: 14px; background: #1c2254; color: #d6defa; box-shadow: 0 4px 0 var(--ink); font-family: var(--display); font-size: min(0.85rem, 15px, 3.6vw); line-height: 1.1; overflow-wrap: anywhere; }
 .duel-ab::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; z-index: -1; height: calc(var(--charge, 1) * 100%); }
 .duel-ab.shield::before { background: linear-gradient(#2c6f6a, #1f4f55); }
 .duel-ab.repair::before { background: linear-gradient(#2f6b47, #22503a); }
 .duel-ab svg { width: 24px; height: 24px; }
-.duel-ab.ready { color: #fff; }
+.duel-ab.shield.ready { color: #b6fbe9; }
+.duel-ab.repair.ready { color: #b9f7c6; }
 .duel-ab.shield.ready { box-shadow: 0 4px 0 var(--ink), 0 0 12px rgba(125, 242, 213, 0.6); }
 .duel-ab.repair.ready { box-shadow: 0 4px 0 var(--ink), 0 0 12px rgba(126, 232, 160, 0.6); }
 .duel-ab.shield.up::before { background: linear-gradient(#9ff5de, #4ecdc4); }
@@ -2193,9 +2306,9 @@ dialog.sheet.st-command { background: #101a3c; }
 .duel-ab:disabled { opacity: 0.55; }
 /* Fire's fill is the Overdrive gauge (--charge, 0 to 1): it glows while full, burns gold while
    Overdrive runs and dims when the gauge is empty */
-.duel-acts .primary { position: relative; isolation: isolate; overflow: hidden; width: auto; min-height: 54px; margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: min(1.3rem, 23px); background: #b8675c; }
+.duel-acts .primary { position: relative; isolation: isolate; overflow: hidden; width: auto; min-width: 0; min-height: 78px; margin: 0; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: min(1.3rem, 22px, 5.6vw); line-height: 1.1; background: #b8675c; }
 .duel-acts .primary::before { content: ""; position: absolute; inset: 0; z-index: -1; width: calc(var(--charge, 1) * 100%); background: linear-gradient(#ffb36b, #ff6b5e); }
-.duel-acts .primary svg { width: 26px; height: 26px; flex: none; }
+.duel-acts .primary svg { width: 30px; height: 30px; flex: none; }
 .duel-acts .primary.ready { box-shadow: 0 5px 0 var(--ink), 0 0 16px rgba(255, 159, 67, 0.7); }
 .duel-acts .primary.surge { box-shadow: 0 3px 0 var(--ink), 0 0 22px rgba(255, 201, 60, 0.9); translate: 0 2px; }
 .duel-acts .primary.surge::before { background: linear-gradient(#fff0a8, #ffb03c); animation: od-burn 0.35s ease-in-out infinite alternate; }
@@ -2213,13 +2326,79 @@ dialog.sheet.st-command { background: #101a3c; }
   .duel-bottom { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
   .duel-bar { height: 13px; }
   .duel-targets .duel-target { min-height: 46px; padding: 4px 6px; }
-  .duel-ab, .duel-acts .primary { min-height: 48px; }
+  .duel-ab { min-height: 50px; }
+  .duel-acts { padding: 8px; }
+  .duel-acts .primary { min-height: 62px; }
+  .duel-acts .primary svg { width: 24px; height: 24px; }
+  .duel-time { width: 52px; height: 52px; }
 }
 .duel-count {
   position: absolute; left: 0; right: 0; top: 46%; translate: 0 -50%; margin: 0; padding: 0 12px; text-align: center; pointer-events: none; overflow-wrap: anywhere;
   font-family: var(--display); font-size: min(5rem, 22vw); line-height: 1; color: #fff; -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill;
 }
 .duel-count:empty { display: none; }
+/* the countdown and Fight in light red, the rest by what it says (`data-tone`) */
+.duel-count { color: #f76a6a; }
+.duel-count[data-tone="danger"] { color: #e8363d; }
+.duel-count[data-tone="win"] { color: #ffd166; }
+.duel-count[data-tone="loss"] { color: #ff8f7a; }
+.duel-count[data-tone="calm"] { color: #b9c6ff; }
+/* a phrase, not a countdown digit or one short word */
+.duel-count.phrase { font-size: min(2.7rem, 12vw); -webkit-text-stroke-width: 7px; }
+/* what is different about this fight: a card over the button tray until the countdown ends */
+.duel-acts { position: relative; }
+.duel-brief { position: absolute; z-index: 2; left: -3px; right: -3px; bottom: -3px; min-height: calc(100% + 6px); box-sizing: border-box; display: grid; align-content: center; gap: 6px; padding: 8px 14px; border: 3px solid var(--ink); border-radius: 22px; background: #0c102a; text-align: center; pointer-events: none; }
+.duel-brief[hidden] { display: none; }
+.duel-brief p { margin: 0; display: grid; gap: 1px; }
+.duel-brief b { color: #ffe08a; font-family: var(--display); font-size: min(0.95rem, 16px); line-height: 1.2; }
+.duel-brief span { color: #ffc0b8; font-size: min(0.85rem, 15px); line-height: 1.25; }
+/* on a short screen the two notes sit side by side, so the card stays inside the tray */
+@media (max-height: 700px) {
+  .duel-brief { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px 10px; }
+  .duel-brief p:only-child { grid-column: 1 / -1; }
+  .duel-brief b { font-size: 14px; }
+  .duel-brief span { font-size: 13px; line-height: 1.2; }
+}
+/* short screens: slimmer target tiles and tray, so the field keeps room for both fleets */
+@media (max-height: 680px) {
+  .duel-top, .duel-bottom { gap: 5px; padding: 6px 12px; }
+  .duel-top { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+  .duel-bottom { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .duel-targets { margin-bottom: 0; }
+  .duel-targets .duel-target { min-height: 0; padding: 3px 6px; }
+  .duel-target-hp { height: 4px; margin-top: 1px; }
+  .duel-ab { min-height: 44px; }
+  .duel-acts { padding: 6px; }
+  .duel-acts .primary { min-height: 54px; }
+  .duel-acts .primary svg { width: 24px; height: 24px; }
+}
+/* the very shortest screens: every part of the fight's two bars is smaller still, so the fleets
+   keep the field. The target chips drop their health strips (each still shows its figure). */
+@media (max-height: 600px) {
+  .duel-top, .duel-bottom { gap: 5px; padding: 8px 10px; }
+  .duel-top { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+  .duel-bottom { padding-top: 0; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .duel-vs { gap: 3px 8px; }
+  .duel-time { width: 46px; height: 46px; margin: 2px; font-size: min(1rem, 17px); }
+  .duel-bar { height: 12px; border-width: 2px; }
+  .duel-name b { font-size: min(0.9rem, 15px); }
+  .duel-power { font-size: min(0.72rem, 12.5px); }
+  .duel-targets { gap: 6px; }
+  .duel-targets .duel-target { padding: 2px 5px; gap: 0; font-size: min(0.8rem, 14px, 3.8vw); }
+  .duel-target-hp { display: none; }
+  .duel-ab { min-height: 44px; border-radius: 12px; font-size: min(0.8rem, 13.5px, 3.6vw); }
+  .duel-ab svg { width: 20px; height: 20px; }
+  .duel-acts { padding: 5px; gap: 8px; border-radius: 18px; }
+  .duel-acts .primary { min-height: 50px; font-size: min(1.15rem, 19px, 5.2vw); }
+  .duel-acts .primary svg { width: 22px; height: 22px; }
+  .duel-bottom .mini { padding: 2px 12px; font-size: 13.5px; }
+  .duel-status { bottom: calc(100% + 6px); gap: 5px; }
+  .duel-debuff { padding: 1px 8px; font-size: min(0.78rem, 13.5px); }
+}
+/* the rival's tactic, a small tag beside its Power */
+.duel-tactic { display: inline-block; margin-left: 6px; padding: 0 7px; border: 2px solid var(--ink); border-radius: 999px; background: #3a1f33; color: #ffd0c6; font-size: min(0.72rem, 12.5px); line-height: 1.45; white-space: nowrap; vertical-align: 1px; }
+/* sudden death: the dial turns red and reads the damage both fleets now take */
+#duel.sudden .duel-time { color: #ffe08a; background: #7a1f2b; box-shadow: 0 0 0 3px #ff6b6b, 0 4px 0 3px var(--ink), 0 0 14px rgba(255, 107, 107, 0.7); }
 .cc-bar { display: block; height: 14px; border: 2px solid var(--ink); border-radius: 8px; background: #0b1330; overflow: hidden; }
 .cc-bar span { display: block; height: 100%; background: linear-gradient(90deg, #4ecdc4, #9ff5de); box-shadow: 0 0 10px rgba(125, 242, 213, 0.7); }
 .lb-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }

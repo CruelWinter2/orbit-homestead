@@ -830,7 +830,9 @@ export const SHIELD = {
 };
 
 // Raids: `perDay` duels a day, counted afresh at midnight UTC. A beaten colony is left alone for `protectHours`.
-// A win pays `winPays` asteroids' worth and the haul the other colony's rovers were carrying,
+// A request to the server about a raid or a strike is given up after `netWait` seconds.
+// Launching a raid costs `launchCrystals` Eon Crystals, spent whether it is won, lost or given
+// up. A win pays `winPays` asteroids' worth and the haul the other colony's rovers were carrying,
 // both times the fight's pay rate: 1 for an even fight, and as many times more as the rival's
 // fleet would strip yours faster than you strip theirs (or less, for a weaker rival), kept
 // between `rateMin` and `rateMax`. The fight's kind (DUEL.evenBand decides it) sets the Eon
@@ -838,23 +840,38 @@ export const SHIELD = {
 // even and harder wins count towards Raids Won.
 export type FightKind = 'easy' | 'even' | 'hard';
 export const RAID = {
-  perDay: 3, winPays: 30, protectHours: 8, outposts: 5,
+  perDay: 3, launchCrystals: 5, netWait: 8, winPays: 30, protectHours: 8, outposts: 5,
   rateMin: 0.25, rateMax: 2.5,
   kinds: {
-    easy: { crystals: 1, parts: 1, up: 0 },
-    even: { crystals: 3, parts: 2, up: 0 },
-    hard: { crystals: 5, parts: 3, up: 1 },
+    easy: { crystals: 0, parts: 1, up: 0 },
+    even: { crystals: 5, parts: 2, up: 0 },
+    hard: { crystals: 10, parts: 3, up: 1 },
   } as Record<FightKind, { crystals: number; parts: number; up: number }>,
+  // each medal a win earns adds this share to its coins
+  medalPays: 0.1,
+  // a win faster than this many seconds earns Blitz
+  blitz: 25,
+  // what the three sealed crates after a win can hold: coins in asteroids' worth (at the
+  // fight's pay rate), crafting parts of the sector's rarity, Eon Crystals and harvested crops
+  crates: { coins: 15, parts: 2, crystals: 2, crops: 5 },
+};
+// Medals a won raid can earn.
+export type Medal = 'flawless' | 'blitz' | 'steady';
+export const MEDALS: Record<Medal, { name: string; line: string }> = {
+  flawless: { name: 'Flawless', line: 'No units lost' },
+  blitz: { name: 'Blitz', line: `Won in under ${RAID.blitz} seconds` },
+  steady: { name: 'No Repairs', line: 'Won without repairing' },
 };
 
 // A raid is a duel between two fleets (a ship and up to two drones each).
 // The show: the fleets fly in over `intro` seconds, a countdown runs from `count`, and the fight
-// lasts `seconds` at most. The raider wins by destroying every enemy unit; if the raider's
-// fleet is wiped out, or time runs out, the defender has held.
+// clock runs `seconds`. The raider wins by destroying the enemy flagship (its drones still
+// flying then flee) and loses if its own fleet is wiped out. Once the clock runs out it is sudden death: both fleets take `sudden`
+// times the damage until one falls.
 // Health: every fleet has `hp` in all, more with Fortitude (`fortHp` a level) and the Command
 // Center's stage; with drones flying the ship holds `shipShare` of it and of the damage, the
 // drones the rest between them. Fortitude also cuts damage taken by `fortResist` a level, up to
-// `resistCap`.
+// `resistCap`. A flagship takes `guard` less damage for each of its own drones still flying.
 // Damage: an even fleet strips `hp` (a fleet with no Fortitude) in `kill` seconds, so every
 // bit of extra health is extra time alive. Fleet Power is 100
 // for every tenfold of damage a second; a lead of `gapHalf` Power doubles a fleet's damage, up
@@ -866,10 +883,13 @@ export const RAID = {
 // After `wait` seconds at rest it refills, empty to full in `refill` seconds.
 // Shield cuts the damage the raider's fleet takes by `cut` for `secs` seconds, then needs `cool`
 // seconds (counted from when it went up). Repair gives every unit still flying `heal` of its
-// health and needs `cool` seconds. The enemy flagship fires a broadside every `every` seconds
-// (the first at `first`), shown `warn` seconds ahead, worth `hit` seconds of the enemy fleet's
-// damage spread over the raider's units; it stops once the flagship is down. The enemy raises
-// its own shield the same way (`foeShield`) and repairs once, by `heal`, at `at` of its health.
+// health and needs `cool` seconds. The enemy flagship warns of a broadside `every` seconds
+// after its last one landed (the first warning at `first`) and fires it `warn` seconds later, worth `hit` seconds of the enemy fleet's
+// damage spread over the raider's units. The enemy raises its own shield the same way
+// (`foeShield`). The enemy repairs when one of its units
+// falls to `foeRepair.at` of its own health: `heal` of the whole fleet's health, shared out by
+// what each unit still flying is missing. A fleet with more than one repair waits `gap` seconds
+// between them.
 // Each ability costs something: Overdrive leaves the fleet Exposed (it takes `more` extra
 // damage) while it runs and `after` seconds beyond; Shield leaves it Weakened (it deals `less`
 // damage) while up and `after` seconds beyond; Repair leaves it Slowed (firing at `rate` of its
@@ -881,8 +901,9 @@ export const RAID = {
 // outpost carries between the two `drifterHaul` figures. A colony never loses more than
 // `stealCap` of one offline pay-out.
 export const DUEL = {
-  intro: 1.8, count: 3, seconds: 45,
-  hp: 1000, kill: 20, shipShare: 0.6,
+  intro: 1.8, count: 3, seconds: 60,
+  hp: 1000, kill: 30, shipShare: 0.6,
+  guard: 0.05, sudden: 2,
   fortHp: 0.01, fortResist: 0.004, resistCap: 0.2,
   gapHalf: 150, maxEdge: 2.5,
   // a rival counts as an even fight while neither fleet would strip the other this many times faster
@@ -893,15 +914,57 @@ export const DUEL = {
   overdrive: { gauge: 4, boost: 0.85, minOn: 0.35, wait: 1, refill: 8 },
   shield: { secs: 3, cut: 0.75, cool: 14 },
   repair: { heal: 0.3, cool: 22 },
-  exposed: { more: 0.4, after: 5 },
+  exposed: { more: 0.25, after: 5 },
   weakened: { less: 0.5, after: 2 },
   slowed: { rate: 0.6, secs: 8 },
-  broadside: { first: 8, every: 12, warn: 2, hit: 4 },
+  broadside: { first: 8, every: 12, warn: 2, hit: 3 },
   foeShield: { first: 13, every: 16, secs: 3, cut: 0.7 },
-  foeRepair: { at: 0.4, heal: 0.25 },
+  foeRepair: { at: 0.3, heal: 0.2, gap: 10 },
   classWidth: 300,
   steal: 0.1, stealCap: 0.3, haulMin: 5, haulMax: 60, drifterHaul: [10, 30],
 };
+// How a colony's fleet fights when it is raided. Each tactic changes one of the enemy's moves:
+// `broadside` and `foeShield` replace figures in DUEL's, `repairs` is how many times it repairs.
+export type Tactic = 'aggressor' | 'defender' | 'medic';
+export interface TacticDef { name: string; line: string; tip: string; broadside?: { first: number; every: number }; foeShield?: { secs: number }; repairs?: number }
+export const TACTICS: Record<Tactic, TacticDef> = {
+  aggressor: { name: 'Aggressor', line: 'Broadsides every 8 seconds', tip: 'Its flagship fires broadsides far more often.', broadside: { first: 6, every: 6 } },
+  defender: { name: 'Defender', line: 'Shields last 5 seconds', tip: 'Its shields last 5 seconds, not 3.', foeShield: { secs: 5 } },
+  medic: { name: 'Medic', line: 'Repairs twice', tip: 'It repairs its fleet twice.', repairs: 2 },
+};
+export const TACTIC_IDS = Object.keys(TACTICS) as Tactic[];
+export const isTactic = (v: unknown): v is Tactic => typeof v === 'string' && v in TACTICS;
+
+// Sector conditions: one a day (UTC) for every raid, practice fight and dreadnought strike.
+// `shield` scales how long every shield lasts, `broadside` what a broadside hits for, `refill`
+// the seconds Overdrive takes to refill, `repair` what every repair heals and `clock` is
+// seconds added to the fight's clock.
+export interface ConditionDef { id: string; name: string; line: string; shield?: number; broadside?: number; refill?: number; repair?: number; clock?: number }
+export const CONDITIONS: ConditionDef[] = [
+  { id: 'flare', name: 'Solar Flare', line: 'All shields last half as long', shield: 0.5 },
+  { id: 'debris', name: 'Debris Field', line: 'Broadsides hit 50% harder', broadside: 1.5 },
+  { id: 'ion', name: 'Ion Storm', line: 'Overdrive refills twice as fast', refill: 0.5 },
+  { id: 'mist', name: 'Nebula Mist', line: 'All repairs heal 50% more', repair: 1.5 },
+  { id: 'meteors', name: 'Meteor Shower', line: 'Sudden death comes 20 seconds sooner', clock: -20 },
+];
+// The condition every fight is flown under today.
+export function raidCondition(now = Date.now()): ConditionDef {
+  return CONDITIONS[Math.floor(now / 86400e3) % CONDITIONS.length];
+}
+
+// The weekly pirate dreadnought. Every player strikes the same ship: its hull is shared and
+// kept by the account server. A strike is a fight with one hull section, scaled to the
+// striker's own fleet: `section` clocks of the fleet's plain fire strip it, and the Hull Damage
+// scored is 100 for one clock's worth. `fire` scales how hard it hits back. A strike pays
+// `strikePays` asteroids' worth for 100 Hull Damage; the bounty goes to everyone who struck it
+// once it falls.
+export const DREAD = {
+  skin: 'void', pilot: 'grizz', scale: 1.45, tactic: 'aggressor' as Tactic,
+  section: 1.2, fire: 0.5,
+  strikePays: 10,
+  bounty: { coins: 60, crystals: 10, parts: 5, up: 1 },
+};
+
 // How much harder a fleet hits for leading by `gap` Fleet Power.
 export function duelEdge(gap: number): number {
   return Math.max(1 / DUEL.maxEdge, Math.min(DUEL.maxEdge, Math.pow(2, gap / DUEL.gapHalf)));
@@ -936,5 +999,8 @@ export const ORDERS = {
     { id: 'cook', group: 'colony', key: 'cook', need: 1, text: 'Cook a meal at the Cantina' },
     { id: 'raid', group: 'command', key: 'raid-end', need: 1, text: 'Win a raid', when: 'won' },
     { id: 'track', group: 'command', key: 'shield-track', need: 1, text: 'Raise a shield track a level' },
+    { id: 'flawless', group: 'command', key: 'raid-end', need: 1, text: 'Win a raid without losing a unit', when: 'flawless' },
+    { id: 'blitz', group: 'command', key: 'raid-end', need: 1, text: `Win a raid in under ${RAID.blitz} seconds`, when: 'blitz' },
+    { id: 'steady', group: 'command', key: 'raid-end', need: 1, text: 'Win a raid without repairing', when: 'steady' },
   ] as OrderDef[],
 };
