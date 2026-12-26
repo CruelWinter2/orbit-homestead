@@ -112,8 +112,8 @@ export function drawHalo(g: CanvasRenderingContext2D, color: string, k = 1, glow
 }
 
 // `live` leaves out parts the game animates itself (Celestine's ring), for the ship in flight.
-// `haloGlow` keeps the soft light behind a halo, left out of the menus' pictures.
-export function makeShip(skinId: string, pilotId: string, scale: number, dpr: number, live = false, haloGlow = false): ShipSprite {
+// `glow` false leaves out the coloured light round the hull, for the opening show.
+export function makeShip(skinId: string, pilotId: string, scale: number, dpr: number, live = false, glow = true): ShipSprite {
   const a = SHIP_ART[skinId] ?? SHIP_ART.rustbucket;
   const method = SHIP_SKINS.find((k) => k.id === skinId)?.method ?? 'single';
   const w = 160 * scale;
@@ -125,9 +125,9 @@ export function makeShip(skinId: string, pilotId: string, scale: number, dpr: nu
   g.lineCap = 'round';
   const outline = (lw = 3.5) => { g.strokeStyle = INK; g.lineWidth = lw; g.stroke(); };
 
-  if (a.halo && !live) drawHalo(g, a.halo, 1, 1, 'back', 0, 0, HALO_TILT, haloGlow ? 0 : null);
+  if (a.halo && !live) drawHalo(g, a.halo, 1, 1, 'back', 0, 0, HALO_TILT, null);
 
-  if (a.glow) {
+  if (a.glow && glow) {
     g.save();
     g.shadowColor = a.glow;
     g.shadowBlur = 22;

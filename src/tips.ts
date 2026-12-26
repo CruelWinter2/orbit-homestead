@@ -6,7 +6,7 @@ import { closePopup } from './popups';
 export type TipId =
   | 'hangar' | 'shop'
   | 'colony-open' | 'colony' | 'greenhouse' | 'depot' | 'cantina' | 'docks'
-  | 'region-open';
+  | 'region-open' | 'coins';
 
 export interface Tip { title: string; icon: string; lines: string[] }
 
@@ -62,6 +62,15 @@ export const TIPS: Record<TipId, Tip> = {
     title: 'New Region Open',
     icon: 'i-crystal',
     lines: ['Travel to it from Regions in the menu.', 'Each region further out gives more coins and luck.'],
+  },
+  // shown when a save's coins have been brought to today's scale (SaveData.coinNote)
+  coins: {
+    title: 'Smaller Coin Numbers',
+    icon: 'i-coin',
+    lines: [
+      'Coins are counted in smaller numbers now. Your balance went down and prices did too, so your coins buy just as much.',
+      'Asteroids are tougher, so you also got free Laser levels to keep your pace.',
+    ],
   },
 };
 

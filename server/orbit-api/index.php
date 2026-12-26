@@ -44,6 +44,13 @@ const DREAD_STRIKE_MAX = 120;
 const DREAD_NAMES = ['Black Meridian', 'Iron Vesper', 'Grave Lantern', 'Hollow Crown', 'Ashen Tide', 'Night Anvil', 'Cinder Maw', 'Pale Leviathan'];
 const TACTICS = ['aggressor', 'defender', 'medic'];
 const PROTECT = 8 * 3600;     // seconds a beaten colony is left alone
+// The game's coin scale (ECON in balance.ts). Every request says which one its game counts in
+// (`econ`); without it, it is scale 1. SCALE_1 to SCALE_2 are what a sector's pay and a Cargo level multiply
+// coins by on each, and CARGO_USUAL is the Cargo level a sector for accounts with no save here.
+const ECON = 2;
+const SCALE_1 = ['reward' => 1.18, 'cargo' => 1.15];
+const SCALE_2 = ['reward' => 1.086, 'cargo' => 1.072];
+const CARGO_USUAL = 0.6;
 const COLONY_RENAME_DAYS = 7; // days between changes of a colony's name
 const CLASS_WIDTH = 300;      // Fleet Power in one strength class; rivals come from the raider's own class
 // The duel's numbers, as the game's DUEL and COMMAND have them, for how hard a raid's fight is
@@ -211,7 +218,33 @@ function db(): PDO {
     // one strike a player a day (UTC)
     $pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS dread_strikes_day ON dread_strikes (player, started / 86400)');
     $pdo->exec('CREATE TABLE IF NOT EXISTS dread_claims (player INTEGER NOT NULL, week TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player, week))');
+    if ((int)$pdo->query('PRAGMA user_version')->fetchColumn() < ECON) rescale_scores($pdo);
     return $pdo;
+}
+
+// Brings the Coins board to today's coin scale, once: each score keeps how many asteroids' pay
+// it is worth at its player's sector and Cargo level. `user_version` marks it done.
+function rescale_scores(PDO $pdo): void {
+    $pdo->exec('BEGIN IMMEDIATE');
+    if ((int)$pdo->query('PRAGMA user_version')->fetchColumn() < ECON) {
+        $rows = $pdo->query("SELECT s.player, s.value, v.data, (SELECT value FROM scores WHERE player = s.player AND board = 'sector') AS sector
+            FROM scores s LEFT JOIN saves v ON v.player = s.player WHERE s.board = 'credits'")->fetchAll(PDO::FETCH_ASSOC);
+        $up = $pdo->prepare("UPDATE scores SET value = ? WHERE player = ? AND board = 'credits'");
+        foreach ($rows as $r) {
+            $save = json_decode((string)$r['data'], true) ?: [];
+            $sector = max(1, (int)($save['maxSector'] ?? 0), (int)$r['sector']);
+            $cargo = (float)($save['levels']['cargo'] ?? $sector * CARGO_USUAL);
+            $k = (SCALE_2['reward'] / SCALE_1['reward']) ** ($sector - 1) * (SCALE_2['cargo'] / SCALE_1['cargo']) ** $cargo;
+            $up->execute([floor((float)$r['value'] * $k), $r['player']]);
+        }
+        $pdo->exec('PRAGMA user_version = ' . ECON);
+    }
+    $pdo->exec('COMMIT');
+}
+
+// Whether the game asking counts coins on today's scale.
+function econ_now(): bool {
+    return (int)($_GET['econ'] ?? 1) >= ECON;
 }
 
 // The week the weekly boards are counting, Monday to Sunday (UTC).
@@ -711,6 +744,7 @@ try {
         $had = $pdo->prepare('SELECT value FROM scores WHERE player = ? AND board = ?');
         foreach (BOARDS as $board => $cap) {
             if (in_array($board, SERVER_BOARDS, true)) continue;
+            if ($board === 'credits' && !econ_now()) continue;
             $v = $stats[$board] ?? null;
             if (!is_int($v) && !is_float($v)) continue;
             if (!is_finite((float)$v) || $v < 0 || $v > $cap) continue;
@@ -800,6 +834,8 @@ try {
         $q = $pdo->prepare('SELECT data FROM saves WHERE player = ?');
         $q->execute([$p['id']]);
         $data = $q->fetchColumn();
+        // a game on scale 1 can't read a save on today's
+        if ($data !== false && !econ_now() && (int)(json_decode($data, true)['ev'] ?? 1) >= ECON) out(426, ['error' => 'update_needed']);
         out(200, save_info($pdo, (int)$p['id']) + ['data' => $data === false ? null : $data]);
     }
 
@@ -812,6 +848,11 @@ try {
         if (($p['active_hash'] ?? '') !== $h) out(409, ['error' => 'not_playing']);
         $data = $b['data'] ?? null;
         if (!is_string($data) || strlen($data) > SAVE_MAX || !is_array(json_decode($data, true))) out(400, ['error' => 'bad_save']);
+        if (!econ_now()) {
+            $q = $pdo->prepare('SELECT data FROM saves WHERE player = ?');
+            $q->execute([$p['id']]);
+            if ((int)(json_decode((string)$q->fetchColumn(), true)['ev'] ?? 1) >= ECON) out(426, ['error' => 'update_needed']);
+        }
         $sum = is_array($b['summary'] ?? null) ? $b['summary'] : [];
         $keep = [];
         foreach (['sector', 'coins', 'crystals', 'playtime'] as $k) if (is_int($sum[$k] ?? null) || is_float($sum[$k] ?? null)) $keep[$k] = $sum[$k];

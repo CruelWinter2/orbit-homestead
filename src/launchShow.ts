@@ -34,7 +34,7 @@ export function startLaunchShow(root: HTMLElement, skin: string, pilot: string, 
   let shown!: (leaveAt: number) => void;
   const ready = new Promise<number>((r) => (shown = r));
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
-  const sh = makeShip(skin, pilot, SHIP_SCALE, dpr, false, true);
+  const sh = makeShip(skin, pilot, SHIP_SCALE, dpr, false, false);
   const [outer, core] = SHIP_SKINS.find((k) => k.id === skin)?.rarity === 'legendary' ? FLAME.blue : FLAME.warm;
   // the canvas holds the ship and room below it for the flames
   const flameRoom = 90 * SHIP_SCALE;

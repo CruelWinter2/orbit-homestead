@@ -26,13 +26,15 @@ export const BALANCE = {
   // The last sector. Breaking its giant finishes the journey; the fleet keeps mining it after.
   finalSector: 2000,
   hpBase: 20,
-  // Health growth per sector, set so a smart spender with the best ships needs about 50 hours of
+  // Health growth per sector, set so a smart spender with the best ships needs about 75 hours of
   // play (offline earnings included) to reach sector 500, and one who buys less Cargo still gets there.
-  hpGrowth: 1.29,
+  hpGrowth: 1.31,
   // Past the sector where the top weapon (Legendary Mk X) is the usual tier.
-  hpLateGrowth: 1.131,
+  hpLateGrowth: 1.1275,
   rewardBase: 3.75,
-  rewardGrowth: 1.18,
+  // Pay growth per sector. With Cargo's `effect` it decides how big coin numbers get: these keep
+  // a balance around 1e18 at sector 250.
+  rewardGrowth: 1.086,
   respawnSeconds: 0.3,
   // How long a new asteroid takes to drift into place.
   arriveSeconds: 1.2,
@@ -60,11 +62,11 @@ export const BALANCE = {
 };
 
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'power', name: 'Laser Power', baseCost: 10, costGrowth: 1.3, effect: 1.15, maxLevel: 2500 },
+  { id: 'power', name: 'Laser Power', baseCost: 10, costGrowth: 1.146, effect: 1.15, maxLevel: 2500 },
   // Fire Rate stops at level 25, so each level costs far more and it keeps pace with the others
-  { id: 'rate', name: 'Fire Rate', baseCost: 100, costGrowth: 2.2, effect: 1.1 },
-  // Cargo starts as cheap to climb as Laser Power, then catches up with its 1.6x curve by level 116
-  { id: 'cargo', name: 'Cargo Value', baseCost: 12, costGrowth: 1.6, effect: 1.15, early: { growth: 1.35, until: 40, climb: 1.75 } },
+  { id: 'rate', name: 'Fire Rate', baseCost: 100, costGrowth: 1.48, effect: 1.1 },
+  // Cargo starts almost as cheap to climb as Laser Power, then catches up with its 1.265x curve by level 122
+  { id: 'cargo', name: 'Cargo Value', baseCost: 12, costGrowth: 1.265, effect: 1.072, early: { growth: 1.16, until: 40, climb: 1.32 } },
 ];
 
 export interface AsteroidType {
@@ -122,13 +124,32 @@ export function asteroidHp(sector: number, boss: boolean): number {
   return Math.ceil(boss ? hp * BALANCE.bossHpMult : hp);
 }
 
+// Saves carry the coin scale they were played on (`ev`). One on scale 1 is brought to today's,
+// ECON, as it loads (game.ts). These are scale 1's growth figures; the account server has the
+// same ones for the Coins board.
+export const ECON = 2;
+const SCALE_1 = { reward: 1.18, cargo: 1.15, hp: 1.29, hpLate: 1.131 };
+// What one coin on scale 1 is worth today: the same number of asteroids' pay at that sector and
+// Cargo level buys the same things.
+export function coinScale(sector: number, cargo: number): number {
+  const now = UPGRADES.find((u) => u.id === 'cargo')!.effect;
+  return Math.pow(BALANCE.rewardGrowth / SCALE_1.reward, sector - 1) * Math.pow(now / SCALE_1.cargo, cargo);
+}
+// The Laser Power levels that make up for how much tougher that sector's asteroids are than on scale 1.
+export function powerTopUp(sector: number): number {
+  const knee = weaponCapSector();
+  const tougher = (Math.min(sector, knee) - 1) * Math.log(BALANCE.hpGrowth / SCALE_1.hp)
+    + Math.max(0, sector - knee) * Math.log(BALANCE.hpLateGrowth / SCALE_1.hpLate);
+  return Math.max(0, Math.ceil(tougher / Math.log(UPGRADES.find((u) => u.id === 'power')!.effect)));
+}
+
 export function asteroidReward(sector: number, boss: boolean): number {
   const r = BALANCE.rewardBase * Math.pow(BALANCE.rewardGrowth, sector - 1);
   return boss ? r * BALANCE.bossRewardMult : r;
 }
 
 // The highest level an upgrade can reach: its maxLevel, or else the last level whose price still
-// fits in a number (1504 for Cargo).
+// fits in a number (3008 for Cargo).
 export function priceLevelCap(def: UpgradeDef): number {
   const fits = Math.floor(Math.log(Number.MAX_VALUE / def.baseCost) / Math.log(def.costGrowth));
   return Math.min(def.maxLevel ?? Infinity, fits);
@@ -366,7 +387,7 @@ export const CRATES = {
 };
 
 // Drone slots are bought with credits: Drone 1, then Drone 2.
-export const DRONE_SLOT_COSTS = [1e9, 1e15];
+export const DRONE_SLOT_COSTS = [2.5e4, 2.5e8];
 
 // ---------------------------------------------------------------- skins and pilots
 

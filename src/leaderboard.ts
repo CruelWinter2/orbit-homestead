@@ -7,7 +7,7 @@
 // with the developer panel never post.
 import type { Game } from './game';
 import { fmt, say, sayDuration } from './format';
-import { weaponName, wTier } from './balance';
+import { ECON, weaponName, wTier } from './balance';
 import { closePopup } from './popups';
 import { isOnline, netNote } from './net';
 import type { Cloud } from './cloud';
@@ -53,7 +53,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') 
 // (bodies up to 64 KB). With `wait` (milliseconds) a request that has not answered by then is
 // given up and fails like one made offline.
 export async function call(action: string, init?: { body?: unknown; query?: Record<string, string> }, keepalive = false, wait = 0) {
-  const q = new URLSearchParams({ a: action, ...(init?.query ?? {}) });
+  const q = new URLSearchParams({ a: action, econ: String(ECON), ...(init?.query ?? {}) });
   const stop = wait > 0 && typeof AbortController === 'function' ? new AbortController() : null;
   const timer = stop ? setTimeout(() => stop.abort(), wait) : 0;
   try {

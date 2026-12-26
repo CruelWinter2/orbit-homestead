@@ -266,7 +266,7 @@ const CARD_NAME: Record<UpgradeId, string> = { power: 'Laser', rate: 'Fire Rate'
 const cardValue: Record<UpgradeId, (lvl: number) => string> = {
   power: (lvl) => fmt(game.shipVolley({ power: lvl })),
   rate: (lvl) => game.shipRate({ rate: lvl }).toFixed(2).replace(/\.?0+$/, '') + '/s',
-  // x1.15 while small, then x1.27B: the same short form as every other big number
+  // x1.07 while small, then x1.27B: the same short form as every other big number
   cargo: (lvl) => {
     const m = Math.pow(game.def('cargo').effect, lvl);
     return 'x' + (m < 1000 ? (Math.round(m * 100) / 100).toString() : fmt(m));
@@ -1292,6 +1292,7 @@ cloud = initCloud({
     game.loadSave(s, true);
     applyAway(away);
     save();
+    if (game.s.coinNote) tips.show('coins');
   },
   speak: (t) => announcer.say(t),
   toast,
@@ -1864,6 +1865,7 @@ const tips = initTips({
   seen: () => game.s.seen,
   markSeen: (id) => {
     game.s.seen.push(id);
+    if (id === 'coins') delete game.s.coinNote;
     log.event('tip', { id });
     save();
   },
@@ -1898,6 +1900,8 @@ const tutorial = initTutorial({
 $('hangar').addEventListener('close', () => tutorial.on('hangarClose'));
 // saves already past the first region boundary hear about regions once
 if (game.s.maxSector >= REGION_UNLOCK[1]) tips.show('region-open');
+// a save whose coins were just brought to today's scale
+if (game.s.coinNote) tips.show('coins');
 
 // ---------- crystal comets
 // Comets fly from the region named in COMETS.fromRegion outwards. The wait counts only time spent

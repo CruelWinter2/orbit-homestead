@@ -6,7 +6,7 @@ import { HIDDEN_SKINS,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, weaponPartCost,
   LANDMARKS, GOLDEN, CRYSTAL_DAY, BLITZ, NOVA, FINISHER, SURGE, SPARK, LOCK, finisherGain, JOURNEY, journeyStars, landmarkAt,
   REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, PART_WORTH, roundParts, UNLOCK_SHARE, ECO,
-  MULTIPLIERS, MULTIPLIER_MAX_HOURS, COMMAND, SHIELD, RAID, DUEL, ShieldTrack, tidyPrice, ORDERS, OrderDef, FightKind, duelEdge, Tactic, isTactic, Medal, DREAD, CROPS, raidClass, classBonus,
+  MULTIPLIERS, MULTIPLIER_MAX_HOURS, COMMAND, SHIELD, RAID, DUEL, ShieldTrack, tidyPrice, ORDERS, OrderDef, FightKind, duelEdge, Tactic, isTactic, Medal, DREAD, CROPS, raidClass, classBonus, ECON, coinScale, powerTopUp,
 } from './balance';
 
 export interface Settings {
@@ -110,6 +110,10 @@ export interface SaveData {
   wv?: number;
   // which way percent bonuses combine in this save's stored numbers (2: they add up)
   bv?: number;
+  // which coin scale this save's amounts are on (ECON)
+  ev?: number;
+  // set when the coins were brought to today's scale, until the player has been told
+  coinNote?: boolean;
   // 2 once regions are numbered without the three retired ones (Coral Nebula, Prism Shoals, Storm Halo)
   rv?: number;
   drones: number;
@@ -303,6 +307,7 @@ export function freshSave(): SaveData {
     slots: [0, null, null],
     wv: 4,
     bv: 2,
+    ev: ECON,
     rv: 2,
     drones: 0,
     cratesBought: 0,
@@ -354,7 +359,24 @@ export function normalizeSave(data: Partial<SaveData>): SaveData {
   // fleet-wide storage goes to the ship; each drone keeps the weapon it has on
   if ((data.wv ?? 1) < 4) out.stored = [{ ...(out.weapons ?? {}) }, {}, {}];
   delete out.weapons;
+  if ((data.ev ?? 1) < ECON) rescale(out);
   return out;
+}
+
+// Brings a save on coin scale 1 to today's: every coin amount keeps what it can buy, and Laser
+// Power gains the levels that keep the fleet's pace against tougher asteroids.
+function rescale(s: SaveData) {
+  const sector = Math.max(s.maxSector, s.sector);
+  const k = coinScale(sector, s.levels.cargo);
+  s.coinNote = sector > 1;
+  s.credits *= k;
+  s.totalEarned *= k;
+  if (s.pendingOffline) s.pendingOffline *= k;
+  if (s.pendingRaided) s.pendingRaided *= k;
+  s.cc.stolen *= k;
+  s.cc.log = s.cc.log.map((n) => (n.took ? { ...n, took: n.took * k } : n));
+  s.cc.crates = s.cc.crates.map((z) => (z.kind === 'coins' ? { ...z, n: tidyPrice(z.n * k) } : z));
+  s.levels.power = Math.min(priceLevelCap(UPGRADES[0]), s.levels.power + powerTopUp(sector));
 }
 
 // Saves from when weapons merged could hold several of one weapon. Each weapon keeps its best
@@ -437,6 +459,7 @@ function normalizeSaveData(raw: Partial<SaveData>): SaveData {
     stored: [0, 1, 2].map((h) => ({ ...(data.stored?.[h] ?? {}) })) as SaveData['stored'],
     wv: 4,
     bv: 2,
+    ev: ECON,
     // a best bonus kept from before percentages added up starts again from the one flown with now
     peakBonus: (data.bv ?? 1) < 2 ? undefined : data.peakBonus,
     droneSkin: data.droneSkin ?? bestOf(_old) ?? base.droneSkin,
