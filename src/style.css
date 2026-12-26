@@ -590,7 +590,9 @@ dialog.sheet[open] { display: flex; }
 .tab[aria-selected="true"], .tab[aria-checked="true"] { background: #ffc93c; }
 .tabs.small .tab { font-size: 0.95rem; min-height: 38px; }
 
-.skin-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 8px; row-gap: 0; }
+/* --skin-w is the widest a card's pills, fire method tag and buttons grow; --pill-pad is the room
+   above and below a bonus pill's words */
+.skin-grid { --skin-w: 108px; --pill-pad: 4px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 8px; row-gap: 0; }
 /* Every card in a row shares the row's lines (tag, picture, name, two bonuses, fire method, buy,
    craft), so pictures, text and buttons line up across the row whatever each card holds. */
 .skin-grid .skin {
@@ -607,23 +609,34 @@ dialog.sheet[open] { display: flex; }
 .skin-grid .skin b { font-size: 0.95rem; overflow-wrap: anywhere; line-height: 1.15; }
 .skin-grid .skin .buff { font-size: 0.75rem; align-self: start; }
 /* The bonuses take two of the row's lines, so the first bonus on every card in a row is level
-   with its neighbours' and as tall as them, and so is the second. Each keeps to one line and
-   shrinks with its card (cqi); only one too long for that ("fire rate") drops its words whole
-   under its number. */
+   with its neighbours' and the second with theirs. Each keeps to one line and shrinks with its
+   card (cqi). Every pill, the fire method tag and the buttons are one width: the card's box, up
+   to --skin-w. A pill's icon sits at its left end and its words are centred in the rest. */
 .skin-grid .skin .buff { width: 100%; min-width: 0; grid-row: span 2; grid-template-rows: subgrid; row-gap: 3px; align-self: stretch; }
-.skin-grid .buff > .cq { align-self: stretch; }
+.skin-grid .buff > .cq { align-self: stretch; max-width: var(--skin-w); }
 .skin-grid .buff .cq > * { white-space: nowrap; font-size: min(0.75rem, 11.5cqi); }
-.skin-grid .buff .cq > .fx-chip { align-self: stretch; gap: 0.2em; padding: 1px 0.45em 1px 1px; font-size: min(0.8rem, 11.5cqi); }
-.skin-grid .buff .fx-chip .fx-ico { width: 1.4em; height: 1.4em; flex: none; }
-.skin-grid .buff .fx-chip .fx-ico svg { width: 1.2em; height: 1.2em; }
-.skin-grid .buff .fx-words { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.22em; overflow-wrap: normal; }
-/* on a card too narrow for a long bonus on one line, every long bonus stacks the same way */
-@container (max-width: 7.5rem) { .skin-grid .buff .fx-long .fx-words { flex-direction: column; align-items: flex-start; } }
-.skin-grid .skin .method { font-size: min(0.7rem, 11cqi); padding: 2px 6px; max-width: 100%; box-sizing: border-box; white-space: normal; text-wrap: balance; }
+.skin-grid .buff .cq > .fx-chip { align-self: stretch; justify-self: stretch; box-sizing: border-box; gap: 0.15em; padding: 1px 0.4em 1px 1px; font-size: min(0.8rem, 10.1cqi); }
+.skin-grid .buff .fx-chip .fx-ico { width: 1.3em; height: 1.3em; flex: none; }
+.skin-grid .buff .fx-chip .fx-ico svg { width: 1.1em; height: 1.1em; }
+.skin-grid .buff .fx-words { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 0.22em; overflow-wrap: normal; }
+/* Where the browser can trim a line to the height of its capital letters, a pill's height is
+   that line rounded to a whole pixel plus --pill-pad (whole pixels) above and below, and the
+   words stand on the bottom padding, so their baseline is a whole number of pixels down the
+   pill. The words are then in the vertical middle at every text size and every pill paints
+   alike. The icon is centred beside them. */
+@supports (text-box-trim: trim-both) {
+  .skin-grid .buff .cq > .fx-chip {
+    position: relative; align-items: flex-end; height: calc(round(1cap, 1px) + 2 * var(--pill-pad) + 4px);
+    padding: 0 0.4em var(--pill-pad) calc(1.45em + 1px);
+  }
+  .skin-grid .buff .fx-chip .fx-ico { position: absolute; left: 1px; top: 0; bottom: 0; margin: auto 0; }
+  .skin-grid .buff .fx-chip .fx-words { display: block; text-align: center; text-box-trim: trim-both; text-box-edge: cap alphabetic; }
+}
+.skin-grid .skin .method { font-size: min(0.7rem, 11cqi); padding: 2px 6px; width: 100%; max-width: var(--skin-w); box-sizing: border-box; text-align: center; white-space: normal; text-wrap: balance; }
 .skin-grid .skin .rarity { font-size: min(0.75rem, 12cqi); padding: 2px 7px; max-width: 100%; box-sizing: border-box; }
 @media (max-width: 380px) { .skin-grid { column-gap: 6px; } .skin-grid .skin { padding-left: 4px; padding-right: 4px; } .skin-grid .skin b { font-size: 0.85rem; } }
 .skin-grid .mini {
-  width: 100%; max-width: 108px; height: auto; min-height: 40px; padding: 2px 8px; font-size: min(0.9rem, 16cqi);
+  width: 100%; max-width: var(--skin-w); height: auto; min-height: 40px; padding: 2px 8px; font-size: min(0.9rem, 16cqi);
   line-height: 1.05; white-space: normal; text-align: center; box-sizing: border-box;
 }
 .skin-grid .mini.craft-btn { padding-inline: 4px; gap: 2px; }

@@ -642,13 +642,13 @@ export function initMenus(d: MenuDeps) {
       const luck = kind === 'pilot' ? pilotLuck(r as { rarity: Rarity; luck?: number }) : 0;
       const perks = kind === 'pilot'
         ? (r.credits || luck ? [r.credits ? `+${r.credits}% coins` : 'No coin bonus', luck ? `+${luck}% luck` : 'No luck bonus'] : [])
-        : [r.damage && `+${r.damage}% dmg`, r.rate && `+${r.rate}% fire rate`].filter((x): x is string => !!x);
+        : [r.damage && `+${r.damage}% damage`, r.rate && `+${r.rate}% fire rate`].filter((x): x is string => !!x);
       if (!perks.length) perks.push('No bonus');
       const spoken = kind === 'pilot'
         ? `${r.credits || luck ? `${r.credits ? `plus ${r.credits} percent coins` : 'no coin bonus'}, ${luck ? `plus ${luck} percent luck` : 'no luck bonus'}` : 'no bonus'}. ${r.about}`
         : [r.damage && `plus ${r.damage} percent damage`, r.rate && `plus ${r.rate} percent fire rate`].filter(Boolean).join(', ') || 'no bonus';
       const preview = kind === 'ship' ? shipArt(r.id) : kind === 'drone' ? droneArt(r.id) : pilotArt(r.id);
-      card.append(cq(rarityTag(r.rarity)), preview, el('b', {}, r.name), el('span', { cls: 'buff' }, ...perks.map((t) => cq(/^\+/.test(t) ? effectLine(t, true, t.split(' ').length > 2 ? 'fx-chip fx-long' : 'fx-chip') : el('span', {}, t)))));
+      card.append(cq(rarityTag(r.rarity)), preview, el('b', {}, r.name), el('span', { cls: 'buff' }, ...perks.map((t) => cq(/^\+/.test(t) ? effectLine(t, true, 'fx-chip') : el('span', {}, t)))));
       let methodText = '';
       if (r.method !== 'single') {
         const fm = FIRE_METHODS[r.method];
