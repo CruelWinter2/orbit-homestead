@@ -156,7 +156,35 @@ function mixHex(a: string, b: string, t: number) {
 // count's size next to the number, the gap between the ship's and drones' lines (px), and how far
 // above the rock's centre the lines sit (share of its radius). Lines keep the ship's and drones'
 // colours, weak-spot hits included, so the two never look alike.
-const TALLY = { pop: 0.14, grow: 0.22, countScale: 0.62, gap: 4, lift: 0.12, under: 34, clear: 6, row: 14 };
+// The fight's ability effects. Times are seconds; sizes are shares of a hull's shell.
+// shield: `rise` to pop up, `drop` to burst, pulsing for its last `blink`, a glint `glint`
+// radians long running round its rim at `sweep` (radians a second), honeycomb cells `cell`
+// across their half width. A shell stands `pad` clear of what it holds, and the two sides'
+// shields stay `apart` from each other.
+// mend: `secs` in all, a ring drawn in over `pull`, then `plus` signs rising `rise` radii.
+// warn: the ring closes from `from` to `to` radii over the warning, with `motes` streaming in;
+// `flash` is the burst as the broadside fires, `fade` its fade in (and out, if called off).
+// od: the glow comes up over `rise` and dies over `fall`; `arcs` arcs spin at `spin` and
+// `embers` sparks fly off the hull.
+const FX = {
+  shield: { rise: 0.28, drop: 0.3, blink: 0.8, sweep: 2.4, glint: 0.8, cell: 11, pad: 5, apart: 3 },
+  mend: { secs: 1.25, pull: 0.32, plus: 6, rise: 1.15 },
+  warn: { from: 1.6, to: 1.02, motes: 7, flash: 0.35, fade: 0.2 },
+  od: { rise: 0.22, fall: 0.35, arcs: 3, spin: 5, embers: 8 },
+};
+// The health bars under the player's units in a fight: how far under a ship and a drone they
+// sit (times the ship scale) and how wide they are.
+const MY_BARS = { ship: { under: 64, w: 58 }, drone: { under: 34, w: 40 } };
+// A shield bubble's state: seconds since it came up, seconds it has left, seconds since it dropped.
+interface Bubble { on: boolean; t: number; left: number; gone: number }
+// The shell a shield makes: an oval, or an egg whose reach towards the nose (`up`) and the
+// tail (`down`) differ. Centre (an egg's is on its seam), half width, the two reaches, and turn.
+interface Shell { x: number; y: number; rx: number; up: number; down: number; rot: number }
+const bubble = (): Bubble => ({ on: false, t: 0, left: 0, gone: 9 });
+// How far up a bubble is, 0 to 1.
+const shown = (b: Bubble) => (b.on ? Math.min(1, b.t / FX.shield.rise) : Math.max(0, 1 - b.gone / FX.shield.drop));
+const rgba = (hex: string, a: number) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
+const TALLY = { pop: 0.14, grow: 0.22, countScale: 0.62, gap: 4, lift: 0.12, under: 34, clear: 6, row: 14, dodge: 12, ink: 0.65, tight: 0.7 };
 const FLOAT_SIZE = { ship: 21, tap: 26, drone: 18, cash: 28, boss: 40, crystal: 28, cue: 30 };
 const FLOAT_COLOR = { ship: '#ffd23c', tap: '#ffd23c', drone: '#ffffff', cash: '#8dff8a', boss: '#ffd23c', crystal: '#7fe3ff', cue: '#c9f6ff' };
 // Bolt colours by shooter.
@@ -172,7 +200,7 @@ const SLIDE_WATCH = 0.35;
 export interface PlayArea { top: number; bottom: number; floor: number; slide?: number }
 // A fleet to duel: its ship, pilot and how many drones of which kind fly with it.
 export interface DuelFoe { skin: string; pilot: string; drone: string; drones: number }
-interface FoeUnit { ship: ShipSprite | null; drone: DroneSprite | null; x: number; y: number; r: number; hp: number; dead: boolean; recoil: number; flash: number; flee?: number }
+interface FoeUnit { ship: ShipSprite | null; drone: DroneSprite | null; x: number; y: number; r: number; hp: number; dead: boolean; recoil: number; flash: number; flee?: number; rot?: number; bob?: number }
 interface FoeShot { x: number; y: number; to: number; t: number; dur: number; drone: boolean }
 // A fight on a short field: the least room kept over the enemy flagship and between the two
 // fleets (both times the ship scale), and the smallest both fleets may be drawn.
@@ -347,6 +375,7 @@ export class Renderer {
       this.clearNumbers();
       for (const b of Object.values(this.bolts3)) freeCanvas(b.img);
       this.bolts3 = {};
+      this.clearShells();
     }
     this.dpr = dpr;
     const r = this.canvas.getBoundingClientRect();
@@ -939,12 +968,16 @@ export class Renderer {
     return { x: wg.x - Math.sin(wg.aim) * reach, y: wg.y + this.droneBob(i) + Math.cos(wg.aim) * reach };
   }
 
+  // A raised shield holds the player's fleet still inside it: 1 while free to bob, 0 while held.
+  private bobFree() {
+    return this.duel ? 1 - shown(this.duel.guard) : 1;
+  }
   private shipBob() {
-    return this.reduceMotion ? 0 : Math.sin(this.time * 2.2) * 3;
+    return this.reduceMotion ? 0 : Math.sin(this.time * 2.2) * 3 * this.bobFree();
   }
 
   private droneBob(i: number) {
-    return this.reduceMotion ? 0 : Math.sin(this.time * 2.6 + i * 2) * 3;
+    return this.reduceMotion ? 0 : Math.sin(this.time * 2.6 + i * 2) * 3 * this.bobFree();
   }
 
   // Shots land on the side of the asteroid that faces the fleet, or on the weak spot when lined up.
@@ -1353,6 +1386,55 @@ export class Renderer {
   }
 
   // The Clean counters sit in the middle of the rock, the ship's line above the drones'.
+  // Two counters sharing a row part to let a raised shield's tip through: how far the left one
+  // (w1 wide, starting at x) and the right one move, for a row `wide` across and `tall` high.
+  private tallyPart(x: number, w1: number, wide: number, tall: number): [number, number] {
+    let a = 0;
+    let b = 0;
+    for (const tip of this.duel?.tips ?? []) {
+      const o = tip.o;
+      const depth = tip.foe ? o.y + o.up - (this.tallyAt.y - tall / 2) : this.tallyAt.y + tall / 2 - (o.y - o.up);
+      if (depth <= 0) continue;
+      const hw = o.rx * Math.sqrt(1 - (Math.max(0, o.up - depth) / o.up) ** 2) + TALLY.clear;
+      a = Math.min(a, tip.vis * Math.min(0, o.x - hw - (x + w1)));
+      b = Math.max(b, tip.vis * Math.max(0, o.x + hw - (x + w1 + TALLY.row)));
+    }
+    // both stay on the screen
+    return [Math.min(0, Math.max(a, TALLY.clear - x)), Math.max(0, Math.min(b, this.w - TALLY.clear - (x + wide)))];
+  }
+
+  // How far a row of counters lifts to clear the top of the player's raised shield (up to
+  // TALLY.dodge). It stays put while the enemy's shield is up as well, and the counters part.
+  private tallyLift(tall: number) {
+    let lift = 0;
+    let free = 1;
+    for (const tip of this.duel?.tips ?? []) {
+      if (tip.foe) free = 1 - tip.vis;
+      else lift = tip.vis * Math.min(TALLY.dodge, Math.max(0, this.tallyAt.y + tall / 2 - (tip.o.y - tip.o.up)));
+    }
+    return lift * free;
+  }
+
+  // How much a row of two counters, `wide` across and `tall` high, shrinks to stay TALLY.clear
+  // of the enemy units either side of the one being hit (down to TALLY.tight). The letters
+  // fill TALLY.ink of the row's height.
+  private tallySqueeze(wide: number, tall: number) {
+    const d = this.duel;
+    if (!d) return 1;
+    const top = this.tallyAt.y - (tall * TALLY.ink) / 2;
+    const bottom = this.tallyAt.y + (tall * TALLY.ink) / 2;
+    let half = wide / 2;
+    d.shells.forEach((o, i) => {
+      if (!o || i === d.focus) return;
+      const m = this.round(o);
+      const ry = (o.up + o.down) / 2;
+      const dy = Math.max(0, top - m.y, m.y - bottom);
+      if (dy >= ry) return;
+      half = Math.min(half, Math.abs(m.x - this.tallyAt.x) - o.rx * Math.sqrt(1 - (dy / ry) ** 2) - TALLY.clear);
+    });
+    return Math.max(TALLY.tight, Math.min(1, (half * 2 - TALLY.row) / (wide - TALLY.row)));
+  }
+
   private drawTallies(dt: number) {
     // a counter goes as soon as the settings stop showing it
     if (!this.clean() || !this.showNumber(false)) this.tallies.ship = null;
@@ -1390,9 +1472,14 @@ export class Renderer {
       const h = row ? tall : stack;
       this.tallyAt = { x: this.ax, y: Math.min(under + TALLY.under, Math.max(roof - h / 2, (under + roof) / 2)) };
     } else if (live) this.tallyAt = { x: this.ax, y: this.ay - this.ar * TALLY.lift };
+    if (row) this.tallyAt.y -= this.tallyLift(tall);
+    // a shared row is drawn smaller where the enemy's other units leave it too little room
+    const fit = row ? this.tallySqueeze(wide, tall) : 1;
+    if (row) wide = (wide - TALLY.row) * fit + TALLY.row;
     // the block of lines is centred a little above the rock's middle, clear of the hits along its near edge
     let y = this.tallyAt.y - stack / 2;
     let x = this.tallyAt.x - wide / 2;
+    const part = row ? this.tallyPart(x, (parts(lines[0]).num.w + parts(lines[0]).cw) * fit, wide, tall * fit) : null;
     for (const k of lines) {
       const t = this.tallies[k]!;
       t.pop += dt;
@@ -1402,9 +1489,13 @@ export class Renderer {
         continue;
       }
       const grow = t.pop < TALLY.pop ? 1 + TALLY.grow * Math.sin((t.pop / TALLY.pop) * Math.PI) : 1;
-      const { num, cnt, cw, ch } = parts(k);
+      const q = parts(k);
+      const cnt = q.cnt;
+      const num = { img: q.num.img, w: q.num.w * fit, h: q.num.h * fit };
+      const cw = q.cw * fit;
+      const ch = q.ch * fit;
       // the pair is centred on the rock; the number grows about its own centre on each hit
-      const left = row ? x : this.tallyAt.x - (num.w + cw) / 2;
+      const left = row ? x + (part ? part[lines.indexOf(k)] : 0) : this.tallyAt.x - (num.w + cw) / 2;
       const mid = row ? this.tallyAt.y : y + num.h / 2;
       c.globalAlpha = Math.max(0, Math.min(1, t.fade));
       c.drawImage(num.img, left + (num.w - num.w * grow) / 2, mid - (num.h * grow) / 2, num.w * grow, num.h * grow);
@@ -1474,12 +1565,7 @@ export class Renderer {
       this.drawFoes(dt);
       this.drawBolts(dt);
       this.drawFoeShots(dt);
-      if (this.duel.od && !this.duel.mineDead[0]) {
-        const r = 70 * this.shipScale() * (this.reduceMotion ? 1 : 1 + Math.sin(this.time * 14) * 0.06);
-        c.globalAlpha = 0.75;
-        c.drawImage(this.glow('#ff9f43'), this.shipX - r, this.shipY - r, r * 2, r * 2);
-        c.globalAlpha = 1;
-      }
+      this.drawOverdriveGlow(dt);
       this.drawShip(dt);
       this.drawPuffs(dt);
       this.drawChips(dt);
@@ -1516,8 +1602,8 @@ export class Renderer {
   // is focused. duel.ts runs the fight and tells this what to show.
   private duel: {
     units: FoeUnit[]; focus: number; t: number; floor: number; intro: number; foe: DuelFoe; size: number; fitted: boolean;
-    mine: number[]; mineDead: boolean[]; mineFlash: number[]; shots: FoeShot[]; od: boolean;
-    guard: boolean; warn: boolean; foeShield: boolean; mendMine: number[]; mendFoe: number[];
+    mine: number[]; mineDead: boolean[]; mineFlash: number[]; shots: FoeShot[]; od: boolean; odK: number;
+    guard: Bubble; foeShield: Bubble; warn: boolean; warnT: number; warnFor: number; warnK: number; fired: number; tips: { o: Shell; vis: number; foe: boolean }[]; shells: (Shell | null)[]; mendMine: number[]; mendFoe: number[];
   } | null = null;
 
   dueling(): boolean {
@@ -1531,7 +1617,7 @@ export class Renderer {
     this.duel = null;
     this.duelFit = 1;
     const units = this.foeUnits(foe, size);
-    this.duel = { units, focus: 0, t: 0, floor: 0, intro, foe, size, fitted: false, mine: [1, 1, 1], mineDead: [false, false, false], mineFlash: [0, 0, 0], shots: [], od: false, guard: false, warn: false, foeShield: false, mendMine: [0, 0, 0], mendFoe: [0, 0, 0] };
+    this.duel = { units, focus: 0, t: 0, floor: 0, intro, foe, size, fitted: false, mine: [1, 1, 1], mineDead: [false, false, false], mineFlash: [0, 0, 0], shots: [], od: false, odK: 0, guard: bubble(), foeShield: bubble(), warn: false, warnT: 0, warnFor: 0, warnK: 0, fired: 0, tips: [], shells: [], mendMine: [0, 0, 0], mendFoe: [0, 0, 0] };
     this.aimX = this.w / 2;
     this.aimY = this.homeY();
     if (!this.reduceMotion) {
@@ -1587,71 +1673,635 @@ export class Renderer {
     this.duel.mine = mine;
   }
 
-  // The player's shield bubbles round the fleet while it is up.
-  duelGuard(on: boolean) {
-    if (this.duel) this.duel.guard = on;
+  // The player's shield bubbles round the fleet for `secs` seconds.
+  duelGuard(on: boolean, secs = 0) {
+    if (this.duel) this.setBubble(this.duel.guard, on, secs);
   }
 
-  // The enemy flagship glows red while it charges a broadside.
-  duelWarn(on: boolean) {
-    if (this.duel) this.duel.warn = on;
+  // The enemy flagship charges a broadside for `secs` seconds; `fired` when the warning ends
+  // with the volley.
+  duelWarn(on: boolean, secs = 0, fired = false) {
+    const d = this.duel;
+    if (!d) return;
+    if (on && !d.warn) {
+      d.warnT = 0;
+      d.warnFor = secs;
+    }
+    if (!on && d.warn && fired) {
+      d.fired = FX.warn.flash;
+      d.warnK = 0;
+    }
+    d.warn = on;
   }
 
-  // The enemy's shield rings each of its units while it is up.
-  duelFoeShield(on: boolean) {
-    if (this.duel) this.duel.foeShield = on;
+  // The enemy's shield bubbles each of its units for `secs` seconds.
+  duelFoeShield(on: boolean, secs = 0) {
+    if (this.duel) this.setBubble(this.duel.foeShield, on, secs);
   }
 
-  // A repaired unit glows green for a moment.
+  private setBubble(b: Bubble, on: boolean, secs: number) {
+    if (on === b.on) return;
+    b.on = on;
+    if (on) {
+      b.t = 0;
+      b.left = secs || 99;
+    } else b.gone = 0;
+  }
+
+  // A repaired unit draws in a green ring, flashes, and gives off rising plus signs.
   duelMend(side: 'mine' | 'foe', i: number) {
-    if (this.duel) (side === 'mine' ? this.duel.mendMine : this.duel.mendFoe)[i] = 0.9;
+    if (this.duel) (side === 'mine' ? this.duel.mendMine : this.duel.mendFoe)[i] = FX.mend.secs;
+  }
+
+  // A shell drawn once for its size and colour: its glass (clear in the middle, tinted towards
+  // the edge, with a honeycomb that fades inward) under its rim (a soft halo, the line itself
+  // and a thin white edge inside it). It is drawn about the seam's centre, `m` wider all round.
+  private shellArts = new Map<string, { img: HTMLCanvasElement; m: number }>();
+  private clearShells() {
+    for (const a of this.shellArts.values()) freeCanvas(a.img);
+    this.shellArts.clear();
+  }
+  private shellArt(o: Shell, color: string) {
+    // a shell cut short on a short field changes height as its ship bobs: whole pixels keep the set small
+    const up = Math.round(o.up);
+    const key = `${color} ${o.rx.toFixed(1)} ${up} ${o.down.toFixed(1)}`;
+    const hit = this.shellArts.get(key);
+    if (hit) return hit;
+    if (this.shellArts.size > 40) this.clearShells();
+    const m = 6;
+    const make = () => {
+      const img = document.createElement('canvas');
+      img.width = Math.ceil((o.rx + m) * 2 * this.dpr);
+      img.height = Math.ceil((up + o.down + m * 2) * this.dpr);
+      const g = img.getContext('2d')!;
+      g.scale(this.dpr, this.dpr);
+      g.translate(o.rx + m, up + m);
+      return { img, g };
+    };
+    const egg = (g: CanvasRenderingContext2D, add: number) => {
+      g.beginPath();
+      g.ellipse(0, 0, o.rx + add, up + add, 0, Math.PI, Math.PI * 2);
+      g.ellipse(0, 0, o.rx + add, o.down + add, 0, 0, Math.PI);
+      g.closePath();
+    };
+    // fills the shell with a gradient that runs from its middle (0) to its edge (1)
+    const wash = (g: CanvasRenderingContext2D, stops: [number, string][]) => {
+      const grad = g.createRadialGradient(0, 0, 0, 0, 0, o.rx);
+      for (const [at, col] of stops) grad.addColorStop(at, col);
+      g.fillStyle = grad;
+      // one half at a time, each kept to its own side of the seam
+      for (const [ry, y] of [[up, -o.rx - 1], [o.down, 0]]) {
+        g.save();
+        g.scale(1, ry / o.rx);
+        g.beginPath();
+        g.rect(-o.rx - 1, y, o.rx * 2 + 2, o.rx + 1);
+        g.clip();
+        g.fillRect(-o.rx - 1, y, o.rx * 2 + 2, o.rx + 1);
+        g.restore();
+      }
+    };
+    const { img, g } = make();
+    g.save();
+    egg(g, 0);
+    g.clip();
+    g.strokeStyle = rgba(color, 0.7);
+    g.lineWidth = 1.1;
+    const a = FX.shield.cell * this.shipScale();
+    const w = a * Math.sqrt(3);
+    for (let row = Math.floor(-up / (a * 1.5)) - 1; row * a * 1.5 < o.down + a; row++) {
+      for (let col = -Math.ceil(o.rx / w) - 1; col <= Math.ceil(o.rx / w) + 1; col++) {
+        const x = col * w + (row % 2 ? w / 2 : 0);
+        const y = row * a * 1.5;
+        g.beginPath();
+        for (let q = 0; q < 6; q++) {
+          const an = (Math.PI / 3) * q + Math.PI / 6;
+          if (q) g.lineTo(x + Math.cos(an) * a, y + Math.sin(an) * a);
+          else g.moveTo(x + Math.cos(an) * a, y + Math.sin(an) * a);
+        }
+        g.closePath();
+        g.stroke();
+      }
+    }
+    g.globalCompositeOperation = 'destination-in';
+    wash(g, [[0, 'rgba(0,0,0,0.04)'], [0.2, 'rgba(0,0,0,0.04)'], [0.7, 'rgba(0,0,0,0.4)'], [1, 'rgba(0,0,0,1)']]);
+    g.globalCompositeOperation = 'source-over';
+    wash(g, [[0, rgba(color, 0)], [0.4, rgba(color, 0)], [0.85, rgba(color, 0.16)], [1, rgba(color, 0.42)]]);
+    g.restore();
+    for (const [wd, col, add] of [[7, rgba(color, 0.3), 0], [3, color, 0], [1.2, 'rgba(255,255,255,0.85)', -2.5]] as [number, string, number][]) {
+      g.lineWidth = wd;
+      g.strokeStyle = col;
+      egg(g, add);
+      g.stroke();
+    }
+    const art = { img, m };
+    this.shellArts.set(key, art);
+    return art;
+  }
+
+  // The highlight on a shell's glass, drawn once: an arc and a dot at the top left of a ball.
+  private glossImg: HTMLCanvasElement | null = null;
+  private gloss() {
+    if (this.glossImg) return this.glossImg;
+    const S = 120;
+    const img = document.createElement('canvas');
+    img.width = img.height = S;
+    const h = img.getContext('2d')!;
+    h.translate(S / 2, S / 2);
+    const R = S / 2;
+    h.lineCap = 'round';
+    h.strokeStyle = 'rgba(255,255,255,0.5)';
+    h.lineWidth = 4.5;
+    h.beginPath();
+    h.arc(0, 0, R * 0.78, -2.55, -1.75);
+    h.stroke();
+    h.fillStyle = 'rgba(255,255,255,0.55)';
+    h.beginPath();
+    h.arc(Math.cos(-1.45) * R * 0.78, Math.sin(-1.45) * R * 0.78, 2.4, 0, Math.PI * 2);
+    h.fill();
+    return (this.glossImg = img);
+  }
+
+  // A sprite's outline, measured once: the first and last painted pixel of every other row, as
+  // x, y pairs from the point the sprite is drawn about.
+  private outlines = new WeakMap<HTMLCanvasElement, number[]>();
+  private outline(sp: ShipSprite | DroneSprite) {
+    const hit = this.outlines.get(sp.canvas);
+    if (hit) return hit;
+    const cv = sp.canvas;
+    const k = sp.w / cv.width;
+    // a ship is drawn about a point 55% down its sprite, a drone about its middle
+    const seat = 'engines' in sp ? 0.55 : 0.5;
+    const ox = cv.width / 2;
+    const oy = cv.height * seat;
+    let edge: number[] = [];
+    try {
+      const px = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height).data;
+      for (let y = 0; y < cv.height; y += 2) {
+        let x0 = 0;
+        let x1 = cv.width - 1;
+        while (x0 < cv.width && px[(y * cv.width + x0) * 4 + 3] < 90) x0++;
+        if (x0 >= cv.width) continue;
+        while (px[(y * cv.width + x1) * 4 + 3] < 90) x1--;
+        edge.push((x0 - ox) * k, (y - oy) * k, (x1 - ox) * k, (y - oy) * k);
+      }
+    } catch {
+      edge = [];
+    }
+    // a sprite that can't be read stands in as its whole box
+    if (!edge.length) edge = [-ox * k, -oy * k, ox * k, -oy * k, -ox * k, (cv.height - oy) * k, ox * k, (cv.height - oy) * k];
+    this.outlines.set(cv, edge);
+    return edge;
+  }
+
+  // The smallest oval that holds a set of points (x, y pairs): its centre and half sizes. It is
+  // tried wider, slimmer, higher and lower, and the one with the least area kept.
+  private ovalFit(pts: number[]) {
+    let l = Infinity;
+    let r = -Infinity;
+    let t = Infinity;
+    let b = -Infinity;
+    for (let q = 0; q < pts.length; q += 2) {
+      l = Math.min(l, pts[q]);
+      r = Math.max(r, pts[q]);
+      t = Math.min(t, pts[q + 1]);
+      b = Math.max(b, pts[q + 1]);
+    }
+    const mx = (l + r) / 2;
+    const hw = Math.max(1, (r - l) / 2);
+    const hh = Math.max(1, (b - t) / 2);
+    let out = { cx: mx, cy: (t + b) / 2, rx: hw * 1.42, ry: hh * 1.42 };
+    let best = Infinity;
+    for (let wide = 0.7; wide <= 1.61; wide += 0.05) {
+      for (let lift = -0.25; lift <= 0.251; lift += 0.05) {
+        const my = (t + b) / 2 + lift * hh;
+        let far = 0;
+        for (let q = 0; q < pts.length; q += 2) far = Math.max(far, ((pts[q] - mx) / (hw * wide)) ** 2 + ((pts[q + 1] - my) / hh) ** 2);
+        if (hw * wide * hh * far >= best) continue;
+        best = hw * wide * hh * far;
+        const grow = Math.sqrt(far);
+        out = { cx: mx, cy: my, rx: hw * wide * grow, ry: hh * grow };
+      }
+    }
+    return out;
+  }
+
+  // The smallest egg that holds a set of points: two half ovals joined at a seam across the
+  // widest part, tall towards the top and shallow below, so it hugs a hull closer than an oval
+  // can. Seam centre, half width and the reach above and below the seam; every seam height and
+  // reach is tried.
+  private eggFit(pts: number[]) {
+    let l = Infinity;
+    let r = -Infinity;
+    let t = Infinity;
+    let b = -Infinity;
+    for (let q = 0; q < pts.length; q += 2) {
+      l = Math.min(l, pts[q]);
+      r = Math.max(r, pts[q]);
+      t = Math.min(t, pts[q + 1]);
+      b = Math.max(b, pts[q + 1]);
+    }
+    const mx = (l + r) / 2;
+    const tall = Math.max(2, b - t);
+    let out = { cx: mx, cy: (t + b) / 2, rx: Math.max(1, (r - l) / 2) * 1.42, up: tall * 0.71, down: tall * 0.71 };
+    // the half width a half oval of reach `ry` from the seam needs to hold its side of the points
+    const need = (seam: number, ry: number, above: boolean) => {
+      let w = 0;
+      for (let q = 0; q < pts.length; q += 2) {
+        const dy = pts[q + 1] - seam;
+        if (above ? dy > 0 : dy <= 0) continue;
+        const room = 1 - (dy / ry) ** 2;
+        if (room <= 0.01) return Infinity;
+        w = Math.max(w, Math.abs(pts[q] - mx) / Math.sqrt(room));
+      }
+      return w;
+    };
+    let best = Infinity;
+    for (let step = 8; step <= 24; step++) {
+      const seam = t + (tall * step) / 24;
+      for (let u = 1.03; u < 1.5; u += 0.04) {
+        const up = (seam - t) * u;
+        const wu = need(seam, up, true);
+        for (let dn = 0.04; dn < 0.4; dn += 0.03) {
+          const down = b - seam + tall * dn;
+          const w = Math.max(wu, need(seam, down, false));
+          if (w * (up + down) >= best) continue;
+          best = w * (up + down);
+          out = { cx: mx, cy: seam, rx: w, up, down };
+        }
+      }
+    }
+    return out;
+  }
+
+  // The smallest egg round one sprite, worked out once per sprite.
+  private fits = new WeakMap<HTMLCanvasElement, { cx: number; cy: number; rx: number; up: number; down: number }>();
+  private fit(sp: ShipSprite | DroneSprite) {
+    let hit = this.fits.get(sp.canvas);
+    if (!hit) this.fits.set(sp.canvas, (hit = this.eggFit(this.outline(sp))));
+    return hit;
+  }
+
+  // The shell `pad` clear of a unit's hull, for a unit drawn at (x, y) turned by `rot`.
+  private shell(x: number, y: number, rot: number, sp: ShipSprite | DroneSprite | null, fallback: number): Shell {
+    if (!sp) return { x, y, rx: fallback, up: fallback, down: fallback, rot };
+    const f = this.fit(sp);
+    const pad = FX.shield.pad * this.shipScale();
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+    return { x: x + f.cx * cos - f.cy * sin, y: y + f.cx * sin + f.cy * cos, rx: f.rx + pad, up: f.up + pad, down: f.down + pad, rot };
+  }
+  private mineShell(i: number): Shell | null {
+    const u = this.mineUnit(i);
+    return u && this.shell(u.x, u.y, u.rot, u.sp, (i ? 30 : 50) * this.shipScale());
+  }
+  // One of the player's units as its shell sees it: where it rests (not where it has bobbed
+  // to), turned in steps so a shell keeps its shape while the unit tracks a swaying target.
+  private mineUnit(i: number) {
+    if (this.duel!.mineDead[i] || !this.minePoint(i)) return null;
+    const step = (a: number) => Math.round(a * 8) / 8;
+    const wg = this.wings[i - 1];
+    return i ? { x: wg.x, y: wg.y, rot: step(wg.aim), sp: this.droneSprites[i - 1] } : { x: this.shipX, y: this.shipY, rot: step(this.aim), sp: this.ship };
+  }
+
+  // The player's shield: one oval round every unit still flying and its health bar, worked out
+  // once for the way they stand, `pad` clear of them all.
+  private domes = new Map<string, { cx: number; cy: number; rx: number; ry: number }>();
+  private dome(): Shell | null {
+    const units = [0, 1, 2].map((i) => this.mineUnit(i)).filter((u): u is NonNullable<typeof u> => !!u && !!u.sp);
+    if (!units.length) return null;
+    const first = units[0];
+    const half = (v: number) => Math.round(v * 2) / 2;
+    const at = units.map((u) => ({ x: half(u.x - first.x), y: half(u.y - first.y), rot: u.rot, sp: u.sp! }));
+    const key = at.map((u) => `${u.x} ${u.y} ${u.rot} ${u.sp.w.toFixed(1)}`).join() + ('engines' in first.sp! ? 's' : 'd');
+    let f = this.domes.get(key);
+    if (!f) {
+      const pts: number[] = [];
+      for (const u of at) {
+        const edge = this.outline(u.sp);
+        const cos = Math.cos(u.rot);
+        const sin = Math.sin(u.rot);
+        for (let q = 0; q < edge.length; q += 2) pts.push(u.x + edge[q] * cos - edge[q + 1] * sin, u.y + edge[q] * sin + edge[q + 1] * cos);
+        // the unit's health bar, to its outer edge
+        const bar = 'engines' in u.sp ? MY_BARS.ship : MY_BARS.drone;
+        const top = u.y + bar.under * this.shipScale() - 2;
+        for (const side of [-1, 1]) pts.push(u.x + side * (bar.w / 2 + 2), top, u.x + side * (bar.w / 2 + 2), top + 10);
+      }
+      if (this.domes.size > 24) this.domes.clear();
+      this.domes.set(key, (f = this.ovalFit(pts)));
+    }
+    const pad = FX.shield.pad * this.shipScale();
+    return { x: first.x + f.cx, y: first.y + f.cy, rx: f.rx + pad, up: f.ry + pad, down: f.ry + pad, rot: 0 };
+  }
+  // The circle about a shell's middle that covers it.
+  private round(o: Shell) {
+    const off = (o.down - o.up) / 2;
+    return { x: o.x - off * Math.sin(o.rot), y: o.y + off * Math.cos(o.rot), r: Math.max(o.rx, (o.up + o.down) / 2) };
+  }
+
+  // A shield's shells. Each pops up with a ring thrown outward, a glint runs round its rim, it
+  // pulses before it ends, and bursts outward as it drops.
+  private drawShield(all: (Shell | null)[], color: string, b: Bubble) {
+    const f = FX.shield;
+    let size = 1;
+    let alpha = 1;
+    let pop = -1;
+    if (b.on) {
+      const k = Math.min(1, b.t / f.rise);
+      // overshoots a little, then settles
+      size = 0.55 + 0.45 * (1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2));
+      alpha = k;
+      if (k < 1) pop = k;
+      else if (!this.reduceMotion) {
+        // a slow shimmer while it holds, and a quicker pulse to say it is about to drop
+        alpha = 0.94 + 0.06 * Math.sin(this.time * 3.1);
+        if (b.left < f.blink) alpha *= 0.72 + 0.28 * Math.cos((f.blink - b.left) * 14);
+      }
+    } else if (b.gone < f.drop) {
+      const k = b.gone / f.drop;
+      size = 1 + 0.3 * k;
+      alpha = 1 - k;
+    } else return;
+    if (this.reduceMotion) size = 1;
+    alpha = Math.max(0, Math.min(1, alpha));
+    const c = this.c;
+    const gloss = this.gloss();
+    for (const o of all) {
+      if (!o) continue;
+      const art = this.shellArt(o, color);
+      const m = this.round(o);
+      const gh = (o.up + o.down) / 2;
+      const lay = (scale: number, a: number) => {
+        c.globalAlpha = a;
+        c.save();
+        c.translate(m.x, m.y);
+        c.scale(scale, scale);
+        // the highlight stays at the top left whichever way the unit faces
+        c.drawImage(gloss, -o.rx, -gh, o.rx * 2, gh * 2);
+        c.translate(o.x - m.x, o.y - m.y);
+        c.rotate(o.rot);
+        c.drawImage(art.img, -o.rx - art.m, -Math.round(o.up) - art.m, art.img.width / this.dpr, art.img.height / this.dpr);
+        c.restore();
+      };
+      lay(size, alpha);
+      if (this.reduceMotion) continue;
+      // the ring thrown out as it pops up: a fainter copy, growing
+      if (pop >= 0) lay(1 + 0.3 * pop, (1 - pop) * 0.45);
+      else if (b.on) {
+        const cos = Math.cos(o.rot);
+        const sin = Math.sin(o.rot);
+        const from = this.time * f.sweep + o.x * 0.05;
+        c.lineCap = 'round';
+        c.globalAlpha = alpha * 0.65;
+        c.lineWidth = 3;
+        c.strokeStyle = '#ffffff';
+        c.beginPath();
+        for (let q = 0; q <= 8; q++) {
+          const an = from + (q * f.glint) / 8;
+          const lx = o.rx * Math.cos(an);
+          const ly = (Math.sin(an) < 0 ? o.up : o.down) * Math.sin(an);
+          if (q) c.lineTo(o.x + lx * cos - ly * sin, o.y + lx * sin + ly * cos);
+          else c.moveTo(o.x + lx * cos - ly * sin, o.y + lx * sin + ly * cos);
+        }
+        c.stroke();
+        c.lineCap = 'butt';
+      }
+    }
+    c.globalAlpha = 1;
+  }
+
+  // The green plus sign a repair gives off, drawn once.
+  private plusImg: HTMLCanvasElement | null = null;
+  private plus() {
+    if (this.plusImg) return this.plusImg;
+    const S = 40;
+    const img = document.createElement('canvas');
+    img.width = img.height = S;
+    const g = img.getContext('2d')!;
+    const bar = (wd: number, len: number, col: string) => {
+      g.fillStyle = col;
+      g.fillRect(S / 2 - wd / 2, S / 2 - len / 2, wd, len);
+      g.fillRect(S / 2 - len / 2, S / 2 - wd / 2, len, wd);
+    };
+    bar(16, 34, '#16324a');
+    bar(10, 28, '#7ee8a0');
+    bar(4, 22, '#d9ffe4');
+    return (this.plusImg = img);
+  }
+
+  // A repair on one unit of half length r, `left` seconds from its end: a ring is drawn in to
+  // the hull, the hull flashes green, and plus signs rise off it.
+  private drawMend(x: number, y: number, r: number, left: number) {
+    const f = FX.mend;
+    const c = this.c;
+    const e = f.secs - left;
+    const green = '#7ee8a0';
+    const k = Math.min(1, e / f.pull);
+    const flash = e < f.pull ? k * 0.5 : Math.max(0, 1 - (e - f.pull) / 0.65);
+    c.globalAlpha = flash * 0.85;
+    c.drawImage(this.glow(green), x - r * 0.9, y - r * 0.9, r * 1.8, r * 1.8);
+    if (this.reduceMotion) {
+      c.globalAlpha = 1;
+      return;
+    }
+    if (e < f.pull) {
+      c.globalAlpha = k * 0.95;
+      c.lineWidth = 2 + 2 * k;
+      c.strokeStyle = green;
+      c.beginPath();
+      c.arc(x, y, r * (1.35 - 0.9 * k), 0, Math.PI * 2);
+      c.stroke();
+    }
+    const img = this.plus();
+    for (let j = 0; j < f.plus; j++) {
+      const p = (e - f.pull * 0.7 - j * 0.09) / 0.7;
+      if (p <= 0 || p >= 1) continue;
+      // spread evenly across the hull, each a little apart from the last
+      const side = ((j * 0.618 + 0.3) % 1) - 0.5;
+      const size = r * (0.2 + (j % 3) * 0.05) * (0.75 + 0.25 * Math.sin(p * Math.PI));
+      c.globalAlpha = Math.min(1, Math.sin(p * Math.PI) * 1.6);
+      c.drawImage(img, x + side * r * 1.1 - size / 2, y + r * 0.3 - p * r * f.rise - size / 2, size, size);
+    }
+    c.globalAlpha = 1;
   }
 
   // Shields, repairs and the broadside warning, over both fleets.
   private drawDuelFx(dt: number) {
     const d = this.duel!;
-    const c = this.c;
-    const scale = this.shipScale();
-    const pulse = this.reduceMotion ? 0.5 : 0.5 + Math.sin(this.time * 9) * 0.5;
-    const ring = (x: number, y: number, r: number, color: string, alpha: number, glow: number) => {
-      c.globalAlpha = alpha * glow;
-      c.drawImage(this.glow(color), x - r * 1.25, y - r * 1.25, r * 2.5, r * 2.5);
-      c.globalAlpha = alpha;
-      c.lineWidth = 3;
-      c.strokeStyle = color;
-      c.beginPath();
-      c.arc(x, y, r, 0, Math.PI * 2);
-      c.stroke();
-      c.globalAlpha = 1;
-    };
-    d.units.forEach((u, i) => {
-      if (u.dead) return;
-      if (d.foeShield) ring(u.x, u.y, u.r * 1.9, '#9fb8ff', 0.85, 0.35);
-      if (i === 0 && d.warn) ring(u.x, u.y, u.r * (2.1 - pulse * 0.4), '#ff5a5a', 0.55 + pulse * 0.45, 0.6);
-      if (d.mendFoe[i] > 0) {
-        d.mendFoe[i] = Math.max(0, d.mendFoe[i] - dt);
-        c.globalAlpha = d.mendFoe[i];
-        c.drawImage(this.glow('#7ee8a0'), u.x - u.r * 2, u.y - u.r * 2, u.r * 4, u.r * 4);
-        c.globalAlpha = 1;
-      }
-    });
-    for (let i = 0; i < 3; i++) {
-      const at = d.mineDead[i] ? null : this.minePoint(i);
-      if (!at) continue;
-      const r = (i ? 30 : 50) * scale;
-      if (d.guard) ring(at.x, at.y, r, '#7df2d5', 0.9, 0.4);
-      if (d.mendMine[i] > 0) {
-        d.mendMine[i] = Math.max(0, d.mendMine[i] - dt);
-        c.globalAlpha = d.mendMine[i];
-        c.drawImage(this.glow('#7ee8a0'), at.x - r * 1.3, at.y - r * 1.3, r * 2.6, r * 2.6);
-        c.globalAlpha = 1;
-      }
+    for (const b of [d.guard, d.foeShield]) {
+      if (b.on) {
+        b.t += dt;
+        b.left -= dt;
+      } else b.gone += dt;
     }
+    const theirs = d.units.map((u) => (u.dead || u.flee ? null : this.shell(u.x, u.y, u.rot ?? Math.PI, u.ship ?? u.drone, u.r * 1.9)));
+    const mine = [0, 1, 2].map((i) => this.mineShell(i));
+    // on a short field the flagships fly nose to nose: each side's shield stops short of the
+    // line halfway between them, taken from where the enemy rests
+    const foe = theirs[0];
+    const me = this.dome();
+    const tip = foe ? foe.y - (d.units[0].bob ?? 0) + foe.up : 0;
+    if (foe && me && tip > me.y - me.up - FX.shield.apart) {
+      const line = (tip + me.y - me.up) / 2;
+      foe.up = Math.max(1, line - FX.shield.apart / 2 - foe.y);
+      me.up = Math.max(1, me.y - line - FX.shield.apart / 2);
+    }
+    d.shells = theirs;
+    // the raised shields' tips, for the damage counters to part round
+    d.tips.length = 0;
+    if (me && shown(d.guard) > 0) d.tips.push({ o: me, vis: shown(d.guard), foe: false });
+    if (foe && shown(d.foeShield) > 0) d.tips.push({ o: foe, vis: shown(d.foeShield), foe: true });
+    this.drawShield(theirs, '#9fb8ff', d.foeShield);
+    if (theirs[0]) this.drawBroadside(theirs[0], dt);
+    this.drawShield([me], '#7df2d5', d.guard);
+    // the glass flares over a unit that is hit under it
+    if (d.guard.on) {
+      const c = this.c;
+      mine.forEach((o, i) => {
+        if (!o || !(d.mineFlash[i] > 0)) return;
+        const m = this.round(o);
+        c.globalAlpha = Math.min(1, d.mineFlash[i]) * 0.5 * shown(d.guard);
+        c.drawImage(this.glow('#7df2d5'), m.x - m.r * 1.2, m.y - m.r * 1.2, m.r * 2.4, m.r * 2.4);
+      });
+      c.globalAlpha = 1;
+    }
+    this.drawOverdriveArcs(mine[0]);
+    const mend = (o: Shell | null, list: number[], i: number) => {
+      if (!(list[i] > 0)) return;
+      const m = o && this.round(o);
+      if (m) this.drawMend(m.x, m.y, m.r, list[i]);
+      list[i] = Math.max(0, list[i] - dt);
+    };
+    theirs.forEach((o, i) => mend(o, d.mendFoe, i));
+    mine.forEach((o, i) => mend(o, d.mendMine, i));
   }
 
-  // Overdrive glows around the player's ship while it runs.
+  // The enemy flagship charging a broadside: a red ring closes in on it and reaches the hull as
+  // the volley fires, sparks stream inward, the hull glows hotter, and the shot goes off in a
+  // burst.
+  private drawBroadside(shell: Shell, dt: number) {
+    const d = this.duel!;
+    const c = this.c;
+    const f = FX.warn;
+    const red = '#ff5a5a';
+    const o = this.round(shell);
+    const R = o.r;
+    if (d.fired > 0) {
+      const k = 1 - d.fired / f.flash;
+      d.fired = Math.max(0, d.fired - dt);
+      c.globalAlpha = (1 - k) * 0.9;
+      c.drawImage(this.glow('#ffd0c0'), o.x - R * 1.7, o.y - R * 1.7, R * 3.4, R * 3.4);
+      if (!this.reduceMotion) {
+        c.lineWidth = 4 * (1 - k) + 1;
+        c.strokeStyle = '#ffd0c0';
+        c.beginPath();
+        c.arc(o.x, o.y, R * (f.to + 0.9 * k), 0, Math.PI * 2);
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+    }
+    // the warning fades in, and fades out if it is called off
+    d.warnK = Math.max(0, Math.min(1, d.warnK + (d.warn ? dt : -dt) / f.fade));
+    if (d.warnK <= 0) return;
+    if (d.warn) d.warnT += dt;
+    const show = d.warnK;
+    const k = d.warnFor > 0 ? Math.min(1, d.warnT / d.warnFor) : 0.5;
+    const beat = this.reduceMotion ? 0.5 : 0.5 + Math.sin(this.time * (8 + 10 * k)) * 0.5;
+    c.globalAlpha = show * (0.3 + 0.5 * k) * (0.7 + 0.3 * beat);
+    c.drawImage(this.glow(red), o.x - R * 1.5, o.y - R * 1.5, R * 3, R * 3);
+    const rad = R * (this.reduceMotion ? (f.from + f.to) / 2 : f.from + (f.to - f.from) * k);
+    c.globalAlpha = show * (0.45 + 0.55 * k);
+    c.lineWidth = 2.5 + 2.5 * k;
+    c.strokeStyle = red;
+    c.beginPath();
+    c.arc(o.x, o.y, rad, 0, Math.PI * 2);
+    c.stroke();
+    // where the ring will land
+    c.globalAlpha = show * 0.35;
+    c.lineWidth = 1.5;
+    c.setLineDash([5, 6]);
+    c.beginPath();
+    c.arc(o.x, o.y, R * f.to, 0, Math.PI * 2);
+    c.stroke();
+    c.setLineDash([]);
+    if (!this.reduceMotion) {
+      const mote = this.glow('#ffb0a0');
+      for (let j = 0; j < f.motes; j++) {
+        const ph = (this.time * 1.5 + j / f.motes) % 1;
+        const an = (j / f.motes) * Math.PI * 2 + 0.4;
+        const dist = R * (f.from - (f.from - 0.35) * ph);
+        const sz = (5 + 5 * k) * this.shipScale();
+        c.globalAlpha = show * Math.sin(ph * Math.PI) * (0.4 + 0.6 * k);
+        c.drawImage(mote, o.x + Math.cos(an) * dist - sz, o.y + Math.sin(an) * dist - sz, sz * 2, sz * 2);
+      }
+    }
+    c.globalAlpha = 1;
+  }
+
+  // Overdrive: the fleet runs hot. A glow swells behind each unit as it starts and dies away
+  // after; over the ship two rings of arcs spin opposite ways, a ring is thrown out at the
+  // start, and embers fly off the hull.
   duelOverdrive(on: boolean) {
     if (this.duel) this.duel.od = on;
+  }
+
+  private drawOverdriveGlow(dt: number) {
+    const d = this.duel!;
+    d.odK = Math.max(0, Math.min(1, d.odK + (d.od ? dt / FX.od.rise : -dt / FX.od.fall)));
+    if (d.odK <= 0) return;
+    const c = this.c;
+    const beat = this.reduceMotion ? 1 : 1 + Math.sin(this.time * 14) * 0.07;
+    for (let i = 0; i < 3; i++) {
+      const sh = this.mineShell(i);
+      if (!sh) continue;
+      const o = this.round(sh);
+      const r = o.r * 1.4 * beat;
+      c.globalAlpha = 0.8 * d.odK;
+      c.drawImage(this.glow('#ff9f43'), o.x - r, o.y - r, r * 2, r * 2);
+      c.globalAlpha = 0.5 * d.odK;
+      c.drawImage(this.glow('#ffe08a'), o.x - r * 0.55, o.y - r * 0.55, r * 1.1, r * 1.1);
+    }
+    c.globalAlpha = 1;
+  }
+
+  private drawOverdriveArcs(shell: Shell | null) {
+    const d = this.duel!;
+    if (!shell || d.odK <= 0 || this.reduceMotion) return;
+    const c = this.c;
+    const f = FX.od;
+    const scale = this.shipScale();
+    const o = this.round(shell);
+    const R = o.r;
+    c.lineCap = 'round';
+    for (const [rad, wd, col, dir, alpha] of [[0.8, 3.5, '#ffe08a', 1, 0.95], [1, 2.5, '#ff9f43', -0.7, 0.7]] as [number, number, string, number, number][]) {
+      c.lineWidth = wd * scale;
+      c.strokeStyle = col;
+      c.globalAlpha = alpha * d.odK;
+      for (let j = 0; j < f.arcs; j++) {
+        const an = this.time * f.spin * dir + (j / f.arcs) * Math.PI * 2;
+        c.beginPath();
+        c.arc(o.x, o.y, R * rad * (0.85 + 0.15 * d.odK), an, an + 0.85);
+        c.stroke();
+      }
+    }
+    c.lineCap = 'butt';
+    if (d.od && d.odK < 1) {
+      c.globalAlpha = (1 - d.odK) * 0.9;
+      c.lineWidth = 3 * scale;
+      c.strokeStyle = '#fff0b8';
+      c.beginPath();
+      c.arc(o.x, o.y, R * (0.8 + 0.7 * d.odK), 0, Math.PI * 2);
+      c.stroke();
+    }
+    const ember = this.glow('#ffd27a');
+    for (let j = 0; j < f.embers; j++) {
+      const ph = (this.time * 1.9 + j / f.embers) % 1;
+      const an = j * 2.4 + ph * 1.2;
+      const dist = R * (0.4 + 0.75 * ph);
+      const sz = 5 * scale * (1 - ph * 0.5);
+      c.globalAlpha = Math.sin(ph * Math.PI) * 0.9 * d.odK;
+      c.drawImage(ember, o.x + Math.cos(an) * dist - sz, o.y + Math.sin(an) * dist - sz, sz * 2, sz * 2);
+    }
+    c.globalAlpha = 1;
   }
 
   duelFocus(i: number) {
@@ -1758,7 +2408,9 @@ export class Renderer {
     d.units.forEach((u, i) => {
       const side = i === 0 ? 0 : i === 1 ? -1 : 1;
       u.x = this.w / 2 + sway + side * Math.min(this.w * 0.29, 130);
-      u.y = top + (i ? 30 * scale : 0) + (this.reduceMotion ? 0 : Math.sin(this.time * 2.3 + i * 2) * 3);
+      // a raised shield holds the fleet still inside it
+      u.bob = this.reduceMotion ? 0 : Math.sin(this.time * 2.3 + i * 2) * 3 * (1 - shown(d.foeShield));
+      u.y = top + (i ? 30 * scale : 0) + u.bob;
       u.recoil = Math.max(0, u.recoil - dt * 10);
       u.flash = Math.max(0, u.flash - dt * 6);
       if (u.dead && !u.flee) return;
@@ -1777,7 +2429,8 @@ export class Renderer {
       }
       c.save();
       c.translate(u.x, u.y);
-      c.rotate((Math.PI + lean) * turn);
+      u.rot = (Math.PI + lean) * turn;
+      c.rotate(u.rot);
       c.translate(0, u.recoil * 4);
       if (u.ship) {
         this.flames(u.ship.engines, scale);
@@ -1869,7 +2522,8 @@ export class Renderer {
     });
     for (let i = 0; i < 3; i++) {
       const at = d.mineDead[i] ? null : this.minePoint(i);
-      if (at && (d.mine[i] ?? 0) > 0) bar(at.x, at.y + (i ? 34 : 64) * scale, i ? 40 : 58, d.mine[i], true);
+      const kind = i ? MY_BARS.drone : MY_BARS.ship;
+      if (at && (d.mine[i] ?? 0) > 0) bar(at.x, at.y + kind.under * scale, kind.w, d.mine[i], true);
     }
   }
 

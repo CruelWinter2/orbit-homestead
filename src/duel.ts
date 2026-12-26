@@ -357,26 +357,41 @@ export function initDuel(o: DuelDeps) {
     shieldBtn.classList.toggle('warn', hints() && warnLeft > 0 && shieldLeft <= 0 && shieldCool <= 0);
   }
 
-  // Red pills over the player's panel for each cost running, with its seconds left.
+  // A red pill for each cost running, with its seconds left, either side of Retreat: Weakened
+  // (and Exposed above it) over Shield, Slowed over Repair.
   function paintStatus() {
-    const list: [string, number][] = phase === 'fight' ? ([['Exposed', exposed], ['Weakened', weak], ['Slowed', slow]] as [string, number][]).filter(([, n]) => n > 0) : [];
+    const list: [string, number, boolean][] = phase === 'fight' ? ([['Weakened', weak, false], ['Exposed', exposed, false], ['Slowed', slow, true]] as [string, number, boolean][]).filter(([, n]) => n > 0) : [];
     const key = list.map(([w, n]) => `${w}${Math.ceil(n)}`).join();
     if (key === statusKey) return;
     statusKey = key;
-    status.replaceChildren(...list.map(([w, n]) => {
-      const pill = document.createElement('span');
-      pill.className = 'duel-debuff';
-      pill.textContent = `${w} ${Math.ceil(n)}s`;
-      return pill;
-    }));
+    const side = (right: boolean) => {
+      const box = document.createElement('span');
+      box.className = right ? 'duel-flank right' : 'duel-flank';
+      for (const [w, n] of list.filter((it) => it[2] === right)) {
+        const pill = document.createElement('span');
+        pill.className = 'duel-debuff';
+        pill.textContent = `${w} ${Math.ceil(n)}s`;
+        box.append(pill);
+      }
+      return box;
+    };
+    status.replaceChildren(side(false), side(true));
   }
+
+  // Restarts a button's flash for being used.
+  const used = (b: HTMLElement) => {
+    b.classList.remove('used');
+    void b.offsetWidth;
+    b.classList.add('used');
+  };
 
   function raiseShield() {
     if (phase !== 'fight' || shieldCool > 0 || !mine.some((u) => u?.alive)) return;
     shieldLeft = rules.shield;
     shieldCool = DUEL.shield.cool;
     weak = rules.shield + DUEL.weakened.after;
-    renderer.duelGuard(true);
+    renderer.duelGuard(true, rules.shield);
+    used(shieldBtn);
     o.speak(hints() ? 'Shield up. Your fleet hits half as hard while it holds.' : 'Shield up.');
     paintAbilities();
   }
@@ -386,6 +401,7 @@ export function initDuel(o: DuelDeps) {
     repairCool = DUEL.repair.cool;
     slow = DUEL.slowed.secs;
     repairs++;
+    used(repairBtn);
     mine.forEach((u, i) => {
       if (!u?.alive) return;
       u.hp = Math.min(u.max, u.hp + u.max * DUEL.repair.heal * rules.heal);
@@ -405,7 +421,7 @@ export function initDuel(o: DuelDeps) {
         warnLeft -= dt;
         if (warnLeft <= 0) {
           warnLeft = 0;
-          renderer.duelWarn(false);
+          renderer.duelWarn(false, 0, true);
           const living = mine.map((u, i) => (u?.alive ? i : -1)).filter((i) => i >= 0);
           const fleetDps = theirs.reduce((a, u) => a + (u.alive ? u.dps : 0), 0);
           for (const i of living) {
@@ -418,7 +434,7 @@ export function initDuel(o: DuelDeps) {
       } else if ((broadT -= dt) <= 0) {
         broadT = rules.broadEvery;
         warnLeft = b.warn;
-        renderer.duelWarn(true);
+        renderer.duelWarn(true, b.warn);
         o.speak(hints() && shieldCool <= 0 ? 'Broadside incoming! Raise your shield.' : 'Broadside incoming!');
       }
     } else if (warnLeft > 0) {
@@ -436,7 +452,7 @@ export function initDuel(o: DuelDeps) {
     } else if (flag && (foeShieldT -= dt) <= 0) {
       foeShieldT = f.every;
       foeShieldLeft = rules.foeShield;
-      renderer.duelFoeShield(true);
+      renderer.duelFoeShield(true, rules.foeShield);
       o.speak(hints() ? 'Enemy shield up. Save your overdrive.' : 'Enemy shield up.');
     }
     const r = DUEL.foeRepair;
