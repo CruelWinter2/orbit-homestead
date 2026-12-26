@@ -195,7 +195,7 @@ export function initDuel(o: DuelDeps) {
     app.classList.add('in-duel');
     root.hidden = false;
     name('duel-foe', target.name, target.power, boss ? 'Hull Section' : tac?.name);
-    name('duel-me', o.myName(), myPower);
+    name('duel-me', o.myName(), myPower, boss ? undefined : TACTICS[game.s.cc.tactic].name, true);
     count.textContent = '';
     count.classList.remove('phrase');
     // what is different about this fight, on a card until the countdown ends
@@ -224,17 +224,23 @@ export function initDuel(o: DuelDeps) {
       : `Raid on ${target.name}${target.owner ? `, ${target.owner}'s colony` : ', a drifting outpost'}. Their Fleet Power is ${target.power}, yours is ${myPower}.${tac ? ` Their tactic is ${tac.name}: ${tac.line.toLowerCase()}.` : ''} ${today} The fleets are closing in.`);
   }
 
-  function name(id: string, who: string, power: number, tag?: string) {
+  // One side's name over its Power and tactic tag. The tag sits on the outer side of the
+  // Power: before it for the player (`lead`), after it for the rival.
+  function name(id: string, who: string, power: number, tag?: string, lead = false) {
     const b = document.createElement('b');
     const p = document.createElement('span');
     b.textContent = who;
     p.className = 'duel-power';
-    p.textContent = tag && boss ? tag : `Power ${power}`;
+    const pw = document.createElement('span');
+    pw.className = 'duel-pw';
+    pw.textContent = tag && boss ? tag : `Power ${power}`;
+    p.append(pw);
     if (tag && !boss) {
       const chip = document.createElement('span');
       chip.className = 'duel-tactic';
       chip.textContent = tag;
-      p.append(chip);
+      if (lead) p.prepend(chip);
+      else p.append(chip);
     }
     $(id).replaceChildren(b, ' ', p);
   }

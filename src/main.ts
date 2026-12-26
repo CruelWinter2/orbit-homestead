@@ -816,7 +816,8 @@ function refreshHud() {
   setText(boostsEl, on.map((k) => {
     const shop = game.s.mults[k] > now && MULTIPLIERS[k].mult >= 1 + BOOSTS[k].bonus;
     const ends = shop ? game.s.mults[k] : game.s.home.boosts[k];
-    return `${shop ? MULTIPLIERS[k].name : BOOSTS[k].label} ${Math.ceil((ends - now) / 60000)}m`;
+    const m = Math.ceil((ends - now) / 60000), h = Math.floor(m / 60), min = m % 60;
+    return `${shop ? MULTIPLIERS[k].name : BOOSTS[k].label} ${h ? (min ? `${h}h ${min}m` : `${h}h`) : `${min}m`}`;
   }).join('\n'));
 }
 

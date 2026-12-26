@@ -3,7 +3,7 @@
 // packs. Everything but the multipliers is bought with real money through billing.ts. A purchase
 // takes a second tap to confirm. Restore Purchases at the bottom brings back one-time purchases
 // after a reinstall or on a new phone.
-import { MULTIPLIERS, MULTIPLIER_MAX_HOURS, PACK_BONUS, RARITY, SHOP_CRYSTALS, type BoostKind, SHOP_NO_ADS, SHOP_PARTS, SHOP_STARTER, SHOP_STORAGE, WEAPON_TYPES, rarityStart, wCode, type ShopItem } from './balance';
+import { MULTIPLIERS, MULTIPLIER_MAX_HOURS, PACK_BONUS, RARITY, SHOP_CRYSTALS, type BoostKind, SHOP_NO_ADS, SHOP_PARTS, SHOP_STARTER, SHOP_STORAGE, storageOffer, WEAPON_TYPES, rarityStart, wCode, type ShopItem } from './balance';
 import { onPage } from './canvasCache';
 import { LIVE, buy, restore } from './billing';
 import { isOnline, netNote } from './net';
@@ -83,18 +83,21 @@ export function initShop(d: ShopDeps) {
   }
 
   // One product card. `owned` marks a permanent upgrade already bought (or bettered).
-  // `ribbon`: a short gold label across the card's top edge, also read out with the price
-  function card(item: ShopItem, art: Node, grant: () => string, owned = false, tint = '', ribbon = '') {
+  // `ribbon`: a short gold label across the card's top edge, also read out with the price.
+  // `off`: a percent taken off the price, worn as a small red badge on the button's corner.
+  // `product`: the store product to charge, when it isn't the item's own
+  function card(item: ShopItem, art: Node, grant: () => string, owned = false, tint = '', ribbon = '', off = 0, product = item.id) {
     const c = el('div', { cls: 'shop-card' + (owned ? ' owned' : '') + (ribbon ? ' has-ribbon' : '') });
     if (tint) c.style.setProperty('--rar', tint);
     const isArmed = armed?.id === item.id && armed.until > Date.now();
     const b = el('button', { type: 'button', cls: 'mini ' + (owned ? '' : isArmed ? 'hot confirming' : 'buy') }, owned ? 'Owned' : isArmed ? 'Tap to Confirm' : item.price);
     b.dataset.key = item.id;
+    if (off && !owned) b.append(el('span', { cls: 'off-badge' }, `-${off}%`));
     b.setAttribute('aria-label', owned
       ? `${item.name}. Already yours.`
       : isArmed
         ? `Confirm: buy ${item.name} for ${item.price}.${LIVE ? '' : ' Test build, no charge.'}`
-        : `${item.name}, ${item.price}.${ribbon ? ` ${ribbon}.` : ''} ${item.about}`);
+        : `${item.name}, ${item.price}.${off ? ` ${off}% off.` : ''}${ribbon ? ` ${ribbon}.` : ''} ${item.about}`);
     if (owned) b.setAttribute('aria-disabled', 'true');
     // Try Again after a failure: the purchase was already confirmed, so it goes straight through
     const tryAgain = () => {
@@ -122,7 +125,7 @@ export function initShop(d: ShopDeps) {
         return;
       }
       busy = true;
-      const ok = await buy(item.id);
+      const ok = await buy(product);
       busy = false;
       if (!ok) {
         d.sound.no();
@@ -178,11 +181,13 @@ export function initShop(d: ShopDeps) {
       if (!room) {
         d.sound.no();
         d.speak(`${m.name} is full. Up to ${MULTIPLIER_MAX_HOURS} hours can be banked.`);
+        d.toast(`${m.name} Is Full`);
         return;
       }
       if (game.s.crystals < m.crystals) {
         d.sound.no();
         d.speak(`You need ${money(m.crystals - game.s.crystals)} more Eon Crystals.`);
+        d.toast(`Need ${money(m.crystals - game.s.crystals)} More Eon Crystals`);
         return;
       }
       if (!(armed?.id === id && armed.until > Date.now())) {
@@ -279,7 +284,7 @@ export function initShop(d: ShopDeps) {
 
     body.append(el('div', { cls: 'shop-perks-head' },
       el('h3', {}, 'Multipliers'),
-      el('p', {}, `Bought with Eon Crystals (you have ${money(game.s.crystals)}). Each buy adds ${MULTIPLIERS.credits.minutes} minutes, up to ${MULTIPLIER_MAX_HOURS} hours. A meal boost of the same kind doesn't add on top.`)));
+      el('p', {}, `Bought with Eon Crystals. Each buy adds ${MULTIPLIERS.credits.minutes} minutes, up to ${MULTIPLIER_MAX_HOURS} hours. A meal boost of the same kind doesn't add on top.`)));
     const mu = el('div', { cls: 'shop-list' });
     for (const k of ['credits', 'damage', 'rate'] as BoostKind[]) mu.append(multCard(k));
     body.append(mu);
@@ -301,10 +306,13 @@ export function initShop(d: ShopDeps) {
     const st = el('div', { cls: 'shop-list' });
     for (const it of SHOP_STORAGE) {
       const owned = game.s.offlineHours >= it.hours;
-      st.append(card(it, el('span', { cls: 'shop-clock', textContent: `${it.hours / 24}d` }), () => {
+      // a package already owned comes off the price of the bigger ones
+      const offer = storageOffer(it, game.s.offlineHours);
+      const cut = !owned && offer.off > 0;
+      st.append(card(cut ? { ...it, price: offer.price } : it, el('span', { cls: 'shop-clock', textContent: `${it.hours / 24}d` }), () => {
         game.s.offlineHours = Math.max(game.s.offlineHours, it.hours);
         return `Offline storage is now ${days(game.offlineHours())}.`;
-      }, owned, RARITY.legendary.color));
+      }, owned, RARITY.legendary.color, '', cut ? offer.off : 0, cut ? offer.product : it.id));
     }
     st.append(card(SHOP_NO_ADS, el('span', { cls: 'shop-clock no-ads', textContent: 'AD' }), () => 'Ads are gone for good.', game.noAds(), RARITY.epic.color));
     body.append(st);
@@ -354,7 +362,9 @@ export function initShop(d: ShopDeps) {
       return;
     }
     const names: string[] = [];
-    for (const id of ids) {
+    for (const bought of ids) {
+      // a package bought at its reduced price restores as the package itself
+      const id = bought.replace(/_from_\w+$/, '');
       if (!permanent.includes(id)) continue;
       game.s.purchases[id] = Math.max(1, game.s.purchases[id] ?? 0);
       const st = SHOP_STORAGE.find((s) => s.id === id);

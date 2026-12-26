@@ -6,7 +6,7 @@
 import type { CratePrize, FleetLook, Game, RaidNote } from './game';
 import type { ColonyScene } from './colonyScene';
 import type { Duel, DuelResult } from './duel';
-import { COMMAND, DREAD, DRONE_SKINS, DUEL, HIDDEN_SKINS, MEDALS, Medal, ORDERS, PILOTS, RAID, RARITY, Rarity, SHIELD, SHIP_SKINS, ShieldTrack, TACTICS, TACTIC_IDS, Tactic, isTactic, raidClass, raidCondition, tidyPrice } from './balance';
+import { CLASS_NAMES, COMMAND, DREAD, DRONE_SKINS, DUEL, HIDDEN_SKINS, MEDALS, Medal, ORDERS, PILOTS, RAID, RARITY, Rarity, SHIELD, SHIP_SKINS, ShieldTrack, TACTICS, TACTIC_IDS, Tactic, isTactic, classBonus, raidClass, raidCondition, tidyPrice } from './balance';
 import { fmt, money, sayMoney } from './format';
 import { call } from './leaderboard';
 import { closePopup } from './popups';
@@ -16,7 +16,7 @@ import { makePilotPortrait } from './pilotPortrait';
 import { makeDrone, makeShip } from './art';
 import { drawPart } from './partArt';
 import { drawCropIcon } from './cropArt';
-import { CRATE_ART } from './crateShow';
+import { RAID_CRATE_ART } from './crateShow';
 import type { ToastPart } from './toastPart';
 
 // true in the builds for Google Play and the App Store (vite --mode store), which have no
@@ -106,6 +106,12 @@ export function initCommand(o: CommandDeps) {
   let dreadAt = 0;
   let claiming = false;
   let nameNote = '';
+  // what is typed in the colony name box, kept while the menu redraws; null until it is touched
+  let nameDraft: string | null = null;
+  // whether the list of every class is dropped open under the status strip
+  let classOpen = false;
+  // the new name waiting for its confirming second tap, and when that runs out
+  let renameArmed: { name: string; until: number } | null = null;
   let kit: MenuKit | null = null;
   let revealAsked = false;
   // how much stronger than the player's own fleet the practice fleet is, in Fleet Power
@@ -369,6 +375,21 @@ export function initCommand(o: CommandDeps) {
     let id = 0;
     let target = t;
     let paid = 0;
+    if (!practice && !game.s.cc.name) {
+      const msg = 'Name your colony before your first raid.';
+      o.sound.no();
+      o.speak(msg);
+      o.toast(msg);
+      raiding = false;
+      tab = 'defence';
+      o.openMenu();
+      window.setTimeout(() => {
+        const input = document.getElementById('cc-name-input');
+        input?.scrollIntoView({ block: 'center' });
+        input?.focus();
+      }, 400);
+      return;
+    }
     if (!practice) {
       const cost = game.raidCost();
       if (cost > game.s.crystals) {
@@ -586,7 +607,7 @@ export function initCommand(o: CommandDeps) {
     (rep.querySelector('h2') as HTMLElement).textContent = 'Pick a Crate';
     (rep.querySelector('.rr-sub') as HTMLElement).textContent = 'One more prize. Choose one of the three.';
     const go = rep.querySelector('.rr-go') as HTMLButtonElement;
-    go.textContent = 'Head Home';
+    go.textContent = 'Claim Reward';
     go.disabled = true;
     const note = rep.querySelector('.rr-crate-note') as HTMLElement;
     note.textContent = '';
@@ -597,7 +618,7 @@ export function initCommand(o: CommandDeps) {
       b.type = 'button';
       const art = node('span', 'rr-crate-art');
       art.setAttribute('aria-hidden', 'true');
-      art.innerHTML = CRATE_ART;
+      art.innerHTML = RAID_CRATE_ART;
       b.append(art, node('span', 'rr-crate-what', `Crate ${i + 1}`));
       b.setAttribute('aria-label', `Sealed crate ${i + 1} of ${list.length}`);
       b.onclick = () => {
@@ -1187,24 +1208,72 @@ export function initCommand(o: CommandDeps) {
   // Where the rivals sit on the radar, as percentages of its width and height.
   const BLIP_AT = [[32, 29], [68, 29], [20, 62], [80, 62], [50, 81]];
 
+  // a whole number with thousands separators, never shortened
+  const commas = (n: number) => Math.round(n).toLocaleString('en-US');
+
+  // A wait until the name can change again: whole days while it is two days or more away.
+  const renameIn = (ms: number) => (ms >= 2 * 864e5 ? `${Math.ceil(ms / 864e5)} Days` : hours(ms).short);
+
+  // Every class in the player's run through the names: its Fleet Power, what it adds to a
+  // win, and which one the player is in.
+  function classList(k: MenuKit, mine: number) {
+    const lap = Math.floor(mine / CLASS_NAMES.length);
+    const box = k.el('div', { cls: 'cc-classes' });
+    box.append(k.el('b', { cls: 'cc-classes-h' }, 'Classes'));
+    box.append(k.el('small', {}, `Every ${DUEL.classWidth} Fleet Power is a class, and rivals come from your own. Each class adds ${Math.round(RAID.classPays * 100)}% to a win's coins.`));
+    const ul = k.el('ul', {});
+    for (let i = 0; i < CLASS_NAMES.length; i++) {
+      const n = lap * CLASS_NAMES.length + i;
+      const c = raidClass(n * DUEL.classWidth);
+      const plus = classBonus(n);
+      const gives = [plus.coins ? `+${Math.round(plus.coins * 100)}% Coins` : 'No bonus', ...(plus.parts ? [`+${plus.parts} Part${plus.parts === 1 ? '' : 's'}`] : [])];
+      const li = k.el('li', { cls: n === mine ? 'mine' : '' },
+        k.el('span', { cls: 'cc-class-name' }, k.el('b', {}, c.name), k.el('small', {}, `${commas(c.from)} to ${commas(c.to - 1)}`)),
+        k.el('span', { cls: 'cc-class-gives' }, ...gives.map((g) => k.el('i', {}, g))));
+      li.setAttribute('aria-label', `${c.name}: Fleet Power ${commas(c.from)} to ${commas(c.to - 1)}. ${gives.join(', ')}.${n === mine ? ' Your class.' : ''}`);
+      ul.append(li);
+    }
+    box.append(ul);
+    box.append(k.el('small', {}, `After ${CLASS_NAMES[CLASS_NAMES.length - 1]} the names start again with a number, and each time round adds ${RAID.rankParts} crafting part to every win.`));
+    return box;
+  }
+
   // The Command Center's home: who you are, the radar of rivals and the one picked.
   function radarView(body: HTMLElement, k: MenuKit) {
     const c = game.s.cc;
     const now = Date.now();
     const power = game.fleetPower();
     const cls = raidClass(power);
-    const down = game.shieldDown(now);
     const strip = k.el('div', { cls: 'cc-strip' });
     const cell = (a: string, b: string) => k.el('p', {}, k.el('b', {}, a), k.el('small', {}, b));
+    // the class, with a round "i" that drops every class open under the strip
+    const info = k.el('button', { type: 'button', cls: 'cc-info' }, 'i');
+    info.dataset.key = 'cc-classes';
+    info.setAttribute('aria-expanded', String(classOpen));
+    info.setAttribute('aria-label', 'All classes, their Fleet Power and what they add to a win');
+    info.onclick = () => {
+      classOpen = !classOpen;
+      k.rerender();
+    };
+    const classCell = k.el('div', { cls: 'cc-cell' }, k.el('b', {}, k.el('span', {}, `${cls.name} Class`), info), k.el('small', {}, `Fleet Power ${fmt(power)}`));
+    const untilReset = 864e5 - (now % 864e5);
+    // how far the fleet is through its class, and what the next one adds
+    const next = raidClass(cls.to);
+    const gain = classBonus(next.n);
+    const bar = k.el('span', { cls: 'cc-next-bar' }, k.el('i', {}));
+    (bar.firstElementChild as HTMLElement).style.width = `${Math.round(((power - cls.from) / (cls.to - cls.from)) * 100)}%`;
+    const nextCell = k.el('p', {}, k.el('b', {}, `${commas(cls.to - power)} to ${next.name}`), bar, k.el('small', {}, `Next class: +${Math.round(gain.coins * 100)}% Coins`));
+    nextCell.setAttribute('aria-label', `${commas(cls.to - power)} more Fleet Power reaches ${next.name}, which adds ${Math.round(gain.coins * 100)}% to a win's coins.`);
     strip.append(
       cell(colonyName(), stageName(c.stage)),
-      cell(`${cls.name} Class`, `Fleet Power ${fmt(power)}`),
-      cell(down ? 'Shield: Down' : 'Shield: Holding', game.shieldDent(now) > 0 ? `Bonuses down ${pct(game.shieldDent(now))}` : 'All bonuses at full'),
-      cell(list ? `Raids Left: ${list.left}` : 'Raids', list ? (list.left > 0 ? `Of ${list.limit} a day` : `Next in ${hours(Math.max(0, list.nextAt * 1000 - now)).short}`) : token() ? 'Scanning…' : 'Sign in to raid'),
+      classCell,
+      cell(list ? `Raids Left: ${list.left}/${list.limit}` : 'Raids Left', list ? (list.left > 0 ? (list.left < list.limit ? `Full again in ${hours(untilReset).short}` : 'Fresh every day') : `Next in ${hours(Math.max(0, list.nextAt * 1000 - now)).short}`) : token() ? 'Scanning…' : 'Sign in to raid'),
+      nextCell,
     );
     body.append(strip);
+    if (classOpen) body.append(classList(k, cls.n));
     const cond = raidCondition(now);
-    body.append(k.el('p', { cls: 'cc-fact cond' }, badge(k, COND_ART, 'violet'), k.el('span', {}, k.el('b', {}, `Today: ${cond.name}`), k.el('small', {}, `${cond.line} in every fight.`))));
+    body.append(k.el('p', { cls: 'cc-fact cond' }, badge(k, COND_ART, 'violet'), k.el('span', {}, k.el('b', {}, 'Modifier: ', k.el('span', { cls: cond.good ? 'cc-cond-good' : 'cc-cond-bad' }, cond.name), ' ', k.el('span', { cls: 'cc-cond-left' }, `(${hours(untilReset).short})`)), k.el('small', {}, `${cond.line} in every fight.`))));
 
     const rivals = token() && list ? list.outposts.slice(0, BLIP_AT.length) : [];
     const scope = k.el('div', { cls: 'cc-scope' + (o.calm() ? ' still' : '') });
@@ -1404,39 +1473,83 @@ export function initCommand(o: CommandDeps) {
   function namePart(body: HTMLElement, k: MenuKit) {
     const c = game.s.cc;
     body.append(sectionHead(k, 'Colony Name'));
-    body.append(k.el('p', { cls: 'hint' }, 'Other colonies see this name when you raid them and on the leaderboards.'));
+    const R = COMMAND.rename;
+    const named = !!c.name;
+    const wait = named ? game.renameWait() : 0;
+    body.append(k.el('p', { cls: 'hint' }, named
+      ? `Other colonies see this name when you raid them and on the leaderboards. Changing it costs ${R.crystals} Eon Crystals, once every ${R.days} days.`
+      : `Name your colony to start raiding. Other colonies see it when you raid them and on the leaderboards. The first name is free; changing it later costs ${R.crystals} Eon Crystals, once every ${R.days} days.`));
     body.append(k.el('p', { cls: 'hint cc-note' }, colonyName()));
     const form = k.el('form', { cls: 'cc-name' });
-    const input = k.el('input', { type: 'text', maxLength: COMMAND.nameMax, value: c.name, autocomplete: 'off' });
+    const input = k.el('input', { type: 'text', maxLength: COMMAND.nameMax, value: nameDraft ?? c.name, autocomplete: 'off' });
+    input.oninput = () => {
+      nameDraft = input.value;
+    };
     input.id = 'cc-name-input';
     input.dataset.key = 'cc-name';
     input.setAttribute('aria-label', `Colony name, 3 to ${COMMAND.nameMax} letters, digits or spaces`);
-    input.placeholder = game.s.board.name ? `${game.s.board.name}'s Colony` : 'Colony name';
-    const save = k.el('button', { type: 'submit', cls: 'mini buy' }, 'Save');
+    input.placeholder = 'Colony name';
+    const isArmed = !!renameArmed && renameArmed.until > Date.now();
+    const short = named && game.s.crystals < R.crystals;
+    const save = k.el('button', { type: 'submit', cls: 'mini ' + (wait > 0 || short ? '' : isArmed ? 'hot confirming' : 'buy') });
+    save.dataset.key = 'cc-name-save';
+    if (!named) save.append('Save');
+    else if (wait > 0) save.append(`In ${renameIn(wait)}`);
+    else if (isArmed) save.append('Tap to Confirm');
+    else save.append('Rename ', useArt('i-crystal'), String(R.crystals));
+    save.setAttribute('aria-label', !named ? 'Save the colony name. The first name is free.'
+      : wait > 0 ? `The name can be changed again in ${renameIn(wait)}.`
+        : isArmed ? `Confirm: rename the colony for ${R.crystals} Eon Crystals.`
+          : `Rename the colony for ${R.crystals} Eon Crystals.${short ? ' Not enough Eon Crystals.' : ''}`);
+    if (wait > 0 || short) save.setAttribute('aria-disabled', 'true');
     form.append(input, save);
     form.onsubmit = async (e) => {
       e.preventDefault();
       const name = input.value.replace(/\s+/g, ' ').trim();
-      if (name && !/^[A-Za-z0-9_' ]{3,20}$/.test(name)) {
-        nameNote = `Use 3 to ${COMMAND.nameMax} letters, digits or spaces.`;
-      } else if (!token()) {
-        c.name = name;
-        nameNote = 'Saved on this device. Sign in on your Profile for other colonies to see it.';
-      } else {
+      const say = (t: string, bad = true) => {
+        nameNote = t;
+        if (bad) o.sound.no();
+        o.save();
+        o.speak(nameNote);
+        k.rerender();
+      };
+      if (named && name === c.name) return say('That is already your colony\'s name.');
+      if (!/^[A-Za-z0-9_' ]{3,20}$/.test(name)) return say(`Use 3 to ${COMMAND.nameMax} letters, digits or spaces.`);
+      if (named && wait > 0) return say(`You can change the name again in ${renameIn(game.renameWait())}.`);
+      if (named && game.s.crystals < R.crystals) return say(`Renaming costs ${R.crystals} Eon Crystals. You need ${fmt(R.crystals - game.s.crystals)} more.`);
+      if (named && !(renameArmed && renameArmed.name === name && renameArmed.until > Date.now())) {
+        renameArmed = { name, until: Date.now() + 4000 };
+        window.setTimeout(() => {
+          if (renameArmed && renameArmed.until <= Date.now()) {
+            renameArmed = null;
+            k.rerender();
+          }
+        }, 4100);
+        return say(`Tap again to rename the colony to ${name} for ${R.crystals} Eon Crystals.`, false);
+      }
+      renameArmed = null;
+      if (token()) {
         try {
           const r = await call('colony', { body: { token: token(), ...colonySnap(name) } });
-          if (r.status === 200) {
-            c.name = name;
-            synced = '';
-            nameNote = name ? `Your colony is now ${name}.` : 'Back to the usual name.';
-          } else nameNote = r.data.error === 'blocked_name' ? 'That name isn\'t allowed. Try another.' : `Use 3 to ${COMMAND.nameMax} letters, digits or spaces.`;
+          if (r.status !== 200) {
+            return say(r.data.error === 'blocked_name' ? 'That name isn\'t allowed. Try another.'
+              : r.data.error === 'rename_wait' ? `You can change the name again in ${renameIn(Number(r.data.wait) * 1000)}.`
+                : `Use 3 to ${COMMAND.nameMax} letters, digits or spaces.`);
+          }
+          synced = '';
         } catch {
-          nameNote = 'Couldn\'t reach your account. Check your connection and try again.';
+          return say('Couldn\'t reach your account. Check your connection and try again.');
         }
       }
-      o.save();
-      o.speak(nameNote);
-      k.rerender();
+      if (named) {
+        game.s.crystals -= R.crystals;
+        c.renamedAt = Date.now();
+        o.log('colony-renamed');
+      }
+      c.name = name;
+      nameDraft = null;
+      o.sound.claim();
+      say(token() ? `Your colony is now ${name}.` : `Your colony is now ${name}, on this device. Sign in on your Profile for other colonies to see it.`, false);
     };
     body.append(form);
     if (nameNote) body.append(k.el('p', { cls: 'hint cc-note' }, nameNote));

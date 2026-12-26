@@ -44,6 +44,7 @@ const DREAD_STRIKE_MAX = 120;
 const DREAD_NAMES = ['Black Meridian', 'Iron Vesper', 'Grave Lantern', 'Hollow Crown', 'Ashen Tide', 'Night Anvil', 'Cinder Maw', 'Pale Leviathan'];
 const TACTICS = ['aggressor', 'defender', 'medic'];
 const PROTECT = 8 * 3600;     // seconds a beaten colony is left alone
+const COLONY_RENAME_DAYS = 7; // days between changes of a colony's name
 const CLASS_WIDTH = 300;      // Fleet Power in one strength class; rivals come from the raider's own class
 // The duel's numbers, as the game's DUEL and COMMAND have them, for how hard a raid's fight is
 const FORT_HP = 0.01;         // fleet health a Fortitude level
@@ -185,7 +186,7 @@ function db(): PDO {
     $pdo->exec('CREATE INDEX IF NOT EXISTS colonies_sector ON colonies (sector)');
     // the fleet a colony duels with, what it earns a second while away, and when raiders last emptied its rovers
     $have = array_column($pdo->query('PRAGMA table_info(colonies)')->fetchAll(PDO::FETCH_ASSOC), 'name');
-    foreach (['power INTEGER NOT NULL DEFAULT 0', "fleet TEXT NOT NULL DEFAULT ''", 'rate REAL NOT NULL DEFAULT 0', 'hauled INTEGER NOT NULL DEFAULT 0', "tactic TEXT NOT NULL DEFAULT ''"] as $col) {
+    foreach (['power INTEGER NOT NULL DEFAULT 0', "fleet TEXT NOT NULL DEFAULT ''", 'rate REAL NOT NULL DEFAULT 0', 'hauled INTEGER NOT NULL DEFAULT 0', "tactic TEXT NOT NULL DEFAULT ''", 'renamed INTEGER NOT NULL DEFAULT 0'] as $col) {
         if (!in_array(explode(' ', $col)[0], $have, true)) $pdo->exec("ALTER TABLE colonies ADD COLUMN $col");
     }
     $pdo->exec('CREATE INDEX IF NOT EXISTS colonies_power ON colonies (power)');
@@ -873,7 +874,8 @@ try {
         ]);
     }
 
-    // The game reporting its colony. A blank name keeps "<player>'s Colony".
+    // The game reporting its colony. Until it is named it shows as "<player>'s Colony"; a name
+    // once given is never blanked, and changes at most once every COLONY_RENAME_DAYS days.
     if ($a === 'colony' && $post) {
         $b = body();
         [$p] = signed($pdo, $b['token'] ?? null);
@@ -882,6 +884,16 @@ try {
             if (!preg_match('/^[A-Za-z0-9_\' ]{3,20}$/', $name)) out(400, ['error' => 'bad_name']);
             if (rude(strtolower(str_replace("'", '', $name)))) out(400, ['error' => 'blocked_name']);
         }
+        $q = $pdo->prepare('SELECT name, renamed FROM colonies WHERE player = ?');
+        $q->execute([$p['id']]);
+        $was = $q->fetch(PDO::FETCH_ASSOC) ?: ['name' => '', 'renamed' => 0];
+        $renamed = (int)$was['renamed'];
+        if ($name === '') $name = $was['name'];
+        elseif ($was['name'] !== '' && $name !== $was['name']) {
+            $wait = $renamed + COLONY_RENAME_DAYS * 86400 - time();
+            if ($wait > 0) out(400, ['error' => 'rename_wait', 'wait' => $wait]);
+            $renamed = time();
+        }
         $n = fn(string $k, int $max) => max(0, min($max, (int)($b[$k] ?? 0)));
         // a hidden colony (a save changed with the game's testing tools) meets only drifting
         // outposts, is never listed for others and stays off the boards
@@ -889,12 +901,12 @@ try {
         if (!is_finite($rate) || $rate < 0) $rate = 0.0;
         // how the colony's fleet fights when it is raided
         $tactic = in_array($b['tactic'] ?? null, TACTICS, true) ? $b['tactic'] : '';
-        $pdo->prepare('INSERT INTO colonies (player, name, fort, green, civ, stage, sector, updated, hidden, power, fleet, rate, tactic) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT (player) DO UPDATE SET name = excluded.name, fort = excluded.fort, green = excluded.green, civ = excluded.civ,
+        $pdo->prepare('INSERT INTO colonies (player, name, fort, green, civ, stage, sector, updated, hidden, power, fleet, rate, tactic, renamed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (player) DO UPDATE SET name = excluded.name, renamed = excluded.renamed, fort = excluded.fort, green = excluded.green, civ = excluded.civ,
             stage = excluded.stage, sector = excluded.sector, updated = excluded.updated, hidden = excluded.hidden,
             power = excluded.power, fleet = excluded.fleet, rate = excluded.rate, tactic = excluded.tactic')
             ->execute([$p['id'], $name, $n('fort', 50), $n('green', 50), $n('civ', 50), max(1, $n('stage', 3)), max(1, $n('sector', 1000000)), time(), empty($b['hidden']) ? 0 : 1,
-                $n('power', 100000), fleet_clean($b['fleet'] ?? null), min($rate, 1e300), $tactic]);
+                $n('power', 100000), fleet_clean($b['fleet'] ?? null), min($rate, 1e300), $tactic, $renamed]);
         out(200, ['name' => $name, 'colony' => colony_name(['name' => $name], $p['name'])]);
     }
 

@@ -701,6 +701,7 @@ export function initMenus(d: MenuDeps) {
           d.sound.no();
           const short = r.price.crystals ? `${sayMoney(r.price.crystals - s.crystals)} more Eon Crystals` : `${sayMoney((r.price.credits ?? 0) - s.credits)} more coins`;
           d.speak(`You need ${short} for ${r.name}.`);
+          d.toast(r.price.crystals ? `Need ${money(r.price.crystals - s.crystals)} More Eon Crystals` : `Need ${money((r.price.credits ?? 0) - s.credits)} More Coins`);
           return;
         }
         if (!owned) {

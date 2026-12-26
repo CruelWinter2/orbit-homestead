@@ -1130,11 +1130,12 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
   white-space: nowrap;
 }
 .starter > :not(.starter-shine):not(.starter-ribbon) { position: relative; }
-/* a gold ribbon across a shop card's top edge (the big crystal pack's bonus) */
-.shop-card.has-ribbon { position: relative; padding-top: 24px; }
+/* a gold ribbon across a shop card's top edge (the big crystal pack's bonus). The card's top
+   padding is the ribbon's own height plus --ribbon-gap under it */
+.shop-card.has-ribbon { --ribbon-gap: 6px; position: relative; padding-top: calc(0.8rem * 1.2 + 8px + var(--ribbon-gap)); }
 .pack-ribbon {
   position: absolute; top: 0; left: 50%; transform: translateX(-50%); padding: 2px 14px 3px;
-  font-family: var(--display); font-size: 0.8rem; letter-spacing: 0.04em; color: var(--ink); white-space: nowrap;
+  font-family: var(--display); font-size: 0.8rem; line-height: 1.2; letter-spacing: 0.04em; color: var(--ink); white-space: nowrap;
   background: linear-gradient(180deg, #ffe58a, #ffc93c 60%, #e0a21a); border: 3px solid var(--ink); border-top: 0; border-radius: 0 0 12px 12px;
 }
 .starter-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
@@ -1472,6 +1473,14 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .shop-restore small { color: #5b4f7a; font-size: 0.85rem; }
 .shop-card .mini { min-width: 84px; }
 .shop-card .mini.confirming { font-size: 0.85rem; }
+/* the percent taken off a price: a small red badge over the button's top right corner, standing
+   out of it by --off-rise and --off-out */
+.shop-card .mini { position: relative; }
+.off-badge {
+  --off-rise: 7px; --off-out: 5px;
+  position: absolute; top: calc(-1 * var(--off-rise)); right: calc(-1 * var(--off-out)); padding: 0 4px; border: 2.5px solid var(--ink); border-radius: 999px;
+  background: #ff5a6e; color: #fff; font: 400 0.68rem var(--display); line-height: 1.1; transform: rotate(6deg); pointer-events: none;
+}
 /* a small phone with big text: the price drops under the words at full width so they keep room */
 @media (max-width: 380px) {
   .ts-big .shop-card { grid-template-columns: auto minmax(0, 1fr); }
@@ -1958,6 +1967,8 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .raid-report .rr-loot { margin-top: 4px; }
 .raid-report .rr-loot .cc-tile { padding: 10px 6px 8px; box-shadow: inset 0 0 0 2px rgba(255, 201, 60, 0.4); }
 .raid-report .rr-loot .cc-tile dd { font-size: 1.5rem; }
+/* picture, number and label each start on the same line across the tiles, however long a label runs */
+.raid-report:not(.compact) .rr-loot .cc-tile { align-content: start; }
 /* narrow phones and bigger text (`compact`, set as the report opens): the prizes become a list,
    one a row, and the badge shrinks */
 .raid-report.compact { padding-top: 14px; gap: 8px; }
@@ -2042,7 +2053,9 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .raid-report .rr-tag { animation: rr-rise 0.4s ease-out 0.4s both; }
 .raid-report .rr-loot .cc-tile { overflow: hidden; animation: rr-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.4) var(--at, 0.45s) both; }
 .raid-report .rr-loot .cc-tile::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.35) 50%, transparent 65%) 160% 0 / 300% 100% no-repeat; animation: rr-shine 0.8s ease-out calc(var(--at, 0.45s) + 0.9s) both; }
-.raid-report .rr-loot .cc-tile .rr-ico { animation: rr-bob 2.4s ease-in-out calc(var(--at, 0.45s) + 0.6s) infinite; }
+/* the prize pictures bob together from --bob-at, so they stay level with each other */
+.raid-report .rr-loot { --bob-at: 1.6s; }
+.raid-report .rr-loot .cc-tile .rr-ico { animation: rr-bob 2.4s ease-in-out var(--bob-at) infinite; }
 .raid-report .rr-stats { animation: rr-rise 0.4s ease-out 0.95s both; }
 .raid-report .rr-note { animation: rr-rise 0.4s ease-out 1.05s both; }
 .raid-report .row-actions { animation: rr-rise 0.4s ease-out 1.15s both; }
@@ -2094,7 +2107,36 @@ dialog.sheet.st-command { background: #101a3c; }
 .st-command .cal .day.today .day-what { color: #ffdc7a; }
 .hc .st-command .seed-text small, .hc .st-command .scout-hint, .hc .st-command .scout-odds .odd-name { color: #fff; }
 .cc-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 10px 12px; background: #18224f; border: 3px solid var(--ink); border-radius: 16px; box-shadow: inset 0 0 0 2px rgba(125, 242, 213, 0.35); }
-.cc-strip p { margin: 0; display: grid; gap: 2px; align-content: start; min-width: 0; overflow-wrap: anywhere; text-align: left; }
+.cc-strip p, .cc-strip .cc-cell { margin: 0; display: grid; gap: 2px; align-content: start; min-width: 0; overflow-wrap: anywhere; text-align: left; }
+/* the time left on today's modifier stays in one piece */
+.cc-cond-left { white-space: nowrap; }
+/* the modifier's name: light green when it helps the player, light red when it hurts */
+.cc-cond-good { color: #8ff0b4; }
+.cc-cond-bad { color: #ff9d8c; }
+/* how far through the class the fleet is: a --next-bar-h tall track with a teal fill */
+.cc-next-bar { --next-bar-h: 8px; display: block; height: var(--next-bar-h); margin: 2px 0; border: 2px solid var(--ink); border-radius: 999px; background: #0d1433; overflow: hidden; }
+.cc-next-bar i { display: block; height: 100%; min-width: 4px; background: #7df2d5; }
+/* the class name with its round "i": --info-size across, with a tap area out to 44px */
+.cc-strip .cc-cell b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.cc-info {
+  --info-size: 18px; --info-line: 2px; --info-ink: #9aa3c7;
+  position: relative; flex: none; box-sizing: border-box; margin: -2px 0; width: var(--info-size); height: var(--info-size); padding: 0; border: var(--info-line) solid var(--info-ink); border-radius: 50%;
+  background: none; color: var(--info-ink); font: 800 min(0.7rem, 12px)/1 var(--body); font-style: normal; display: grid; place-items: center;
+}
+.cc-info::after { content: ''; position: absolute; inset: calc((var(--info-size) - 44px) / 2 - var(--info-line)); }
+.cc-info[aria-expanded="true"] { background: var(--info-ink); color: var(--ink); }
+/* every class, dropped open under the strip */
+.cc-classes { display: grid; gap: 8px; padding: 10px 12px; background: #18224f; border: 3px solid var(--ink); border-radius: 16px; box-shadow: inset 0 0 0 2px rgba(125, 242, 213, 0.35); text-align: left; }
+.cc-classes-h { font-family: var(--display); font-weight: 400; font-size: 1.05rem; color: #7df2d5; }
+.cc-classes small { color: #c3ccf0; font-size: 0.85rem; line-height: 1.3; }
+.cc-classes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.cc-classes li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 10px; border: 2px solid rgba(195, 204, 240, 0.25); border-radius: 12px; }
+.cc-classes li.mine { border-color: #ffc53d; background: rgba(255, 197, 61, 0.12); }
+.cc-classes li.mine .cc-class-name b { color: #ffc53d; }
+.cc-class-name { flex: 1 1 7em; display: grid; gap: 1px; min-width: 0; }
+.cc-class-name b { font-family: var(--display); font-weight: 400; font-size: 1rem; color: #fff; }
+.cc-class-gives { display: flex; flex-wrap: wrap; gap: 4px; }
+.cc-class-gives i { font-style: normal; font-weight: 800; font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; background: rgba(110, 231, 160, 0.16); color: #8ff0b4; white-space: nowrap; }
 .cc-strip b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; line-height: 1.2; color: #7df2d5; }
 .cc-strip small { color: #c3ccf0; font-size: 0.85rem; line-height: 1.25; }
 .cc-scope {
@@ -2129,6 +2171,7 @@ dialog.sheet.st-command { background: #101a3c; }
 .cc-fact small { color: #c3ccf0; font-size: 0.85rem; font-weight: 700; line-height: 1.3; }
 .cc-fact.cond { padding: 8px 12px; background: #221b52; border: 3px solid var(--ink); border-radius: 16px; box-shadow: inset 0 0 0 2px rgba(185, 166, 255, 0.4); }
 .cc-fact.cond b { color: #d9ccff; }
+.cc-fact.cond small { color: #ffd166; }
 .cc-fact.tactic b { color: #ffb4a8; }
 /* the three tactics to defend with, one a row; the one in use is rimmed in gold */
 .cc-tactics { display: grid; gap: 8px; }
@@ -2282,6 +2325,8 @@ dialog.sheet.st-command { background: #101a3c; }
 .duel-name { margin: 0; font-family: var(--display); }
 .duel-name b { grid-row: 1; align-self: end; min-width: 0; font-weight: 400; font-size: min(1rem, 17px); line-height: 1.15; overflow-wrap: anywhere; }
 .duel-power { grid-row: 3; align-self: start; min-width: 0; font-size: min(0.8rem, 14px); line-height: 1.15; overflow-wrap: anywhere; }
+/* the Power figure stays in one piece; the tag drops to its own line when the two don't fit */
+.duel-pw { display: inline-block; white-space: nowrap; }
 .duel-side.foe .duel-power { color: #ffb0a0; }
 .duel-side.mine .duel-power { color: #9ff5de; }
 .duel-side.mine .duel-name b { color: #7df2d5; }
@@ -2435,6 +2480,7 @@ dialog.sheet.st-command { background: #101a3c; }
 }
 /* the rival's tactic, a small tag beside its Power */
 .duel-tactic { display: inline-block; margin-left: 6px; padding: 0 7px; border: 2px solid var(--ink); border-radius: 999px; background: #3a1f33; color: #ffd0c6; font-size: min(0.72rem, 12.5px); line-height: 1.45; white-space: nowrap; vertical-align: 1px; }
+.duel-side.mine .duel-tactic { margin: 0 6px 0 0; background: #17364a; color: #c9fff1; }
 /* sudden death: the dial turns red and reads the damage both fleets now take */
 #duel.sudden .duel-time { color: #ffe08a; background: #7a1f2b; box-shadow: 0 0 0 3px #ff6b6b, 0 4px 0 3px var(--ink), 0 0 14px rgba(255, 107, 107, 0.7); }
 .cc-bar { display: block; height: 14px; border: 2px solid var(--ink); border-radius: 8px; background: #0b1330; overflow: hidden; }

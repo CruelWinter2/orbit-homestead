@@ -2,6 +2,9 @@
 // connected yet: until it is, LIVE is false, every purchase completes at once without a
 // charge, and the shop says so. Connecting billing means filling in buy() for the store and
 // setting LIVE; the shop and what each product grants stay the same.
+// Each storage package also needs a store product for every smaller package it can follow, at
+// the reduced price (see storageOffer in balance.ts): storage_3d_from_1d, storage_7d_from_1d and
+// storage_7d_from_3d.
 export const LIVE = false;
 
 // Asks the store which one-time products this player already owns (after a reinstall or on a

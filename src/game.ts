@@ -6,7 +6,7 @@ import { HIDDEN_SKINS,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, weaponPartCost,
   LANDMARKS, GOLDEN, CRYSTAL_DAY, BLITZ, NOVA, FINISHER, SURGE, SPARK, LOCK, finisherGain, JOURNEY, journeyStars, landmarkAt,
   REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, PART_WORTH, roundParts, UNLOCK_SHARE, ECO,
-  MULTIPLIERS, MULTIPLIER_MAX_HOURS, COMMAND, SHIELD, RAID, DUEL, ShieldTrack, tidyPrice, ORDERS, OrderDef, FightKind, duelEdge, Tactic, isTactic, Medal, DREAD, CROPS,
+  MULTIPLIERS, MULTIPLIER_MAX_HOURS, COMMAND, SHIELD, RAID, DUEL, ShieldTrack, tidyPrice, ORDERS, OrderDef, FightKind, duelEdge, Tactic, isTactic, Medal, DREAD, CROPS, raidClass, classBonus,
 } from './balance';
 
 export interface Settings {
@@ -178,6 +178,8 @@ export interface FleetLook { skin: string; pilot: string; drone: string; drones:
 export interface CommandData {
   stage: number;
   name: string;
+  // when the colony's name was last changed for Eon Crystals, or 0
+  renamedAt: number;
   tracks: Record<ShieldTrack, number>;
   hits: number[];
   won: number;
@@ -196,7 +198,7 @@ export interface CommandData {
   bounties: string[];
 }
 export function freshCommand(): CommandData {
-  return { stage: 0, name: '', tracks: { green: 0, civ: 0, fort: 0 }, hits: [], won: 0, log: [], stolen: 0, orders: { day: 0, ids: [], done: [], claimed: [], bonus: false }, tactic: 'aggressor', medals: { flawless: 0, blitz: 0, steady: 0 }, crates: [], bounties: [] };
+  return { stage: 0, name: '', renamedAt: 0, tracks: { green: 0, civ: 0, fort: 0 }, hits: [], won: 0, log: [], stolen: 0, orders: { day: 0, ids: [], done: [], claimed: [], bonus: false }, tactic: 'aggressor', medals: { flawless: 0, blitz: 0, steady: 0 }, crates: [], bounties: [] };
 }
 
 // The colony's greenhouse, trading post and cantina. Times are ms since 1970.
@@ -638,9 +640,12 @@ export class Game {
     return Math.max(0, this.s.mults[kind] - now);
   }
 
-  // Whether another lot of a multiplier fits under MULTIPLIER_MAX_HOURS.
+  // Whether another lot of a multiplier fits under MULTIPLIER_MAX_HOURS. Only bought time counts:
+  // a meal boost the bought time waits behind is left out.
   multRoom(kind: BoostKind, now = Date.now()): boolean {
-    return this.multEnd(kind, now) + MULTIPLIERS[kind].minutes * 60e3 - now <= MULTIPLIER_MAX_HOURS * 3600e3;
+    const meal = 1 + BOOSTS[kind].bonus >= MULTIPLIERS[kind].mult ? this.s.home.boosts[kind] : 0;
+    const banked = Math.max(0, this.s.mults[kind] - Math.max(now, meal));
+    return banked + MULTIPLIERS[kind].minutes * 60e3 <= MULTIPLIER_MAX_HOURS * 3600e3;
   }
 
   // Where newly bought time would start: after what's banked, and after an equal or stronger
@@ -1923,12 +1928,18 @@ export class Game {
   raidLoot(odds: { kind: FightKind; rate: number }, now = Date.now()): { coins: number; crystals: number; parts: number; part: Rarity } {
     const loot = COMMAND.stages[this.s.cc.stage - 1]?.loot ?? 1;
     const k = RAID.kinds[odds.kind];
+    const cls = classBonus(raidClass(this.fleetPower()).n);
     return {
-      coins: tidyPrice(RAID.winPays * this.bigPay() * loot * odds.rate),
+      coins: tidyPrice(RAID.winPays * this.bigPay() * (loot + cls.coins) * odds.rate),
       crystals: Math.min(k.crystals, this.crystalRoom(now)),
-      parts: k.parts,
+      parts: k.parts + cls.parts,
       part: this.partRarity(k.up),
     };
+  }
+
+  // Milliseconds until the colony's name can be changed again, 0 when it can be now.
+  renameWait(now = Date.now()): number {
+    return Math.max(0, this.s.cc.renamedAt + COMMAND.rename.days * 864e5 - now);
   }
 
   // A won raid: the pay, the rovers' `haul` (already at the fight's pay rate) and crafting

@@ -638,6 +638,19 @@ export const SHOP_STORAGE: (ShopItem & { hours: number })[] = [
   { id: 'storage_7d', name: '7 Days of Offline Storage', price: '$4.99', hours: 168, about: 'A whole week of earnings while you’re away.' },
 ];
 
+// Cents taken off a reduced storage price so it ends in 9 like the full prices ($1.50 becomes $1.49).
+export const STORAGE_OFFER_TRIM = 1;
+// What a storage package costs a player whose storage already runs `ownedHours`: its price less
+// the price of the package they have and STORAGE_OFFER_TRIM.
+// `off` is that saving as a whole percent and `product` the store product sold at that price.
+export function storageOffer(item: ShopItem & { hours: number }, ownedHours: number): { price: string; off: number; product: string } {
+  const cents = (t: string) => Math.round(parseFloat(t.replace(/[^0-9.]/g, '')) * 100);
+  const had = [...SHOP_STORAGE].reverse().find((s) => s.hours <= ownedHours && s.hours < item.hours);
+  if (!had) return { price: item.price, off: 0, product: item.id };
+  const full = cents(item.price), left = full - cents(had.price) - STORAGE_OFFER_TRIM;
+  return { price: `$${(left / 100).toFixed(2)}`, off: Math.round((1 - left / full) * 100), product: `${item.id}_from_${had.id.replace('storage_', '')}` };
+}
+
 // ---------------------------------------------------------------- crystal comets
 
 // Small comets with an Eon Crystal head cross the sky now and then, from the region with the id
@@ -804,6 +817,8 @@ export const COMMAND = {
     { name: 'Shield Citadel', pays: 1000, shield: 1.25, raids: 5, loot: 1.25 },
   ],
   nameMax: 20,
+  // a colony's first name is free; changing it costs `crystals` Eon Crystals, at most once every `days` days
+  rename: { crystals: 500, days: 7 },
 };
 
 // The forcefield's three tracks. Each Greenhouse or Civilization level adds `perLevel` to its
@@ -854,6 +869,9 @@ export const RAID = {
   // what the three sealed crates after a win can hold: coins in asteroids' worth (at the
   // fight's pay rate), crafting parts of the sector's rarity, Eon Crystals and harvested crops
   crates: { coins: 15, parts: 2, crystals: 2, crops: 5 },
+  // each class above the first adds `classPays` to a win's coins, and each full run through
+  // the class names adds `rankParts` crafting parts to a win
+  classPays: 0.05, rankParts: 1,
 };
 // Medals a won raid can earn.
 export type Medal = 'flawless' | 'blitz' | 'steady';
@@ -938,14 +956,15 @@ export const isTactic = (v: unknown): v is Tactic => typeof v === 'string' && v 
 // Sector conditions: one a day (UTC) for every raid, practice fight and dreadnought strike.
 // `shield` scales how long every shield lasts, `broadside` what a broadside hits for, `refill`
 // the seconds Overdrive takes to refill, `repair` what every repair heals and `clock` is
-// seconds added to the fight's clock.
-export interface ConditionDef { id: string; name: string; line: string; shield?: number; broadside?: number; refill?: number; repair?: number; clock?: number }
+// seconds added to the fight's clock. `good` says whether it helps the player on the whole,
+// which colours its name on the radar.
+export interface ConditionDef { id: string; name: string; line: string; good: boolean; shield?: number; broadside?: number; refill?: number; repair?: number; clock?: number }
 export const CONDITIONS: ConditionDef[] = [
-  { id: 'flare', name: 'Solar Flare', line: 'All shields last half as long', shield: 0.5 },
-  { id: 'debris', name: 'Debris Field', line: 'Broadsides hit 50% harder', broadside: 1.5 },
-  { id: 'ion', name: 'Ion Storm', line: 'Overdrive refills twice as fast', refill: 0.5 },
-  { id: 'mist', name: 'Nebula Mist', line: 'All repairs heal 50% more', repair: 1.5 },
-  { id: 'meteors', name: 'Meteor Shower', line: 'Sudden death comes 20 seconds sooner', clock: -20 },
+  { id: 'flare', name: 'Solar Flare', line: 'All shields last half as long', good: false, shield: 0.5 },
+  { id: 'debris', name: 'Debris Field', line: 'Broadsides hit 50% harder', good: false, broadside: 1.5 },
+  { id: 'ion', name: 'Ion Storm', line: 'Overdrive refills twice as fast', good: true, refill: 0.5 },
+  { id: 'mist', name: 'Nebula Mist', line: 'All repairs heal 50% more', good: true, repair: 1.5 },
+  { id: 'meteors', name: 'Meteor Shower', line: 'Sudden death comes 20 seconds sooner', good: false, clock: -20 },
 ];
 // The condition every fight is flown under today.
 export function raidCondition(now = Date.now()): ConditionDef {
@@ -965,12 +984,17 @@ export const DREAD = {
   bounty: { coins: 60, crystals: 10, parts: 5, up: 1 },
 };
 
+// What a raider in class number `n` gets on top of every win: a share of its coins and extra parts.
+export function classBonus(n: number): { coins: number; parts: number } {
+  return { coins: RAID.classPays * n, parts: Math.floor(n / CLASS_NAMES.length) * RAID.rankParts };
+}
+
 // How much harder a fleet hits for leading by `gap` Fleet Power.
 export function duelEdge(gap: number): number {
   return Math.max(1 / DUEL.maxEdge, Math.min(DUEL.maxEdge, Math.pow(2, gap / DUEL.gapHalf)));
 }
 
-export const CLASS_NAMES = ['Scout', 'Ranger', 'Corsair', 'Raider', 'Marauder', 'Vanguard', 'Warlord', 'Admiral'];
+export const CLASS_NAMES = ['Scout', 'Ranger', 'Raider', 'Corsair', 'Marauder', 'Admiral', 'Vanguard', 'Warlord'];
 // The class a Fleet Power falls in: its number, name and the Power it runs from and to.
 export function raidClass(power: number): { n: number; name: string; from: number; to: number } {
   const n = Math.max(0, Math.floor(power / DUEL.classWidth));
