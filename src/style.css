@@ -772,7 +772,7 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
   width: min(24px, calc(var(--side-btn-h) - 12px)); height: min(24px, calc(var(--side-btn-h) - 12px)); justify-self: center;
 }
 .side-slim .side-btn span { margin-top: 0; }
-.side-slim .side-btn.locked .side-req { display: none; }
+.side-slim .side-btn.locked .side-req, .side-short .side-btn.locked .side-req { display: none; }
 .side-slim .side-btn .lock { width: 22px; height: 22px; top: 50%; right: -12px; margin-top: -12px; }
 .menu-right.side-slim .side-btn { padding: 0 8px; }
 .menu-right.side-slim .side-btn .lock { right: auto; left: -12px; }
@@ -1814,6 +1814,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 
 .get-app .hint { margin: 0 0 2px; }
 .get-btn { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; padding-inline: 14px; }
+.get-btn[hidden] { display: none; }
 
 /* High contrast setting: muted text goes full ink on light panels and white on dark ones,
    see-through panels go solid, outlines get thicker and greyed-out items stay readable. */

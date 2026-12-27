@@ -74,6 +74,7 @@ let cloud: Cloud | undefined;
 // true when this device had a save before the game opened
 const hadSave = (() => { try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; } })();
 declare const __APP_VERSION__: string;
+declare const __BUILD_NUMBER__: number;
 // true in the builds that go to the stores (vite --mode store)
 declare const __STORE__: boolean;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -355,21 +356,26 @@ const hud = document.querySelector<HTMLElement>('.hud')!;
 // middles level with the x1 / x10 / Max row's, and ride down and up with it when the cards are
 // tucked. The menu is one column with a resting place of its own, MENU_REST above the upgrade
 // panel, and keeps it wherever the tab is. When the room between the top bar and that place runs
-// short, its buttons and gaps shrink, then it comes down toward the tab, then its buttons turn
-// into slim rows (SIDE_ROW_H down to SIDE_MIN_H tall).
+// short, its buttons and gaps shrink and it comes down to midway between the music player and the
+// tab, then its buttons turn into slim rows (SIDE_ROW_H down to SIDE_MIN_H tall).
 const SIDE_MAX_H = 68;
-const SIDE_MIN_H = 30;
+const SIDE_MIN_H = 28;
 // the tallest a slim row (icon beside its name) gets
 const SIDE_ROW_H = 44;
 // how wide a strip the asteroids and ship keep clear of while the menu is out: with full buttons,
 // and with slim rows
 const SIDE_ROOM = { full: 90, slim: 130 };
 // the shortest button whose icon and label sit apart without touching
-const SIDE_ICON_H = 62;
+const SIDE_ICON_H = 57;
+// a locked button this tall also has room for the sector that opens it; shorter ones show the lock
+const SIDE_REQ_H = 66;
 const SIDE_GAP = 10;
 const TAB_H = 56;
 // how far above the upgrade panel's top the open menu's lowest button rests (less the gap)
-const MENU_REST = 62;
+const MENU_REST = 42;
+// the clear space aimed for both between the music player and the open menu and between the menu
+// and its tab; whatever there is, the two are kept equal
+const MENU_CLEAR = 17;
 function placeSide() {
   const app = $('app').getBoundingClientRect();
   // measured from where that row rests with the cards out
@@ -384,12 +390,12 @@ function placeSide() {
   const headTop = document.querySelector<HTMLElement>('.upgrades-head')!.getBoundingClientRect().top - cardsShift();
   const floor = headTop - MENU_REST;
   let lift = Math.max(0, Math.round(app.bottom - bottom - TAB_H - floor));
-  // from the top bar down to the gap above that resting place
-  const room = floor - (hudBottom + 8);
+  // from clear of the music player down to that resting place
+  const room = floor - (hudBottom + MENU_CLEAR);
   // Always one column. Short of room, the menu first comes down toward its tab to keep its icons
   // over the names; when even that isn't enough, each button is a slim row with its icon beside
   // its name. A button is never squeezed so its icon runs into its label.
-  const deep = room + lift;
+  const deep = (gap: number) => room + lift + gap - MENU_CLEAR;
   const fit = (space: number, gap: number) => Math.floor((space - n * gap) / n);
   let gap = SIDE_GAP;
   let h = Math.min(SIDE_MAX_H, fit(room, gap));
@@ -397,18 +403,21 @@ function placeSide() {
     gap = 6;
     h = Math.min(SIDE_MAX_H, fit(room, gap));
   }
-  if (h < SIDE_ICON_H) {
-    gap = 4;
-    h = Math.min(SIDE_ICON_H, fit(deep, gap));
-  }
+  if (h < SIDE_ICON_H) h = Math.min(SIDE_ICON_H, fit(deep(gap), gap));
   const slim = h < SIDE_ICON_H;
-  if (slim) h = Math.max(SIDE_MIN_H, Math.min(SIDE_ROW_H, fit(deep, gap)));
-  // what the resting place can't hold comes off the space between the menu and its tab
-  lift = Math.max(0, lift - Math.max(0, Math.ceil(n * (h + gap) - room)));
+  if (slim) {
+    gap = 4;
+    h = Math.max(SIDE_MIN_H, Math.min(SIDE_ROW_H, fit(deep(gap), gap)));
+  }
+  // The menu sits midway between the music player and its tab. On tall screens it stops at its
+  // resting place instead, so it's never far from the upgrade panel.
+  const space = floor + lift + gap - hudBottom - n * (h + gap);
+  lift = Math.max(0, Math.min(lift, Math.round(space / 2) - gap));
   renderer.sideWidth = slim ? SIDE_ROOM.slim : SIDE_ROOM.full;
   // a phone on its side has no room for all five even over the top bar: the menu scrolls there
   const most = Math.floor(app.bottom - bottom - TAB_H - gap - app.top) - 8;
   $('app').classList.toggle('side-slim', slim);
+  $('app').classList.toggle('side-short', h < SIDE_REQ_H);
   $('app').classList.toggle('side-scroll', n * (h + gap) > most);
   $('app').style.setProperty('--side-most', `${most}px`);
   $('app').style.setProperty('--side-bottom', `${bottom}px`);
@@ -1723,8 +1732,8 @@ const dev = initDevPanel({
 // only the browser version offers the app download
 if (!Capacitor.isNativePlatform()) $('get-app').hidden = false;
 
-// the game's version at the foot of Settings
-$('app-version').textContent = `Version ${__APP_VERSION__}`;
+// the game's version and build number at the foot of Settings
+$('app-version').textContent = `Version ${__APP_VERSION__}, Build ${__BUILD_NUMBER__}`;
 
 // store builds leave the Developer Panel out
 if (__STORE__) $('open-dev').remove();
@@ -2296,9 +2305,26 @@ const showAway = (coins: number, raided: number, seconds: number, full: boolean)
   showOffline();
 };
 (window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony, jukebox, stations, tips, command, ranks, showAway, duel, DUEL, TACTICS, DREAD, setSpeed: (n: number) => (speed = n) };
-// the web version reloads itself when a newer build is published
+// the game moves itself to a newer build when one is published
+const updateStart = $('app-update-start') as HTMLButtonElement;
+let startUpdate = () => {};
+updateStart.addEventListener('click', () => startUpdate());
 watchForUpdates({
   save,
+  show: (state, start) => {
+    startUpdate = start;
+    const ready = state === 'ready';
+    // the download page has the Android app; an iPhone gets the new one from wherever it came from
+    const page = state === 'download' && Capacitor.getPlatform() === 'android';
+    $('app-update').hidden = state === 'none';
+    updateStart.hidden = !ready;
+    $('app-update-get').hidden = !page;
+    $('app-update-text').textContent = ready
+      ? 'A new version is ready. It starts next time you open the game, or right now if you like. Your game is saved.'
+      : page
+        ? 'A new version is out that needs a full download. Install it over this one to keep your game.'
+        : 'A new version is out that needs a full install. Install it over this one to keep your game.';
+  },
   warn: (text) => {
     toast(text);
     announcer.say(text.replace('\n', ' '));
