@@ -1,0 +1,7 @@
+# The phone apps ask for each file with ?h=<its SHA-256> and refuse one that doesn't match. The
+# content network adds a line to web pages, so an app gets index.html as a plain download.
+<IfModule mod_rewrite.c>
+  RewriteEngine on
+  RewriteCond %{QUERY_STRING} ^h=[0-9a-f]{64}$
+  RewriteRule ^index\.html$ - [T=application/octet-stream,L]
+</IfModule>

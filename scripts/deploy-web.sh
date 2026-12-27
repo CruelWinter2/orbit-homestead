@@ -15,7 +15,9 @@ docker exec -u www-data cruelwinter_site mkdir -p /var/www/html/orbit
 docker exec -u www-data cruelwinter_site find /var/www/html/orbit -mindepth 1 -delete
 # version.json goes last, so nothing is told about a build before all of it is there
 tar -C dist --exclude=./version.json -cf - . | docker exec -i -u www-data cruelwinter_site tar -C /var/www/html/orbit --no-same-owner -xf -
+docker exec -i -u www-data cruelwinter_site sh -c 'cat > /var/www/html/orbit/.htaccess' < server/orbit.htaccess
 docker exec -i -u www-data cruelwinter_site sh -c 'cat > /var/www/html/orbit/version.json' < dist/version.json
 echo "Published to https://cruelwinter.org/orbit/"
+python3 scripts/check-update.py
 bash scripts/deploy-api.sh
 if [ -f release/orbit-homestead.apk ]; then bash scripts/deploy-app.sh; fi
