@@ -353,12 +353,17 @@ new ResizeObserver(() => upgradeButtons.forEach(fitCard)).observe($('upgrade-lis
 const hud = document.querySelector<HTMLElement>('.hud')!;
 // The menu tab and the Challenge Giant tab on the other edge are the same size, with their
 // middles level with the x1 / x10 / Max row's, and ride down and up with it when the cards are
-// tucked. The menu has a resting place of its own, MENU_REST above the upgrade panel, and
-// keeps it wherever the tab is; its buttons and the gaps between them shrink (down to
-// SIDE_MIN_H and 4px) when the room between the top bar and that place runs short. Below SIDE_ICON_H the buttons drop their icons and show the name only,
-// and when even that doesn't fit they sit in two columns.
+// tucked. The menu is one column with a resting place of its own, MENU_REST above the upgrade
+// panel, and keeps it wherever the tab is. When the room between the top bar and that place runs
+// short, its buttons and gaps shrink, then it comes down toward the tab, then its buttons turn
+// into slim rows (SIDE_ROW_H down to SIDE_MIN_H tall).
 const SIDE_MAX_H = 68;
 const SIDE_MIN_H = 30;
+// the tallest a slim row (icon beside its name) gets
+const SIDE_ROW_H = 44;
+// how wide a strip the asteroids and ship keep clear of while the menu is out: with full buttons,
+// and with slim rows
+const SIDE_ROOM = { full: 90, slim: 130 };
 // the shortest button whose icon and label sit apart without touching
 const SIDE_ICON_H = 62;
 const SIDE_GAP = 10;
@@ -381,25 +386,31 @@ function placeSide() {
   let lift = Math.max(0, Math.round(app.bottom - bottom - TAB_H - floor));
   // from the top bar down to the gap above that resting place
   const room = floor - (hudBottom + 8);
-  // One column of buttons with their icons if they fit; if not, two columns with icons; if
-  // not even that, a column of labels alone (two if that doesn't fit either). A button is never
-  // squeezed so its icon runs into its label.
-  const fit = (rows: number, gap: number) => Math.floor((room - rows * gap) / rows);
-  const half = Math.ceil(n / 2);
-  let gap = room >= n * SIDE_MAX_H + n * SIDE_GAP ? SIDE_GAP : 6;
-  let two = false;
-  if (fit(n, gap) < SIDE_ICON_H) {
-    if (fit(half, 6) >= SIDE_ICON_H) two = true;
-    else two = fit(n, 4) < SIDE_MIN_H;
-    gap = two ? 6 : 4;
+  // Always one column. Short of room, the menu first comes down toward its tab to keep its icons
+  // over the names; when even that isn't enough, each button is a slim row with its icon beside
+  // its name. A button is never squeezed so its icon runs into its label.
+  const deep = room + lift;
+  const fit = (space: number, gap: number) => Math.floor((space - n * gap) / n);
+  let gap = SIDE_GAP;
+  let h = Math.min(SIDE_MAX_H, fit(room, gap));
+  if (h < SIDE_MAX_H) {
+    gap = 6;
+    h = Math.min(SIDE_MAX_H, fit(room, gap));
   }
-  const rows = two ? half : n;
-  const h = Math.max(SIDE_MIN_H, Math.min(SIDE_MAX_H, fit(rows, gap)));
-  // too little room even at the smallest size: the menu comes down toward the tab to stay
-  // clear of the top bar
-  lift = Math.max(0, lift - Math.max(0, Math.ceil(rows * (h + gap) - room)));
-  $('app').classList.toggle('side-tight', h < SIDE_ICON_H);
-  $('app').classList.toggle('side-two', two);
+  if (h < SIDE_ICON_H) {
+    gap = 4;
+    h = Math.min(SIDE_ICON_H, fit(deep, gap));
+  }
+  const slim = h < SIDE_ICON_H;
+  if (slim) h = Math.max(SIDE_MIN_H, Math.min(SIDE_ROW_H, fit(deep, gap)));
+  // what the resting place can't hold comes off the space between the menu and its tab
+  lift = Math.max(0, lift - Math.max(0, Math.ceil(n * (h + gap) - room)));
+  renderer.sideWidth = slim ? SIDE_ROOM.slim : SIDE_ROOM.full;
+  // a phone on its side has no room for all five even over the top bar: the menu scrolls there
+  const most = Math.floor(app.bottom - bottom - TAB_H - gap - app.top) - 8;
+  $('app').classList.toggle('side-slim', slim);
+  $('app').classList.toggle('side-scroll', n * (h + gap) > most);
+  $('app').style.setProperty('--side-most', `${most}px`);
   $('app').style.setProperty('--side-bottom', `${bottom}px`);
   $('app').style.setProperty('--side-lift', `${lift}px`);
   $('app').style.setProperty('--side-gap', `${gap}px`);
@@ -1199,6 +1210,47 @@ document.querySelectorAll<HTMLButtonElement>('.side-btn[data-soon]').forEach((b)
 export type { ToastPart } from './toastPart';
 // the plain words of a toast that names something in its rarity colour (a pale sky blue)
 const TOAST_PLAIN = '#a8ecff';
+// how long a toast stays, matching its animation in style.css
+const TOAST_MS = 1800;
+// the gap between two toasts up at once, and between a toast and the open menu or the screen's edge
+const TOAST_GAP = 6;
+const TOAST_EDGE = 12;
+const toastsUp: HTMLElement[] = [];
+
+// Sits a toast where it can be read: under any toast still up, and beside the side menu when that's
+// open over the play screen.
+function placeToast(t: HTMLElement) {
+  const app = $('app');
+  const home = t.parentElement;
+  const last = toastsUp.filter((o) => o.parentElement === home).pop();
+  if (home === app && inOrbit() && !sideNav.classList.contains('shut')) {
+    const a = app.getBoundingClientRect();
+    const m = sideList.getBoundingClientRect();
+    const right = app.classList.contains('menu-right');
+    const from = right ? TOAST_EDGE : m.right - a.left + TOAST_EDGE;
+    const to = right ? m.left - a.left - TOAST_EDGE : a.width - TOAST_EDGE;
+    const half = t.offsetWidth / 2;
+    if (a.width / 2 - half < from || a.width / 2 + half > to) {
+      t.classList.add('beside');
+      t.style.left = `${(from + to) / 2}px`;
+      t.style.maxWidth = `${to - from}px`;
+    }
+  }
+  if (last) t.style.top = `${last.offsetTop + last.offsetHeight + TOAST_GAP}px`;
+}
+
+// An open dialog covers everything outside it, so a toast goes inside the one on top: the dialog
+// that a point mid-screen lands on (its backdrop counts as part of it).
+const toastHome = () => document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest<HTMLElement>('dialog[open]') ?? $('app');
+
+// Toasts in a dialog that closes finish over whatever is under it.
+document.addEventListener('close', (e) => {
+  for (const o of toastsUp.filter((o) => o.parentElement === e.target)) {
+    o.style.animationDelay = `${Number(o.dataset.at) - performance.now()}ms`;
+    o.style.top = '';
+    toastHome().append(o);
+  }
+}, true);
 
 function toast(text: ToastPart | ToastPart[]) {
   const t = document.createElement('div');
@@ -1215,8 +1267,18 @@ function toast(text: ToastPart | ToastPart[]) {
       t.append(span);
     }
   }
-  $('app').appendChild(t);
-  setTimeout(() => t.remove(), 1800);
+  // the same words again take the place of the first
+  const drop = (o: HTMLElement) => {
+    o.remove();
+    const i = toastsUp.indexOf(o);
+    if (i >= 0) toastsUp.splice(i, 1);
+  };
+  toastsUp.filter((o) => o.textContent === t.textContent).forEach(drop);
+  t.dataset.at = String(performance.now());
+  toastHome().append(t);
+  placeToast(t);
+  toastsUp.push(t);
+  setTimeout(() => drop(t), TOAST_MS);
 }
 
 // ---------- the side menu: a tab at the left edge slides the menu buttons out and back
@@ -1892,6 +1954,8 @@ const tutorial = initTutorial({
   fire: () => $('fire').click(),
   buyOne: () => document.querySelector<HTMLButtonElement>('.buy-amount button[data-amount="1"]')?.click(),
   showCards: () => cardsTucked && setCardsTucked(false),
+  tuckMenu: () => setSide(false),
+  path: (on) => { renderer.steerPath = on; },
   canBuy: () => UPGRADES.some((u) => { const q = game.quote(u.id, 1); return q.count > 0 && q.total <= game.s.credits; }),
   aligned: () => game.weakAligned,
   points: () => renderer.tutorialPoints(),

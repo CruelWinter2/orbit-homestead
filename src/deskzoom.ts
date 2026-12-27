@@ -32,9 +32,8 @@ if (desktop()) {
     zoom = z >= MIN_ZOOM ? z : 1;
     document.documentElement.style.setProperty('zoom', zoom === 1 ? '' : String(zoom));
     document.documentElement.classList.add('desk');
-    // the window's size in the game's pixels, for CSS that would otherwise use vw and vh
+    // the window's width in the game's pixels, for CSS that would otherwise use vw
     document.documentElement.style.setProperty('--view-w', `${realW() / zoom}px`);
-    document.documentElement.style.setProperty('--view-h', `${realH() / zoom}px`);
   };
   fit();
   // first in line, so every other resize handler already sees the new zoom

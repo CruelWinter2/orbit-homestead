@@ -1,6 +1,6 @@
 // The first-time tutorial: short speech bubbles that point at the real thing and wait for the
 // player to do it. Welcome, tap to fire, buy an upgrade, steer under the weak spot, open the
-// Hangar, then a four-bubble Hangar tour (ship, weapon, parts, drones) and a send-off. The tour
+// menu and the Hangar, then a four-bubble Hangar tour (ship, weapon, parts, drones) and a send-off. The tour
 // also runs the first time any save opens the Hangar without having had it. Later, the first
 // giant gets a bubble of its own, and so does the first one that gets away. Every step shows once
 // per save (its id goes in SaveData.seen); Skip Tutorial ends the opening steps at once. A save
@@ -30,6 +30,10 @@ interface Hooks {
   buyOne: () => void;
   // slides the upgrade cards back up if they're tucked away, for tips that point at them
   showCards: () => void;
+  // slides the side menu away
+  tuckMenu: () => void;
+  // shows or hides the dotted path from the ship to the spot under the weak spot
+  path: (on: boolean) => void;
   aligned: () => boolean;
   points: () => { ship: Pt; rock: { x: number; y: number; r: number } | null; target: Pt | null };
 }
@@ -61,8 +65,11 @@ interface Step {
   opening?: boolean;
   // shown inside the Hangar
   inHangar?: boolean;
-  // sits over the upgrade cards, out of the way of the scene, and counts as a tap itself
+  // sits over the upgrade cards, clear of the scene, whatever it points at; on the "tap to fire"
+  // step a tap on it counts as a tap on the scene
   low?: boolean;
+  // a faint dotted path leads from the ship to the ring
+  path?: boolean;
   // runs as the bubble appears
   onShow?: () => void;
   // a wide bubble along the bottom of the play screen, over the upgrade cards, with its tail up
@@ -77,7 +84,7 @@ interface Step {
 const TAPS_NEEDED = 5;
 // seconds lined up on the weak spot that finish the steering step
 const ALIGNED_SECONDS = 0.6;
-// the letter sizes a bottom bubble tries, largest first ('' is the usual size)
+// the letter sizes a bubble at the bottom tries, largest first ('' is the usual size)
 const WIDE_SIZES = ['', '0.94rem', '0.87rem', '0.8rem', '0.73rem', '0.66rem'];
 // the width an edge tab (the menu's or Challenge Giant's) takes, outline included
 const TAB_ROOM = 52;
@@ -85,6 +92,11 @@ const TAB_ROOM = 52;
 const RING_EDGE = 5;
 // corner radius of the outline round a target with square corners
 const RING_ROUND = 14;
+// the gap between a bubble and the outline's target, and between a bubble and the Hangar's title bar
+const BOX_GAP = 18;
+const TITLE_GAP = 8;
+// the least room round a bubble that sits over the upgrade cards
+const LOW_EDGE = 7;
 // a step that the player may already have done stays up at least this long, to be read
 const MIN_READ_SECONDS = 2.5;
 
@@ -160,9 +172,12 @@ export function initTutorial(h: Hooks) {
     },
     {
       id: 'tut-steer',
-      text: 'Drag your ship under the glowing weak spot. Hits there do 25% more damage.',
-      spoken: 'Use the Line up on the weak spot button to steer under the glowing weak spot. Hits there do 25% more damage.',
+      text: 'Drag your ship to the ring to hit the weak spot to deal 25% more damage.',
+      spoken: 'Use the Line up on the weak spot button to hit the weak spot to deal 25% more damage.',
       ready: () => !!h.points().target,
+      low: true,
+      path: true,
+      onShow: h.showCards,
       at: () => h.points().target,
       doneWhen: (dt) => {
         held = h.aligned() ? held + dt : 0;
@@ -171,9 +186,21 @@ export function initTutorial(h: Hooks) {
       opening: true,
     },
     {
+      id: 'tut-menu',
+      text: 'This tab opens your menu. Tap it.',
+      spoken: 'Open the Menus button to see your menu.',
+      low: true,
+      onShow: h.showCards,
+      at: () => rectBox(document.getElementById('side-toggle')),
+      doneWhen: sideOpen,
+      opening: true,
+    },
+    {
       id: 'tut-hangar',
-      text: 'Tap the menu tab, then Hangar, to gear up your fleet.',
-      spoken: 'Open the Menus button and choose Hangar to gear up your fleet.',
+      text: 'Now tap Hangar to gear up your fleet.',
+      spoken: 'Now choose Hangar to gear up your fleet.',
+      low: true,
+      onShow: h.showCards,
       at: () => rectBox(document.getElementById(sideOpen() ? 'open-hangar' : 'side-toggle')),
       doneOn: 'hangar',
       opening: true,
@@ -181,6 +208,12 @@ export function initTutorial(h: Hooks) {
     {
       id: 'tut-done',
       text: 'You’re all set, Commander! Break asteroids, reach new sectors and grow your fleet.',
+      // the menu opened for the Hangar goes away, so play carries on with a clear screen
+      onShow: () => {
+        h.showCards();
+        h.tuckMenu();
+      },
+      low: true,
       at: () => null,
       button: 'Let’s Mine',
       lasts: 12,
@@ -289,7 +322,8 @@ export function initTutorial(h: Hooks) {
   // later bubbles belong to players who came through the tutorial
   const later = () => h.seen().includes('tut-welcome');
 
-  const nextOpening = () => OPENING.find((s) => !h.seen().includes(s.id)) ?? null;
+  // the menu step is over for anyone who has been to the Hangar
+  const nextOpening = () => OPENING.find((s) => !h.seen().includes(s.id) && !(s.id === 'tut-menu' && h.seen().includes('tut-hangar'))) ?? null;
   const nextTour = () => TOUR.find((s) => !h.seen().includes(s.id)) ?? null;
 
   function finish() {
@@ -312,6 +346,7 @@ export function initTutorial(h: Hooks) {
   function hide() {
     const had = box.contains(document.activeElement);
     box.hidden = true;
+    h.path(false);
     ring.hidden = true;
     document.body.classList.remove('coach-card');
     if (had) {
@@ -355,6 +390,7 @@ export function initTutorial(h: Hooks) {
     go.textContent = s.button ?? '';
     skip.hidden = !(s.opening || (s.inHangar && opening)) || s.id === 'tut-done';
     s.onShow?.();
+    h.path(!!s.path);
     drawPips();
     row.hidden = go.hidden && skip.hidden && pips.hidden;
     box.classList.toggle('low', !!s.low);
@@ -382,7 +418,19 @@ export function initTutorial(h: Hooks) {
       : step.id === 'tut-h-weapon' ? '#hangar .wslot-btn:not(.ship-btn)'
       : step.id === 'tut-h-drones' ? '#hangar .tabs' : null;
     const target = sel ? document.querySelector(sel) : hangarSection('Supplies');
-    target?.scrollIntoView({ block: 'center' });
+    const body = hangar.querySelector('.sheet-body');
+    if (!target || !body) return;
+    // it goes as high as leaves room for the bubble between it and the title bar
+    const room = box.offsetHeight + BOX_GAP + 2 * TITLE_GAP;
+    const view = body.getBoundingClientRect();
+    body.scrollTop += target.getBoundingClientRect().top - view.top - room;
+    // too near the top of the page to leave that room: its bubble goes under it, so scroll until
+    // that fits, as far as the target's own top edge allows
+    const r = target.getBoundingClientRect();
+    if (r.top - view.top < box.offsetHeight + BOX_GAP + TITLE_GAP) {
+      const over = r.bottom + BOX_GAP + box.offsetHeight + 10 - view.bottom;
+      if (over > 0) body.scrollTop += Math.min(over, r.top - view.top - TITLE_GAP);
+    }
   }
 
   // moves an element to a spot on screen, whatever its containing block is
@@ -419,17 +467,32 @@ export function initTutorial(h: Hooks) {
     const vh = Math.min(window.innerHeight, col.bottom);
     const bw = box.offsetWidth;
     const bh = box.offsetHeight;
+    // the highest a bubble may go: under the title bar in the Hangar, so its X stays in reach
+    const minY = step.inHangar ? hangar.querySelector('.sheet-head')!.getBoundingClientRect().bottom + TITLE_GAP : 10;
+    if (!p || step.low) {
+      let top = vh * 0.52 - bh / 2;
+      if (step.low) {
+        // centred on the upgrade cards, which aren't needed for these steps
+        const cards = document.getElementById('upgrade-list')?.getBoundingClientRect();
+        top = cards && cards.height ? cards.top + (cards.height - bh) / 2 : vh - bh - 16;
+        // on a small phone the letters go down a size at a time until it fits under the x1 row
+        const row = document.querySelector('.buy-amount')?.getBoundingClientRect();
+        if (row?.height && vh - LOW_EDGE - bh < row.bottom + LOW_EDGE) {
+          const next = WIDE_SIZES[WIDE_SIZES.indexOf(box.style.fontSize) + 1];
+          if (next) {
+            box.style.fontSize = next;
+            place();
+            return;
+          }
+        }
+        if (row?.height) top = Math.max(top, Math.min(row.bottom + LOW_EDGE, vh - LOW_EDGE - bh));
+      }
+      putAt(box, (minX + maxX - bw) / 2, Math.max(10, Math.min(vh - bh - (step.low ? LOW_EDGE : 10), top)));
+      box.dataset.tail = 'none';
+    }
     if (!p) {
       ring.hidden = true;
       document.body.classList.remove('coach-card');
-      let top = vh * 0.52 - bh / 2;
-      if (step.low) {
-        // centred on the upgrade cards, which aren't needed yet
-        const cards = document.getElementById('upgrade-list')?.getBoundingClientRect();
-        top = cards && cards.height ? cards.top + (cards.height - bh) / 2 : vh - bh - 16;
-      }
-      putAt(box, (minX + maxX - bw) / 2, Math.max(10, Math.min(vh - bh - 10, top)));
-      box.dataset.tail = 'none';
       return;
     }
     ring.hidden = false;
@@ -454,9 +517,10 @@ export function initTutorial(h: Hooks) {
     ring.style.width = isBox ? `${rr - rl}px` : '';
     ring.style.height = isBox ? `${rb - rt}px` : '';
     putAt(ring, rl, rt, true);
+    if (step.low) return;
     // below what it points at when that sits high, or when there's no room above it
     const bottom = p.y + (isBox ? p.h! : 0);
-    const gap = isBox ? 18 : 30;
+    const gap = isBox ? BOX_GAP : 30;
     if (step.overCards) {
       box.style.width = '';
       let w = box.offsetWidth;
@@ -483,20 +547,21 @@ export function initTutorial(h: Hooks) {
       return;
     }
     let below = step.side ? step.side === 'below' : p.y < vh * 0.4;
-    if (!step.side && !below && p.y - gap - bh < 10 && bottom + gap + bh < vh - 10) below = true;
+    if (step.inHangar) below = p.y - gap - bh < minY;
+    else if (!step.side && !below && p.y - gap - bh < 10 && bottom + gap + bh < vh - 10) below = true;
     // the bubble clears the card's icon even though the outline runs behind it
     const over = step.underIcons ? rectBox(document.querySelector('#upgrade-list .card:not([hidden])'))?.y ?? p.y : p.y;
     const top = below ? bottom + gap : over - gap - bh;
     const left = Math.max(minX + 10, Math.min(maxX - bw - 10, p.x - bw / 2));
-    putAt(box, left, Math.max(10, Math.min(vh - bh - 10, top)));
+    putAt(box, left, Math.max(minY, Math.min(vh - bh - 10, top)));
     box.dataset.tail = below ? 'up' : 'down';
     box.style.setProperty('--tail-x', `${Math.round(Math.max(18, Math.min(bw - 18, p.x - left)))}px`);
   }
 
   go.addEventListener('click', finish);
-  // the tap step's bubble sits over the cards, so a tap on it fires too
+  // the tap step says "anywhere", so a tap on its bubble fires too
   box.addEventListener('pointerdown', (ev) => {
-    if (!step?.low || (ev.target as Element).closest('button')) return;
+    if (step?.doneOn !== 'tap' || (ev.target as Element).closest('button')) return;
     ev.preventDefault();
     h.fire();
   });
@@ -537,6 +602,7 @@ export function initTutorial(h: Hooks) {
       if (step) {
         if (box.hidden) {
           box.hidden = false;
+          h.path(!!step.path);
           shownAt = performance.now();
           if (step.inHangar) h.say(step.spoken ?? step.text);
         }
@@ -565,6 +631,9 @@ export function initTutorial(h: Hooks) {
       if (step?.doneOn === e && ++count >= (step.times ?? 1)) finish();
       else if (step?.doneOn === e) drawPips();
       if (e === 'hangar') {
+        // someone who finds the Hangar early isn't sent back to it by the steps that lead there
+        if (step?.id === 'tut-menu') finish();
+        for (const id of ['tut-menu', 'tut-hangar']) if (opening && !h.seen().includes(id)) h.markSeen(id);
         if (touring) return true;
         if (!nextTour() || h.seen().includes('hangar')) return false;
         h.markSeen('hangar');

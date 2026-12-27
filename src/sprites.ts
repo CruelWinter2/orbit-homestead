@@ -614,6 +614,9 @@ export function makePlanet(R: number, style: [string, string, string, boolean, s
   return { canvas: c, size };
 }
 
+// how far (radians) the front half of a planet's ring laps over the back half
+const RING_LAP = 0.05;
+
 function planet(g: Ctx, x: number, y: number, R: number, base: string, dark: string, light: string, rings: boolean, ring: string) {
   g.save();
   if (rings) {
@@ -656,6 +659,9 @@ function planet(g: Ctx, x: number, y: number, R: number, base: string, dark: str
     g.strokeStyle = INK;
     g.lineWidth = R * 0.22;
     g.stroke();
+    // the colour runs a touch past both ends, over the line where the two halves meet
+    g.beginPath();
+    g.ellipse(x, y, R * 1.9, R * 0.45, -0.35, -RING_LAP, Math.PI + RING_LAP);
     g.strokeStyle = ring;
     g.lineWidth = R * 0.14;
     g.stroke();

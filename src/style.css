@@ -152,7 +152,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* the counters lit above an open menu's dimmed screen (litWallet.ts), drawn over the real ones */
 #lit-wallet { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; color: inherit; }
 #lit-wallet .pill { position: fixed; }
-dialog.sheet.lit { height: min(calc(var(--view-h, 100vh) - var(--lit-top, 8vh)), 900px); }
+dialog.sheet.lit { height: min(calc(100% - var(--lit-top, 8%)), 900px); }
 .pill {
   margin: 0; display: flex; align-items: center; gap: 6px; min-width: 88px; justify-content: flex-end;
   background: var(--pill); border: 3px solid var(--ink); border-radius: 999px; padding: 1px 12px 1px 24px;
@@ -352,7 +352,7 @@ dialog.sheet.lit { height: min(calc(var(--view-h, 100vh) - var(--lit-top, 8vh)),
 .coach button { pointer-events: auto; font-family: var(--display); border: 3px solid var(--ink); border-radius: 999px; min-height: 40px; padding: 4px 16px; }
 .coach button[hidden] { display: none; }
 .coach-go { background: var(--gold); color: var(--ink); font-size: 1rem; box-shadow: 0 3px 0 var(--ink); }
-.coach.low { pointer-events: auto; }
+.coach.low { pointer-events: auto; width: min(370px, calc(var(--view-w, 100vw) - 20px)); }
 /* a bubble laid along the bottom of the play screen */
 .coach.wide { width: calc(var(--view-w, 100vw) - 20px); display: flex; align-items: center; gap: 10px; }
 .coach.wide[hidden] { display: none; }
@@ -363,7 +363,7 @@ dialog.sheet.lit { height: min(calc(var(--view-h, 100vh) - var(--lit-top, 8vh)),
 .coach-pips[hidden] { display: none; }
 .coach-pips i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--ink); box-sizing: border-box; background: #e6e2ee; transition: background 0.15s, transform 0.15s; }
 .coach-pips i.on { background: var(--gold); transform: scale(1.15); }
-.coach-skip { background: transparent; color: #5b4f7a; font-size: 0.85rem; border-color: transparent !important; margin-right: auto; padding: 4px 6px !important; }
+.coach-skip { background: transparent; color: #5b4f7a; font-size: 0.85rem; border-color: transparent !important; margin: 0 auto 0 -9px; padding: 4px 6px !important; }
 /* the tail points at the ring, up or down */
 .coach::after {
   content: ''; position: absolute; left: calc(var(--tail-x, 50%) - 9px); width: 14px; height: 14px;
@@ -469,6 +469,13 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; accent-
   -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill;
   animation: toast 1.8s ease-out forwards; pointer-events: none;
 }
+/* next to the open menu, where there's less room across */
+.toast.beside { font-size: 1.15rem; overflow-wrap: anywhere; }
+/* over a menu: a dark pill, so the light words read on its pale page */
+dialog > .toast {
+  z-index: 60; padding: 8px 18px; background: var(--ink); border: 3px solid var(--gold); border-radius: 22px;
+  font-size: 1.2rem; line-height: 1.25; -webkit-text-stroke-width: 0; box-sizing: border-box;
+}
 @keyframes toast { 0% { opacity: 0; transform: translate(-50%, 10px); } 15%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -16px); } }
 
 /* A finished order: a dark Command Center card with a gold rim and a ticked gold badge. It drops in
@@ -492,9 +499,11 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; accent-
 @keyframes order-pop-calm { 0% { opacity: 0; } 6%, 90% { opacity: 1; } 100% { opacity: 0; } }
 .hc .order-pop small { color: #fff; }
 
-/* ---------- menus (Hangar, Skins) */
+/* ---------- menus (Hangar, Skins)
+   Heights are shares of the area a menu is pinned to, not vh: a phone browser's vh can include
+   the part its toolbar covers, which would push the menu's top up under the counters. */
 dialog.sheet {
-  width: min(500px, var(--view-w, 100vw)); max-width: var(--view-w, 100vw); height: min(calc(var(--view-h, 100vh) * 0.92), 900px); max-height: var(--view-h, 100vh);
+  width: min(500px, var(--view-w, 100vw)); max-width: var(--view-w, 100vw); height: min(92%, 900px); max-height: 100%;
   margin: auto auto 0; padding: 0; border-radius: 24px 24px 0 0; border-bottom: 0;
   display: none; flex-direction: column; background: #fff6e0;
 }
@@ -520,7 +529,7 @@ dialog.sheet[open] { display: flex; }
 .mini.buy { background: #7ee8c9; }
 .mini.danger { background: #ff9a9a; }
 .mini[aria-disabled="true"] { opacity: 0.6; filter: grayscale(0.9); box-shadow: 0 1px 0 var(--ink); transform: translateY(2px); }
-.sheet-body { container-type: inline-size; overflow-y: auto; padding: 14px 14px 28px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; color: var(--ink); }
+.sheet-body { container-type: inline-size; overflow-y: auto; padding: 14px 14px calc(28px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; color: var(--ink); }
 .sheet-body h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.3rem; }
 /* a heading that starts the next group sits well clear of the last item of the group before
    it, about twice as far as from its own items, so each heading reads with what follows it */
@@ -587,6 +596,8 @@ dialog.sheet[open] { display: flex; }
   flex: 1; font-family: var(--display); font-size: 1.05rem; padding: 8px; border-radius: 12px;
   border: 3px solid var(--ink); background: #fff; color: var(--ink); min-height: 44px;
 }
+/* close in, so it clears the tabs on either side */
+.tab:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .tab[aria-selected="true"], .tab[aria-checked="true"] { background: #ffc93c; }
 .tabs.small .tab { font-size: 0.95rem; min-height: 38px; }
 
@@ -635,6 +646,8 @@ dialog.sheet[open] { display: flex; }
 .skin-grid .skin .method { font-size: min(0.7rem, 11cqi); padding: 2px 6px; width: 100%; max-width: var(--skin-w); box-sizing: border-box; text-align: center; white-space: normal; text-wrap: balance; }
 .skin-grid .skin .rarity { font-size: min(0.75rem, 12cqi); padding: 2px 7px; max-width: 100%; box-sizing: border-box; }
 @media (max-width: 380px) { .skin-grid { column-gap: 6px; } .skin-grid .skin { padding-left: 4px; padding-right: 4px; } .skin-grid .skin b { font-size: 0.85rem; } }
+/* a long name keeps clear of its card's border on the narrowest phones */
+@media (max-width: 340px) { html:not(.ts-big) .skin-grid .skin b { font-size: 0.78rem; } }
 .skin-grid .mini {
   width: 100%; max-width: var(--skin-w); height: auto; min-height: 40px; padding: 2px 8px; font-size: min(0.9rem, 16cqi);
   line-height: 1.05; white-space: normal; text-align: center; box-sizing: border-box;
@@ -749,15 +762,24 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
   font: 0.72rem ui-monospace, monospace; text-align: center; width: max-content; max-width: calc(100% - 32px); pointer-events: none;
 }
 
-/* very short room: names only (a locked button keeps its lock badge) */
-.side-tight .side-btn { padding: 2px 4px 2px 0; }
-.side-tight .side-btn > svg:first-child, .side-tight .side-btn.locked .side-req { display: none; }
-.menu-right.side-tight .side-btn { padding: 2px 0 2px 4px; }
-/* two columns: the outer column's buttons get a full outline, rounded all round */
-.side-two .side-list { grid-template-columns: 82px 82px; width: auto; }
-.side-two .side-btn:nth-child(even) { border: 3px solid var(--ink); border-radius: 16px; padding-left: 4px; }
-.menu-right.side-two .side-list { direction: rtl; }
-.menu-right.side-two .side-btn { direction: ltr; }
+/* very short room: slim rows, the icon beside the name; a locked button's badge hangs off its
+   side, level with the name */
+.side-slim .side-list { width: 116px; }
+.side-slim .side-btn {
+  width: 116px; padding: 0 8px; grid-template-columns: 24px auto; justify-content: start; justify-items: start; align-items: center; gap: 6px;
+}
+.side-slim .side-btn > svg:first-child, .side-slim .side-btn.locked > svg:first-child {
+  width: min(24px, calc(var(--side-btn-h) - 12px)); height: min(24px, calc(var(--side-btn-h) - 12px)); justify-self: center;
+}
+.side-slim .side-btn span { margin-top: 0; }
+.side-slim .side-btn.locked .side-req { display: none; }
+.side-slim .side-btn .lock { width: 22px; height: 22px; top: 50%; right: -12px; margin-top: -12px; }
+.menu-right.side-slim .side-btn { padding: 0 8px; }
+.menu-right.side-slim .side-btn .lock { right: auto; left: -12px; }
+
+/* a phone on its side: the rows scroll, with room beside them for the lock badges */
+.side-scroll .side-list { max-height: var(--side-most); overflow-y: auto; pointer-events: auto; padding-right: 14px; scrollbar-width: none; }
+.menu-right.side-scroll .side-list { padding: 0 0 0 14px; }
 
 /* ---------- colony */
 #open-colony .lock, .side-btn .side-req { display: none; }
@@ -1166,9 +1188,11 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
   display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 2px; padding: 8px 4px; text-align: center;
   border: 2px solid var(--ink); border-radius: 14px; background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 2px rgba(255,201,60,0.5);
 }
-/* every tile's picture takes the same box, the name centres in the space left, the label sits on one baseline */
+/* every tile's picture takes the same box, a weapon's name centres in the space left, its label sits on one baseline */
 .loot .loot-pic { width: 52px !important; height: 52px !important; display: grid; place-items: center; }
 .loot b { align-self: center; }
+/* the amounts stay level when one label wraps */
+.loot.gem, .loot.coin, .loot.parts { grid-template-rows: auto auto 1fr; }
 .loot-pic svg { width: 40px; height: 40px; filter: drop-shadow(0 0 6px rgba(255,255,255,0.45)); }
 .loot b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; line-height: 1.1; color: #fff; overflow-wrap: anywhere; }
 .loot small { font-size: 0.75rem; font-weight: 700; color: #d9ccff; }
@@ -1907,7 +1931,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .wb-raid .wb-icon svg { width: 18px; height: 18px; color: #fff; fill: #fff; }
 #welcome.calm .wb-burst svg, #welcome.calm .wb-rays { animation: none; }
 .wb-raid > span:last-child { text-wrap: pretty; }
-#welcome { max-height: calc(var(--view-h, 100vh) - 24px); overflow-y: auto; box-sizing: border-box; }
+#welcome { max-height: calc(100% - 24px); overflow-y: auto; box-sizing: border-box; }
 @media (max-height: 700px) {
   .wb-burst { width: 96px; height: 70px; }
   .wb-burst svg { width: 44px; height: 44px; }

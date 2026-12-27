@@ -440,7 +440,7 @@ const GUNS: Record<FireMethod, { muzzle: number; xs: number[] }> = {
   single: { muzzle: -80, xs: [0] },
   twin: { muzzle: -77, xs: [-10, 10] },
   triple: { muzzle: -81, xs: [-13, 0, 13] },
-  laser: { muzzle: -95, xs: [0] },
+  laser: { muzzle: -86, xs: [0] },
 };
 
 // Engine flame colours, [outer, core]: orange for most ships and drones, blue for Legendary ones;
@@ -624,29 +624,30 @@ function sideDrop(method: FireMethod, x: number) {
 function drawGuns(g: Ctx, method: FireMethod, tip: string) {
   const gun = GUNS[method];
   if (method === 'laser') {
-    // A big, fat emitter: heavy housing, gold bands, glowing coils and a gold lens.
+    // A big, fat emitter: heavy housing, gold bands, glowing coils and a gold lens. The lens
+    // ends just inside the top of the ship's picture.
     for (const side of [-1, 1]) {
       g.save();
       g.shadowColor = '#ffc93c';
       g.shadowBlur = 8;
       g.beginPath();
-      g.arc(side * 17, -70, 6, 0, Math.PI * 2);
+      g.arc(side * 17, -66, 6, 0, Math.PI * 2);
       g.fillStyle = '#ffc93c';
       g.fill();
       g.restore();
       g.strokeStyle = INK;
       g.lineWidth = 2;
       g.beginPath();
-      g.arc(side * 17, -70, 6, 0, Math.PI * 2);
+      g.arc(side * 17, -66, 6, 0, Math.PI * 2);
       g.stroke();
     }
     g.fillStyle = '#5f6878';
-    g.fillRect(-17, -72, 34, 4);
+    g.fillRect(-17, -68, 34, 4);
     g.strokeStyle = INK;
     g.lineWidth = 1.5;
-    g.strokeRect(-17, -72, 34, 4);
+    g.strokeRect(-17, -68, 34, 4);
     g.beginPath();
-    g.roundRect(-14, -90, 28, 40, 9);
+    g.roundRect(-14, -78, 28, 28, 7);
     const hg = g.createLinearGradient(-14, 0, 14, 0);
     hg.addColorStop(0, '#9aa4b5');
     hg.addColorStop(0.5, '#5f6878');
@@ -656,7 +657,7 @@ function drawGuns(g: Ctx, method: FireMethod, tip: string) {
     g.strokeStyle = INK;
     g.lineWidth = 3;
     g.stroke();
-    for (const y of [-81, -66]) {
+    for (const y of [-72, -60]) {
       g.fillStyle = '#ffc93c';
       g.fillRect(-14, y, 28, 4.5);
       g.strokeStyle = INK;
@@ -665,20 +666,20 @@ function drawGuns(g: Ctx, method: FireMethod, tip: string) {
     }
     g.save();
     g.shadowColor = '#ffc93c';
-    g.shadowBlur = 14;
-    const lens = g.createRadialGradient(0, -91, 0, 0, -91, 12);
+    g.shadowBlur = 5;
+    const lens = g.createRadialGradient(0, -79, 0, 0, -79, 12);
     lens.addColorStop(0, '#ffffff');
     lens.addColorStop(0.4, '#ffe08a');
     lens.addColorStop(1, '#d98a12');
     g.fillStyle = lens;
     g.beginPath();
-    g.ellipse(0, -91, 12, 6, 0, 0, Math.PI * 2);
+    g.ellipse(0, -79, 12, 6, 0, 0, Math.PI * 2);
     g.fill();
     g.restore();
     g.strokeStyle = INK;
     g.lineWidth = 2.5;
     g.beginPath();
-    g.ellipse(0, -91, 12, 6, 0, 0, Math.PI * 2);
+    g.ellipse(0, -79, 12, 6, 0, 0, Math.PI * 2);
     g.stroke();
     return;
   }

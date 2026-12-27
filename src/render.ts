@@ -220,8 +220,14 @@ const FOE_BOLT = '#ff8f7a';
 // A barrage's shots take turns in these.
 const STORM_COLORS = ['#ff5a5a', '#ff9f43', '#ff6fae'];
 
-// Width of the open side menu that the ship and asteroids stay clear of.
-const SIDE_INSET = 90;
+// The tutorial's path from the ship to its ring: how faint it is at its strongest, the gap between
+// dots and how fast they flow along it (px and px a second), their size, how high it arcs (px,
+// plus a share of the distance), the ring's radius it stops short of, and how far off
+// (px) the ship must stray to bring the path back once it has been lined up.
+const STEER_PATH = { alpha: 0.42, gap: 11, speed: 26, dot: 2.1, rise: 26, bow: 0.3, ring: 30, near: 34, ease: 6 };
+// the shortest an asteroid's health bar gets, and its outline each side
+const BAR_MIN = 110;
+const BAR_EDGE = 3;
 // how quickly a pushed asteroid closes the gap to its new spot (per second; 20 leaves about an
 // eighth of the way after 0.1 s)
 const PUSH_EASE = 20;
@@ -250,7 +256,7 @@ export class Renderer {
   private shipX = -1;
   private shipY = -1;
   private aimX = -1;
-  // room kept clear on the left while the side menu is out; eases between 0 and SIDE_INSET
+  // room kept clear beside the side menu: sideWidth while it is out, otherwise 0
   private inset = 0;
   // The region of space being shown (an index into REGIONS).
   region = 0;
@@ -271,6 +277,8 @@ export class Renderer {
   private swayHi = 0;
   private swayShift = 0;
   private sideOpen = false;
+  // room the open side menu takes, its lock badges included; set by placeSide in main.ts
+  sideWidth = 90;
   private aimY = -1;
   private aim = 0;
   private dragFrom: { x: number; y: number; sx: number; sy: number; id: number } | null = null;
@@ -845,6 +853,79 @@ export class Renderer {
     return { ship: { x: off.left + this.shipX, y: off.top + this.shipY }, rock, target };
   }
 
+  // The tutorial's faint dotted path: dots flow in a low arc from the ship's nose down into the
+  // ring, growing in and fading out along the way. It fades away as the ship gets there. With
+  // reduced motion the dots stand still.
+  steerPath = false;
+  private steerA = 0;
+  private steerDone = false;
+  private steerDots: HTMLCanvasElement | null = null;
+  private drawSteerPath(dt: number) {
+    const P = STEER_PATH;
+    const a = this.game.asteroid;
+    if (!this.steerPath && this.steerA < 0.01) {
+      this.steerA = 0;
+      return;
+    }
+    const x1 = a ? Math.max(this.leftIn + this.shipEdge(0), Math.min(this.w - this.rightIn - this.shipEdge(1), this.ax + Math.tan(this.weakAngle(a.weakAngle)) * (this.aimY - this.ay))) : this.shipX;
+    const x0 = this.shipX;
+    // on target, the path is done; the asteroid's sway alone doesn't bring it back
+    if (this.game.weakAligned) this.steerDone = true;
+    else if (Math.abs(x1 - x0) > P.near) this.steerDone = false;
+    const want = this.steerPath && a && this.game.arriveLeft <= 0 && !this.steerDone ? 1 : 0;
+    this.steerA += (want - this.steerA) * Math.min(1, dt * P.ease);
+    if (this.steerA < 0.01) return;
+    const y0 = this.shipY - 54 * this.shipScale();
+    const y1 = this.aimY - P.ring;
+    const d = Math.abs(x1 - x0);
+    // the arc's control point: twice the rise, since a curve only reaches halfway to it
+    const cx = (x0 + x1) / 2;
+    const cy = Math.min(y0, y1) - 2 * (P.rise + d * P.bow) + Math.abs(y0 - y1) / 2;
+    const at = (t: number) => {
+      const u = 1 - t;
+      return { x: u * u * x0 + 2 * u * t * cx + t * t * x1, y: u * u * y0 + 2 * u * t * cy + t * t * y1 };
+    };
+    // the curve measured in short pieces, so the dots keep even gaps along it
+    const N = 24;
+    const pts = [at(0)];
+    const len = [0];
+    for (let i = 1; i <= N; i++) {
+      pts.push(at(i / N));
+      len.push(len[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+    }
+    const L = len[N];
+    if (!this.steerDots) {
+      const { c: cv, g } = offscreen(16, 16, 3);
+      const gl = g.createRadialGradient(8, 8, 0, 8, 8, 8);
+      gl.addColorStop(0, 'rgba(255,214,110,0.55)');
+      gl.addColorStop(1, 'rgba(255,214,110,0)');
+      g.fillStyle = gl;
+      g.fillRect(0, 0, 16, 16);
+      g.fillStyle = '#fff3cf';
+      g.beginPath();
+      g.arc(8, 8, 3.2, 0, Math.PI * 2);
+      g.fill();
+      this.steerDots = cv;
+    }
+    const c = this.c;
+    c.save();
+    let k = 0;
+    for (let s = this.reduceMotion ? P.gap / 2 : (this.time * P.speed) % P.gap; s < L; s += P.gap) {
+      while (k < N - 1 && len[k + 1] < s) k++;
+      const f = (s - len[k]) / Math.max(0.001, len[k + 1] - len[k]);
+      const x = pts[k].x + (pts[k + 1].x - pts[k].x) * f;
+      const y = pts[k].y + (pts[k + 1].y - pts[k].y) * f;
+      const t = s / L;
+      // in over the first quarter, out over the last fifth, with a soft pulse running ahead of the dots
+      const show = Math.min(1, t / 0.25, (1 - t) / 0.2);
+      const pulse = this.reduceMotion ? 1 : 0.72 + 0.28 * Math.sin(this.time * 4.2 - t * 6);
+      c.globalAlpha = P.alpha * this.steerA * show * pulse;
+      const r = (P.dot / 3.2) * 8 * (0.7 + 0.45 * t);
+      c.drawImage(this.steerDots, x - r, y - r, r * 2, r * 2);
+    }
+    c.restore();
+  }
+
   // Moves the ship to where its shots land on the weak spot.
   lineUp() {
     const a = this.game.asteroid;
@@ -915,8 +996,10 @@ export class Renderer {
     const home = Math.max(minX, Math.min(maxX, t.x));
     // the open menu only pushes the asteroid when it would sit under the menu; a giant wider
     // than the room beside the menu stays against the other edge
-    const clear = this.sideRight ? minX : Math.min(minX + this.inset + 10, Math.max(minX, maxX));
-    const clearR = this.sideRight ? Math.max(maxX - this.inset - 10, Math.min(minX, maxX)) : Infinity;
+    // a small rock's health bar is wider than the rock, so the bar has to clear the menu too
+    const over = this.inset ? Math.max(0, BAR_MIN / 2 + BAR_EDGE - R) : 0;
+    const clear = this.sideRight ? minX : Math.min(minX + over + this.inset + 10, Math.max(minX, maxX - over));
+    const clearR = this.sideRight ? Math.max(maxX - over - this.inset - 10, Math.min(minX + over, maxX)) : Infinity;
     // reduced motion keeps the drift, at half the distance and a slower pace
     const [calm, at] = this.reduceMotion ? [0.5, this.time * 0.6] : [1, this.time];
     const bob = calm * Math.sin(at * 0.9 + this.swayPhase) * 8;
@@ -1536,7 +1619,7 @@ export class Renderer {
   // ---- frame
   draw(dt: number) {
     this.time += dt;
-    const inset = this.sideOpen ? SIDE_INSET : 0;
+    const inset = this.sideOpen ? this.sideWidth : 0;
     // the menu's room is taken the moment it opens; the ship flies there at its own pace and
     // the asteroid is pushed clear within about a tenth of a second
     if (this.inset !== inset) {
@@ -1600,6 +1683,7 @@ export class Renderer {
     this.drawShards(dt);
     this.drawBolts(dt);
     this.drawShip(dt);
+    this.drawSteerPath(dt);
     this.drawPuffs(dt);
     this.drawChips(dt);
     this.drawBursts(dt);
@@ -2791,7 +2875,7 @@ export class Renderer {
     if (this.game.arriveLeft <= 0) this.drawWeakSpot(dt, R, this.weakAngle(a.weakAngle));
 
     // health bar
-    const bw = Math.max(110, R * 1.3);
+    const bw = Math.max(BAR_MIN, R * 1.3);
     const bh = a.boss ? 16 : 13;
     const bx = this.ax - bw / 2;
     const by = this.ay - this.barOffset(a, R);
@@ -3740,7 +3824,7 @@ export class Renderer {
       // Every beam's rounded end starts half a beam ahead of the barrel: the back of the curve,
       // black outline and all, touches the tip and nothing wraps behind it, however thick it gets.
       const ang = Math.atan2(ty - m.y, tx - m.x);
-      // the ship's muzzle point sits a little above its emitter, so its beam starts that much sooner
+      // the ship's muzzle point is the top of its lens, and its beam starts on the lens itself
       const lead = Math.max(0, Math.min(Math.hypot(tx - m.x, ty - m.y), ((16 + wob) * fat) / 2 - (i === 0 ? SHIP_BEAM_TUCK : 0)));
       const sx = m.x + Math.cos(ang) * lead;
       const sy = m.y + Math.sin(ang) * lead;
@@ -4111,8 +4195,8 @@ function hexA(hex: string, a: number) {
 }
 
 // A beam w wide from (mx, my) to the tip (tx, ty), rounded at both ends.
-// How far (px) the ship's Eon Laser starts behind its muzzle point, so the beam's rounded end sits
-// right on the emitter.
+// How far (px) the ship's Eon Laser starts behind its muzzle point, so the beam's rounded end rests
+// on the emitter's lens.
 const SHIP_BEAM_TUCK = 6;
 
 function beamShape(c: CanvasRenderingContext2D, mx: number, my: number, tx: number, ty: number, w: number) {
