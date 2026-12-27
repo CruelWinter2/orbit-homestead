@@ -6,6 +6,7 @@ import type { Game } from './game';
 import {
   ASTEROID_PALETTES, AsteroidSprite, INK, blob, drawEonCrystal, drawPrism, makeAsteroid, makeCloud, makePlanet, offscreen, sparkle, freeSprite, freeCanvas,
 } from './sprites';
+import { RaidSky, raidSky } from './modSky';
 import { drawLive, paintRegionSky, regionArt } from './regionArt';
 import { Motes } from './motes';
 import { CRACK_GLOW, makeCracks, paintCracks, type CrackLayer, type CrackSet } from './cracks';
@@ -163,7 +164,10 @@ function mixHex(a: string, b: string, t: number) {
 // shields stay `apart` from each other.
 // mend: `secs` in all, a ring drawn in over `pull`, then `plus` signs rising `rise` radii.
 // warn: the ring closes from `from` to `to` radii over the warning, with `motes` streaming in;
-// `flash` is the burst as the broadside fires, `fade` its fade in (and out, if called off).
+// `flash` is the burst as the barrage fires, `fade` its fade in (and out, if called off).
+// storm: a barrage's shots: `rate` a second (`calm` of that with fewer effects), each `fly` seconds
+// in the air and `size` times a bolt; `wide` of them go wide of the fleet by up to `drift` of the
+// field, the rest land within `spread` of a unit's half length. `muzzle` is a gun flash's life.
 // od: the glow comes up over `rise` and dies over `fall`; `arcs` arcs spin at `spin` and
 // `embers` sparks fly off the hull.
 const FX = {
@@ -171,6 +175,7 @@ const FX = {
   mend: { secs: 1.25, pull: 0.32, plus: 6, rise: 1.15 },
   warn: { from: 1.6, to: 1.02, motes: 7, flash: 0.35, fade: 0.2 },
   od: { rise: 0.22, fall: 0.35, arcs: 3, spin: 5, embers: 8 },
+  storm: { rate: 95, calm: 0.5, fly: [0.24, 0.38], wide: 0.3, spread: 0.75, drift: 0.55, size: [1, 1.45], muzzle: 0.09, shake: 5 },
 };
 // The health bars under the player's units in a fight: how far under a ship and a drone they
 // sit (times the ship scale) and how wide they are.
@@ -201,6 +206,9 @@ export interface PlayArea { top: number; bottom: number; floor: number; slide?: 
 // A fleet to duel: its ship, pilot and how many drones of which kind fly with it.
 export interface DuelFoe { skin: string; pilot: string; drone: string; drones: number }
 interface FoeUnit { ship: ShipSprite | null; drone: DroneSprite | null; x: number; y: number; r: number; hp: number; dead: boolean; recoil: number; flash: number; flee?: number; rot?: number; bob?: number }
+// One shot of a barrage: where it left and is headed, whether it hits a unit (its index, or -1 for
+// one that goes wide), its colour (an index into STORM_COLORS) and size.
+interface StormShot { x: number; y: number; tx: number; ty: number; to: number; t: number; dur: number; col: number; size: number }
 interface FoeShot { x: number; y: number; to: number; t: number; dur: number; drone: boolean }
 // A fight on a short field: the least room kept over the enemy flagship and between the two
 // fleets (both times the ship scale), and the smallest both fleets may be drawn.
@@ -209,6 +217,8 @@ const DUEL_GAP_MIN = 56;
 const DUEL_FIT_MIN = 0.7;
 // Enemy bolts are tinted this colour, so the two sides' fire can be told apart.
 const FOE_BOLT = '#ff8f7a';
+// A barrage's shots take turns in these.
+const STORM_COLORS = ['#ff5a5a', '#ff9f43', '#ff6fae'];
 
 // Width of the open side menu that the ship and asteroids stay clear of.
 const SIDE_INSET = 90;
@@ -1558,8 +1568,12 @@ export class Renderer {
       this.offY = sy;
       this.shake = Math.max(0, this.shake - dt * 45);
     }
-    this.drawSpace(dt);
-    this.drawTwinkles();
+    // a raid under a modifier is fought beneath that modifier's own sky
+    if (this.duel?.sky) this.duel.sky.draw(c, this.w, this.h, dt, this.reduceMotion, this.eco || this.load > 1);
+    else {
+      this.drawSpace(dt);
+      this.drawTwinkles();
+    }
     if (this.duel) {
       // a duel: the other fleet flies where the asteroid would be
       this.drawFoes(dt);
@@ -1567,6 +1581,7 @@ export class Renderer {
       this.drawFoeShots(dt);
       this.drawOverdriveGlow(dt);
       this.drawShip(dt);
+      this.drawStorm(dt);
       this.drawPuffs(dt);
       this.drawChips(dt);
       this.drawBursts(dt);
@@ -1601,7 +1616,9 @@ export class Renderer {
   // player's fleet flies and fires exactly as it does in play: its shots go to whichever enemy
   // is focused. duel.ts runs the fight and tells this what to show.
   private duel: {
+    sky: RaidSky | null;
     units: FoeUnit[]; focus: number; t: number; floor: number; intro: number; foe: DuelFoe; size: number; fitted: boolean;
+    storm: { left: number; due: number; gun: number; shots: StormShot[]; flashes: { x: number; y: number; t: number }[] };
     mine: number[]; mineDead: boolean[]; mineFlash: number[]; shots: FoeShot[]; od: boolean; odK: number;
     guard: Bubble; foeShield: Bubble; warn: boolean; warnT: number; warnFor: number; warnK: number; fired: number; tips: { o: Shell; vis: number; foe: boolean }[]; shells: (Shell | null)[]; mendMine: number[]; mendFoe: number[];
   } | null = null;
@@ -1612,12 +1629,14 @@ export class Renderer {
 
   // Both fleets fly in over `intro` seconds: the enemy from the top, the player's from below.
   // `size` scales the flagship (a dreadnought is drawn bigger).
-  duelBegin(foe: DuelFoe, intro: number, size = 1) {
+  // `cond` is the modifier whose sky the fight is under, if any.
+  duelBegin(foe: DuelFoe, intro: number, size = 1, cond = '') {
     this.clearFx();
+    this.duel?.sky?.free();
     this.duel = null;
     this.duelFit = 1;
     const units = this.foeUnits(foe, size);
-    this.duel = { units, focus: 0, t: 0, floor: 0, intro, foe, size, fitted: false, mine: [1, 1, 1], mineDead: [false, false, false], mineFlash: [0, 0, 0], shots: [], od: false, odK: 0, guard: bubble(), foeShield: bubble(), warn: false, warnT: 0, warnFor: 0, warnK: 0, fired: 0, tips: [], shells: [], mendMine: [0, 0, 0], mendFoe: [0, 0, 0] };
+    this.duel = { sky: cond ? raidSky(cond) : null, units, focus: 0, t: 0, floor: 0, intro, foe, size, fitted: false, mine: [1, 1, 1], mineDead: [false, false, false], mineFlash: [0, 0, 0], shots: [], storm: { left: 0, due: 0, gun: 0, shots: [], flashes: [] }, od: false, odK: 0, guard: bubble(), foeShield: bubble(), warn: false, warnT: 0, warnFor: 0, warnK: 0, fired: 0, tips: [], shells: [], mendMine: [0, 0, 0], mendFoe: [0, 0, 0] };
     this.aimX = this.w / 2;
     this.aimY = this.homeY();
     if (!this.reduceMotion) {
@@ -1660,6 +1679,7 @@ export class Renderer {
   duelEnd() {
     if (!this.duel) return;
     for (const u of this.duel.units) freeCanvas(u.ship?.canvas ?? u.drone?.canvas);
+    this.duel.sky?.free();
     this.duel = null;
     this.duelFit = 1;
     this.clearFx();
@@ -1678,7 +1698,7 @@ export class Renderer {
     if (this.duel) this.setBubble(this.duel.guard, on, secs);
   }
 
-  // The enemy flagship charges a broadside for `secs` seconds; `fired` when the warning ends
+  // The enemy flagship charges a barrage for `secs` seconds; `fired` when the warning ends
   // with the volley.
   duelWarn(on: boolean, secs = 0, fired = false) {
     const d = this.duel;
@@ -1700,7 +1720,10 @@ export class Renderer {
   }
 
   private setBubble(b: Bubble, on: boolean, secs: number) {
-    if (on === b.on) return;
+    if (on === b.on) {
+      if (on && secs) b.left = secs;
+      return;
+    }
     b.on = on;
     if (on) {
       b.t = 0;
@@ -2124,7 +2147,7 @@ export class Renderer {
     c.globalAlpha = 1;
   }
 
-  // Shields, repairs and the broadside warning, over both fleets.
+  // Shields, repairs and the barrage warning, over both fleets.
   private drawDuelFx(dt: number) {
     const d = this.duel!;
     for (const b of [d.guard, d.foeShield]) {
@@ -2151,7 +2174,7 @@ export class Renderer {
     if (me && shown(d.guard) > 0) d.tips.push({ o: me, vis: shown(d.guard), foe: false });
     if (foe && shown(d.foeShield) > 0) d.tips.push({ o: foe, vis: shown(d.foeShield), foe: true });
     this.drawShield(theirs, '#9fb8ff', d.foeShield);
-    if (theirs[0]) this.drawBroadside(theirs[0], dt);
+    if (theirs[0]) this.drawBarrage(theirs[0], dt);
     this.drawShield([me], '#7df2d5', d.guard);
     // the glass flares over a unit that is hit under it
     if (d.guard.on) {
@@ -2175,10 +2198,10 @@ export class Renderer {
     mine.forEach((o, i) => mend(o, d.mendMine, i));
   }
 
-  // The enemy flagship charging a broadside: a red ring closes in on it and reaches the hull as
+  // The enemy flagship charging a barrage: a red ring closes in on it and reaches the hull as
   // the volley fires, sparks stream inward, the hull glows hotter, and the shot goes off in a
   // burst.
-  private drawBroadside(shell: Shell, dt: number) {
+  private drawBarrage(shell: Shell, dt: number) {
     const d = this.duel!;
     const c = this.c;
     const f = FX.warn;
@@ -2334,6 +2357,107 @@ export class Renderer {
       d.shots.push({ x: u.x + k * 9, y: u.y + u.r, to, t: 0, dur: 0.26, drone: !u.ship });
     }
     u.recoil = 1;
+  }
+
+  // The enemy fleet pours out a barrage for `secs` seconds; 0 stops it, and shots already in the
+  // air fly on.
+  duelStorm(secs: number) {
+    const s = this.duel?.storm;
+    if (!s) return;
+    s.left = secs;
+    s.due = secs > 0 ? 1 : 0;
+  }
+
+  // Sends off one shot of the barrage: the guns take turns, the flagship's two for every one of
+  // a drone's.
+  private stormShot() {
+    const d = this.duel!;
+    const f = FX.storm;
+    const s = d.storm;
+    const turn = [0, 1, 0, 2][s.gun % 4];
+    const u = d.units[turn] && !d.units[turn].dead ? d.units[turn] : d.units[0];
+    if (u.dead) return;
+    const side = s.gun % 3 - 1;
+    const x = u.x + side * u.r * 0.6;
+    const y = u.y + u.r * 0.9;
+    const alive = [0, 1, 2].filter((i) => !d.mineDead[i] && this.minePoint(i));
+    const wide = !alive.length || Math.random() < f.wide;
+    const to = wide ? -1 : alive[s.gun % alive.length];
+    let tx: number;
+    let ty: number;
+    if (wide) {
+      tx = this.shipX + (Math.random() - 0.5) * 2 * f.drift * this.w * 0.8;
+      ty = this.h + 40;
+    } else {
+      const at = this.minePoint(to)!;
+      const r = (to ? 17 : 30) * this.shipScale() * f.spread;
+      tx = at.x + (Math.random() - 0.5) * 2 * r;
+      ty = at.y + (Math.random() - 0.5) * 1.4 * r;
+    }
+    const pick = (a: number[]) => a[0] + Math.random() * (a[1] - a[0]);
+    s.shots.push({ x, y, tx, ty, to, t: 0, dur: pick(f.fly) * (wide ? 1.5 : 1), col: s.gun % STORM_COLORS.length, size: pick(f.size) });
+    s.flashes.push({ x, y, t: 0 });
+    s.gun++;
+    u.recoil = Math.max(u.recoil, 0.7);
+  }
+
+  // The barrage in the air. Shots burst on the hull they hit, or on the shield's glass when it is up.
+  private drawStorm(dt: number) {
+    const d = this.duel!;
+    const s = d.storm;
+    if (s.left <= 0 && !s.shots.length && !s.flashes.length) return;
+    const f = FX.storm;
+    const c = this.c;
+    const dp = this.dpr;
+    if (s.left > 0) {
+      s.left = Math.max(0, s.left - dt);
+      s.due += dt * f.rate * (this.reduceMotion || this.eco || this.opts.effects === 'reduced' || this.load > 1 ? f.calm : 1);
+      while (s.due >= 1) {
+        s.due -= 1;
+        this.stormShot();
+      }
+      if (this.opts.shake) this.shake = Math.max(this.shake, f.shake);
+    }
+    const dome = d.guard.on ? this.dome() : null;
+    let n = 0;
+    for (const q of s.shots) {
+      q.t += dt;
+      const k = Math.min(1, q.t / q.dur);
+      const x = q.x + (q.tx - q.x) * k;
+      const y = q.y + (q.ty - q.y) * k;
+      const glass = !!dome && ((x - dome.x) / dome.rx) ** 2 + ((y - dome.y) / (y < dome.y ? dome.up : dome.down)) ** 2 < 1;
+      if (k >= 1 || glass) {
+        if (q.to >= 0 || glass) {
+          this.bursts.push({ x, y, life: 0.18, size: glass ? 8 : 10, color: glass ? '#b9fff0' : '#ffd0a0' });
+          for (let i = 0; i < 2; i++) this.chip(x, y, glass ? '#7df2d5' : i ? '#ffb36b' : '#fff6c9', 170);
+          if (q.to >= 0) d.mineFlash[d.mineDead[q.to] ? 0 : q.to] = glass ? 0.6 : 1;
+        }
+        continue;
+      }
+      const spr = this.boltSprite(false, false, STORM_COLORS[q.col]);
+      const ang = Math.atan2(q.ty - q.y, q.tx - q.x);
+      const z = dp * q.size;
+      const cos = Math.cos(ang) * z;
+      const sin = Math.sin(ang) * z;
+      c.setTransform(cos, sin, -sin, cos, (x + this.offX) * dp, (y + this.offY) * dp);
+      c.drawImage(spr.img, -spr.w / 2, -spr.h / 2, spr.w, spr.h);
+      s.shots[n++] = q;
+    }
+    s.shots.length = n;
+    c.setTransform(dp, 0, 0, dp, this.offX * dp, this.offY * dp);
+    // the guns' flashes
+    n = 0;
+    const flash = this.glow('#ffd0a0');
+    for (const m of s.flashes) {
+      m.t += dt;
+      if (m.t >= f.muzzle) continue;
+      const r = 13 * this.shipScale() * (1 - m.t / f.muzzle);
+      c.globalAlpha = this.reduceMotion ? 0.4 : 0.9;
+      c.drawImage(flash, m.x - r, m.y - r, r * 2, r * 2);
+      s.flashes[n++] = m;
+    }
+    s.flashes.length = n;
+    c.globalAlpha = 1;
   }
 
   // An enemy drone breaks off: it turns about and flies out over the top of the field.

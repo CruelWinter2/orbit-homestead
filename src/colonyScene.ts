@@ -36,6 +36,8 @@ interface Resident {
   // pace and back to 0, so starts and stops glide
   vel: number;
 }
+// The room round a figure's feet that a picture of it covers, in screen points at size 1.35.
+interface PoseBox { side: number; up: number; down: number }
 interface Lantern { x: number; y: number; phase: number; speed: number; hue: string }
 interface Puff { x: number; y: number; r: number; life: number; max: number; vy: number; vx: number; color: string }
 
@@ -132,6 +134,7 @@ export class ColonyScene {
   private dpr = 1;
   private world: HTMLCanvasElement | null = null;
   private shieldTex: HTMLCanvasElement | null = null;
+  private shimmer: HTMLCanvasElement | null = null;
   // Forcefield strength: 1 is a healthy shield; a colony broken in a raid shows it faint.
   shield = 1;
   // The Command Center's stage: 0 while the Supply Depot still stands, then 1 to 3 (setStage).
@@ -249,13 +252,19 @@ export class ColonyScene {
         freeCanvas(this.world);
         freeCanvas(this.sky);
         freeCanvas(this.shieldTex);
+        freeCanvas(this.shimmer);
         this.shieldTex = null;
+        this.shimmer = null;
         this.world = null;
         this.dpr = dpr;
         this.quilts = {};
         this.band = band;
         for (const p of this.parts.values()) freeCanvas(p);
         for (const p of this.poses.values()) freeCanvas(p);
+        for (const p of this.live.values()) freeCanvas(p.img);
+        for (const l of this.layers.values()) freeCanvas(l.img);
+        this.live.clear();
+        this.layers.clear();
         this.poses.clear();
         this.parts.clear();
         const district = this.w ? this.district() : 1;
@@ -1006,6 +1015,8 @@ export class ColonyScene {
     if (!this.world) this.resize();
     if (!this.world || !this.sky) return;
     this.time += dt;
+    this.layerPainted = false;
+    this.paints = 0;
     // camera easing towards a district, or drifting after a flick
     if (!this.drag) {
       if (this.target !== null) {
@@ -1054,7 +1065,27 @@ export class ColonyScene {
     if (!this.visible(mx, 170)) return;
     const k = MINE_SCALE * Math.min(1, this.w / 402);
     const hc = { x: (this.w * HANDCART_AT.x - mx) / k, y: (HANDCART_AT.drop - MINE_AT.drop) / k };
-    mineLive(this.c, mx, this.pathY() + MINE_AT.drop, k, this.time, this.reduceMotion, hc, 1 / k);
+    const my = this.pathY() + MINE_AT.drop;
+    const B = MINE_BOX;
+    if (!this.reduceMotion) this.drawMineGlow(mx, my, k, hc);
+    this.layer('mine', mx + B.left * k, my + B.top * k, (B.right - B.left) * k, (B.bottom - B.top) * k,
+      () => mineLive(this.c, mx, my, k, this.time, this.reduceMotion, hc, 1 / k));
+  }
+
+  // The crystals on the mine's mound and in the handcart glow, swelling and fading each at its own pace.
+  private drawMineGlow(mx: number, my: number, k: number, hc: { x: number; y: number }) {
+    const c = this.c;
+    const img = this.glow('rgba(127,227,255,1)', 'rgba(127,227,255,0)');
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    const one = (x: number, y: number, h: number, lean: number, i: number) => {
+      const r = h * 0.95;
+      c.globalAlpha = 0.1 + 0.28 * (0.5 + 0.5 * Math.sin(this.time * 1.7 + i * 1.9));
+      c.drawImage(img, x + Math.sin(lean) * h * 0.5 - r, y - Math.cos(lean) * h * 0.5 - r, r * 2, r * 2);
+    };
+    MINE_SHARDS.forEach(([x, y, h, lean], i) => one(mx + x * k, my + y * k, h * k, lean, i));
+    HANDCART_SHARDS.forEach(([x, y, h, lean], i) => one(mx + hc.x * k + x, my + hc.y * k + y, h, lean, MINE_SHARDS.length + i));
+    c.restore();
   }
 
   private drawDroid(dt: number) {
@@ -1176,6 +1207,24 @@ export class ColonyScene {
     return cv;
   }
 
+  // The band of light that sweeps across the forcefield, leaning to the right as it rises.
+  private paintShimmer(gy: number): HTMLCanvasElement {
+    const { c: cv, g } = offscreen(120, gy, this.dpr);
+    const band = g.createLinearGradient(0, 0, 120, 0);
+    band.addColorStop(0, 'rgba(200,250,255,0)');
+    band.addColorStop(0.5, 'rgba(220,252,255,0.28)');
+    band.addColorStop(1, 'rgba(200,250,255,0)');
+    g.fillStyle = band;
+    g.beginPath();
+    g.moveTo(0, gy);
+    g.lineTo(120, gy);
+    g.lineTo(120 + gy * 0.5, 0);
+    g.lineTo(gy * 0.5, 0);
+    g.closePath();
+    g.fill();
+    return cv;
+  }
+
   private drawShield() {
     if (!this.shieldTex) return;
     const c = this.c;
@@ -1191,19 +1240,10 @@ export class ColonyScene {
       // skipped while the shimmer is off screen
       const onScreen = sx + 60 + gy * 0.5 > this.cam && sx - 60 < this.cam + this.w;
       if (onScreen) {
-        const band = c.createLinearGradient(sx - 60, 0, sx + 60, 0);
-        band.addColorStop(0, 'rgba(200,250,255,0)');
-        band.addColorStop(0.5, `rgba(220,252,255,${0.28 * s})`);
-        band.addColorStop(1, 'rgba(200,250,255,0)');
+        this.shimmer ??= this.paintShimmer(gy);
+        c.globalAlpha = s * s;
         c.globalCompositeOperation = 'lighter';
-        c.fillStyle = band;
-        c.beginPath();
-        c.moveTo(sx - 60, gy);
-        c.lineTo(sx + 60, gy);
-        c.lineTo(sx + 60 + gy * 0.5, 0);
-        c.lineTo(sx - 60 + gy * 0.5, 0);
-        c.closePath();
-        c.fill();
+        c.drawImage(this.shimmer, sx - 60, 0, 120, gy);
         c.globalCompositeOperation = 'source-over';
       }
       // sparks crawling along the rim
@@ -1211,7 +1251,7 @@ export class ColonyScene {
         const px = this.cam + ((this.time * 40 + i * 97) % (this.w + 40)) - 20;
         const flick = 0.5 + 0.5 * Math.sin(this.time * 9 + i * 3);
         c.globalAlpha = s * flick;
-        sparkle(c, px, gy - 4, 2.4, '#e0fbff');
+        this.stampSparkle(px, gy - 4, 2.4, '#e0fbff');
       }
     }
     c.restore();
@@ -1235,9 +1275,63 @@ export class ColonyScene {
     for (let i = 0; i < 8; i++) {
       const a = 0.3 + 0.7 * Math.abs(Math.sin(this.time * 1.1 + i * 2.1));
       this.c.globalAlpha = this.reduceMotion ? 0.7 : a;
-      sparkle(this.c, (((i * 97) % 100) / 100) * this.w, (((i * 53) % 60) / 100) * gy * 0.7 + 10, 2.2, '#fff8e0');
+      this.stampSparkle((((i * 97) % 100) / 100) * this.w, (((i * 53) % 60) / 100) * gy * 0.7 + 10, 2.2, '#fff8e0');
     }
     this.c.globalAlpha = 1;
+  }
+
+  // Moving scenery made of many small shapes (the mine, the Command Center's machinery, the pond,
+  // the star map) is painted onto a small picture of its own LAYER_FPS times a second and stamped
+  // every frame in between. Their repaints are spread out, so two seldom fall on the same frame.
+  private static readonly LAYER_FPS = { mine: 30, command: 20, pond: 20, map: 10 };
+  private layers = new Map<string, { img: HTMLCanvasElement; at: number }>();
+  private layerPainted = false;
+  // `x`, `y`, `w`, `h` is the part of the world the layer covers; `paint` draws with this.c.
+  private layer(key: keyof typeof ColonyScene.LAYER_FPS, x: number, y: number, w: number, h: number, paint: () => void) {
+    x = Math.floor(x);
+    y = Math.floor(y);
+    w = Math.ceil(w);
+    h = Math.ceil(h);
+    let l = this.layers.get(key);
+    if (!l) this.layers.set(key, (l = { img: offscreen(w, h, this.dpr).c, at: -1 }));
+    const every = 1 / ColonyScene.LAYER_FPS[key];
+    const late = this.time - l.at - every;
+    // a hair early counts as due, so a repaint isn't put off a whole frame by rounding
+    if (l.at < 0 || late > every / 2 || (late > -0.004 && !this.layerPainted)) {
+      l.at = this.time;
+      this.layerPainted = true;
+      const g = l.img.getContext('2d')!;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, l.img.width, l.img.height);
+      g.setTransform(this.dpr, 0, 0, this.dpr, -x * this.dpr, -y * this.dpr);
+      const real = this.c;
+      this.c = g;
+      g.save();
+      try {
+        paint();
+      } finally {
+        g.restore();
+        this.c = real;
+      }
+    }
+    this.c.drawImage(l.img, x, y, l.img.width / this.dpr, l.img.height / this.dpr);
+  }
+
+  // A small shape drawn once and stamped: a four-pointed sparkle, or a plain dot of radius 1
+  // stretched to the size asked for.
+  private stampSparkle(x: number, y: number, size: number, color: string) {
+    const img = this.part(`sparkle:${size}:${color}`, size * 5, size * 5, (g) => sparkle(g, 0, 0, size, color));
+    this.c.drawImage(img, x - size * 2.5, y - size * 2.5, size * 5, size * 5);
+  }
+  private stampDot(x: number, y: number, r: number, color: string) {
+    const img = this.part('dot:' + color, 18, 18, (g) => {
+      g.fillStyle = color;
+      g.beginPath();
+      g.arc(0, 0, 8, 0, Math.PI * 2);
+      g.fill();
+    });
+    const k = (r / 8) * 9;
+    this.c.drawImage(img, x - k, y - k, k * 2, k * 2);
   }
 
   // Soft round glows (window light, lanterns, the beacon, Ondra's marker), each drawn once as
@@ -1266,10 +1360,9 @@ export class ColonyScene {
       if (!this.visible(wx)) continue;
       const flick = this.reduceMotion ? 1 : 0.85 + 0.15 * Math.sin(this.time * 3 + wx);
       c.drawImage(this.glow('rgba(255,215,120,0.3)', 'rgba(255,215,120,0)'), wx - 30, wy - 30, 60, 60);
-      c.fillStyle = `rgba(255,200,90,${(1 - flick) * 1.2})`;
-      c.beginPath();
-      c.arc(wx, wy, 6, 0, Math.PI * 2);
-      c.fill();
+      c.globalAlpha = (1 - flick) * 1.2;
+      this.stampDot(wx, wy, 6, 'rgb(255,200,90)');
+      c.globalAlpha = 1;
     }
     // cantina chimney steam
     const sx = this.spots.steam.x;
@@ -1292,9 +1385,22 @@ export class ColonyScene {
   private drawPond(dt: number) {
     const pd = this.spots.pond;
     if (!this.pondWater || !this.visible(pd.x, pd.rx + 40)) return;
+    if (!this.reduceMotion) {
+      if (this.ripples.length < 3 && Math.random() < dt * 0.7) {
+        const a = Math.random() * Math.PI * 2;
+        const k = Math.random() * 0.6;
+        this.ripples.push({ x: pd.x + Math.cos(a) * pd.rx * k, y: pd.y + pd.ry * 0.12 + Math.sin(a) * pd.ry * k, t: 0 });
+      }
+      for (const rp of this.ripples) rp.t += dt;
+      this.ripples = this.ripples.filter((rp) => rp.t < 2.2);
+    }
+    this.layer('pond', pd.x - pd.rx * 1.25, pd.y - pd.ry * 1.5, pd.rx * 2.5, pd.ry * 3, () => this.paintRipples(this.pondWater!));
+  }
+  private paintRipples(water: Path2D) {
+    const pd = this.spots.pond;
     const c = this.c;
     c.save();
-    c.clip(this.pondWater);
+    c.clip(water);
     // ripples and glints stay on open water: each lily pad is cut out of the clip
     const around = new Path2D();
     around.rect(pd.x - pd.rx * 2, pd.y - pd.ry * 4, pd.rx * 4, pd.ry * 8);
@@ -1304,13 +1410,7 @@ export class ColonyScene {
       c.clip(cut, 'evenodd');
     }
     if (!this.reduceMotion) {
-      if (this.ripples.length < 3 && Math.random() < dt * 0.7) {
-        const a = Math.random() * Math.PI * 2;
-        const k = Math.random() * 0.6;
-        this.ripples.push({ x: pd.x + Math.cos(a) * pd.rx * k, y: pd.y + pd.ry * 0.12 + Math.sin(a) * pd.ry * k, t: 0 });
-      }
       for (const rp of this.ripples) {
-        rp.t += dt;
         for (const lag of [0, 0.35]) {
           const t = (rp.t - lag) / 1.8;
           if (t <= 0 || t >= 1) continue;
@@ -1321,7 +1421,6 @@ export class ColonyScene {
           c.stroke();
         }
       }
-      this.ripples = this.ripples.filter((rp) => rp.t < 2.2);
     }
     c.lineCap = 'round';
     const glints = [[-0.55, 0.42, 9, 0], [0.18, 0.62, 6, 2.1], [0.62, 0.3, 7, 4.2]];
@@ -1339,6 +1438,30 @@ export class ColonyScene {
     c.restore();
   }
 
+  // One lantern with its glow, hanging from the middle of the picture.
+  private lanternImg(hue: string) {
+    return this.part('lantern:' + hue, 44, 72, (g) => {
+      g.globalAlpha = 0.45;
+      g.drawImage(this.glow(hue, 'rgba(0,0,0,0)'), -20, -6, 40, 40);
+      g.globalAlpha = 1;
+      g.lineCap = 'butt';
+      g.strokeStyle = INK;
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(0, 7);
+      g.stroke();
+      g.fillStyle = hue;
+      g.beginPath();
+      g.roundRect(-5, 7, 10, 13, 4);
+      g.fill();
+      g.lineWidth = 2;
+      g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.5)';
+      g.fillRect(-3, 9, 2, 8);
+    });
+  }
+
   private drawLanterns() {
     const c = this.c;
     for (const l of this.lanterns) {
@@ -1347,23 +1470,7 @@ export class ColonyScene {
       c.save();
       c.translate(l.x, l.y);
       c.rotate(sway);
-      c.globalAlpha = 0.45;
-      c.drawImage(this.glow(l.hue, 'rgba(0,0,0,0)'), -20, -6, 40, 40);
-      c.globalAlpha = 1;
-      c.strokeStyle = INK;
-      c.lineWidth = 1.2;
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.lineTo(0, 7);
-      c.stroke();
-      c.fillStyle = l.hue;
-      c.beginPath();
-      c.roundRect(-5, 7, 10, 13, 4);
-      c.fill();
-      c.lineWidth = 2;
-      c.stroke();
-      c.fillStyle = 'rgba(255,255,255,0.5)';
-      c.fillRect(-3, 9, 2, 8);
+      c.drawImage(this.lanternImg(l.hue), -22, -36, 44, 72);
       c.restore();
     }
   }
@@ -1947,11 +2054,18 @@ export class ColonyScene {
     const dw = this.w * DEPOT.w;
     const dy = this.groundY() + 4 + DEPOT.drop - dw * 0.62 - 12;
     const { gr, gy } = ccGlobeSpot(dy, dw * CC_DOME[v - 1][1]);
-    ccGlobe(this.c, dx, gy, gr, this.reduceMotion ? 0 : this.time);
-    ccGlass(this.c, dx, dy, dw * CC_DOME[v - 1][0], dw * CC_DOME[v - 1][1]);
-    ccSpark(this.c, dx + dw / 2 + 34, this.groundY() + 4 + DEPOT.drop - 17.5, this.time, this.reduceMotion);
-    if (v === 3) ccCrystal(this.c, dx, dy - dw * CC_DOME[2][1] - 37, this.time, this.reduceMotion);
-    ccRadar(this.c, this.w * 2.02 + 16, this.groundY() + 9 - 58, this.time, this.reduceMotion);
+    const coreY = dy - dw * CC_DOME[2][1] - 37;
+    const radarX = this.w * 2.02 + 16;
+    const sparkX = dx + dw / 2 + 34;
+    const M = CC_ROOM;
+    const top = coreY - M.crystal;
+    this.layer('command', radarX - M.radar, top, sparkX + M.spark - radarX + M.radar, this.groundY() + 4 + DEPOT.drop - top, () => {
+      ccGlobe(this.c, dx, gy, gr, this.reduceMotion ? 0 : this.time);
+      ccGlass(this.c, dx, dy, dw * CC_DOME[v - 1][0], dw * CC_DOME[v - 1][1]);
+      ccSpark(this.c, sparkX, this.groundY() + 4 + DEPOT.drop - 17.5, this.time, this.reduceMotion);
+      if (v === 3) ccCrystal(this.c, dx, coreY, this.time, this.reduceMotion);
+      ccRadar(this.c, radarX, this.groundY() + 9 - 58, this.time, this.reduceMotion);
+    });
   }
 
   private drawBeacon() {
@@ -1981,10 +2095,7 @@ export class ColonyScene {
       else p.r += dt * 4;
       p.life -= dt;
       c.globalAlpha = Math.max(0, p.life / p.max) * 0.7;
-      c.fillStyle = p.color;
-      c.beginPath();
-      c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      c.fill();
+      this.stampDot(p.x, p.y, p.r, p.color);
     }
     c.globalAlpha = 1;
     let n = 0;
@@ -2584,61 +2695,75 @@ export class ColonyScene {
   // How big an outfitted resident is drawn relative to `size`: the fuller body stands a little taller.
   private static readonly OUTFIT_SIZE = 0.9;
 
-  // Poses are painted into small pictures and stamped: a moving resident is painted fresh each
-  // frame while the live budget allows (LIVE_BUDGET, below), and otherwise a kept pose is used.
+  // Poses are painted into small pictures and stamped. Someone walking along or standing still
+  // uses kept poses; turning, waving, setting off and stopping are painted live (LIVE_FPS, below).
   // Kept poses are rounded to POSE_STEPS so the same ones come round again (`yaw` is steps per
   // half turn); the least recently used go past the level's cap (POSE_CAPS). A standing figure's breath and sway aren't painted in: the
   // pose is stretched and leaned as it is stamped (BREATH_SPAN, SWAY_SHARE).
   private poses = new Map<string, HTMLCanvasElement>();
-  private static readonly POSE_STEPS = { walk: 32, ease: 8, idle: 16, turn: 10, wave: 10, hand: 8, yaw: 16 };
+  private static readonly POSE_STEPS = { walk: 48, ease: 8, idle: 16, turn: 10, wave: 10, hand: 8, yaw: 16 };
+  // coarser steps for turning and setting off while live painting is off, few enough to come round again
+  private static readonly ROUGH_STEPS = { ...ColonyScene.POSE_STEPS, ease: 6, turn: 2, yaw: 8 };
   // a breath's lift spread over this many body units up from the feet, and the share of the upper
   // body's sway the whole stamped figure leans by
   private static readonly BREATH_SPAN = 70;
   private static readonly SWAY_SHARE = 0.6;
-  // kept poses at most, by the lag sweeper's load level
-  private static readonly POSE_CAPS = [400, 260, 160, 110];
-  private poseCap = 400;
-  // Painting new poses takes POSE_BUDGET ms a frame on average: time spent past it is paid back
-  // over the next frames, and anyone waiting keeps their last pose meanwhile, so a crowd walking
-  // at once (or a slow phone) steps a little less often instead of slowing the whole scene.
-  private static readonly POSE_BUDGET = 3;
-  private poseSpent = 0;
-  private lastPose = new Map<string, string>();
+  // Kept poses at most, by the lag sweeper's load level. A walk is 48 poses each way and standing
+  // 16, so even the lowest cap holds everyone in view; under that, poses would be thrown away and
+  // painted again on every step.
+  private static readonly POSE_CAPS = [560, 480, 420, 360];
+  private poseCap = 560;
+  // Figures painted in one frame at most, live or new kept poses; anyone past it keeps the picture
+  // they had and is painted on a later frame.
+  private static readonly PAINTS = 2;
+  private paints = 0;
+  private lastPose = new Map<string, { key: string; box: PoseBox }>();
   // room around the feet a pose picture covers, in screen points at size 1.35
-  private static readonly POSE_BOX = { side: 44, up: 104, down: 12 };
-  // Moving residents are painted fresh every frame, with every joint and turn exactly where it
-  // is, while the frame's LIVE_BUDGET (ms, by the lag sweeper's load level) lasts; the rest use
-  // the kept poses. The cost of one painting is learned as the scene runs (paintMs).
-  private static readonly LIVE_BUDGET = [6, 3, 0, 0];
+  private static readonly POSE_BOX: PoseBox = { side: 44, up: 104, down: 12 };
+  // the same for someone walking, whose arms stay close
+  private static readonly WALK_BOX: PoseBox = { side: 34, up: 92, down: 6 };
+  // Live painting: how many times a second each resident who is turning, waving, setting off or
+  // stopping is painted with every joint exactly where it is, by the lag sweeper's load level.
+  // They still move at the full frame rate in between. At 0 they use kept poses for it too.
+  private static readonly LIVE_FPS = [30, 30, 0, 0];
+  // how near a full stride (or standing) counts as there, so kept poses take over
+  private static readonly SETTLED = 0.1;
   // The lag sweeper's load level (see sweeper.ts). The scene's sharpness never changes with it.
   load = 0;
   setLoad(level: number) {
     this.load = level;
     this.poseCap = ColonyScene.POSE_CAPS[level];
   }
-  // One sweep: kept poses over the level's cap go, oldest first, with their pictures, and so do
-  // the live pictures of residents who have gone indoors. Returns how many went.
+  // One sweep: the pictures of residents who have gone indoors go, then kept poses over the
+  // level's cap, oldest first. Returns how many went.
   sweep() {
     let n = 0;
+    const out = new Set(this.residents.filter((r) => r.out).map((r) => r.id));
+    for (const [k, img] of this.poses) {
+      const id = k.slice(0, k.indexOf('|'));
+      if (id === 'ondra' || out.has(id)) continue;
+      this.poses.delete(k);
+      freeCanvas(img);
+      n++;
+    }
     while (this.poses.size > this.poseCap) {
       const [k, img] = this.poses.entries().next().value!;
       this.poses.delete(k);
       freeCanvas(img);
       n++;
     }
-    for (const [id, cv] of this.live) {
-      if (this.residents.some((r) => r.id === id && r.out)) continue;
-      freeCanvas(cv);
+    for (const [id, l] of this.live) {
+      if (out.has(id)) continue;
+      freeCanvas(l.img);
       this.live.delete(id);
       n++;
     }
     return n;
   }
-  private liveLeft = 0;
-  private paintMs = 1;
-  private live = new Map<string, HTMLCanvasElement>();
+  // each resident's live picture and the scene time it was painted
+  private live = new Map<string, { img: HTMLCanvasElement; at: number }>();
   private person(x: number, y: number, suit: string, step: number, wave: number, faceId: string, size: number, flip = false, turn = 0, yaw = 0) {
-    const N = ColonyScene.POSE_STEPS;
+    const N = ColonyScene.LIVE_FPS[this.load] ? ColonyScene.POSE_STEPS : ColonyScene.ROUGH_STEPS;
     const loop = (v: number, n: number) => (Math.round((v - Math.floor(v)) * n) % n) / n;
     const outfit = hasOutfit(faceId);
     const moving = step !== 0;
@@ -2646,28 +2771,34 @@ export class ColonyScene {
     let paint: (g: Ctx) => void;
     let fresh: ((g: Ctx) => void) | null = null;
     let lift = { rise: 0, lean: 0 };
+    let box = ColonyScene.POSE_BOX;
     if (outfit) {
-      const raw = Math.max(0, Math.min(1, turn));
-      const t = raw < 0.03 ? 0 : raw > 0.97 ? 1 : Math.round(raw * N.turn) / N.turn;
+      const near = ColonyScene.SETTLED;
+      const raw = turn < near ? 0 : turn > 1 - near ? 1 : turn;
+      const t = raw === 0 || raw === 1 ? raw : Math.round(raw * N.turn) / N.turn;
       const w = Math.round(wave * N.wave) / N.wave;
       // standing (t 0), the stride has no say in the pose, so wherever it stopped is the same pose;
       // easing into or out of a walk it moves in coarser steps
       const ph = t > 0 ? loop(step / (Math.PI * 2), t >= 1 ? N.walk : N.ease) * Math.PI * 2 : 0;
       const idle = idlePhase(this.reduceMotion ? 0 : this.time + x * 0.013);
-      lift = raw >= 0.97 ? lift : idleBody(idle, 1 - raw);
+      lift = raw === 1 ? lift : idleBody(idle, 1 - raw);
       const a = Math.atan2(Math.sin(yaw), Math.cos(yaw));
       const yq = Math.round((a / Math.PI) * N.yaw) / N.yaw;
       // the head's idle tilt only while standing still facing you, so turns and waves reuse their poses
       const look = t > 0 || w > 0 || yq !== 0 ? 0 : loop(idle.look, N.idle);
       const q = { breath: 0, sway: 0, look };
       key = `${faceId}|${size}|${ph.toFixed(3)}|${t}|${w}|${look}|${yq}`;
+      // which box goes with a kept pose follows from its key, so one key is always one size
+      const keptBox = t === 1 && Math.abs(yq) === 0.5 && !w ? ColonyScene.WALK_BOX : ColonyScene.POSE_BOX;
       const k = size * ColonyScene.PERSON_SIZE * ColonyScene.OUTFIT_SIZE;
       paint = (g) => {
         g.scale(k, k);
         drawResidentAt(g, faceId, this.headViews(faceId), ph, t, w, q, yq * Math.PI);
       };
-      // anyone walking, turning or waving can be painted exactly as they are this frame
-      if ((raw > 0 || a !== 0 || wave > 0) && this.liveLeft >= this.paintMs) {
+      // side-on at a full stride, or standing facing you, the kept poses do; anything between is live
+      const settled = !wave && (raw === 1 ? Math.abs(Math.abs(a) - Math.PI / 2) < 0.02 : raw === 0 && a === 0);
+      if (!ColonyScene.LIVE_FPS[this.load] || settled) box = keptBox;
+      else {
         const exact = { breath: 0, sway: 0, look: 0 };
         fresh = (g) => {
           g.scale(k, k);
@@ -2695,28 +2826,28 @@ export class ColonyScene {
     }
     let img: HTMLCanvasElement;
     if (fresh) {
-      const t0 = performance.now();
-      let cv = this.live.get(faceId);
-      if (!cv) this.live.set(faceId, (cv = document.createElement('canvas')));
-      img = this.paintPose(cv, size, fresh);
-      const ms = performance.now() - t0;
-      this.liveLeft -= ms;
-      this.paintMs += (ms - this.paintMs) * 0.1;
+      let l = this.live.get(faceId);
+      if (!l) this.live.set(faceId, (l = { img: document.createElement('canvas'), at: -1 }));
+      const age = this.time - l.at;
+      const every = 1 / ColonyScene.LIVE_FPS[this.load];
+      // a picture left from an earlier turn is never shown again: it is painted over first
+      if (l.at < 0 || age > every * 4 || (age > every - 0.004 && this.paints < ColonyScene.PAINTS)) {
+        this.paintPose(l.img, size, box, fresh);
+        this.paints++;
+        l.at = this.time;
+      }
+      img = l.img;
     } else {
       const last = this.lastPose.get(faceId);
-      if (!this.poses.has(key) && this.poseSpent >= ColonyScene.POSE_BUDGET && last && this.poses.has(last)) img = this.pose(last, size, paint);
-      else {
-        const t0 = this.poses.has(key) ? 0 : performance.now();
-        img = this.pose(key, size, paint);
-        if (t0) {
-          const ms = performance.now() - t0;
-          this.poseSpent += ms;
-          this.paintMs += (ms - this.paintMs) * 0.1;
-        }
-        this.lastPose.set(faceId, key);
+      if (!this.poses.has(key) && this.paints >= ColonyScene.PAINTS && last && this.poses.has(last.key)) {
+        box = last.box;
+        img = this.pose(last.key, size, box, paint);
+      } else {
+        if (!this.poses.has(key)) this.paints++;
+        img = this.pose(key, size, box, paint);
+        this.lastPose.set(faceId, { key, box });
       }
     }
-    const B = ColonyScene.POSE_BOX;
     const sz = size / 1.35;
     const c = this.c;
     c.save();
@@ -2726,11 +2857,11 @@ export class ColonyScene {
       c.rotate(lift.lean * ColonyScene.SWAY_SHARE);
       c.scale(1, 1 + lift.rise / ColonyScene.BREATH_SPAN);
     }
-    c.drawImage(img, -B.side * sz, -B.up * sz, B.side * 2 * sz, (B.up + B.down) * sz);
+    c.drawImage(img, -box.side * sz, -box.up * sz, box.side * 2 * sz, (box.up + box.down) * sz);
     c.restore();
   }
 
-  private pose(key: string, size: number, paint: (g: Ctx) => void): HTMLCanvasElement {
+  private pose(key: string, size: number, box: PoseBox, paint: (g: Ctx) => void): HTMLCanvasElement {
     let img = this.poses.get(key);
     if (img) {
       // most recently used goes to the back, so the front is always the stalest
@@ -2738,7 +2869,7 @@ export class ColonyScene {
       this.poses.set(key, img);
       return img;
     }
-    const [w, h] = this.poseSize(size);
+    const [w, h] = this.poseSize(size, box);
     if (this.poses.size >= this.poseCap) {
       const [oldKey, old] = this.poses.entries().next().value!;
       this.poses.delete(oldKey);
@@ -2746,23 +2877,21 @@ export class ColonyScene {
       if (old.width === w && old.height === h) img = old;
       else freeCanvas(old);
     }
-    img = this.paintPose(img ?? document.createElement('canvas'), size, paint);
+    img = this.paintPose(img ?? document.createElement('canvas'), size, box, paint);
     this.poses.set(key, img);
     return img;
   }
 
   // a pose picture's size in pixels
-  private poseSize(size: number) {
-    const B = ColonyScene.POSE_BOX;
+  private poseSize(size: number, B: PoseBox) {
     const sz = size / 1.35;
     return [Math.ceil(B.side * 2 * sz * this.dpr), Math.ceil((B.up + B.down) * sz * this.dpr)];
   }
 
   // Paints one pose into `img`, sized to fit, feet at the box's anchor.
-  private paintPose(img: HTMLCanvasElement, size: number, paint: (g: Ctx) => void) {
-    const B = ColonyScene.POSE_BOX;
+  private paintPose(img: HTMLCanvasElement, size: number, box: PoseBox, paint: (g: Ctx) => void) {
     const sz = size / 1.35;
-    const [w, h] = this.poseSize(size);
+    const [w, h] = this.poseSize(size, box);
     if (img.width !== w || img.height !== h) {
       img.width = w;
       img.height = h;
@@ -2770,7 +2899,7 @@ export class ColonyScene {
     const g = img.getContext('2d')!;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, w, h);
-    g.setTransform(this.dpr, 0, 0, this.dpr, B.side * sz * this.dpr, B.up * sz * this.dpr);
+    g.setTransform(this.dpr, 0, 0, this.dpr, box.side * sz * this.dpr, box.up * sz * this.dpr);
     g.lineJoin = 'round';
     g.lineCap = 'round';
     const real = this.c;
@@ -2797,7 +2926,8 @@ export class ColonyScene {
     c.fill();
     if (this.stage) {
       c.drawImage(this.console(), x - 40, y - 56, 80, 60);
-      ccStarMap(c, x + 24, y - 27, this.reduceMotion ? 0 : this.time);
+      const R = CC_MAP_ROOM;
+      this.layer('map', x + 24 - R.side, y - 27 - R.up, R.side * 2, R.up + R.down, () => ccStarMap(this.c, x + 24, y - 27, this.reduceMotion ? 0 : this.time));
     }
     else c.drawImage(this.stall(), x - 40, y - 40, 80, 44);
     if (this.rationReady) {
@@ -2824,8 +2954,6 @@ export class ColonyScene {
   }
 
   private drawResidents(dt: number) {
-    this.poseSpent = Math.max(0, this.poseSpent - ColonyScene.POSE_BUDGET);
-    this.liveLeft = ColonyScene.LIVE_BUDGET[this.load];
     const py = this.pathY();
     // drawn far lane first, so whoever walks nearer the viewer passes in front
     this.takeTurns(dt);
@@ -4244,6 +4372,9 @@ const MINE_SPOTS = { rest: { x: -56, y: 9 }, tap: { x: -47, y: 10 }, cart: { x: 
 // at against the droid's right side.
 const PICK = 0.65;
 const PICK_REST = Math.atan2(-18, -5);
+// The area the mine's moving parts keep to, in its own units from its foot: from the handcart to
+// the sparks at the boulder, and up to a piece held overhead.
+const MINE_BOX = { left: -112, right: 72, top: -76, bottom: 34 };
 // The handcart beside the mine: its place as a share of the screen width into the world and how
 // far below the path its wheels stand, and where on its heap a tossed piece lands (from its base).
 const HANDCART_AT = { x: 2.53, drop: 64, land: { x: 12, y: -39 } };
@@ -4267,7 +4398,7 @@ const MINE_LOAD: LoadPiece[] = [
 // A small Eon Crystal mine, bottom centre at (x, y), drawn k times its base size: a rocky
 // mound with crystals growing out of it, a timber-framed tunnel mouth with a lantern, and rails
 // running out of the dark tunnel. The buffer stop, lantern, ore cart, boulder and the two miner
-// droids are drawn every frame by mineLive, so the cart can sit behind the buffer and things move.
+// droids are drawn by mineLive, so the cart can sit behind the buffer and things move.
 function mine(g: Ctx, x0: number, y0: number, k: number) {
   g.save();
   g.translate(x0, y0);
@@ -4427,11 +4558,8 @@ function mineLive(g: Ctx, x0: number, y0: number, k: number, t: number, calm: bo
   floor.addColorStop(1, 'rgba(255,190,90,0)');
   g.fillStyle = floor;
   g.fillRect(mx - 14, y - 20, 28, 20);
-  // the crystals on the mound and in the handcart glow, swelling and fading each at its own pace,
-  // and the mound's catch the light one after another
+  // the mound's crystals catch the light one after another
   if (!calm) {
-    const shards = [...MINE_SHARDS, ...HANDCART_SHARDS.map(([sx, sy, h, lean]) => [hc.x + sx * px, hc.y + sy * px, h * px, lean] as const)];
-    shards.forEach(([sx, sy, h, lean], i) => crystalGlow(g, sx, sy, h, lean, 0.5 + 0.5 * Math.sin(t * 1.7 + i * 1.9)));
     MINE_SHARDS.forEach(([sx, sy, h, lean], i) => {
       const u = ((t / 3.1 + i * 0.37) % 1 + 1) % 1;
       if (u > 0.16) return;
@@ -6805,6 +6933,9 @@ function ccGlobeSpot(dy: number, ry: number) {
 }
 // Dome size for each stage, as fractions of the building width.
 const CC_DOME = [[0.2, 0.13], [0.25, 0.2], [0.29, 0.2]] as const;
+// Room (screen points) the Command Center's moving parts need: above the crystal's middle for its
+// glow, left of the radar for its waves, and right of the generator's spark.
+const CC_ROOM = { crystal: 56, radar: 56, spark: 10 };
 // Turns per second about the upright axis and the two diagonals.
 const CC_SPIN = [1 / 4, 1 / 12, 1 / 6] as const;
 // The hollow wire globe, tumbling: it spins about the upright axis while that axis leans
@@ -6857,6 +6988,8 @@ function ccGlobe(g: Ctx, cx: number, cy: number, r: number, time: number) {
 // The star map hanging over the console's projector: the home colony in the middle and its
 // neighbours turning slowly round it. Far stars are drawn smaller and dimmer.
 const CC_MAP_TURN = 1 / 12;
+// room (screen points) the turning map needs round the projector
+const CC_MAP_ROOM = { side: 18, up: 32, down: 4 };
 const CC_MAP_STARS = [[0, -12.5, 0], [-8, -17, 3], [6, -20, -5], [9.5, -10.5, 2], [-4.5, -7.5, -7], [-6, -11.5, 8], [2, -23.5, 5]] as const;
 function ccStarMap(g: Ctx, mx: number, my: number, time: number) {
   const ang = time * CC_MAP_TURN * Math.PI * 2, ca = Math.cos(ang), sa = Math.sin(ang);

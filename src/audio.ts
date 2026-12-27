@@ -520,6 +520,22 @@ export function sfxMaxed() {
 }
 
 // One beat of a countdown.
+// An enemy barrage: a rattle of cannon fire `secs` long, `BARRAGE_SHOTS` a second, over a low rumble.
+const BARRAGE_SHOTS = 13;
+export function sfxBarrage(secs: number) {
+  if (!groups.ship) return;
+  play('barrage', () => {
+    burst('lowpass', 220, 0.8, 0.3, secs + 0.35);
+    const n = Math.round(secs * BARRAGE_SHOTS);
+    for (let i = 0; i < n; i++) {
+      const at = (i + Math.random() * 0.4) / BARRAGE_SHOTS;
+      const f = 620 + Math.random() * 320;
+      tone('sawtooth', f, f * 0.22, 0.055, 0.09, at);
+      burst('bandpass', 900 + Math.random() * 900, 1.2, 0.09, 0.07, at);
+    }
+  });
+}
+
 export function sfxCount() {
   if (!groups.ui) return;
   play('count', () => tone('sine', 660, 660, 0.12, 0.14));

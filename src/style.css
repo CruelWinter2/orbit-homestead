@@ -2169,7 +2169,11 @@ dialog.sheet.st-command { background: #101a3c; }
 .cc-fact > span:last-child { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
 .cc-fact b { font-family: var(--display); font-weight: 400; font-size: 1rem; line-height: 1.2; color: #ffd166; }
 .cc-fact small { color: #c3ccf0; font-size: 0.85rem; font-weight: 700; line-height: 1.3; }
-.cc-fact.cond { padding: 8px 12px; background: #221b52; border: 3px solid var(--ink); border-radius: 16px; box-shadow: inset 0 0 0 2px rgba(185, 166, 255, 0.4); }
+/* the Modifier card: its living sky (modSky.ts) lies under the words and its coloured edge over it */
+.cc-fact.cond { position: relative; z-index: 0; padding: 8px 12px; background: var(--sky-ground, #221b52); border: 3px solid var(--ink); border-radius: 16px; }
+.cc-fact.cond::after { content: ''; position: absolute; inset: 0; border-radius: 13px; box-shadow: inset 0 0 0 2px var(--sky-edge, rgba(185, 166, 255, 0.4)); pointer-events: none; }
+.cc-sky { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; border-radius: 13px; }
+.cc-fact.cond b, .cc-fact.cond small { -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
 .cc-fact.cond b { color: #d9ccff; }
 .cc-fact.cond small { color: #ffd166; }
 .cc-fact.tactic b { color: #ffb4a8; }
@@ -2252,6 +2256,8 @@ dialog.sheet.st-command { background: #101a3c; }
 .cc-badge { display: grid; place-items: center; flex: none; width: 46px; height: 46px; box-sizing: border-box; border: 3px solid var(--ink); border-radius: 50%; background: #2a3770; box-shadow: 0 0 14px var(--glow, rgba(125, 242, 213, 0.45)); }
 .cc-badge svg { width: 26px; height: 26px; }
 .cc-badge.big { width: 68px; height: 68px; }
+/* a modifier's logo fills its badge */
+.cc-badge.mod svg { width: 100%; height: 100%; }
 .cc-badge.big svg { width: 40px; height: 40px; }
 .cc-badge.teal { background: #1f5c58; --glow: rgba(125, 242, 213, 0.55); }
 .cc-badge.red { background: #6b2433; --glow: rgba(255, 107, 107, 0.55); }
@@ -2381,7 +2387,7 @@ dialog.sheet.st-command { background: #101a3c; }
   .duel-ab, .duel-acts .primary { transition: none; }
   .duel-ab.used { animation: none; }
 }
-/* a broadside is coming and the shield is ready: a red line pulses round the button */
+/* a barrage is coming and the shield is ready: a red line pulses round the button */
 .duel-ab.shield.warn { outline: 3px solid #ff5a5a; outline-offset: 0; box-shadow: 0 4px 0 var(--ink), 0 0 14px 2px rgba(255, 90, 90, 0.8); animation: ab-warn 0.4s ease-in-out infinite alternate; }
 /* the red line moves out and back by the same distance on every side of the button */
 @keyframes ab-warn { to { outline-offset: 3px; } }
@@ -2433,12 +2439,18 @@ dialog.sheet.st-command { background: #101a3c; }
 .duel-brief { position: absolute; z-index: 2; left: -3px; right: -3px; bottom: -3px; min-height: calc(100% + 6px); box-sizing: border-box; display: grid; align-content: center; gap: 6px; padding: 8px 14px; border: 3px solid var(--ink); border-radius: 22px; background: #0c102a; text-align: center; pointer-events: none; }
 .duel-brief[hidden] { display: none; }
 .duel-brief p { margin: 0; display: grid; gap: 1px; }
+/* the modifier's logo beside its two lines */
+.duel-brief p.with-logo { --logo: 38px; grid-template-columns: var(--logo) minmax(0, 1fr) var(--logo); column-gap: 8px; align-items: center; }
+.duel-brief .with-logo b, .duel-brief .with-logo span { grid-column: 2; }
+.duel-logo { grid-column: 1; grid-row: 1 / span 2; width: var(--logo); height: var(--logo); box-sizing: border-box; border: 2.5px solid var(--ink); border-radius: 50%; overflow: hidden; }
+.duel-logo svg { display: block; width: 100%; height: 100%; }
 .duel-brief b { color: #ffe08a; font-family: var(--display); font-size: min(0.95rem, 16px); line-height: 1.2; }
 .duel-brief span { color: #ffc0b8; font-size: min(0.85rem, 15px); line-height: 1.25; }
 /* on a short screen the two notes sit side by side, so the card stays inside the tray */
 @media (max-height: 700px) {
-  .duel-brief { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px 10px; }
+  .duel-brief { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 10px; align-items: center; padding: 6px 10px; }
   .duel-brief p:only-child { grid-column: 1 / -1; }
+  .duel-brief p.with-logo { --logo: 28px; grid-template-columns: var(--logo) minmax(0, 1fr); column-gap: 6px; }
   .duel-brief b { font-size: 14px; }
   .duel-brief span { font-size: 13px; line-height: 1.2; }
 }

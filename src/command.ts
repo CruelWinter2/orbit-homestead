@@ -17,6 +17,8 @@ import { makeDrone, makeShip } from './art';
 import { drawPart } from './partArt';
 import { drawCropIcon } from './cropArt';
 import { RAID_CRATE_ART } from './crateShow';
+import { mountSky } from './modSky';
+import { MOD_LOGO } from './modArt';
 import type { ToastPart } from './toastPart';
 
 // true in the builds for Google Play and the App Store (vite --mode store), which have no
@@ -928,7 +930,6 @@ export function initCommand(o: CommandDeps) {
   };
   // the dreadnought: a heavy hull seen nose down, two fins and a pair of red ports
   const DREAD_ART = '<svg viewBox="0 0 24 24"><g stroke="#1d1433" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5.6 8 2 10.6v5l3.6-2.2Z" fill="#b8475f"/><path d="M18.4 8l3.6 2.6v5l-3.6-2.2Z" fill="#b8475f"/><path d="M12 22 5.6 13.6V5.4L8.6 2.6h6.8l3 2.8v8.2Z" fill="#8d79c9"/><path d="M8.4 8h2.6l-.7 2.4H9ZM13 8h2.6L15 10.4h-1.3Z" fill="#ff6b5e" stroke-width="1.1"/><path d="M12 13.4v4.4" fill="none"/></g></svg>';
-  const COND_ART = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6" fill="#ffd166" stroke="#1d1433" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" stroke="#ffd166" stroke-width="2.2" stroke-linecap="round"/></svg>';
   const RADAR_ART = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#1f5c58" stroke="#1d1433" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#7df2d5" stroke-width="1.4"/><path d="M12 12 19 6.5A9.5 9.5 0 0 1 21.4 12Z" fill="#7df2d5"/><circle cx="15.5" cy="15" r="1.6" fill="#ffc93c"/></svg>';
   const TARGET_ART = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="#7df2d5" stroke="#1d1433" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="#1f5c58" stroke="#1d1433" stroke-width="1.8"/><circle cx="12" cy="12" r="1.6" fill="#fff"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="#1d1433" stroke-width="2" stroke-linecap="round"/></svg>';
   const art = (k: MenuKit, svg: string) => {
@@ -1273,7 +1274,12 @@ export function initCommand(o: CommandDeps) {
     body.append(strip);
     if (classOpen) body.append(classList(k, cls.n));
     const cond = raidCondition(now);
-    body.append(k.el('p', { cls: 'cc-fact cond' }, badge(k, COND_ART, 'violet'), k.el('span', {}, k.el('b', {}, 'Modifier: ', k.el('span', { cls: cond.good ? 'cc-cond-good' : 'cc-cond-bad' }, cond.name), ' ', k.el('span', { cls: 'cc-cond-left' }, `(${hours(untilReset).short})`)), k.el('small', {}, `${cond.line} in every fight.`))));
+    const logo = badge(k, MOD_LOGO[cond.id].art, 'mod');
+    logo.style.background = MOD_LOGO[cond.id].ground;
+    logo.style.setProperty('--glow', MOD_LOGO[cond.id].glow);
+    const condCard = k.el('p', { cls: 'cc-fact cond' }, logo, k.el('span', {}, k.el('b', {}, 'Modifier: ', k.el('span', { cls: cond.good ? 'cc-cond-good' : 'cc-cond-bad' }, cond.name), ' ', k.el('span', { cls: 'cc-cond-left' }, `(${hours(untilReset).short})`)), k.el('small', {}, `${cond.line} in every fight.`)));
+    mountSky(condCard, cond.id, o.calm(), () => game.s.settings.eco);
+    body.append(condCard);
 
     const rivals = token() && list ? list.outposts.slice(0, BLIP_AT.length) : [];
     const scope = k.el('div', { cls: 'cc-scope' + (o.calm() ? ' still' : '') });

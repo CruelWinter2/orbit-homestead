@@ -1389,7 +1389,7 @@ const duel = initDuel({
   game,
   renderer,
   speak: (t) => announcer.say(t),
-  sound: { shot: (tap, drone) => sfx.sfxShot(tap, drone, false), boom: () => sfx.sfxBreak(0, false, 0), count: sfx.sfxCount },
+  sound: { shot: (tap, drone) => sfx.sfxShot(tap, drone, false), boom: () => sfx.sfxBreak(0, false, 0), count: sfx.sfxCount, barrage: sfx.sfxBarrage },
   myName: () => command?.colonyName() ?? 'Your Fleet',
 });
 // The Command Center: its reveal, its screen and raids.

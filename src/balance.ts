@@ -922,9 +922,10 @@ export const MEDALS: Record<Medal, { name: string; line: string }> = {
 // After `wait` seconds at rest it refills, empty to full in `refill` seconds.
 // Shield cuts the damage the raider's fleet takes by `cut` for `secs` seconds, then needs `cool`
 // seconds (counted from when it went up). Repair gives every unit still flying `heal` of its
-// health and needs `cool` seconds. The enemy flagship warns of a broadside `every` seconds
-// after its last one landed (the first warning at `first`) and fires it `warn` seconds later, worth `hit` seconds of the enemy fleet's
-// damage spread over the raider's units. The enemy raises its own shield the same way
+// health and needs `cool` seconds. The enemy flagship warns of a barrage `every` seconds
+// after its last one landed (the first warning at `first`) and fires it `warn` seconds later: a storm of shots `storm`
+// seconds long, worth `hit` seconds of the enemy fleet's damage in all, landing in `waves` equal
+// waves spread over the raider's units. A shield that is up as it starts holds until it ends. The enemy raises its own shield the same way
 // (`foeShield`). The enemy repairs when one of its units
 // falls to `foeRepair.at` of its own health: `heal` of the whole fleet's health, shared out by
 // what each unit still flying is missing. A fleet with more than one repair waits `gap` seconds
@@ -956,18 +957,18 @@ export const DUEL = {
   exposed: { more: 0.25, after: 5 },
   weakened: { less: 0.5, after: 2 },
   slowed: { rate: 0.6, secs: 8 },
-  broadside: { first: 8, every: 12, warn: 2, hit: 3 },
+  barrage: { first: 8, every: 12, warn: 2, hit: 3, storm: 1.5, waves: 10 },
   foeShield: { first: 13, every: 16, secs: 3, cut: 0.7 },
   foeRepair: { at: 0.3, heal: 0.2, gap: 10 },
   classWidth: 300,
   steal: 0.1, stealCap: 0.3, haulMin: 5, haulMax: 60, drifterHaul: [10, 30],
 };
 // How a colony's fleet fights when it is raided. Each tactic changes one of the enemy's moves:
-// `broadside` and `foeShield` replace figures in DUEL's, `repairs` is how many times it repairs.
+// `barrage` and `foeShield` replace figures in DUEL's, `repairs` is how many times it repairs.
 export type Tactic = 'aggressor' | 'defender' | 'medic';
-export interface TacticDef { name: string; line: string; tip: string; broadside?: { first: number; every: number }; foeShield?: { secs: number }; repairs?: number }
+export interface TacticDef { name: string; line: string; tip: string; barrage?: { first: number; every: number }; foeShield?: { secs: number }; repairs?: number }
 export const TACTICS: Record<Tactic, TacticDef> = {
-  aggressor: { name: 'Aggressor', line: 'Broadsides every 8 seconds', tip: 'Its flagship fires broadsides far more often.', broadside: { first: 6, every: 6 } },
+  aggressor: { name: 'Aggressor', line: 'Barrages every 8 seconds', tip: 'Its flagship fires barrages far more often.', barrage: { first: 6, every: 6 } },
   defender: { name: 'Defender', line: 'Shields last 5 seconds', tip: 'Its shields last 5 seconds, not 3.', foeShield: { secs: 5 } },
   medic: { name: 'Medic', line: 'Repairs twice', tip: 'It repairs its fleet twice.', repairs: 2 },
 };
@@ -975,17 +976,17 @@ export const TACTIC_IDS = Object.keys(TACTICS) as Tactic[];
 export const isTactic = (v: unknown): v is Tactic => typeof v === 'string' && v in TACTICS;
 
 // Sector conditions: one a day (UTC) for every raid, practice fight and dreadnought strike.
-// `shield` scales how long every shield lasts, `broadside` what a broadside hits for, `refill`
+// `shield` scales how long every shield lasts, `barrage` what a barrage hits for, `refill`
 // the seconds Overdrive takes to refill, `repair` what every repair heals and `clock` is
 // seconds added to the fight's clock. `good` says whether it helps the player on the whole,
 // which colours its name on the radar.
-export interface ConditionDef { id: string; name: string; line: string; good: boolean; shield?: number; broadside?: number; refill?: number; repair?: number; clock?: number }
+export interface ConditionDef { id: string; name: string; line: string; good: boolean; shield?: number; barrage?: number; refill?: number; repair?: number; clock?: number }
 export const CONDITIONS: ConditionDef[] = [
   { id: 'flare', name: 'Solar Flare', line: 'All shields last half as long', good: false, shield: 0.5 },
-  { id: 'debris', name: 'Debris Field', line: 'Broadsides hit 50% harder', good: false, broadside: 1.5 },
+  { id: 'debris', name: 'Debris Field', line: 'Barrages hit 50% harder', good: false, barrage: 1.5 },
   { id: 'ion', name: 'Ion Storm', line: 'Overdrive refills twice as fast', good: true, refill: 0.5 },
   { id: 'mist', name: 'Nebula Mist', line: 'All repairs heal 50% more', good: true, repair: 1.5 },
-  { id: 'meteors', name: 'Meteor Shower', line: 'Sudden death comes 20 seconds sooner', good: false, clock: -20 },
+  { id: 'meteors', name: 'Meteor Shower', line: 'Sudden death comes 35 seconds sooner', good: false, clock: -35 },
 ];
 // The condition every fight is flown under today.
 export function raidCondition(now = Date.now()): ConditionDef {
