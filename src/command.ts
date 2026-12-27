@@ -6,7 +6,7 @@
 import type { CratePrize, FleetLook, Game, RaidNote } from './game';
 import type { ColonyScene } from './colonyScene';
 import type { Duel, DuelResult } from './duel';
-import { CLASS_NAMES, COMMAND, DREAD, DRONE_SKINS, DUEL, HIDDEN_SKINS, MEDALS, Medal, ORDERS, PILOTS, RAID, RARITY, Rarity, SHIELD, SHIP_SKINS, ShieldTrack, TACTICS, TACTIC_IDS, Tactic, isTactic, classBonus, raidClass, raidCondition, tidyPrice } from './balance';
+import { CLASS_NAMES, COMMAND, DREAD, DRONE_SKINS, DUEL, HIDDEN_SKINS, MEDALS, Medal, ORDERS, PILOTS, RAID, RARITY, Rarity, SHIELD, SHIP_SKINS, ShieldTrack, TACTICS, TACTIC_IDS, Tactic, isTactic, isBounty, classBonus, raidClass, raidCondition, tidyPrice } from './balance';
 import { fmt, money, sayMoney } from './format';
 import { call } from './leaderboard';
 import { closePopup } from './popups';
@@ -18,7 +18,7 @@ import { drawPart } from './partArt';
 import { drawCropIcon } from './cropArt';
 import { RAID_CRATE_ART } from './crateShow';
 import { mountSky } from './modSky';
-import { MOD_LOGO } from './modArt';
+import { MOD_LOGO, dreadLogo } from './modArt';
 import type { ToastPart } from './toastPart';
 
 // true in the builds for Google Play and the App Store (vite --mode store), which have no
@@ -96,8 +96,11 @@ export function initCommand(o: CommandDeps) {
   const pop = document.getElementById('cc-pop') as HTMLDialogElement;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   let tab: CommandTab = 'radar';
-  // the rival picked on the radar
+  // the rival whose preview is open, or was last
   let picked = '';
+  // the preview over the radar: one rival's fleet, or the weekly dreadnought
+  const view = document.getElementById('cc-view') as HTMLDialogElement;
+  let viewing: 'rival' | 'dread' | null = null;
   let raiding = false;
   // the outposts as the server last gave them, and how the asking went
   let list: OutpostList | null = null;
@@ -290,7 +293,6 @@ export function initCommand(o: CommandDeps) {
       list = r.data as OutpostList;
       listAt = Date.now();
       listState = 'idle';
-      if (!list.outposts.some((t) => t.id === picked)) picked = list.outposts[0]?.id ?? '';
     } catch {
       listState = 'failed';
     }
@@ -358,6 +360,8 @@ export function initCommand(o: CommandDeps) {
   // how a rival's fleet fights: what its colony chose, or one picked from its id
   const tacticOf = (t: Outpost): Tactic => (isTactic(t.tactic) ? t.tactic : TACTIC_IDS[Math.floor(seedOf(t.id, 6) * TACTIC_IDS.length)]);
   // what a win over `t` brings home from its rovers, at the fight's pay rate
+  // what launching a raid costs today, spoken
+  const launchText = () => { const n = game.raidCost(); return n ? `Launching costs ${n} Eon Crystals.` : 'Launching is free today.'; };
   const haulOf = (t: Outpost, server?: number) => tidyPrice(game.haulFor(server ?? (t.owner ? t.haul ?? 0 : null), seedOf(t.id, 5) * 100) * game.raidOdds(t).rate);
   // a pay rate as the card shows it: "1.9x"
   const rateText = (rate: number) => `${Math.round(rate * 10) / 10}x`;
@@ -383,6 +387,7 @@ export function initCommand(o: CommandDeps) {
       o.speak(msg);
       o.toast(msg);
       raiding = false;
+      dropView();
       tab = 'defence';
       o.openMenu();
       window.setTimeout(() => {
@@ -438,6 +443,7 @@ export function initCommand(o: CommandDeps) {
     o.log('raid-start', { target: target.id, power: target.power, practice });
     // the starfield covers the jump out to the fight, and opens on the two fleets
     const go = () => {
+      dropView();
       o.closeMenu();
       if (home) o.leaveColony();
       o.duel.start({ name: target.name, owner: target.owner, power: target.power, fort: target.fort, stage: target.stage, look: lookOf(target), tactic: tacticOf(target) },
@@ -740,9 +746,10 @@ export function initCommand(o: CommandDeps) {
     const home = o.inColony();
     o.log('dread-start', { hull: Math.round(d.hull) });
     const go = () => {
+      dropView();
       o.closeMenu();
       if (home) o.leaveColony();
-      o.duel.start({ name: d.name, owner: '', power: game.fleetPower(), fort: 0, stage: 1, tactic: DREAD.tactic, boss: true,
+      o.duel.start({ name: d.name, owner: '', power: game.fleetPower(), fort: 0, stage: 1, boss: true,
         look: { skin: DREAD.skin, pilot: DREAD.pilot, drone: 'tincan', drones: 0, methods: ['single'] } },
       (r) => void endStrike(d, id, r, home));
     };
@@ -928,9 +935,8 @@ export function initCommand(o: CommandDeps) {
     defender: '<svg viewBox="0 0 24 24"><g stroke="#1d1433" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4.4 3.6h3.4v2.6h2.5V3.6h3.4v2.6h2.5V3.6h3.4v6.2H4.4Z" fill="#c9d6ff"/><path d="M6 9.8h12l1.4 10.8H4.6Z" fill="#9fb8ff"/><path d="M10 20.6v-4a2 2 0 0 1 4 0v4Z" fill="#2a3770"/><path d="M5.6 13h12.8M9 9.8V13M15 9.8V13M7.2 16.6h2.2M14.6 16.6h2.2" fill="none" stroke-width="1.3"/></g></svg>',
     medic: '<svg viewBox="0 0 24 24"><path d="M9 3.5h6V9h5.5v6H15v5.5H9V15H3.5V9H9Z" fill="#7ee8a0" stroke="#1d1433" stroke-width="2" stroke-linejoin="round"/></svg>',
   };
-  // the dreadnought: a heavy hull seen nose down, two fins and a pair of red ports
-  const DREAD_ART = '<svg viewBox="0 0 24 24"><g stroke="#1d1433" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5.6 8 2 10.6v5l3.6-2.2Z" fill="#b8475f"/><path d="M18.4 8l3.6 2.6v5l-3.6-2.2Z" fill="#b8475f"/><path d="M12 22 5.6 13.6V5.4L8.6 2.6h6.8l3 2.8v8.2Z" fill="#8d79c9"/><path d="M8.4 8h2.6l-.7 2.4H9ZM13 8h2.6L15 10.4h-1.3Z" fill="#ff6b5e" stroke-width="1.1"/><path d="M12 13.4v4.4" fill="none"/></g></svg>';
   const RADAR_ART = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#1f5c58" stroke="#1d1433" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#7df2d5" stroke-width="1.4"/><path d="M12 12 19 6.5A9.5 9.5 0 0 1 21.4 12Z" fill="#7df2d5"/><circle cx="15.5" cy="15" r="1.6" fill="#ffc93c"/></svg>';
+  const CHEVRON_ART = '<svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const TARGET_ART = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="#7df2d5" stroke="#1d1433" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="#1f5c58" stroke="#1d1433" stroke-width="1.8"/><circle cx="12" cy="12" r="1.6" fill="#fff"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="#1d1433" stroke-width="2" stroke-linecap="round"/></svg>';
   const art = (k: MenuKit, svg: string) => {
     const s = k.el('span', { cls: 'cc-art' });
@@ -1132,7 +1138,7 @@ export function initCommand(o: CommandDeps) {
         card.append(cardTop(k, badge(k, 'i-bolt', 'red'), n.colony, `${n.by} · ${hours(now - n.at).short} ago`));
         if (n.took) card.append(pills(k, pill(k, ['Took ', ...k.coins(money(n.took)), ' from your rovers'], 'bad')));
         if (isPlayer(n.id)) {
-          card.append(k.button(`back-${n.id}-${n.at}`, 'Raid Back', left > 0 ? `Raid ${n.colony} back. Launching costs ${game.raidCost()} Eon Crystals.` : 'You have no raids left for now.', left > 0,
+          card.append(k.button(`back-${n.id}-${n.at}`, 'Raid Back', left > 0 ? `Raid ${n.colony} back. ${launchText()}` : 'You have no raids left for now.', left > 0,
             () => void startRaid(raidBackFoe(n)), 'mini hot'));
         }
         body.append(card);
@@ -1239,7 +1245,7 @@ export function initCommand(o: CommandDeps) {
     return box;
   }
 
-  // The Command Center's home: who you are, the radar of rivals and the one picked.
+  // The Command Center's home: who you are, the dreadnought, today's modifier and the radar of rivals.
   function radarView(body: HTMLElement, k: MenuKit) {
     const c = game.s.cc;
     const now = Date.now();
@@ -1273,11 +1279,12 @@ export function initCommand(o: CommandDeps) {
     );
     body.append(strip);
     if (classOpen) body.append(classList(k, cls.n));
+    dreadBar(body, k);
     const cond = raidCondition(now);
     const logo = badge(k, MOD_LOGO[cond.id].art, 'mod');
     logo.style.background = MOD_LOGO[cond.id].ground;
     logo.style.setProperty('--glow', MOD_LOGO[cond.id].glow);
-    const condCard = k.el('p', { cls: 'cc-fact cond' }, logo, k.el('span', {}, k.el('b', {}, 'Modifier: ', k.el('span', { cls: cond.good ? 'cc-cond-good' : 'cc-cond-bad' }, cond.name), ' ', k.el('span', { cls: 'cc-cond-left' }, `(${hours(untilReset).short})`)), k.el('small', {}, `${cond.line} in every fight.`)));
+    const condCard = k.el('p', { cls: 'cc-fact cond' }, logo, k.el('span', {}, k.el('b', {}, 'Modifier: ', k.el('span', { cls: cond.good ? 'cc-cond-good' : 'cc-cond-bad' }, cond.name), ' ', k.el('span', { cls: 'cc-cond-left' }, `(${hours(untilReset).short})`)), k.el('small', {}, isBounty(cond) || cond.meteors ? `${cond.line}.` : `${cond.line} in every fight.`)));
     mountSky(condCard, cond.id, o.calm(), () => game.s.settings.eco);
     body.append(condCard);
 
@@ -1289,22 +1296,21 @@ export function initCommand(o: CommandDeps) {
     rivals.forEach((t, i) => {
       const v = verdict(t);
       const b = k.button(`blip-${t.id}`, [k.el('u', {}), k.el('span', {}, t.name), k.el('small', {}, fmt(t.power))],
-        `${t.name}, ${t.owner ? `${t.owner}'s colony` : 'a drifting outpost'}. Fleet Power ${fmt(t.power)}. ${v.text}. Tactic: ${TACTICS[tacticOf(t)].name}.${t.id === picked ? ' Picked.' : ''}`, true, () => {
+        `${t.name}, ${t.owner ? `${t.owner}'s colony` : 'a drifting outpost'}. Fleet Power ${fmt(t.power)}. ${v.text}. Tactic: ${TACTICS[tacticOf(t)].name}.`, true, () => {
           picked = t.id;
-          o.speak(`${t.name} picked. ${v.text}.`);
-          k.rerender();
-        }, `cc-blip ${v.cls}${t.id === picked ? ' on' : ''}`);
+          openView('rival', k);
+        }, `cc-blip ${v.cls}${viewing === 'rival' && t.id === picked ? ' on' : ''}`);
       b.style.left = `${BLIP_AT[i][0]}%`;
       b.style.top = `${BLIP_AT[i][1]}%`;
-      b.setAttribute('aria-pressed', String(t.id === picked));
+      b.setAttribute('aria-haspopup', 'dialog');
       scope.append(b);
     });
     body.append(scope);
 
+    // what stands in for the rivals: signed out, still scanning, or no answer
     const card = k.el('div', { cls: 'cc-rival' });
-    // under the picked rival: practice, when rivals change and notes about this save
+    // under the radar: practice, when rivals change and notes about this save
     const more = k.el('div', { cls: 'cc-rival cc-more' });
-    let raidBtn: HTMLButtonElement | null = null;
     const practice = () => {
       if (__STORE__) return;
       const level = PRACTICE.find(([, e]) => e === practiceEdge) ?? PRACTICE[1];
@@ -1334,75 +1340,144 @@ export function initCommand(o: CommandDeps) {
         k.button('raid-retry', 'Try Again', 'Scan for rivals again', true, () => void loadOutposts(true), 'mini'));
     } else {
       void loadOutposts();
-      const t = rivals.find((x) => x.id === picked) ?? rivals[0];
-      if (!t) card.append(k.el('p', {}, 'No rivals in range right now.'));
-      else {
-        const v = verdict(t);
-        const odds = game.raidOdds(t);
-        const loot = game.raidLoot(odds, now);
-        const haul = haulOf(t);
-        const look = lookOf(t);
-        const mine = game.fleetPower();
-        const head = k.el('div', { cls: 'cc-target' }, badge(k, TARGET_ART, 'gold'),
-          k.el('span', { cls: 'cc-target-text' },
-            k.el('span', { cls: 'cc-target-name' }, k.el('b', { cls: 'cc-rival-name' }, t.name), pill(k, v.tag, v.cls === 'easy' ? 'good' : v.cls === 'hard' ? 'bad' : 'gold')),
-            k.el('small', {}, `${t.owner ? `${t.owner}'s colony` : 'Drifting outpost'} · Fortitude ${t.fort} · ${look.drones ? `${look.drones} drone${look.drones > 1 ? 's' : ''}` : 'no drones'}`)));
-        const vs = k.el('div', { cls: 'cc-vs' },
-          k.el('span', { cls: 'cc-vs-lbl' }, k.el('span', {}, `You ${fmt(mine)}`), k.el('span', {}, `Them ${fmt(t.power)}`)),
-          k.el('span', { cls: 'cc-vs-bar' }, k.el('i', {}), k.el('i', {})));
-        vs.setAttribute('role', 'img');
-        vs.setAttribute('aria-label', `Fleet Power: you ${fmt(mine)}, them ${fmt(t.power)}. ${v.text}.`);
-        const [a, b] = vs.querySelectorAll('i');
-        a.style.flexGrow = String(Math.max(1, mine));
-        b.style.flexGrow = String(Math.max(1, t.power));
-        const rate = rateText(odds.rate);
-        const prize = pills(k,
-          pill(k, `${rate} Pay Rate`, odds.kind === 'easy' ? 'bad' : odds.kind === 'hard' ? 'good' : 'gold', 'i-bolt'),
-          pill(k, `${money(haul)} Haul`, '', 'i-coin'),
-          pill(k, `${money(loot.coins)} Pay`, '', 'i-coin'),
-          ...(loot.crystals ? [pill(k, String(loot.crystals), '', 'i-crystal')] : []),
-          pill(k, `${loot.parts} ${RARITY[loot.part].name} Parts`, '', 'i-gear'));
-        const prizeText = `${rate} pay rate. Their rovers carry ${sayMoney(haul)} coins, and a win also pays ${sayMoney(loot.coins)} coins${loot.crystals ? `, ${loot.crystals} Eon Crystals` : ''} and ${loot.parts} ${RARITY[loot.part].name} Parts.`;
-        prize.setAttribute('aria-label', prizeText);
-        prize.setAttribute('role', 'group');
-        const left = list.left;
-        const rateNote = k.el('small', { cls: 'cc-rate-note' }, odds.kind === 'easy' ? `Easy fights pay little${loot.crystals ? '' : ', give no Eon Crystals back'} and don't count towards Raids Won.`
-          : odds.kind === 'hard' ? `Stronger fleets pay the most${loot.part !== game.partRarity() ? ', with rarer parts' : ''}.` : 'Even fights pay the usual rate. Stronger rivals pay more.');
-        const tac = TACTICS[tacticOf(t)];
-        const cost = game.raidCost();
-        const short = cost > game.s.crystals;
-        const tactic = k.el('p', { cls: 'cc-fact tactic' }, badge(k, TACTIC_ART[tacticOf(t)], 'red'), k.el('span', {}, k.el('b', {}, `Tactic: ${tac.name}`), k.el('small', {}, tac.tip)));
-        card.append(head, fleetPic(k, look), vs, tactic, prize, rateNote);
-        // under the word: what launching costs and the raids left of the day's, as two small pills
-        const fact = (...kids: (Node | string)[]) => k.el('span', { cls: 'cc-raid-fact' }, ...kids);
-        const facts = k.el('span', { cls: 'cc-raid-facts' }, ...(left < 1 ? [fact(`Next in ${hours(Math.max(0, list.nextAt * 1000 - now)).short}`)]
-          : [fact(art(k, 'i-crystal'), short ? `Need ${cost}` : String(cost)), fact(`${left}/${list.limit}`)]));
-        raidBtn = k.button('raid-go', [k.el('span', { cls: 'cc-raid-word' }, art(k, 'i-bolt'), 'Raid'), facts],
-          left < 1 ? 'You have no raids left for now.' : short ? `Launching a raid costs ${cost} Eon Crystals. You have ${fmt(game.s.crystals)}.`
-            : `Raid ${t.name}. ${v.text}. Tactic: ${tac.name}. ${tac.tip} Launching costs ${cost} Eon Crystals, spent whether you win, lose or retreat. ${left > 1 ? `Uses 1 of your ${left} raids left` : 'Your last raid for now'}. ${prizeText}`,
-          left > 0 && !short, () => void startRaid(t), 'cc-act cc-raid-go stack');
-      }
+      if (rivals.length) body.append(k.el('p', { cls: 'cc-scope-tip' }, 'Tap a dot to size up that fleet.'));
+      else card.append(k.el('p', {}, 'No rivals in range right now.'));
       practice();
       more.append(k.el('small', { cls: 'cc-later' }, `New rivals come into range in ${hours(Math.max(0, list.changeAt * 1000 - now)).short}.`));
     }
     if (!token() || !list) practice();
     if (game.s.devUsed) more.append(k.el('small', {}, 'This save was changed with the Developer Panel, so it only meets drifting outposts and stays off the boards.'));
-    body.append(card);
-    // the Raid button stays at the foot of the screen until the card has scrolled into view
-    if (raidBtn) body.append(k.el('div', { cls: 'cc-raid-dock' }, raidBtn));
+    if (card.childElementCount) body.append(card);
     if (more.childElementCount) body.append(more);
-    dreadCard(body, k);
+    paintView(k);
   }
 
-  // The weekly dreadnought under the radar: the shared hull, this colony's part in wearing it
-  // down, the day's strike and, once it has fallen, the bounty.
-  function dreadCard(body: HTMLElement, k: MenuKit) {
-    if (!token()) return;
+  // ---- the preview: a pop-up over the radar that fades in when a dot or the dreadnought's bar is tapped
+  view.querySelector('.sheet-close')!.addEventListener('click', () => closePopup(view));
+  view.addEventListener('close', () => {
+    if (!viewing) return;
+    const from = viewing === 'rival' ? `blip-${picked}` : 'dread-open';
+    viewing = null;
+    kit?.rerender();
+    // the dot was redrawn while the preview was up, so focus is handed back by hand
+    (document.querySelector(`dialog[open] [data-key="${from}"]`) as HTMLElement | null)?.focus();
+  });
+  function openView(what: 'rival' | 'dread', k: MenuKit) {
+    viewing = what;
+    k.rerender();
+    (view.querySelector('.cc-view-body') as HTMLElement).scrollTop = 0;
+    if (!view.open) view.showModal();
+  }
+  // Takes the preview down at once, for a fight about to start or a view being left.
+  function dropView() {
+    viewing = null;
+    if (view.open) view.close();
+  }
+  // Fills the preview with what is known now, keeping its place and the focused button.
+  function paintView(k: MenuKit) {
+    if (!viewing) return;
+    const title = view.querySelector('h2') as HTMLElement;
+    const body = view.querySelector('.cc-view-body') as HTMLElement;
+    const foot = view.querySelector('.cc-view-foot') as HTMLElement;
+    const key = view.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.key : undefined;
+    const at = body.scrollTop;
+    body.replaceChildren();
+    foot.replaceChildren();
+    view.classList.toggle('dread', viewing === 'dread');
+    if (viewing === 'dread') dreadView(title, body, foot, k);
+    else {
+      const t = list?.outposts.find((x) => x.id === picked);
+      if (t) rivalView(title, body, foot, t, k);
+      else body.append(k.el('p', {}, 'That outpost has drifted out of range.'));
+    }
+    body.scrollTop = at;
+    if (key) (view.querySelector(`[data-key="${key}"]`) as HTMLElement | null)?.focus();
+  }
+
+  // One rival up close: how it compares, its fleet and tactic, what a win pays, and Raid.
+  function rivalView(title: HTMLElement, body: HTMLElement, foot: HTMLElement, t: Outpost, k: MenuKit) {
+    if (!list) return;
     const now = Date.now();
-    body.append(sectionHead(k, 'Weekly Dreadnought'));
-    const card = k.el('div', { cls: 'cc-rival cc-dread' });
-    body.append(card);
+    title.textContent = t.name;
+    const v = verdict(t);
+    const odds = game.raidOdds(t);
+    const loot = game.raidLoot(odds, now);
+    const haul = haulOf(t);
+    const look = lookOf(t);
+    const mine = game.fleetPower();
+    const head = k.el('div', { cls: 'cc-target' }, badge(k, TARGET_ART, 'gold'),
+      k.el('span', { cls: 'cc-target-text' },
+        k.el('span', { cls: 'cc-target-name' }, pill(k, v.tag, v.cls === 'easy' ? 'good' : v.cls === 'hard' ? 'bad' : 'gold')),
+        k.el('small', {}, `${t.owner ? `${t.owner}'s colony` : 'Drifting outpost'} · Fortitude ${t.fort} · ${look.drones ? `${look.drones} drone${look.drones > 1 ? 's' : ''}` : 'no drones'}`)));
+    const vs = k.el('div', { cls: 'cc-vs' },
+      k.el('span', { cls: 'cc-vs-lbl' }, k.el('span', {}, `You ${fmt(mine)}`), k.el('span', {}, `Them ${fmt(t.power)}`)),
+      k.el('span', { cls: 'cc-vs-bar' }, k.el('i', {}), k.el('i', {})));
+    vs.setAttribute('role', 'img');
+    vs.setAttribute('aria-label', `Fleet Power: you ${fmt(mine)}, them ${fmt(t.power)}. ${v.text}.`);
+    const [a, b] = vs.querySelectorAll('i');
+    a.style.flexGrow = String(Math.max(1, mine));
+    b.style.flexGrow = String(Math.max(1, t.power));
+    const rate = rateText(odds.rate);
+    const prize = pills(k,
+      pill(k, `${rate} Pay Rate`, odds.kind === 'easy' ? 'bad' : odds.kind === 'hard' ? 'good' : 'gold', 'i-bolt'),
+      pill(k, `${money(haul)} Haul`, '', 'i-coin'),
+      pill(k, `${money(loot.coins)} Pay`, '', 'i-coin'),
+      ...(loot.crystals ? [pill(k, String(loot.crystals), '', 'i-crystal')] : []),
+      pill(k, `${loot.parts} ${RARITY[loot.part].name} Parts`, '', 'i-gear'));
+    const prizeText = `${rate} pay rate. Their rovers carry ${sayMoney(haul)} coins, and a win also pays ${sayMoney(loot.coins)} coins${loot.crystals ? `, ${loot.crystals} Eon Crystals` : ''} and ${loot.parts} ${RARITY[loot.part].name} Parts.`;
+    prize.setAttribute('aria-label', prizeText);
+    prize.setAttribute('role', 'group');
+    const left = list.left;
+    const rateNote = k.el('small', { cls: 'cc-rate-note' }, odds.kind === 'easy' ? `Easy fights pay little${loot.crystals ? '' : ', give no Eon Crystals back'} and don't count towards Raids Won.`
+      : odds.kind === 'hard' ? `Stronger fleets pay the most${loot.part !== game.partRarity() ? ', with rarer parts' : ''}.` : 'Even fights pay the usual rate. Stronger rivals pay more.');
+    const tac = TACTICS[tacticOf(t)];
+    const cost = game.raidCost();
+    const short = cost > game.s.crystals;
+    const tactic = k.el('p', { cls: 'cc-fact tactic' }, badge(k, TACTIC_ART[tacticOf(t)], 'red'), k.el('span', {}, k.el('b', {}, `Tactic: ${tac.name}`), k.el('small', {}, tac.tip)));
+    body.append(head, fleetPic(k, look), vs, tactic, prize, rateNote);
+    // under the word: what launching costs and the raids left of the day's, as two small pills
+    const fact = (...kids: (Node | string)[]) => k.el('span', { cls: 'cc-raid-fact' }, ...kids);
+    const facts = k.el('span', { cls: 'cc-raid-facts' }, ...(left < 1 ? [fact(`Next in ${hours(Math.max(0, list.nextAt * 1000 - now)).short}`)]
+      : [fact(art(k, 'i-crystal'), short ? `Need ${cost}` : cost ? String(cost) : 'Free'), fact(`${left}/${list.limit}`)]));
+    foot.append(k.button('raid-go', [k.el('span', { cls: 'cc-raid-word' }, art(k, 'i-bolt'), 'Raid'), facts],
+      left < 1 ? 'You have no raids left for now.' : short ? `Launching a raid costs ${cost} Eon Crystals. You have ${fmt(game.s.crystals)}.`
+        : `Raid ${t.name}. ${v.text}. Tactic: ${tac.name}. ${tac.tip} ${cost ? `Launching costs ${cost} Eon Crystals, spent whether you win, lose or retreat.` : launchText()} ${left > 1 ? `Uses 1 of your ${left} raids left` : 'Your last raid for now'}. ${prizeText}`,
+      left > 0 && !short, () => void startRaid(t), 'cc-act cc-raid-go stack'));
+  }
+
+  // The weekly dreadnought's bar over the modifier: its hull at a glance and whether a strike or
+  // a bounty is waiting. A tap opens the whole of it in the preview.
+  function dreadBar(body: HTMLElement, k: MenuKit) {
+    if (!token()) return;
+    void loadDread();
+    const now = Date.now();
     const d = dread;
+    const leftPct = !d || d.felled ? 0 : Math.max(1, Math.ceil((d.hull / d.max) * 100));
+    const wait = d ? span(Math.max(0, d.nextAt * 1000 - now)) : null;
+    const leaves = d ? span(Math.max(0, d.endsAt * 1000 - now)) : null;
+    const ready = !!d && (d.bounty || (!d.felled && !d.struckToday));
+    const [note, said] = !d ? (dreadLoad === 'failed' ? ['Couldn’t reach it. Tap to try again.', 'Couldn’t reach it. Opens a way to try again.'] : ['Scanning…', 'Scanning.'])
+      : d.bounty ? ['Bounty ready to collect', 'A bounty is ready to collect.']
+        : d.felled ? [`Next one in ${leaves!.short}`, `The next one arrives in ${leaves!.spoken}.`]
+          : d.struckToday ? [`Next strike in ${wait!.short}`, `Your next strike is in ${wait!.spoken}.`] : ['Strike ready', 'Your strike is ready.'];
+    const text = k.el('span', { cls: 'cc-target-text' },
+      k.el('span', { cls: 'cc-target-name' }, k.el('b', {}, 'Weekly Dreadnought'), ...(d ? [pill(k, d.felled ? 'Destroyed' : `Hull ${leftPct}%`, d.felled ? 'good' : 'bad')] : [])),
+      ...(d ? [k.el('span', { cls: 'cc-hull-bar' }, k.el('i', {}))] : []),
+      k.el('small', { cls: ready ? 'ready' : '' }, note));
+    const fill = text.querySelector<HTMLElement>('.cc-hull-bar i');
+    if (fill) fill.style.width = `${leftPct && Math.max(2, leftPct)}%`;
+    const b = k.button('dread-open', [badge(k, dreadLogo(), 'red ship'), text, art(k, CHEVRON_ART)],
+      `Weekly Dreadnought${d ? `: ${d.name}, ${d.felled ? 'destroyed' : `hull ${leftPct}%`}` : ''}. ${said}`, true, () => openView('dread', k), 'cc-dread-bar');
+    b.setAttribute('aria-haspopup', 'dialog');
+    body.append(b);
+  }
+
+  // The weekly dreadnought up close: the shared hull, this colony's part in wearing it down, the
+  // day's strike and, once it has fallen, the bounty.
+  function dreadView(title: HTMLElement, card: HTMLElement, foot: HTMLElement, k: MenuKit) {
+    const now = Date.now();
+    const d = dread;
+    title.textContent = d?.name ?? 'Weekly Dreadnought';
     if (!d) {
       if (dreadLoad === 'failed') {
         card.append(k.el('p', { cls: 'cc-warn' }, 'Couldn’t reach the dreadnought. Check your connection and try again.'),
@@ -1419,9 +1494,9 @@ export function initCommand(o: CommandDeps) {
     const loot = game.dreadLoot(now);
     const lootText = `${sayMoney(loot.coins)} coins${loot.crystals ? `, ${loot.crystals} Eon Crystals` : ''} and ${loot.parts} ${RARITY[loot.part].name} Parts`;
     const leaves = span(Math.max(0, d.endsAt * 1000 - now));
-    card.append(k.el('div', { cls: 'cc-target' }, badge(k, DREAD_ART, 'red'),
+    card.append(k.el('div', { cls: 'cc-target' }, badge(k, dreadLogo(), 'red ship'),
       k.el('span', { cls: 'cc-target-text' },
-        k.el('span', { cls: 'cc-target-name' }, k.el('b', { cls: 'cc-rival-name' }, d.name), pill(k, d.felled ? 'Destroyed' : `Hull ${leftPct}%`, d.felled ? 'good' : 'bad')),
+        k.el('span', { cls: 'cc-target-name' }, pill(k, d.felled ? 'Destroyed' : `Hull ${leftPct}%`, d.felled ? 'good' : 'bad')),
         k.el('small', {}, d.felled ? `A new dreadnought arrives in ${leaves.short}` : `Pirate dreadnought · leaves in ${leaves.short}`))));
     const hull = k.el('div', { cls: 'cc-hull' },
       k.el('span', { cls: 'cc-hull-lbl' }, k.el('span', {}, 'Shared Hull'), k.el('span', {}, `${fmt(Math.ceil(d.hull))} of ${fmt(d.max)}`)),
@@ -1442,15 +1517,17 @@ export function initCommand(o: CommandDeps) {
     const claim = () => k.button('dread-claim', [art(k, 'i-crystal'), k.el('span', { cls: 'cc-act-text' }, 'Collect Bounty', k.el('small', {}, d.bountyName))],
       `Collect your bounty for ${d.bountyName}: ${lootText}.`, !claiming, () => void claimBounty(), 'cc-act cc-raid-go cc-dread-go');
     if (d.felled) {
-      if (d.bounty) card.append(k.el('p', {}, 'The hull has fallen! Every colony that struck it shares the bounty.'), prize, claim());
-      else card.append(k.el('p', {}, d.mine > 0 ? 'The hull has fallen and your bounty is collected.' : 'The hull fell before your colony struck it, so there is no bounty this time.'));
+      if (d.bounty) {
+        card.append(k.el('p', {}, 'The hull has fallen! Every colony that struck it shares the bounty.'), prize);
+        foot.append(claim());
+      } else card.append(k.el('p', {}, d.mine > 0 ? 'The hull has fallen and your bounty is collected.' : 'The hull fell before your colony struck it, so there is no bounty this time.'));
       return;
     }
     card.append(prize, k.el('small', { cls: 'cc-rate-note' }, 'Every colony wears down the same hull. One free strike a day pays coins for the Hull Damage you score; when the hull falls, every colony that struck it shares the bounty.'));
     // last week's bounty, still waiting
-    if (d.bounty) card.append(claim());
+    if (d.bounty) foot.append(claim());
     const wait = span(Math.max(0, d.nextAt * 1000 - now));
-    card.append(k.button('dread-strike', [art(k, 'i-bolt'), k.el('span', { cls: 'cc-act-text' }, 'Strike', k.el('small', {}, d.struckToday ? `Next strike in ${wait.short}` : 'Free, once a day'))],
+    foot.append(k.button('dread-strike', [art(k, 'i-bolt'), k.el('span', { cls: 'cc-act-text' }, 'Strike', k.el('small', {}, d.struckToday ? `Next strike in ${wait.short}` : 'Free, once a day'))],
       d.struckToday ? `You have struck ${d.name} today. Your next strike is in ${wait.spoken}.`
         : `Strike ${d.name}. Fight one section of its hull and score all the Hull Damage you can. Free once a day, and it uses none of your raids. The bounty when it falls: ${lootText}.`,
       !d.struckToday, () => void startStrike(), 'cc-act cc-raid-go cc-dread-go'));
@@ -1634,11 +1711,12 @@ export function initCommand(o: CommandDeps) {
       const now = Date.now();
       return [tab, picked, practiceEdge, c.tactic, JSON.stringify(c.orders), c.stage, c.name, JSON.stringify(c.tracks), c.hits.length, c.log.length, c.won, game.shieldDown(now), game.safeUntil() > now, Math.round(game.shieldDent(now) * 200),
         (['green', 'civ', 'fort'] as ShieldTrack[]).map((id) => { const p = game.trackPrice(id); return p === null ? 'max' : game.s.credits >= p; }).join(','),
-        game.stagePrice() !== null && game.s.credits >= game.stagePrice()!, listState, listAt, nameNote, !!token(), game.fleetPower(), Math.floor(now / 60000)].join('|');
+        game.stagePrice() !== null && game.s.credits >= game.stagePrice()!, listState, listAt, dreadLoad, dreadAt, nameNote, !!token(), game.fleetPower(), Math.floor(now / 60000)].join('|');
     },
     // builds a view other than Supplies
     render(body: HTMLElement, k: MenuKit) {
       kit = k;
+      if (tab !== 'radar') dropView();
       if (tab === 'orders') ordersTab(body, k);
       else if (tab === 'defence') shieldTab(body, k);
       else radarView(body, k);

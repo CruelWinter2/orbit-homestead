@@ -15,6 +15,8 @@ export const ADMOB = {
 };
 // how long the stand-in runs, in seconds
 const STAND_IN_SECONDS = 3;
+// the wait between an ad closing and its reward, while the game's sound fades back in, in ms
+const AD_SETTLE_MS = 400;
 
 const ids = () => (Capacitor.getPlatform() === 'ios' ? ADMOB.ios : ADMOB.android);
 
@@ -46,7 +48,7 @@ function loadRewarded(): Promise<boolean> {
   return rewardLoad;
 }
 
-async function playRewarded(): Promise<AdResult> {
+async function playRewarded(quiet: (on: boolean) => void): Promise<AdResult> {
   if (!(await loadRewarded())) {
     rewardLoad = null;
     return 'failed';
@@ -65,10 +67,13 @@ async function playRewarded(): Promise<AdResult> {
       gone.then((h) => h.remove());
       failed.then((h) => h.remove());
       void loadRewarded();
-      done(r);
+      quiet(false);
+      // the game's sound fades back in first, so what the ad earned is heard being collected
+      window.setTimeout(() => done(r), AD_SETTLE_MS);
     };
     const gone = AdMob.addListener(RewardAdPluginEvents.Dismissed, () => finish(earned ? 'watched' : 'closed'));
     const failed = AdMob.addListener(RewardAdPluginEvents.FailedToShow, () => finish('failed'));
+    quiet(true);
     AdMob.showRewardVideoAd().then(() => { earned = true; }, () => finish('failed'));
   });
 }
@@ -76,8 +81,10 @@ async function playRewarded(): Promise<AdResult> {
 // Plays a rewarded ad. Resolves 'watched' when it ran to the end (the reward is earned),
 // 'closed' when the player shut it early and 'failed' when none could load.
 export type AdResult = 'watched' | 'closed' | 'failed';
-export function showRewarded(say: (text: string) => void): Promise<AdResult> {
-  if (LIVE) return playRewarded();
+// `quiet` hushes the game's sound while an ad covers it, since an iPhone doesn't always tell the
+// game it has been covered.
+export function showRewarded(say: (text: string) => void, quiet: (on: boolean) => void): Promise<AdResult> {
+  if (LIVE) return playRewarded(quiet);
   const dlg = document.getElementById('video-stand-in') as HTMLDialogElement;
   const left = dlg.querySelector('.video-left') as HTMLElement;
   return new Promise((done) => {

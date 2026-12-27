@@ -406,7 +406,8 @@ export const LASER_TICKS_PER_SECOND = 20;
 // Eon Laser beams stay steady.
 export const ECO = { shotsPerSecond: 1.2 };
 // The Eon Laser is held, not tapped: while the player holds, the beam adds this many extra
-// volleys of damage per second (like tapping that fast); letting go pauses the beam briefly.
+// volleys of damage per second (like tapping that fast). Letting go of a hold longer than
+// pauseSeconds pauses the beam for that long; a quick tap doesn't.
 export const LASER_HOLD = { boostPerSecond: 5, pauseSeconds: 0.2 };
 
 // `finish`: not sold; given for reaching the final sector.
@@ -920,8 +921,10 @@ export const MEDALS: Record<Medal, { name: string; line: string }> = {
 // +85%) and the ship keeps firing volleys while the gauge lasts (`gauge` seconds, starting
 // full). A tap runs it for at least `minOn` seconds, so tapping burns the gauge like holding.
 // After `wait` seconds at rest it refills, empty to full in `refill` seconds.
-// Shield cuts the damage the raider's fleet takes by `cut` for `secs` seconds, then needs `cool`
-// seconds (counted from when it went up). Repair gives every unit still flying `heal` of its
+// Shield cuts the damage the raider's fleet takes by `cut` while it is up. It runs on a gauge of
+// `secs` seconds that drains while up and starts refilling, empty to full in `refill` seconds, the
+// moment it drops. It can be lowered at any time once it has been up `minOn` seconds, and raised
+// again `rest` seconds after it came down, from `least` of a full gauge. Repair gives every unit still flying `heal` of its
 // health and needs `cool` seconds. The enemy flagship warns of a barrage `every` seconds
 // after its last one landed (the first warning at `first`) and fires it `warn` seconds later: a storm of shots `storm`
 // seconds long, worth `hit` seconds of the enemy fleet's damage in all, landing in `waves` equal
@@ -952,7 +955,7 @@ export const DUEL = {
   practiceEdge: 150,
   fireVolley: 0.5, fireEvery: 0.7,
   overdrive: { gauge: 4, boost: 0.85, minOn: 0.35, wait: 1, refill: 8 },
-  shield: { secs: 3, cut: 0.75, cool: 14 },
+  shield: { secs: 3, cut: 0.75, refill: 11, least: 0.25, minOn: 0.35, rest: 3 },
   repair: { heal: 0.3, cool: 22 },
   exposed: { more: 0.25, after: 5 },
   weakened: { less: 0.5, after: 2 },
@@ -975,19 +978,30 @@ export const TACTICS: Record<Tactic, TacticDef> = {
 export const TACTIC_IDS = Object.keys(TACTICS) as Tactic[];
 export const isTactic = (v: unknown): v is Tactic => typeof v === 'string' && v in TACTICS;
 
+// Meteors falling through a fight: the first land at `first` seconds and more every `every`, each
+// fall called `warn` seconds ahead. One hits every unit still flying on both sides for `hit` of its
+// full health, whatever its Fortitude, guard or costs (`hull` of it for a dreadnought's section, far
+// too big to feel them as much). A fleet whose shield is up as they land takes nothing.
+export const METEORS = { first: 6, every: 8, warn: 1.5, hit: 0.08, hull: 0.02 };
+
 // Sector conditions: one a day (UTC) for every raid, practice fight and dreadnought strike.
 // `shield` scales how long every shield lasts, `barrage` what a barrage hits for, `refill`
-// the seconds Overdrive takes to refill, `repair` what every repair heals and `clock` is
-// seconds added to the fight's clock. `good` says whether it helps the player on the whole,
+// the seconds Overdrive takes to refill and `repair` what every repair heals. `meteors` has
+// METEORS fall on both fleets. `good` says whether it helps the player on the whole,
 // which colours its name on the radar.
-export interface ConditionDef { id: string; name: string; line: string; good: boolean; shield?: number; barrage?: number; refill?: number; repair?: number; clock?: number }
+// `launch` replaces what a raid costs to launch, in Eon Crystals, and changes nothing in the fight
+// itself, so it means nothing to a strike or a practice fight.
+export interface ConditionDef { id: string; name: string; line: string; good: boolean; shield?: number; barrage?: number; refill?: number; repair?: number; meteors?: boolean; launch?: number }
 export const CONDITIONS: ConditionDef[] = [
   { id: 'flare', name: 'Solar Flare', line: 'All shields last half as long', good: false, shield: 0.5 },
   { id: 'debris', name: 'Debris Field', line: 'Barrages hit 50% harder', good: false, barrage: 1.5 },
   { id: 'ion', name: 'Ion Storm', line: 'Overdrive refills twice as fast', good: true, refill: 0.5 },
+  { id: 'meteors', name: 'Meteor Shower', line: `Meteors hit both fleets every ${METEORS.every} seconds, and shields block them`, good: false, meteors: true },
   { id: 'mist', name: 'Nebula Mist', line: 'All repairs heal 50% more', good: true, repair: 1.5 },
-  { id: 'meteors', name: 'Meteor Shower', line: 'Sudden death comes 35 seconds sooner', good: false, clock: -35 },
+  { id: 'tide', name: 'Crystal Tide', line: 'Raids cost no Eon Crystals to launch', good: true, launch: 0 },
 ];
+// Whether a condition is about what raids pay or cost, and so leaves the fight as it is.
+export const isBounty = (c: ConditionDef) => c.launch !== undefined;
 // The condition every fight is flown under today.
 export function raidCondition(now = Date.now()): ConditionDef {
   return CONDITIONS[Math.floor(now / 86400e3) % CONDITIONS.length];
@@ -999,8 +1013,10 @@ export function raidCondition(now = Date.now()): ConditionDef {
 // scored is 100 for one clock's worth. `fire` scales how hard it hits back. A strike pays
 // `strikePays` asteroids' worth for 100 Hull Damage; the bounty goes to everyone who struck it
 // once it falls.
+// `skin` is its own ship (dreadnought.ts), which nobody can fly. `barrage` replaces figures in DUEL's.
 export const DREAD = {
-  skin: 'void', pilot: 'grizz', scale: 1.45, tactic: 'aggressor' as Tactic,
+  skin: 'dreadnought', pilot: 'grizz', scale: 1.45,
+  barrage: { every: 13, hit: 3.5 },
   section: 1.2, fire: 0.5,
   strikePays: 10,
   bounty: { coins: 60, crystals: 10, parts: 5, up: 1 },

@@ -20,6 +20,8 @@ const ION = { ground: ['#081634', '#123a6b'], edge: 'rgba(120,215,255,.8)', stri
 const MIST = { ground: ['#1c1346', '#3a1c63'], edge: 'rgba(255,150,225,.65)', clouds: 10, motes: 11, pulseEvery: [7, 16] };
 const METEOR = { ground: ['#0d1230', '#341733'], edge: 'rgba(255,130,100,.7)', every: [0.06, 0.5], shower: 0.1, showerSize: [4, 9], angle: [0.36, 0.7], speed: [45, 150], blow: 0.2 };
 
+const TIDE = { ground: ['#081634', '#12506e'], edge: 'rgba(120,235,255,.8)', crystals: 7, size: [4, 9], speed: [10, 26], waves: 3, swellEvery: [2.2, 5.5], swellFor: [2.6, 3.6], load: [4, 8], leapEvery: [0.7, 2.2], rayEvery: [0.6, 1.8] };
+
 const TAU = Math.PI * 2;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const span = (r: number[]) => rnd(r[0], r[1]);
@@ -513,7 +515,222 @@ function meteors(lay: Lay): Scene {
   };
 }
 
-const SCENES: Record<string, (lay: Lay) => Scene> = { flare, debris, ion, mist, meteors };
+// A four-pointed glint, `r` long, at strength `a`.
+function twinkle(g: Ctx, x: number, y: number, r: number, a: number, col: string) {
+  if (a <= 0 || r <= 0) return;
+  g.globalAlpha = Math.min(1, a);
+  g.fillStyle = col;
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const d = (i * TAU) / 8, k = i % 2 ? r * 0.16 : r;
+    if (i) g.lineTo(x + Math.cos(d) * k, y + Math.sin(d) * k);
+    else g.moveTo(x + k, y);
+  }
+  g.fill();
+  g.globalAlpha = 1;
+}
+
+// Things that drift left across a scene at their own depth, each made anew as it comes round.
+interface Drifter { x: number; y: number; r: number; v: number; far: number; a: number; spin: number; kind: number; bob: (t: number) => number; lit: (t: number) => number }
+function drifters(n: number, size: number[], speed: number[], kinds: number) {
+  const make = (x: number): Drifter => {
+    const far = Math.pow(Math.random(), 1.4);
+    return { x, y: rnd(-0.05, 1.05), r: size[0] + far * (size[1] - size[0]), v: (speed[0] + far * (speed[1] - speed[0])) * rnd(0.8, 1.2), far, a: rnd(0, TAU), spin: rnd(0.4, 1.7) * pick([-1, 1]), kind: Math.floor(Math.random() * kinds), bob: wander(rnd(0.3, 0.8)), lit: wander(rnd(0.8, 2.2)) };
+  };
+  const list = Array.from({ length: Math.round(n) }, () => make(Math.random() * 1.1));
+  list.sort((a, b) => a.far - b.far);
+  return (w: number, h: number, dt: number, t: number, each: (d: Drifter, x: number, y: number) => void) => {
+    list.forEach((d, i) => {
+      d.x -= (d.v * dt) / w;
+      d.a += d.spin * dt;
+      if (d.x * w < -d.r * 2) list[i] = { ...make(1), x: 1 + (d.r * 2) / w, far: d.far, r: d.r };
+      each(list[i], list[i].x * w, list[i].y * h + d.bob(t) * 5);
+    });
+  };
+}
+
+// ---- Crystal Tide: glowing surf, wave behind wave, with crystals riding it. Every few seconds a
+// great swell rolls through carrying a load of crystals on its crest, rears up and crashes in a
+// burst of shards and spray. Crystals leap from the water, and light plays up out of the deep.
+function tide(lay: Lay): Scene {
+  const stars = starfield(22 * lay.many, lay.field ? 14 : 1.6);
+  const spray = sparks(46);
+  const glints = sparks();
+  const riders = drifters(TIDE.crystals * lay.many, TIDE.size, TIDE.speed, 3);
+  const COLS = [['#7fe3ff', '#e2fbff', '#2b8fc4'], ['#b99bff', '#f0e8ff', '#6a48c8'], ['#6ff0d2', '#dcfff6', '#1f9a8c']];
+  // back to front: how far down each wave sits, its colour, and how it moves
+  const rows = lay.field ? [0.2, 0.52, 0.84] : [0.46, 0.64, 0.84];
+  const waves = rows.map((y, i) => ({ y, lift: wander(rnd(0.35, 0.6)), roll: [1.1, 1.6, 2.2][i], at: rnd(0, TAU), long: [1.5, 1.15, 0.85][i], tall: [0.07, 0.085, 0.1][i], top: ['80,150,235', '60,195,225', '95,235,225'][i], deep: ['40,50,130', '20,80,140', '10,90,120'][i] }));
+  interface Gem { off: number; r: number; tilt: number; kind: number }
+  interface Swell { t: number; life: number; tall: number; load: Gem[]; broke: boolean; row: number }
+  interface Leap { x: number; y: number; vx: number; vy: number; a: number; spin: number; r: number; kind: number }
+  interface Ray { x: number; wide: number; lean: number; t: number; life: number; a: number }
+  let swell: Swell | null = null;
+  const leaps: Leap[] = [];
+  const rays: Ray[] = [];
+  const nextSwell = clock(TIDE.swellEvery), nextLeap = clock(TIDE.leapEvery), nextRay = clock(TIDE.rayEvery);
+
+  const crystal = (g: Ctx, x: number, y: number, r: number, turn: number, kind: number, a: number, shine: number) => {
+    const [body, lit, deep] = COLS[kind];
+    const h = r * 0.5;
+    g.save();
+    g.translate(x, y);
+    g.rotate(turn);
+    g.globalAlpha = a;
+    const face = (col: string, ...p: number[]) => {
+      g.beginPath();
+      for (let i = 0; i < p.length; i += 2) if (i) g.lineTo(p[i], p[i + 1]); else g.moveTo(p[i], p[i + 1]);
+      g.closePath();
+      g.fillStyle = col;
+      g.fill();
+    };
+    face(body, 0, -r, h, -r * 0.4, h * 0.85, r * 0.45, 0, r, -h * 0.85, r * 0.45, -h, -r * 0.4);
+    face(lit, 0, -r, -h, -r * 0.4, -h * 0.85, r * 0.45, -h * 0.15, r * 0.7, -h * 0.1, -r * 0.3);
+    face(deep, h, -r * 0.4, h * 0.85, r * 0.45, 0, r, h * 0.35, -r * 0.15);
+    g.beginPath();
+    [[0, -r], [h, -r * 0.4], [h * 0.85, r * 0.45], [0, r], [-h * 0.85, r * 0.45], [-h, -r * 0.4]].forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+    g.closePath();
+    g.lineJoin = 'round';
+    g.lineWidth = Math.max(0.7, r * 0.15);
+    g.strokeStyle = INK;
+    g.stroke();
+    g.restore();
+    if (shine > 0) twinkle(g, x - h * 0.4, y - r * 0.55, r * (0.6 + shine * 0.9), shine, '#ffffff');
+  };
+
+  return {
+    ground: TIDE.ground, edge: TIDE.edge,
+    draw(g, w, h, dt, t) {
+      const unit = Math.min(h, 90);
+      stars(g, w, h, dt, t);
+      glow(g, '120,110,255', w * 0.72, h * 0.1, w * 0.45, h * 0.8, 0.4);
+      glow(g, '60,230,220', w * 0.9, h * 0.75, w * 0.4, h * 0.8, 0.35);
+
+      if (nextSwell(dt) && !swell) swell = { t: 0, life: span(TIDE.swellFor), tall: rnd(0.3, 0.44), broke: false, row: 1, load: Array.from({ length: Math.round(span(TIDE.load)) }, (_, i) => ({ off: (i - 2.5) * rnd(0.024, 0.04), r: unit * rnd(0.09, 0.19) * (lay.field ? 0.62 : 1), tilt: rnd(-0.7, 0.7), kind: Math.floor(Math.random() * 3) })) };
+      let peak = -9, rise = 0;
+      if (swell) {
+        swell.t += dt / swell.life;
+        const k = swell.t;
+        peak = w * (1.12 - (lay.field ? 0.9 : 0.6) * k);
+        // it gathers, rears, then falls away as it breaks
+        rise = swell.tall * unit * Math.min(1, k * 2.4) * (k < 0.74 ? 1 : Math.max(0, 1 - (k - 0.74) / 0.2));
+        if (k >= 1) swell = null;
+      }
+      const reach = Math.max(w * 0.5, 150);
+      // the far side of a swell slopes up gently and its face, on the left, is steep
+      const lump = (x: number) => { const d = (x - peak) / (unit * (x < peak ? 0.42 : 1.15)); return rise * Math.exp(-d * d); };
+      const level = (i: number, x: number) => {
+        const v = waves[i];
+        const p = (x / reach) * TAU * v.long;
+        return h * (v.y + v.lift(t) * 0.05) - unit * v.tall * (Math.sin(p + t * v.roll + v.at) + 0.45 * Math.sin(p * 2.1 + t * v.roll * 1.6)) - (i === 1 ? lump(x) : i === 2 ? lump(x) * 0.35 : 0);
+      };
+
+      if (nextRay(dt) && rays.length < 6 && !lay.field) rays.push({ x: rnd(w * 0.2, w), wide: rnd(6, 20), lean: rnd(-14, 14), t: 0, life: rnd(1.6, 3.4), a: rnd(0.12, 0.28) });
+      if (nextLeap(dt) && leaps.length < 5) {
+        const x = rnd(w * 0.35, w * 0.98);
+        leaps.push({ x, y: level(1, x), vx: -rnd(8, 28), vy: -rnd(0.9, 1.35) * unit, a: rnd(0, TAU), spin: rnd(2, 5) * pick([-1, 1]), r: unit * rnd(0.07, 0.12), kind: Math.floor(Math.random() * 3) });
+        for (let i = 0; i < 7; i++) spray.add({ x, y: level(1, x), vx: rnd(-16, 16), vy: -rnd(12, 42), life: rnd(0.4, 0.9), r: rnd(0.5, 1.3), col: '#d8fbff' });
+      }
+
+      waves.forEach((v, i) => {
+        // things in the air pass behind the front wave
+        if (i === 2) {
+          let n = 0;
+          for (const l of leaps) {
+            l.vy += unit * 1.7 * dt;
+            l.x += l.vx * dt;
+            l.y += l.vy * dt;
+            l.a += l.spin * dt;
+            if (l.vy > 0 && l.y > level(1, l.x) + l.r) {
+              for (let q = 0; q < 8; q++) spray.add({ x: l.x, y: level(1, l.x), vx: rnd(-22, 22), vy: -rnd(10, 40), life: rnd(0.4, 0.9), r: rnd(0.5, 1.4), col: pick(['#d8fbff', '#9ff0ff']) });
+              continue;
+            }
+            crystal(g, l.x, l.y, l.r, l.a, l.kind, 1, Math.max(0, Math.sin(l.a * 2)) ** 6);
+            leaps[n++] = l;
+          }
+          leaps.length = n;
+          if (swell) for (const q of swell.load) {
+            const x = peak + q.off * w;
+            if (swell.t < 0.8) crystal(g, x, level(1, x) - q.r * 0.45, q.r, q.tilt + Math.sin(t * 3 + q.off * 40) * 0.2, q.kind, 1, Math.max(0, Math.sin(t * 4 + q.off * 90)) ** 5);
+          }
+        }
+        g.beginPath();
+        g.moveTo(-6, level(i, -6));
+        for (let x = 0; x <= w + 6; x += 5) g.lineTo(x, level(i, x));
+        g.lineTo(w + 8, h + 8);
+        g.lineTo(-6, h + 8);
+        g.closePath();
+        const top = h * v.y - unit * 0.3;
+        const water = g.createLinearGradient(0, top, 0, top + unit * (lay.field ? 1.5 : 0.95));
+        water.addColorStop(0, `rgba(${v.top},${0.75 - i * 0.05})`);
+        water.addColorStop(1, `rgba(${v.deep},${lay.field ? 0 : 0.55})`);
+        g.fillStyle = water;
+        g.fill();
+        // foam along the crest, brightest where it is climbing
+        g.lineJoin = 'round';
+        g.lineCap = 'butt';
+        g.fillStyle = i ? '#e6fdff' : '#a9cdfa';
+        g.globalAlpha = i ? 0.75 : 0.5;
+        const thick = (x: number) => 0.5 + Math.min(1, Math.abs(level(i, x + 4) - level(i, x - 4)) / 4) * 2;
+        g.beginPath();
+        g.moveTo(-6, level(i, -6));
+        for (let x = 0; x <= w + 6; x += 5) g.lineTo(x, level(i, x));
+        for (let x = w + 6; x >= -6; x -= 5) g.lineTo(x, level(i, x) + thick(x));
+        g.closePath();
+        g.fill();
+        g.globalAlpha = 1;
+      });
+
+      // light fanning up from below
+      g.globalCompositeOperation = 'lighter';
+      let n = 0;
+      for (const r of rays) {
+        r.t += dt;
+        if (r.t >= r.life) continue;
+        const a = Math.sin((r.t / r.life) * Math.PI) * r.a;
+        const fan = g.createLinearGradient(0, h, 0, h * 0.15);
+        fan.addColorStop(0, `rgba(130,255,240,${a})`);
+        fan.addColorStop(1, 'rgba(130,255,240,0)');
+        g.fillStyle = fan;
+        g.beginPath();
+        g.moveTo(r.x - r.wide * 0.3, h);
+        g.lineTo(r.x + r.wide * 0.3, h);
+        g.lineTo(r.x + r.lean + r.wide, h * 0.12);
+        g.lineTo(r.x + r.lean - r.wide, h * 0.12);
+        g.fill();
+        rays[n++] = r;
+      }
+      rays.length = n;
+      g.globalCompositeOperation = 'source-over';
+
+      riders(w, h, dt, t, (d, x) => {
+        const y = level(2, x);
+        const slope = Math.atan2(level(2, x + 4) - level(2, x - 4), 8);
+        crystal(g, x, y - d.r * 0.25, d.r, slope + Math.sin(d.a * 0.6) * 0.35, d.kind, 0.95, Math.max(0, d.lit(t) - 0.4) * 1.6);
+      });
+
+      if (swell && rise > 2) {
+        // spindrift torn off the top
+        if (Math.random() < dt * 40) spray.add({ x: peak + rnd(-6, 8), y: level(1, peak) - 1, vx: rnd(6, 40), vy: -rnd(4, 26), life: rnd(0.4, 1), r: rnd(0.5, 1.3), col: pick(['#ffffff', '#c9fbff']) });
+        if (!swell.broke && swell.t >= 0.74) {
+          swell.broke = true;
+          const y = level(1, peak);
+          for (let i = 0; i < 34; i++) {
+            const a = rnd(-Math.PI, 0), v = rnd(18, 96);
+            spray.add({ x: peak + rnd(-14, 14), y, vx: Math.cos(a) * v - 14, vy: Math.sin(a) * v, life: rnd(0.6, 1.5), r: rnd(0.6, 2), col: pick(['#ffffff', '#c9fbff', '#8ff0ff', '#d3c2ff']) });
+          }
+          for (const q of swell.load) if (leaps.length < 12) leaps.push({ x: peak + q.off * w, y: y - q.r, vx: rnd(-60, 26), vy: -rnd(0.5, 1.25) * unit, a: q.tilt, spin: rnd(-7, 7), r: q.r, kind: q.kind });
+        }
+        if (swell.t > 0.7 && swell.t < 0.9) glow(g, '200,255,255', peak, level(1, peak), unit * 0.6, unit * 0.45, 0.7 * (1 - Math.abs(swell.t - 0.78) / 0.12));
+      }
+      if (Math.random() < dt * 5) glints.add({ x: rnd(w * 0.15, w), y: rnd(h * 0.4, h), vx: -rnd(1, 6), vy: -rnd(3, 12), life: rnd(0.8, 2), r: rnd(0.4, 1.1), col: '#bdfcf4' });
+      glints.draw(g, dt);
+      spray.draw(g, dt);
+    },
+  };
+}
+
+const SCENES: Record<string, (lay: Lay) => Scene> = { flare, debris, ion, meteors, mist, tide };
 
 // A raid's battlefield sky. The scene is drawn `zoom` times the card's size onto a picture of its
 // own at `res` pixels a point and `fps` frames a second (`slowFps` when the phone is struggling or

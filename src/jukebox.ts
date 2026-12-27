@@ -4,7 +4,7 @@
 // A small player sits under the gear and Eco button: a disc, a pause/play button and a skip button.
 // When a song starts, or the disc is tapped, a card with its title and artist rolls out of the
 // player and back.
-import { audioRunning, graph } from './audio';
+import { audioRunning, FADE_OUT_MS, graph } from './audio';
 import { SONGS_AT_START, TRACKS, Track, trackUrl } from './tracks';
 
 // loudness of the songs against the game's sounds at full Music volume
@@ -16,6 +16,7 @@ const GAP = 1.5;
 const SKIP_FADE = 0.8;
 const SKIP_GAP = 0.4;
 const PAUSE_FADE = 0.4;
+const RESUME_FADE = 1.2;
 // how long the title card stays out before rolling back, in ms
 const CARD_MS = 5000;
 
@@ -120,14 +121,18 @@ export class Jukebox {
     return LEVEL * this.volume;
   }
 
-  // Leaving the app or the screen turning off stops the song at once (no fade, since the
-  // sound engine is put to sleep straight after); coming back carries on where it stopped.
+  // Leaving the app or the screen turning off stops the song as soon as the sound engine's own
+  // quick fade out is over; coming back carries on where it stopped, rising from silence.
+  private stopTimer = 0;
   setVisible(on: boolean) {
     this.visible = on;
     if (!on) {
       window.clearTimeout(this.gapTimer);
       this.advancing = false;
-      for (const c of this.ch) c.el.pause();
+      window.clearTimeout(this.stopTimer);
+      this.stopTimer = window.setTimeout(() => {
+        if (!this.visible) for (const c of this.ch) c.el.pause();
+      }, FADE_OUT_MS);
       this.playing = false;
       this.refresh();
       return;
@@ -283,8 +288,10 @@ export class Jukebox {
       }
       if (!this.playing) {
         if (!this.wire()) return;
+        const stopped = c.el.paused;
         c.el.play().catch(() => (this.playing = false));
-        this.fade(c, this.level(), 1.2);
+        if (stopped) this.fadeIn(c, this.level(), RESUME_FADE);
+        else this.fade(c, this.level(), RESUME_FADE);
         this.playing = true;
         this.refresh();
       }

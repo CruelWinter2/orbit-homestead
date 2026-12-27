@@ -6,7 +6,7 @@ import { HIDDEN_SKINS,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, weaponPartCost,
   LANDMARKS, GOLDEN, CRYSTAL_DAY, BLITZ, NOVA, FINISHER, SURGE, SPARK, LOCK, finisherGain, JOURNEY, journeyStars, landmarkAt,
   REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, PART_WORTH, roundParts, UNLOCK_SHARE, ECO,
-  MULTIPLIERS, MULTIPLIER_MAX_HOURS, COMMAND, SHIELD, RAID, DUEL, ShieldTrack, tidyPrice, ORDERS, OrderDef, FightKind, duelEdge, Tactic, isTactic, Medal, DREAD, CROPS, raidClass, classBonus, ECON, coinScale, powerTopUp,
+  MULTIPLIERS, MULTIPLIER_MAX_HOURS, COMMAND, SHIELD, RAID, DUEL, ShieldTrack, tidyPrice, ORDERS, OrderDef, FightKind, duelEdge, Tactic, isTactic, Medal, DREAD, CROPS, raidClass, raidCondition, classBonus, ECON, coinScale, powerTopUp,
 } from './balance';
 
 export interface Settings {
@@ -569,6 +569,8 @@ export class Game {
   // Eon Laser hold: boosted while held, then a short pause after letting go.
   laserHeld = false;
   private laserPause = 0;
+  // how long the current hold has lasted, in seconds
+  private heldFor = 0;
   // Damage past the last break, carried into the next asteroid by the Nova Cannon.
   private overkill = 0;
   // Developer panel switches (prototype only, never saved).
@@ -895,6 +897,9 @@ export class Game {
   // ---- simulation
   update(dt: number) {
     this.releaseTap();
+    if (this.laserHeld) this.heldFor += dt;
+    // runs down between asteroids too, so a pause never holds up the next one
+    if (this.laserPause > 0) this.laserPause -= dt;
     if (this.inBoss() && this.arriveLeft <= 0) {
       if (!this.dev.freezeGiant) this.bossLeft -= dt;
       if (!this.bossWarned && this.bossLeft <= 10) {
@@ -927,7 +932,7 @@ export class Game {
     if (this.arriveLeft > 0) {
       this.arriveLeft -= dt * pace;
       // Every ship opens fire as soon as the asteroid is on screen, while it is still drifting in.
-      if (BALANCE.arriveSeconds - this.arriveLeft < BALANCE.openFireSeconds) return;
+      if (this.tooFar()) return;
     }
 
     // a giant's weak spot moves once it loses a share of its health, or after moveSeconds if it
@@ -942,13 +947,12 @@ export class Game {
     }
     const weakOf = (i: number) => this.weakAligned || this.weakBy[i] || this.dev.alwaysWeak;
 
-    if (this.laserPause > 0) this.laserPause -= dt;
     const guns: Shooter[] = [];
     for (const sh of this.shooters()) {
       if (!this.asteroid) break;
       if (sh.method === 'laser') {
         // A beam hits in small, fast ticks instead of separate shots.
-        // Holding boosts every Eon Laser in the fleet; letting go pauses them all briefly.
+        // Holding boosts every Eon Laser in the fleet; letting go of a real hold pauses them all briefly.
         const held = this.laserHeld;
         if (this.laserPause > 0) {
           this.beamIn[sh.index] = 0;
@@ -1043,9 +1047,13 @@ export class Game {
     return true;
   }
 
+  // Whether the asteroid is still too far out for the fleet to open fire on.
+  private tooFar(): boolean {
+    return this.arriveLeft > 0 && BALANCE.arriveSeconds - this.arriveLeft < BALANCE.openFireSeconds;
+  }
+
   private tapsOpen(): boolean {
-    if (!this.asteroid) return false;
-    return !(this.arriveLeft > 0 && BALANCE.arriveSeconds - this.arriveLeft < BALANCE.openFireSeconds);
+    return !!this.asteroid && !this.tooFar();
   }
 
   // fires the next waiting tap once its turn comes
@@ -1086,7 +1094,7 @@ export class Game {
   laserSoundState(heard = { ship: true, drone: true }): 'off' | 'passive' | 'held' {
     const audible = this.shooters().some((x) => x.method === 'laser' && (x.index === 0 ? heard.ship : heard.drone));
     if (!this.asteroid || !audible) return 'off';
-    if (this.arriveLeft > 0 && BALANCE.arriveSeconds - this.arriveLeft < BALANCE.openFireSeconds) return 'off';
+    if (this.tooFar()) return 'off';
     // The short pause after letting go doesn't silence the hum; it just eases back to passive.
     return this.laserHeld ? 'held' : 'passive';
   }
@@ -1098,7 +1106,9 @@ export class Game {
   setLaserHold(on: boolean) {
     if (on === this.laserHeld) return;
     this.laserHeld = on;
-    if (!on) this.laserPause = LASER_HOLD.pauseSeconds;
+    // pressing again ends a pause, and a quick tap doesn't start one, so tapping never stops the beams
+    this.laserPause = !on && this.heldFor >= LASER_HOLD.pauseSeconds ? LASER_HOLD.pauseSeconds : 0;
+    this.heldFor = 0;
   }
 
   // Calls the giant back at once. Offered only after it has got away, until it is fought again.
@@ -1806,8 +1816,8 @@ export class Game {
 
   // The Eon Crystals launching a raid costs, and paying them. Practice fights and dreadnought
   // strikes are free.
-  raidCost(): number {
-    return RAID.launchCrystals;
+  raidCost(now = Date.now()): number {
+    return raidCondition(now).launch ?? RAID.launchCrystals;
   }
   payRaid(): boolean {
     const price = this.raidCost();

@@ -83,7 +83,8 @@ export function unlockAudio() {
     limit.ratio.value = LIMIT.ratio;
     limit.attack.value = LIMIT.attack;
     limit.release.value = LIMIT.release;
-    out.connect(limit).connect(ctx.destination);
+    gate = ctx.createGain();
+    out.connect(limit).connect(gate).connect(ctx.destination);
     applyMono();
     master = ctx.createGain();
     master.gain.value = soundsVolume;
@@ -126,14 +127,48 @@ export function audioRunning(): boolean {
 // while the player is away the sound stays asleep, even if the phone wakes it
 let away = false;
 
+// The last step before the speakers. Sound stopped or started mid-wave makes a click, so it
+// fades out over `out` seconds before the engine sleeps, and on waking stays silent for `hold`
+// seconds and rises over `in`.
+const GATE = { out: 0.03, hold: 0.08, in: 0.3 };
+// how long after the fade starts the engine is put to sleep, and players can stop, in ms
+export const FADE_OUT_MS = 80;
+let gate: GainNode | null = null;
+let gateShut = false;
+let sleepTimer = 0;
+
 export function suspendAudio() {
   away = true;
-  if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
+  if (!ctx || !gate || ctx.state !== 'running') return;
+  const t = ctx.currentTime;
+  const from = gate.gain.value;
+  gateShut = true;
+  gate.gain.cancelScheduledValues(t);
+  gate.gain.setValueAtTime(from, t);
+  gate.gain.linearRampToValueAtTime(0, t + GATE.out);
+  window.clearTimeout(sleepTimer);
+  sleepTimer = window.setTimeout(() => {
+    if (away && ctx?.state === 'running') ctx.suspend().catch(() => {});
+  }, FADE_OUT_MS);
 }
 
 export function resumeAudio() {
   away = false;
-  if (ctx && ctx.state !== 'running' && (ctx.state as string) !== 'closed') ctx.resume().catch(() => {});
+  window.clearTimeout(sleepTimer);
+  if (!ctx || !gate || (ctx.state as string) === 'closed') return;
+  const asleep = ctx.state !== 'running';
+  // an engine that has never run has nothing to fade, so its first sound plays in full
+  if (ctx.currentTime > 0 && (asleep || gateShut)) {
+    const t = ctx.currentTime;
+    // still awake: rise from wherever the fade out had got to
+    const from = asleep ? 0 : gate.gain.value;
+    gateShut = false;
+    gate.gain.cancelScheduledValues(t);
+    gate.gain.setValueAtTime(from, t);
+    if (asleep) gate.gain.setValueAtTime(0, t + GATE.hold);
+    gate.gain.linearRampToValueAtTime(1, t + (asleep ? GATE.hold : 0) + GATE.in);
+  }
+  if (asleep) ctx.resume().catch(() => {});
 }
 
 function ready(): boolean {
@@ -532,6 +567,20 @@ export function sfxBarrage(secs: number) {
       const f = 620 + Math.random() * 320;
       tone('sawtooth', f, f * 0.22, 0.055, 0.09, at);
       burst('bandpass', 900 + Math.random() * 900, 1.2, 0.09, 0.07, at);
+    }
+  });
+}
+
+// Meteors falling through a fight: a whistle dropping for `secs`, then a heavy double thud as they land.
+export function sfxMeteors(secs: number) {
+  if (!groups.asteroid) return;
+  play('meteors', () => {
+    tone('sine', 1500, 260, 0.06, secs);
+    tone('triangle', 1120, 190, 0.035, secs, 0.05);
+    burst('bandpass', 700, 0.8, 0.05, secs);
+    for (const at of [secs - 0.02, secs + 0.08]) {
+      tone('sine', 130, 42, 0.26, 0.32, at);
+      burst('lowpass', 420, 0.8, 0.22, 0.28, at);
     }
   });
 }

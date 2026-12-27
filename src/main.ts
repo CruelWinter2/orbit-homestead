@@ -177,6 +177,9 @@ function cardsShift(): number {
 }
 // the gap kept between the fleet's exhaust and the cards button
 const CARDS_BTN_CLEAR = 6;
+// How far the player's fleet rests over a fight's row of effects, its shield's foot included, and
+// the tighter gap on a screen shorter than `short`.
+const DUEL_FLOOR = { gap: 56, tight: 47, short: 660 };
 const renderer = new Renderer($('space'), game, () => {
   const app = $('app').getBoundingClientRect();
   // in a duel the field runs between the duel's own two bars
@@ -184,7 +187,10 @@ const renderer = new Renderer($('space'), game, () => {
   const hud = document.querySelector(dueling ? '.duel-top' : '.hud')!.getBoundingClientRect();
   const cards = document.querySelector(dueling ? '.duel-bottom' : '.upgrades')!.getBoundingClientRect();
   const top = hud.bottom - app.top + (dueling ? 10 : 30);
-  if (dueling) return { top, bottom: cards.top - app.top - 56, floor: cards.top - app.top - 56 };
+  if (dueling) {
+    const floor = cards.top - app.top - (app.height < DUEL_FLOOR.short ? DUEL_FLOOR.tight : DUEL_FLOOR.gap);
+    return { top, bottom: floor, floor };
+  }
   // the fleet, exhaust included, stops above the cards button over the x1 / x10 / Max row
   const handle = $('cards-toggle').getBoundingClientRect().top - CARDS_BTN_CLEAR;
   // The panel slides when the cards are tucked or brought back. The floor is where it will come
@@ -1054,6 +1060,22 @@ function setHold(on: boolean) {
   if (!on && game.laserHeld) renderer.laserReleased();
   game.setLaserHold(on);
 }
+// The Fire button's hold: it boosts for FIRE_HOLD_MS after the last press.
+const FIRE_HOLD_MS = 1000;
+let fireHold = 0;
+// Ends the hold once no finger and no Fire press is keeping it on.
+function easeHold() {
+  if (!touching.size && !fireHold) setHold(false);
+}
+// Lets go of everything, for when the scene goes away and a finger's lift may never be reported.
+function dropTouches() {
+  touching.clear();
+  clearTimeout(fireHold);
+  fireHold = 0;
+  setHold(false);
+  duel.letGo();
+  renderer.dragDrop();
+}
 
 // Tapping the scene fires an extra shot; dragging steers the ship (optional, it aims by itself).
 const local = (ev: PointerEvent) => {
@@ -1090,7 +1112,7 @@ canvas.addEventListener('pointermove', (ev) => renderer.dragMove(...local(ev), e
 const lift = (ev: PointerEvent) => {
   duel.release();
   touching.delete(ev.pointerId);
-  if (!touching.size) setHold(false);
+  easeHold();
   return renderer.dragEnd(ev.pointerId);
 };
 canvas.addEventListener('pointerup', (ev) => {
@@ -1118,10 +1140,14 @@ $('line-up').addEventListener('click', () => {
 });
 $('fire').addEventListener('click', () => {
   sfx.unlockAudio();
-  // For the Eon Laser this button holds the boost for one second.
+  // For the Eon Laser this button holds the boost for a second.
   if (game.fleetHasLaser()) {
     setHold(true);
-    setTimeout(() => setHold(false), 1000);
+    clearTimeout(fireHold);
+    fireHold = window.setTimeout(() => {
+      fireHold = 0;
+      easeHold();
+    }, FIRE_HOLD_MS);
   }
   if (!game.shipFiresLaser()) game.tap(performance.now());
   tutorial.on('tap');
@@ -1437,6 +1463,7 @@ const colony = initColony({
     const colGear = $('colony-settings');
     colGear.style.marginLeft = '0px';
     colGear.style.marginLeft = `${Math.round(beltGear.left - colGear.getBoundingClientRect().left)}px`;
+    dropTouches();
     renderer.setShown(false);
     sfx.setBeltMuted(true);
     music.setScene('colony');
@@ -1460,7 +1487,7 @@ const duel = initDuel({
   game,
   renderer,
   speak: (t) => announcer.say(t),
-  sound: { shot: (tap, drone) => sfx.sfxShot(tap, drone, false), boom: () => sfx.sfxBreak(0, false, 0), count: sfx.sfxCount, barrage: sfx.sfxBarrage },
+  sound: { shot: (tap, drone) => sfx.sfxShot(tap, drone, false), boom: () => sfx.sfxBreak(0, false, 0), count: sfx.sfxCount, barrage: sfx.sfxBarrage, meteors: sfx.sfxMeteors },
   myName: () => command?.colonyName() ?? 'Your Fleet',
 });
 // The Command Center: its reveal, its screen and raids.
@@ -1856,13 +1883,23 @@ $('welcome-collect').addEventListener('click', () => {
 });
 // watching a rewarded ad doubles what the fleet earned while away
 let adPlaying = false;
+function hushForAd(on: boolean) {
+  if (on) {
+    jukebox.setVisible(false);
+    sfx.suspendAudio();
+  } else if (running) {
+    // put away as well, the game brings its own sound back when it returns
+    jukebox.setVisible(true);
+    sfx.resumeAudio();
+  }
+}
 $('welcome-double').addEventListener('click', async () => {
   sfx.unlockAudio();
   if (adPlaying) return;
   adPlaying = true;
   await needsNet('Watching an ad', async () => {
     for (;;) {
-      const result = await showRewarded((t) => announcer.say(t));
+      const result = await showRewarded((t) => announcer.say(t), hushForAd);
       if (result === 'watched') {
         const doubled = collectOffline(2);
         announcer.say(`Doubled! Collected ${sayMoney(doubled)} coins.`);
@@ -2183,7 +2220,7 @@ const STALL_MS = 2500;
 function leave() {
   jukebox.setVisible(false);
   if (!running) return;
-  setHold(false);
+  dropTouches();
   sfx.suspendAudio();
   save();
   notify.schedule();
