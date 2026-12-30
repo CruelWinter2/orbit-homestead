@@ -898,6 +898,8 @@ export const SHIELD = {
 // even and harder wins count towards Raids Won.
 export type FightKind = 'easy' | 'even' | 'hard';
 export const RAID = {
+  // drones a fleet must have flying, each with a weapon, to raid, be raided, practise or strike
+  drones: 2,
   perDay: 3, launchCrystals: 5, netWait: 8, winPays: 30, protectHours: 8, outposts: 5,
   rateMin: 0.25, rateMax: 2.5,
   kinds: {

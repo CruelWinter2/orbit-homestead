@@ -217,7 +217,7 @@ const SLIDE_WATCH = 0.35;
 // bottom while the upgrade cards are tucked away); slide is the floor part-way through a slide
 export interface PlayArea { top: number; bottom: number; floor: number; slide?: number }
 // A fleet to duel: its ship, pilot and how many drones of which kind fly with it.
-export interface DuelFoe { skin: string; pilot: string; drone: string; drones: number }
+export interface DuelFoe { skin: string; pilot: string; drone: string; drones: number; name: string }
 interface FoeUnit { ship: ShipSprite | null; dread?: Dreadnought;  drone: DroneSprite | null; x: number; y: number; r: number; hp: number; dead: boolean; recoil: number; flash: number; flee?: number; rot?: number; bob?: number }
 // One shot of a barrage: where it left and is headed, whether it hits a unit (its index, or -1 for
 // one that goes wide), its colour (an index into STORM_COLORS) and size.
@@ -247,7 +247,14 @@ const SENTINEL_DARK = { haze: 0.7, wisps: 3, wispLoop: 2.8, motes: 5, moteLoop: 
 // The Halo Warden's halo: radians a second its notches turn, how fast its gems bob and its glow
 // pulses (radians a second).
 const WARDEN_HALO = { turn: 0.35, bob: 2.2, pulse: 1.9 };
-const DUEL_LEAD_MIN = 58;
+// The words on an enemy's health bar in a fight: the rival's name over the flagship's bar and each
+// unit's health in percent under its own. Sizes are px at ship scale 1 and never smaller than
+// `least`; `gap` is the space between the bar and each line, `nameMax` the widest a name may run
+// before it is cut short, `ink` the outline's width. The percent is set in `face` at `weight`.
+const HP_TEXT = { name: 12, pc: 10.5, least: 9, gap: 4, nameMax: 150, face: "'Orbitron', 'Orbit Display', sans-serif", weight: 800, ink: 3, nameCol: '#ffe6df', pcCol: '#ffc9bd' };
+// The room both lines take above an enemy flagship, at ship scale 1.
+const HP_TEXT_ROOM = HP_TEXT.name + HP_TEXT.pc + HP_TEXT.gap * 2;
+const DUEL_LEAD_MIN = 58 + HP_TEXT_ROOM;
 const DUEL_GAP_MIN = 56;
 const DUEL_FIT_MIN = 0.7;
 // Enemy bolts are tinted this colour, so the two sides' fire can be told apart.
@@ -1779,6 +1786,8 @@ export class Renderer {
   // `size` scales the flagship (a dreadnought is drawn bigger).
   // `cond` is the modifier whose sky the fight is under, if any.
   duelBegin(foe: DuelFoe, intro: number, size = 1, cond = '') {
+    // the percent's font is fetched while the fleets fly in
+    void document.fonts?.load(`${HP_TEXT.weight} 10px ${HP_TEXT.face}`);
     this.clearFx();
     this.duel?.sky?.free();
     this.duel = null;
@@ -2890,7 +2899,7 @@ export class Renderer {
     // the player's fleet is pushed off its resting place.
     const tail = (d.units[0].ship?.h ?? 0) * 0.45;
     const room = a.bottom - 70 * scale - this.shipReach() - a.top;
-    const lead = Math.max(tail + DUEL_LEAD_MIN * scale, Math.min(Math.max(span * 0.2, tail + (d.units[0].dread ? 82 : 74) * scale), room - DUEL_GAP_MIN * scale));
+    const lead = Math.max(tail + DUEL_LEAD_MIN * scale, Math.min(Math.max(span * 0.2, tail + ((d.units[0].dread ? 82 : 74) + HP_TEXT_ROOM) * scale), room - DUEL_GAP_MIN * scale));
     d.lead = lead;
     // the foot of the drones' shields
     d.drones = a.top + lead + (44 + 42) * scale;
@@ -3003,7 +3012,9 @@ export class Renderer {
     const sp = u.ship ?? u.drone;
     // noses are down, so a bubble's foot is at the top
     const f = sp && this.fit(sp);
-    const over = f ? f.cy + f.down * FX.shield.room + FX.shield.pad * scale + HP_BAR.h + HP_BAR.rim + 8 : 0;
+    // the bar stands clear of the hull's shield by its own height and the percent under it
+    const words = Math.max(HP_TEXT.least, HP_TEXT.pc * scale) + HP_TEXT.gap;
+    const over = f ? f.cy + f.down * FX.shield.room + FX.shield.pad * scale + HP_BAR.h + HP_BAR.rim + 8 + words : 0;
     if (!u.ship) return Math.max(over, u.r + 22 * scale);
     const tail = u.ship.h * 0.45;
     return tail + (u.dread ? Math.max(34 * scale, Math.min(66 * scale, this.duel!.lead - tail - 10)) : Math.max(over - tail, 40 * scale));
@@ -3063,12 +3074,46 @@ export class Renderer {
     c.restore();
   }
 
+  // The words on an enemy's bar: a name over it (the flagship's only) and its health in percent
+  // under it, outlined so they read over ships and sky.
+  private hpWords(x: number, top: number, hp: number, name: string) {
+    const c = this.c;
+    const f = HP_TEXT;
+    const scale = this.shipScale();
+    const size = (px: number) => Math.max(f.least, px * scale);
+    c.save();
+    c.textAlign = 'center';
+    c.lineJoin = 'round';
+    c.strokeStyle = INK;
+    c.lineWidth = f.ink;
+    if (name) {
+      c.font = `${size(f.name)}px 'Orbit Display', 'Arial Rounded MT Bold', sans-serif`;
+      let text = name;
+      while (text.length > 3 && c.measureText(text).width > f.nameMax * scale) text = `${text.slice(0, -2).trimEnd()}…`;
+      c.textBaseline = 'alphabetic';
+      c.strokeText(text, x, top - HP_BAR.rim - f.gap);
+      c.fillStyle = f.nameCol;
+      c.fillText(text, x, top - HP_BAR.rim - f.gap);
+    }
+    const pc = `${Math.ceil(Math.max(0, Math.min(1, hp)) * 100)}%`;
+    c.font = `${f.weight} ${size(f.pc)}px ${f.face}`;
+    c.textBaseline = 'top';
+    const y = top + HP_BAR.h + HP_BAR.rim + f.gap - 1;
+    c.strokeText(pc, x, y);
+    c.fillStyle = f.pcCol;
+    c.fillText(pc, x, y);
+    c.restore();
+  }
+
   private drawDuelBars(dt: number) {
     const d = this.duel!;
     if (d.t < d.intro) return;
     const scale = this.shipScale();
     d.units.forEach((u, i) => {
-      if (!u.dead) this.hpBar(u.x, u.y - this.foeBarUp(u), (u.ship ? MY_BARS.ship.w : MY_BARS.drone.w) * scale, u.hp, 'foe', i, dt);
+      if (u.dead) return;
+      const top = u.y - this.foeBarUp(u);
+      this.hpBar(u.x, top, (u.ship ? MY_BARS.ship.w : MY_BARS.drone.w) * scale, u.hp, 'foe', i, dt);
+      this.hpWords(u.x, top, u.hp, i ? '' : d.foe.name);
     });
     for (let i = 0; i < 3; i++) {
       const at = d.mineDead[i] ? null : this.minePoint(i);

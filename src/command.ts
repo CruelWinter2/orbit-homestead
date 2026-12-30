@@ -259,6 +259,22 @@ export function initCommand(o: CommandDeps) {
     }
   }
 
+  // Online fights are flown by a whole fleet: the ship with both drones beside it, each armed.
+  const fleetReady = () => game.fleetLook().drones >= RAID.drones;
+  // What is missing from a fleet that is not ready, in a sentence.
+  const fleetNeeds = () => (game.s.drones < RAID.drones
+    ? `Unlock ${game.droneName(game.s.drones + 1)} in the Hangar to open the radar.`
+    : 'Give each drone a weapon in the Hangar to open the radar.');
+  // Says why a fight can't start when the fleet is not ready; true when it was.
+  function fleetOk(): boolean {
+    if (fleetReady()) return true;
+    const msg = `Raids need your ship and both drones. ${fleetNeeds()}`;
+    o.sound.no();
+    o.speak(msg);
+    o.toast(msg);
+    return false;
+  }
+
   // A lost raid has landed: the shield shows it, and the player hears who it was.
   function landed(last: RaidNote, n: number) {
     o.save();
@@ -354,7 +370,7 @@ export function initCommand(o: CommandDeps) {
     const drones = DRONE_SKINS.filter((k) => !k.price.finish && k.rarity !== 'legendary');
     const ship = ships[Math.floor(seedOf(id, 1) * ships.length)];
     const drone = drones[Math.floor(seedOf(id, 2) * drones.length)];
-    const n = Math.floor(seedOf(id, 3) * 3);
+    const n = RAID.drones;
     return { skin: ship.id, pilot: PILOTS[Math.floor(seedOf(id, 4) * PILOTS.length)].id, drone: drone.id, drones: n, methods: [ship.method, ...Array(n).fill(drone.method)] };
   }
 
@@ -380,7 +396,7 @@ export function initCommand(o: CommandDeps) {
   // Flies a raid on `t`: the server opens it, the fleets duel in orbit, and the result comes
   // back here. A practice fight asks nobody and pays nothing.
   async function startRaid(t: Outpost, practice = false) {
-    if (raiding || o.duel.on()) return;
+    if (raiding || o.duel.on() || !fleetOk()) return;
     raiding = true;
     let id = 0;
     let target = t;
@@ -413,6 +429,8 @@ export function initCommand(o: CommandDeps) {
         return;
       }
       try {
+        // the server checks the fleet it has on record, so it hears of any change first
+        await sync();
         const r = await ask('raid_start', { body: { token: token(), target: t.id } });
         if (r.status !== 200) {
           const why: Record<string, string> = {
@@ -420,6 +438,7 @@ export function initCommand(o: CommandDeps) {
             raided_today: 'You already raided that colony today.',
             protected: 'That colony was just raided and is being left alone for now.',
             gone: 'That outpost has drifted out of range.',
+            fleet_short: 'Raids need your ship and both drones, each with a weapon.',
           };
           o.sound.no();
           const msg = why[String(r.data.error)] ?? 'Couldn\'t start the raid. Try again in a moment.';
@@ -742,7 +761,7 @@ export function initCommand(o: CommandDeps) {
   // its hull, which uses no raid and pays for the Hull Damage scored.
   async function startStrike() {
     const d = dread;
-    if (raiding || o.duel.on() || !d) return;
+    if (raiding || o.duel.on() || !d || !fleetOk()) return;
     raiding = true;
     let id = 0;
     const fail = (msg: string) => {
@@ -752,12 +771,14 @@ export function initCommand(o: CommandDeps) {
       raiding = false;
     };
     try {
+      await sync();
       const r = await ask('dread_start', { body: { token: token() } });
       if (r.status !== 200) {
         const why: Record<string, string> = {
           struck_today: 'You have already struck the dreadnought today.',
           felled: 'The dreadnought has already been destroyed.',
           no_colony: 'Found your colony first, then come back.',
+          fleet_short: 'Strikes need your ship and both drones, each with a weapon.',
         };
         fail(why[String(r.data.error)] ?? 'Couldn\'t start the strike. Try again in a moment.');
         void loadDread(true);
@@ -1080,7 +1101,7 @@ export function initCommand(o: CommandDeps) {
     hero.append(badge(k, SHIELD_ART(down), down ? 'red' : 'teal', true),
       k.el('p', { cls: 'cc-hero-k' }, 'Forcefield'),
       k.el('b', { cls: 'cc-big' }, down ? 'Down' : 'Holding'),
-      k.el('p', { cls: 'cc-hero-line' }, down ? 'Down after a raid.' : game.safeUntil() > now ? 'Repaired, and raiders are still held off.' : 'Raiders can try their luck.'),
+      k.el('p', { cls: 'cc-hero-line' }, down ? 'Down after a raid.' : game.safeUntil() > now ? 'Repaired, and raiders are still held off.' : fleetReady() ? 'Raiders can try their luck.' : 'Raiders pass you by until both your drones fly.'),
       pills(k, dent > 0 ? pill(k, `Greenhouse and Civilization ${pct(dent)} down`, 'bad') : pill(k, 'All bonuses at full', 'good')));
     // after a lost defence nobody can raid for a while: said outright, with the time left counting down
     safeClock = null;
@@ -1334,6 +1355,17 @@ export function initCommand(o: CommandDeps) {
     );
     // open, the strip and the classes share one panel
     body.append(classOpen ? k.el('div', { cls: 'cc-drop' }, strip, classList(k, cls.n)) : strip);
+    // a fleet short of a drone sees what it needs in place of the radar
+    if (!fleetReady()) {
+      const lock = k.el('div', { cls: 'cc-card cc-hero bad' },
+        k.el('p', { cls: 'cc-hero-k' }, 'Radar Locked'),
+        k.el('b', { cls: 'cc-big' }, 'Both Drones Needed'),
+        k.el('p', { cls: 'cc-hero-line' }, 'Raids, practice fights and dreadnought strikes are flown by your ship with a drone on each side.'),
+        k.el('p', { cls: 'cc-hero-line' }, fleetNeeds()));
+      lock.dataset.key = 'cc-fleet-lock';
+      body.append(lock);
+      return;
+    }
     dreadBar(body, k);
     const cond = raidCondition(now);
     const logo = badge(k, MOD_LOGO[cond.id].art, 'mod');

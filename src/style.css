@@ -2452,7 +2452,6 @@ dialog.cc-view:not(.sheet).closing { animation: view-in 0.25s ease-in reverse fo
 .duel-bottom, .duel-top { position: relative; }
 .duel-status { grid-area: 1 / 1; justify-self: start; align-self: end; height: calc(var(--fx) + var(--fx-text) * 2.4 + 4px); display: flex; pointer-events: none; }
 .duel-status.foe { position: absolute; left: 12px; top: calc(100% + 9px); }
-.duel-bottom .mini { grid-area: 1 / 1; justify-self: end; align-self: end; margin-right: 4px; }
 .duel-fx { flex: none; width: 0; opacity: 0; transition: width 0.25s ease, opacity 0.2s ease; }
 .duel-fx.on { width: var(--fx-w); opacity: 1; }
 .duel-fx > div { width: var(--fx-w); display: grid; justify-items: center; align-content: start; font-family: var(--display); font-size: var(--fx-text); line-height: 1.2; white-space: nowrap; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
@@ -2464,23 +2463,21 @@ dialog.cc-view:not(.sheet).closing { animation: view-in 0.25s ease-in reverse fo
 @media (prefers-reduced-motion: reduce) { .duel-fx { transition: none; } }
 .duel-vs .duel-bar { grid-row: 2; }
 /* Retreat is a small pill; its touch area reaches past its edge */
-.duel-bottom .mini { position: relative; min-height: 0; padding: 4px 14px; border-width: 2px; border-radius: 999px; font-size: 15px; line-height: 1.2; color: #d6defa; background: rgba(35, 41, 94, 0.9); box-shadow: 0 3px 0 var(--ink); }
-.duel-bottom .mini::after { content: ""; position: absolute; inset: -8px -12px; }
-.duel-bottom .mini.armed { color: var(--ink); background: #ff8f7a; box-shadow: 0 3px 0 var(--ink), 0 0 12px rgba(255, 143, 122, 0.6); }
+/* Retreat: a small, quiet pill in the top bar under the timer. It turns red once armed. It spans
+   the whole row so its width never widens the timer's column. */
+.duel-retreat { grid-column: 1 / -1; grid-row: 4; justify-self: center; position: relative; min-width: 62px; min-height: 0; margin: 2px 0 0; padding: 1px 10px; border: 2px solid var(--ink); border-radius: 999px; font-family: var(--display); font-size: 12px; line-height: 1.2; text-align: center; color: #c3cbee; background: rgba(35, 41, 94, 0.7); }
+.duel-retreat::after { content: ""; position: absolute; inset: -9px -16px -15px; }
+.duel-retreat.armed { color: var(--ink); background: #ff8f7a; box-shadow: 0 0 12px rgba(255, 143, 122, 0.6); }
 .duel-time { grid-column: 2; grid-row: 1 / 4; width: 60px; height: 60px; margin: 3px; display: grid; place-content: center; border: 3px solid var(--ink); border-radius: 50%; background: #241c4c; box-shadow: 0 0 0 3px var(--gold), 0 4px 0 3px var(--ink); color: #ffe08a; font-family: var(--display); font-size: min(1.2rem, 21px); line-height: 1; font-variant-numeric: tabular-nums; }
 .duel-bar { height: 16px; border: 3px solid var(--ink); border-radius: 10px; background: #2a2460; overflow: hidden; }
 .duel-bar span { display: block; height: 100%; width: 100%; background: linear-gradient(#ffb0a0, #ff6b6b); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.3); }
 /* the player's bar drains towards the screen's edge, as the enemy's does */
 .duel-bar.mine { display: flex; justify-content: flex-end; }
 .duel-bar.mine span { background: linear-gradient(#b6f5df, #4ecdc4); }
-.duel-targets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 3px; }
+/* the enemy units as buttons, for a keyboard or a screen reader: not drawn, since each unit's
+   health is on its own bar over the ship */
+.duel-targets { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .duel-targets[hidden] { display: none; }
-/* enemy units to focus: dark tiles with a name and its health left, the focused one ringed in gold.
-   The health bars themselves are over the ships. */
-.duel-targets .duel-target { min-width: 0; min-height: 44px; padding: 4px 8px; display: grid; gap: 1px; justify-items: center; align-content: center; font-size: min(0.9rem, 16px, 4vw); line-height: 1.15; white-space: normal; overflow-wrap: anywhere; align-self: stretch; color: #e8ecff; background: #1c2254; box-shadow: 0 3px 0 var(--ink); }
-.duel-target > span:nth-child(2) { color: #ffb0a0; font-variant-numeric: tabular-nums; }
-.duel-targets .duel-target.on { color: #ffe08a; background: #3a2f2a; box-shadow: 0 3px 0 var(--ink), inset 0 0 0 2px #ffc93c, 0 0 12px rgba(255, 201, 60, 0.55); }
-.duel-targets .duel-target:disabled { opacity: 0.45; box-shadow: 0 1px 0 var(--ink); }
 /* Fire stands taller in the middle of the tray, Shield and Repair either side */
 .duel-acts { width: 100%; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px; border: 3px solid var(--ink); border-radius: 22px; background: rgba(12, 16, 42, 0.9); }
 /* Shield and Repair fill from the bottom as they come back (--charge, 0 to 1) and glow when ready */
@@ -2581,8 +2578,6 @@ dialog.cc-view:not(.sheet).closing { animation: view-in 0.25s ease-in reverse fo
   .duel { --fx: 32px; --fx-w: 60px; --fx-text: min(0.72rem, 11.5px); }
   .duel-fx i { padding: 3px; margin-bottom: 2px; }
   .duel-status.foe { left: 8px; top: calc(100% + 5px); }
-  .duel-targets { margin-bottom: 0; }
-  .duel-targets .duel-target { min-height: 0; padding: 3px 6px; gap: 0; }
   .duel-top, .duel-bottom { gap: 5px; padding: 6px 12px; }
   .duel-top { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
   .duel-bottom { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
@@ -2607,12 +2602,9 @@ dialog.cc-view:not(.sheet).closing { animation: view-in 0.25s ease-in reverse fo
   .duel-acts { padding: 5px; gap: 8px; border-radius: 18px; }
   .duel-acts .primary { min-height: 50px; font-size: min(1.15rem, 19px, 5.2vw); }
   .duel-acts .primary svg { width: 22px; height: 22px; }
-  .duel-bottom .mini { padding: 2px 12px; font-size: 13.5px; }
   .duel { --fx: 29px; --fx-w: 56px; --fx-text: min(0.7rem, 11px); }
   .duel-fx i { margin-bottom: 1px; }
   .duel-status.foe { top: calc(100% + 3px); }
-  .duel-targets { gap: 6px; }
-  .duel-targets .duel-target { padding: 2px 5px; font-size: min(0.8rem, 14px, 3.8vw); }
 }
 /* the rival's tactic, a small tag beside its Power */
 .duel-tactic { padding: 0 0.6em; border: 2px solid var(--ink); border-radius: 999px; background: #3a1f33; color: #ffd0c6; font-size: 0.9em; line-height: 1.45; }

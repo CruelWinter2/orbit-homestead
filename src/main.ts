@@ -7,6 +7,7 @@ import './deskzoom';
 import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
+import '@fontsource/orbitron/latin-800.css';
 import './fonts.css';
 import { ASTEROID_TYPES, DUEL, TACTICS, DREAD, BALANCE, JOURNEY, PILOTS, VILLAGERS, GOLDEN, LANDMARKS, BOOSTS, BoostKind, MULTIPLIERS, COLONY, COMETS, DAILY, PARTS, RARITY, REGIONS, REGION_UNLOCK, TIERS, regionHasComets, UPGRADES, UpgradeId, WEAK_SPOT, weaponName } from './balance';
 import { runSoon, sweepCopies } from './canvasCache';

@@ -221,7 +221,7 @@ export function initDuel(o: DuelDeps) {
     said = { foe: 1, mine: 1, time: 99 };
     dealt = taken = volleys = barrages = blocked = wasted = 0;
     phase = 'intro';
-    renderer.duelBegin({ skin: target.look.skin, pilot: target.look.pilot, drone: target.look.drone, drones }, DUEL.intro, boss ? DREAD.scale : 1, cond.id);
+    renderer.duelBegin({ skin: target.look.skin, pilot: target.look.pilot, drone: target.look.drone, drones, name: target.owner || target.name }, DUEL.intro, boss ? DREAD.scale : 1, cond.id);
     app.classList.add('in-duel');
     root.hidden = false;
     name('duel-foe', target.name, target.power, boss ? 'Hull Section' : tac?.name);

@@ -91,6 +91,7 @@ const HAUL_SHARE = 0.1;       // share of what a colony earned while away that a
 const HAUL_MAX = 12 * 3600;   // longest time away a haul is counted over, in seconds
 const FIRE_METHODS = ['single', 'twin', 'triple', 'laser'];
 const OUTPOSTS = 5;
+const RAID_DRONES = 2;        // drones a fleet must fly to be offered as a rival
 const OUTPOST_WINDOW = 6 * 3600; // how often the drifting outposts change
 const COMMAND_SECTOR = 100;
 const DRIFT_A = ['Amber', 'Cobalt', 'Drift', 'Ember', 'Frost', 'Halo', 'Iron', 'Jade', 'Lumen', 'Nova', 'Onyx', 'Quartz', 'Rust', 'Solar', 'Tidal', 'Umbra', 'Vesper', 'Zephyr'];
@@ -369,6 +370,13 @@ function fleet_clean($f): string {
         $methods[] = in_array($m, FIRE_METHODS, true) ? $m : 'single';
     }
     return json_encode(['skin' => $skin, 'pilot' => $pilot, 'drone' => $drone, 'drones' => $drones, 'methods' => $methods]);
+}
+
+// Whether a stored fleet flies its ship with RAID_DRONES drones: only such fleets raid, strike
+// or are raided.
+function fleet_full($fleet): bool {
+    $f = json_decode((string)$fleet, true);
+    return is_array($f) && (int)($f['drones'] ?? 0) >= RAID_DRONES;
 }
 
 // What a colony's rovers are carrying: HAUL_SHARE of what it has earned since it was last
@@ -1242,9 +1250,9 @@ try {
         $done = array_flip($q->fetchAll(PDO::FETCH_COLUMN));
         $q = $pdo->prepare('SELECT c.*, p.name AS owner FROM colonies c JOIN players p ON p.id = c.player
             WHERE c.player != ? AND c.safe_until < ? AND c.updated > ? AND c.hidden = 0 AND c.power >= ? AND c.power < ?
-            ORDER BY ABS(c.power - ?) LIMIT 20');
+            AND c.fleet LIKE ? ORDER BY ABS(c.power - ?) LIMIT 20');
         $from = intdiv((int)$mine['power'], CLASS_WIDTH) * CLASS_WIDTH;
-        $q->execute([$p['id'], $now, $now - 30 * 86400, $from, $from + CLASS_WIDTH, $mine['power']]);
+        $q->execute([$p['id'], $now, $now - 30 * 86400, $from, $from + CLASS_WIDTH, '%"drones":' . RAID_DRONES . '%', $mine['power']]);
         $list = [];
         foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $c) {
             if (count($list) >= OUTPOSTS || (int)$mine['hidden']) break;
@@ -1270,6 +1278,7 @@ try {
         if (!$mine) out(409, ['error' => 'no_colony']);
         $key = is_string($b['target'] ?? null) ? $b['target'] : '';
         $now = time();
+        if (!fleet_full($mine['fleet'])) out(409, ['error' => 'fleet_short']);
         [$flown] = raids_flown($pdo, (int)$p['id']);
         if ($flown >= raid_limit($mine)) out(429, ['error' => 'no_raids_left']);
         $q = $pdo->prepare('SELECT COUNT(*) FROM raids WHERE attacker = ? AND target_key = ? AND started > ?');
@@ -1284,7 +1293,7 @@ try {
             $q = $pdo->prepare('SELECT c.*, p.name AS owner FROM colonies c JOIN players p ON p.id = c.player WHERE c.player = ?');
             $q->execute([(int)$m[1]]);
             $c = $q->fetch(PDO::FETCH_ASSOC);
-            if (!$c || (int)$c['hidden'] || (int)$mine['hidden']) out(404, ['error' => 'gone']);
+            if (!$c || (int)$c['hidden'] || (int)$mine['hidden'] || !fleet_full($c['fleet'])) out(404, ['error' => 'gone']);
             if ((int)$c['safe_until'] > $now) out(409, ['error' => 'protected', 'until' => (int)$c['safe_until']]);
             $target = (int)$c['player'];
             $t = rival($c, $now);
@@ -1354,7 +1363,9 @@ try {
     // Begins the day's strike on the dreadnought.
     if ($a === 'dread_start' && $post) {
         [$p] = signed($pdo, body()['token'] ?? null);
-        if (!colony_of($pdo, (int)$p['id'])) out(409, ['error' => 'no_colony']);
+        $mine = colony_of($pdo, (int)$p['id']);
+        if (!$mine) out(409, ['error' => 'no_colony']);
+        if (!fleet_full($mine['fleet'])) out(409, ['error' => 'fleet_short']);
         $s = dread_state($pdo, (int)$p['id']);
         if ($s['felled']) out(409, ['error' => 'felled']);
         if ($s['struckToday']) out(429, ['error' => 'struck_today', 'nextAt' => $s['nextAt']]);
