@@ -45,12 +45,14 @@ export function initLitWallet() {
     if (!menu) return;
     const pills = [...source().wallet.querySelectorAll<HTMLElement>('.pill')];
     if (!pills.length || !pills[0].getClientRects().length) return;
-    // each lit counter lies exactly on its real one, right edges lined up as numbers grow
-    const vw = document.documentElement.clientWidth;
+    // each lit counter lies exactly on its real one, right edges lined up: it is put in the corner,
+    // measured there, and moved by the difference, so the page's zoom and scroll bars don't matter
     copies.forEach((c, i) => {
       const r = pills[i].getBoundingClientRect();
-      c.style.top = `${r.top}px`;
-      c.style.right = `${vw - r.right}px`;
+      c.style.left = c.style.top = '0px';
+      const at = c.getBoundingClientRect();
+      c.style.left = `${r.right - at.right}px`;
+      c.style.top = `${r.top - at.top}px`;
     });
     const last = pills[pills.length - 1].getBoundingClientRect();
     // the counters' drop shadow hangs 3px below them
@@ -58,7 +60,11 @@ export function initLitWallet() {
   };
 
   // the copy follows every change to the real counters while it shows
-  const watch = new MutationObserver(() => menu && copy());
+  const watch = new MutationObserver(() => {
+    if (!menu) return;
+    copy();
+    place();
+  });
   for (const id of ['credits', 'crystals', 'credits-sr', 'colony-credits', 'colony-crystals']) {
     const el = document.getElementById(id);
     if (el) watch.observe(el, { childList: true, characterData: true, subtree: true });
@@ -69,13 +75,16 @@ export function initLitWallet() {
     dlg.classList.add('lit');
     dlg.querySelector('.sheet-head')!.after(box);
     copy();
-    place();
     box.showPopover();
+    place();
+    // the real counters give way to the lit ones, so there is only ever one of each to see
+    document.documentElement.classList.add('wallet-lit');
   };
   const hide = (dlg: HTMLDialogElement) => {
     if (menu !== dlg) return;
     if (box.matches(':popover-open')) box.hidePopover();
     dlg.classList.remove('lit');
+    document.documentElement.classList.remove('wallet-lit');
     menu = null;
   };
 

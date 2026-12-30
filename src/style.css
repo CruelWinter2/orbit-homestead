@@ -152,6 +152,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* the counters lit above an open menu's dimmed screen (litWallet.ts), drawn over the real ones */
 #lit-wallet { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; color: inherit; }
 #lit-wallet .pill { position: fixed; }
+.wallet-lit .wallet > .pill { visibility: hidden; }
 dialog.sheet.lit { height: min(calc(100% - var(--lit-top, 8%)), 900px); }
 .pill {
   margin: 0; display: flex; align-items: center; gap: 6px; min-width: 88px; justify-content: flex-end;
