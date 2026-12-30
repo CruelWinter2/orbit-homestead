@@ -1,6 +1,6 @@
 import { DREAD, BALANCE, DRONE_SKINS, LANDMARKS, RARITY, SHIP_SKINS, TIERS, WEAK_SPOT } from './balance';
 import { SHUTTLE_SIZE, paintShuttle, paintShuttleFlames, paintShuttleLights } from './shuttleArt';
-import { DRONE_ART, DroneSprite, FLAME, ShipSprite, HALO_FRONT_ALPHA, HALO_TILT, drawHalo, makeDrone, makeShip, orbitRing, seraphGems, solidRows } from './art';
+import { DRONE_ART, DroneSprite, FLAME, ShipSprite, HALO_FRONT_ALPHA, HALO_TILT, drawHalo, makeDrone, makeShip, orbitRing, seraphGems, solidRows, wardenHalo } from './art';
 import { fmt, money } from './format';
 import type { Game } from './game';
 import {
@@ -235,6 +235,16 @@ interface GunBlast { gun: number; t: number; life: number; size: number; turn: n
 const DRONE_SPOT = { out: 92, drop: 26, gap: 3, sway: 4, edge: 2 };
 // seconds the Seraph's diamonds take to circle its barrel once
 const SERAPH_TURN = 5;
+// The Seraph's soft light: how strong its glow is at rest and how much it breathes, and the
+// spots round it (sprite units from its centre) where sparkles come and go, one every
+// `every` seconds at each spot.
+const SERAPH_SHINE = { glow: 0.2, breathe: 0.1, every: 2.6, rise: 5, spots: [[-31, -15], [33, -21], [-37, 7], [38, 2], [-19, 25], [21, 23], [-12, -36], [14, -38]] };
+// The Sentinel's dark air: a haze behind it, wisps of smoke trailing back from it and motes of
+// light drawn in on a spiral, each wisp and mote on a loop of its own (`wispLoop`, `moteLoop` seconds).
+const SENTINEL_DARK = { haze: 0.7, wisps: 3, wispLoop: 2.8, motes: 5, moteLoop: 2.4, from: 40, to: 13 };
+// The Halo Warden's halo: radians a second its notches turn, how fast its gems bob and its glow
+// pulses (radians a second).
+const WARDEN_HALO = { turn: 0.35, bob: 2.2, pulse: 1.9 };
 const DUEL_LEAD_MIN = 58;
 const DUEL_GAP_MIN = 56;
 const DUEL_FIT_MIN = 0.7;
@@ -4081,6 +4091,99 @@ export class Renderer {
     c.restore();
   }
 
+  // A soft round light in one colour, painted once and scaled from there.
+  private softGlows: Record<string, HTMLCanvasElement> = {};
+  private softGlow(col: string): HTMLCanvasElement {
+    const hit = this.softGlows[col];
+    if (hit) return hit;
+    const S = 64;
+    const img = document.createElement('canvas');
+    img.width = img.height = S;
+    const g = img.getContext('2d')!;
+    const gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    gr.addColorStop(0, col);
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, S, S);
+    return (this.softGlows[col] = img);
+  }
+
+  // The Seraph's light behind it: a glow that breathes slowly.
+  private seraphGlow(scale: number, i: number, col: string) {
+    const c = this.c;
+    const r = 46 * scale;
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = SERAPH_SHINE.glow + (this.reduceMotion ? 0 : SERAPH_SHINE.breathe * Math.sin(this.time * 1.7 + i * 1.3));
+    c.drawImage(this.softGlow(col), -r, -r, r * 2, r * 2);
+    c.restore();
+  }
+
+  // Sparkles that come and go round the Seraph, each rising a little as it fades. Half as many in
+  // Eco mode, none with reduced motion.
+  private seraphSparkles(scale: number, i: number) {
+    if (this.reduceMotion) return;
+    const c = this.c;
+    const step = this.game.s.settings.eco ? 2 : 1;
+    SERAPH_SHINE.spots.forEach(([x, y], k) => {
+      if (k % step) return;
+      const u = (this.time / SERAPH_SHINE.every + k * 0.37 + i * 0.5) % 1;
+      const tw = Math.sin(u * Math.PI);
+      if (tw < 0.08) return;
+      const s = (1 + (k % 3) * 0.45) * scale * tw;
+      c.globalAlpha = tw;
+      sparkle(c, x * scale, (y - u * SERAPH_SHINE.rise) * scale, s * 1.5, k % 2 ? '#ffd766' : '#fff6d0');
+      sparkle(c, x * scale, (y - u * SERAPH_SHINE.rise) * scale, s, '#ffffff');
+    });
+    c.globalAlpha = 1;
+  }
+
+  // The Sentinel's dark air, behind it: a haze, wisps of smoke trailing back and motes of light
+  // drawn in on a spiral. With reduced motion only the haze shows.
+  private sentinelDark(scale: number, i: number) {
+    const c = this.c;
+    const D = SENTINEL_DARK;
+    const puff = this.voidPuff();
+    c.save();
+    const hr = (38 + (this.reduceMotion ? 0 : Math.sin(this.time * 1.5 + i) * 2.5)) * scale;
+    c.globalAlpha = D.haze;
+    c.drawImage(puff, -hr, -hr, hr * 2, hr * 2);
+    if (!this.reduceMotion) {
+      const step = this.game.s.settings.eco ? 2 : 1;
+      for (let k = 0; k < D.wisps; k += step) {
+        const u = (this.time / D.wispLoop + k / D.wisps + i * 0.4) % 1;
+        const r = (8 + u * 9) * scale;
+        c.globalAlpha = Math.sin(u * Math.PI) * 0.6;
+        c.drawImage(puff, Math.sin(k * 2.1 + i) * 15 * scale - r, (8 + u * 34) * scale - r, r * 2, r * 2);
+      }
+      c.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < D.motes; k += step) {
+        const u = (this.time / D.moteLoop + k / D.motes + i * 0.3) % 1;
+        const ang = k * 2.513 + u * 4.2 * (i ? 1 : -1);
+        const rad = (D.from - (D.from - D.to) * u) * scale;
+        c.globalAlpha = Math.min(1, u * 5) * Math.min(1, (1 - u) * 2.5);
+        c.fillStyle = u > 0.6 ? '#9b8cff' : '#8ef0ff';
+        c.beginPath();
+        c.arc(Math.cos(ang) * rad, Math.sin(ang) * rad, (1 + (k % 2) * 0.5) * scale, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    c.restore();
+  }
+
+  // The Halo Warden's halo and glow behind it: the notches turn, light runs round the ring, its
+  // gems bob and the glow pulses. With reduced motion it is drawn still.
+  private wardenLight(scale: number, mirror: boolean) {
+    const c = this.c;
+    const art = DRONE_ART[this.game.s.droneSkin];
+    const t = this.reduceMotion ? 0 : this.time;
+    c.save();
+    c.scale(scale, scale);
+    c.lineJoin = 'round';
+    wardenHalo(c, art, (mirror ? -t : t) * WARDEN_HALO.turn, t * WARDEN_HALO.bob, this.reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(t * WARDEN_HALO.pulse));
+    c.restore();
+  }
+
   // The Seraph's diamonds, circling its barrel once every `SERAPH_TURN` seconds.
   private seraphOrbit(half: 'back' | 'front', scale: number, mirror: boolean) {
     const c = this.c;
@@ -4118,13 +4221,24 @@ export class Renderer {
       const blue = DRONE_SKINS.find((k) => k.id === this.game.s.droneSkin)?.rarity === 'legendary';
       this.flames([[-8 * scale, 16 * scale], [8 * scale, 16 * scale]], scale * 0.6, blue);
       this.podFlames(sp.exhausts, scale, i, blue);
-      const ring = this.game.s.droneSkin === 'sentinel';
-      const gems = DRONE_ART[this.game.s.droneSkin]?.style === 'seraph';
-      if (ring) this.sentinelRing('back', scale, i === 0);
-      if (gems) this.seraphOrbit('back', scale, i === 0);
+      const art = DRONE_ART[this.game.s.droneSkin];
+      const ring = art?.style === 'sentinel';
+      const gems = art?.style === 'seraph';
+      if (art?.style === 'warden') this.wardenLight(scale, i === 0);
+      if (ring) {
+        this.sentinelDark(scale, i);
+        this.sentinelRing('back', scale, i === 0);
+      }
+      if (gems) {
+        this.seraphGlow(scale, i, art.accent);
+        this.seraphOrbit('back', scale, i === 0);
+      }
       c.drawImage(sp.canvas, -sp.w / 2, -sp.h / 2, sp.w, sp.h);
       if (ring) this.sentinelRing('front', scale, i === 0);
-      if (gems) this.seraphOrbit('front', scale, i === 0);
+      if (gems) {
+        this.seraphOrbit('front', scale, i === 0);
+        this.seraphSparkles(scale, i);
+      }
       c.restore();
       // side pods puff a little smoke that trails behind as the fleet flies on
       for (const [ex, ey] of sp.exhausts) {
