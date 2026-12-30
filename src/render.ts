@@ -1,6 +1,6 @@
 import { DREAD, BALANCE, DRONE_SKINS, LANDMARKS, RARITY, SHIP_SKINS, TIERS, WEAK_SPOT } from './balance';
 import { SHUTTLE_SIZE, paintShuttle, paintShuttleFlames, paintShuttleLights } from './shuttleArt';
-import { DroneSprite, FLAME, ShipSprite, HALO_FRONT_ALPHA, HALO_TILT, drawHalo, makeDrone, makeShip, orbitRing } from './art';
+import { DRONE_ART, DroneSprite, FLAME, ShipSprite, HALO_FRONT_ALPHA, HALO_TILT, drawHalo, makeDrone, makeShip, orbitRing, seraphGems, solidRows } from './art';
 import { fmt, money } from './format';
 import type { Game } from './game';
 import {
@@ -228,6 +228,13 @@ interface FoeShot { x: number; y: number; to: number; t: number; dur: number; dr
 interface GunBlast { gun: number; t: number; life: number; size: number; turn: number }
 // A fight on a short field: the least room kept over the enemy flagship and between the two
 // fleets (both times the ship scale), and the smallest both fleets may be drawn.
+// Where a drone flies beside the ship, in ship units: at least `out` to the side and `drop`
+// lower, further out when its art or the ship's is wide, so the two stay `gap` apart. `sway` is
+// how far the two may slide past each other up or down, and `edge` the space a drone keeps
+// between its art and the side of the screen.
+const DRONE_SPOT = { out: 92, drop: 26, gap: 3, sway: 4, edge: 2 };
+// seconds the Seraph's diamonds take to circle its barrel once
+const SERAPH_TURN = 5;
 const DUEL_LEAD_MIN = 58;
 const DUEL_GAP_MIN = 56;
 const DUEL_FIT_MIN = 0.7;
@@ -338,6 +345,10 @@ export class Renderer {
   private shipKey = '';
   private droneSprites: (DroneSprite | null)[] = [null, null];
   private droneKeys = ['', ''];
+  // how far out from the ship's centre each drone flies, and half the width of its art (px)
+  private droneOut = [0, 0];
+  private droneHalf = [0, 0];
+  private fitKey = '';
   private wings: Wing[] = [{ x: -1, y: -1, aim: 0, recoil: 0 }, { x: -1, y: -1, aim: 0, recoil: 0 }];
   private beams: Beam[] = [0, 1, 2].map(() => ({ until: 0, acc: 0, accT: 0, weak: false, burstUntil: 0, fat: 1, from: 0, ox: 0, oy: 0, on: false }));
   private weakPulse = 0;
@@ -527,13 +538,13 @@ export class Renderer {
   // drone to stay whole on screen, tucked in against the hull.
   private shipEdge(i: number) {
     const s = this.shipScale();
-    const sp = this.droneSprites[i];
-    return sp ? this.droneEdge(sp) + 60 * s : 40 * s;
+    return this.droneSprites[i] ? this.droneEdge(i) + 60 * s : 40 * s;
   }
 
-  // The closest a drone's centre comes to a screen edge.
-  private droneEdge(sp: { w: number }) {
-    return sp.w * 0.42;
+  // The closest a drone's centre comes to a screen edge: all of its art stays on screen.
+  private droneEdge(i: number) {
+    const sp = this.droneSprites[i];
+    return sp ? Math.max(sp.w * 0.42, this.droneHalf[i] + DRONE_SPOT.edge * this.shipScale()) : 0;
   }
 
   private clampShip() {
@@ -576,10 +587,43 @@ export class Renderer {
     const scale = this.shipScale();
     const sp = this.droneSprites[i];
     const side = i === 0 ? -1 : 1;
-    const want = x + side * 92 * scale;
-    const edge = sp ? this.droneEdge(sp) : 0;
+    const want = x + side * (sp ? this.droneOut[i] : DRONE_SPOT.out * scale);
+    const edge = this.droneEdge(i);
     const hx = Math.max(this.leftIn + edge, Math.min(this.w - this.rightIn - edge, want));
-    return { x: hx, y: y + 26 * scale + Math.min(16 * scale, Math.abs(want - hx) * 0.4) };
+    return { x: hx, y: y + DRONE_SPOT.drop * scale + Math.min(16 * scale, Math.abs(want - hx) * 0.4) };
+  }
+
+  // Measures the ship's and drones' art, rings included, and sets how far out each drone flies
+  // so its art clears the ship's.
+  private fitDrones() {
+    const s = this.game.s;
+    const scale = this.shipScale();
+    const shipArt = makeShip(s.shipSkin, s.pilot, scale, 1);
+    const ship = solidRows(shipArt);
+    freeCanvas(shipArt.canvas);
+    const sway = Math.ceil(DRONE_SPOT.sway * scale);
+    for (let i = 0; i < 2; i++) {
+      this.droneOut[i] = DRONE_SPOT.out * scale;
+      this.droneHalf[i] = 0;
+      if (!this.droneSprites[i]) continue;
+      const art = makeDrone(s.droneSkin, scale, 1, i === 0);
+      const drone = solidRows(art);
+      freeCanvas(art.canvas);
+      // the ship's side that faces this drone, and the drone's side that faces the ship
+      const hull = i === 0 ? ship.left : ship.right;
+      const inner = i === 0 ? drone.right : drone.left;
+      const shift = Math.round(art.h / 2 - shipArt.h / 2 - DRONE_SPOT.drop * scale);
+      let need = 0;
+      for (let y = 0; y < hull.length; y++) {
+        if (!hull[y]) continue;
+        for (let dy = -sway; dy <= sway; dy++) {
+          const reach = inner[y + shift + dy];
+          if (reach) need = Math.max(need, hull[y] + reach);
+        }
+      }
+      this.droneOut[i] = Math.max(this.droneOut[i], need + DRONE_SPOT.gap * scale);
+      this.droneHalf[i] = Math.max(...drone.left, ...drone.right);
+    }
   }
 
   // Paints the sky once, and the nebula clouds onto a strip twice the screen's height that
@@ -3664,6 +3708,11 @@ export class Renderer {
         this.wings[i].x = -1;
       }
     }
+    const fit = `${this.shipKey}|${this.droneKeys.join('|')}`;
+    if (fit !== this.fitKey) {
+      this.fitKey = fit;
+      this.fitDrones();
+    }
   }
 
   // The angle that points a ship's nose straight at the asteroid (or up the field when there is
@@ -4032,6 +4081,16 @@ export class Renderer {
     c.restore();
   }
 
+  // The Seraph's diamonds, circling its barrel once every `SERAPH_TURN` seconds.
+  private seraphOrbit(half: 'back' | 'front', scale: number, mirror: boolean) {
+    const c = this.c;
+    c.save();
+    c.scale(scale, scale);
+    c.lineJoin = 'round';
+    seraphGems(c, half, mirror, (this.time / SERAPH_TURN) * Math.PI * 2);
+    c.restore();
+  }
+
   private drawDrones(dt: number, scale: number) {
     const c = this.c;
     for (let i = 0; i < 2; i++) {
@@ -4060,9 +4119,12 @@ export class Renderer {
       this.flames([[-8 * scale, 16 * scale], [8 * scale, 16 * scale]], scale * 0.6, blue);
       this.podFlames(sp.exhausts, scale, i, blue);
       const ring = this.game.s.droneSkin === 'sentinel';
+      const gems = DRONE_ART[this.game.s.droneSkin]?.style === 'seraph';
       if (ring) this.sentinelRing('back', scale, i === 0);
+      if (gems) this.seraphOrbit('back', scale, i === 0);
       c.drawImage(sp.canvas, -sp.w / 2, -sp.h / 2, sp.w, sp.h);
       if (ring) this.sentinelRing('front', scale, i === 0);
+      if (gems) this.seraphOrbit('front', scale, i === 0);
       c.restore();
       // side pods puff a little smoke that trails behind as the fleet flies on
       for (const [ex, ey] of sp.exhausts) {

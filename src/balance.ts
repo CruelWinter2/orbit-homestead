@@ -462,7 +462,7 @@ export const SHIP_SKINS: ShipSkinDef[] = [
 
 export const DRONE_SKINS: DroneSkinDef[] = [
   { id: 'scrap', name: 'Scrap Drone', rarity: 'common', price: {}, damage: 0, rate: 0, method: 'single' },
-  { id: 'tincan', name: 'Tin Can', rarity: 'common', price: { credits: 1000000 }, damage: 5, rate: 0, method: 'single' },
+  { id: 'tincan', name: 'Tinkan', rarity: 'common', price: { credits: 1000000 }, damage: 5, rate: 0, method: 'single' },
   { id: 'buzzer', name: 'Rotor', rarity: 'common', price: { credits: 5000000 }, damage: 5, rate: 5, method: 'single' },
   { id: 'scout', name: 'Scout', rarity: 'rare', price: { crystals: 75 }, damage: 15, rate: 5, method: 'twin' },
   { id: 'hornet', name: 'Hornet', rarity: 'rare', price: { crystals: 200 }, damage: 25, rate: 10, method: 'twin' },
