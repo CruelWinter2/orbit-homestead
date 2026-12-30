@@ -171,7 +171,9 @@ function mixHex(a: string, b: string, t: number) {
 // storm: a barrage's shots: `rate` a second (`calm` of that with fewer effects), each `fly` seconds
 // in the air and `size` times a bolt; `wide` of them go wide of the fleet by up to `drift` of the
 // field, the rest land within `spread` of a unit's half length. `muzzle` is a gun flash's life, and `again` the
-// soonest a dreadnought's gun flashes anew.
+// soonest a dreadnought's gun flashes anew. Those are a dreadnought's storm; `fleet` is how much of
+// each an ordinary fleet's gets: its bolts a second, their size, its gun flashes' size, the bursts
+// where bolts land, the kick of its guns and the screen shake.
 // rocks: meteors take `fly` seconds from the top right, `slant` across for each px down, landing
 // up to `stagger` apart; `loose` more only pass by. A ring closes on each target from `ring` times its size.
 // od: the glow comes up over `rise` and dies over `fall`; `arcs` arcs spin at `spin` and
@@ -181,7 +183,7 @@ const FX = {
   mend: { secs: 1.25, pull: 0.32, plus: 6, rise: 1.15 },
   warn: { from: 1.6, to: 1.02, motes: 7, flash: 0.35, fade: 0.2 },
   od: { rise: 0.22, fall: 0.35, arcs: 3, spin: 5, embers: 8 },
-  storm: { rate: 95, calm: 0.5, fly: [0.24, 0.38], wide: 0.3, spread: 0.75, drift: 0.55, size: [1, 1.45], muzzle: 0.09, again: 0.07, shake: 5 },
+  storm: { rate: 95, calm: 0.5, fly: [0.24, 0.38], wide: 0.3, spread: 0.75, drift: 0.55, size: [1, 1.45], muzzle: 0.09, again: 0.07, shake: 5, fleet: { rate: 0.4, size: 0.72, flash: 0.65, burst: 0.75, recoil: 0.5, shake: 0.4 } },
   rocks: { fly: 0.8, stagger: 0.12, slant: 0.62, size: { ship: 1.3, drone: 0.95, loose: [0.4, 0.7] }, loose: 5, looseCalm: 2, ring: 2.1, shake: 9 },
 };
 // The health bars under the player's units in a fight: how far under a ship and a drone they
@@ -2610,10 +2612,10 @@ export class Renderer {
       ty = at.y + (Math.random() - 0.5) * 1.4 * r;
     }
     const pick = (a: number[]) => a[0] + Math.random() * (a[1] - a[0]);
-    s.shots.push({ x, y, tx, ty, to, t: 0, dur: pick(f.fly) * (wide ? 1.5 : 1), col: s.gun % STORM_COLORS.length, size: pick(f.size) * (u.dread ? 0.95 : 1) });
+    s.shots.push({ x, y, tx, ty, to, t: 0, dur: pick(f.fly) * (wide ? 1.5 : 1), col: s.gun % STORM_COLORS.length, size: pick(f.size) * (u.dread ? 0.95 : f.fleet.size) });
     if (!u.dread) s.flashes.push({ x, y, t: 0 });
     s.gun++;
-    u.recoil = Math.max(u.recoil, u.dread ? 0.4 : 0.7);
+    u.recoil = Math.max(u.recoil, u.dread ? 0.4 : 0.7 * f.fleet.recoil);
   }
 
   // The barrage in the air. Shots burst on the hull they hit, or on the shield's glass when it is up.
@@ -2624,14 +2626,16 @@ export class Renderer {
     const f = FX.storm;
     const c = this.c;
     const dp = this.dpr;
+    // an ordinary fleet's storm is a lighter one than a dreadnought's
+    const boss = !!d.units[0].dread;
     if (s.left > 0) {
       s.left = Math.max(0, s.left - dt);
-      s.due += dt * f.rate * (this.reduceMotion || this.eco || this.opts.effects === 'reduced' || this.load > 1 ? f.calm : 1);
+      s.due += dt * f.rate * (boss ? 1 : f.fleet.rate) * (this.reduceMotion || this.eco || this.opts.effects === 'reduced' || this.load > 1 ? f.calm : 1);
       while (s.due >= 1) {
         s.due -= 1;
         this.stormShot();
       }
-      if (this.opts.shake) this.shake = Math.max(this.shake, f.shake);
+      if (this.opts.shake) this.shake = Math.max(this.shake, f.shake * (boss ? 1 : f.fleet.shake));
     }
     const dome = d.guard.on ? this.dome() : null;
     let n = 0;
@@ -2643,8 +2647,8 @@ export class Renderer {
       const glass = !!dome && ((x - dome.x) / dome.rx) ** 2 + ((y - dome.y) / (y < dome.y ? dome.up : dome.down)) ** 2 < 1;
       if (k >= 1 || glass) {
         if (q.to >= 0 || glass) {
-          this.bursts.push({ x, y, life: 0.18, size: glass ? 8 : 10, color: glass ? '#b9fff0' : '#ffd0a0' });
-          for (let i = 0; i < 2; i++) this.chip(x, y, glass ? '#7df2d5' : i ? '#ffb36b' : '#fff6c9', 170);
+          this.bursts.push({ x, y, life: 0.18, size: (glass ? 8 : 10) * (boss ? 1 : f.fleet.burst), color: glass ? '#b9fff0' : '#ffd0a0' });
+          for (let i = boss ? 0 : 1; i < 2; i++) this.chip(x, y, glass ? '#7df2d5' : i ? '#ffb36b' : '#fff6c9', 170);
           if (q.to >= 0) d.mineFlash[d.mineDead[q.to] ? 0 : q.to] = glass ? 0.6 : 1;
         }
         continue;
@@ -2666,7 +2670,7 @@ export class Renderer {
     for (const m of s.flashes) {
       m.t += dt;
       if (m.t >= f.muzzle) continue;
-      const r = 13 * this.shipScale() * (1 - m.t / f.muzzle);
+      const r = 13 * f.fleet.flash * this.shipScale() * (1 - m.t / f.muzzle);
       c.globalAlpha = this.reduceMotion ? 0.4 : 0.9;
       c.drawImage(flash, m.x - r, m.y - r, r * 2, r * 2);
       s.flashes[n++] = m;
