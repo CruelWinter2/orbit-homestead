@@ -15,7 +15,7 @@ export interface DuelFoe { name: string; owner: string; power: number; fort: num
 // whether it went to sudden death and, against a dreadnought, the Hull Damage scored. Then what the
 // loss tip looks at: enemy barrages fired, those met with a shield up, and seconds of Overdrive spent
 // on the enemy's shield.
-export interface DuelStats { dealt: number; taken: number; killed: number; foes: number; lost: number; units: number; time: number; volleys: number; health: number; repairs: number; sudden: boolean; damage: number; barrages: number; blocked: number; wasted: number }
+export interface DuelStats { dealt: number; taken: number; killed: number; foes: number; lost: number; units: number; time: number; volleys: number; health: number; repairs: number; sudden: boolean; damage: number; barrages: number; blocked: number; wasted: number; flagship: boolean; escorts: number }
 export interface DuelResult { won: boolean; left: number; retreated: boolean; stats: DuelStats }
 
 export interface DuelDeps {
@@ -62,6 +62,8 @@ export function initDuel(o: DuelDeps) {
   let releasedAt = 0;
   // a finger rests on the field with an Eon Laser ship, which runs Overdrive like holding Fire
   let fieldHeld = false;
+  // the last touch on open space: when and where it landed, and when it lifted
+  let fieldDown = { at: -1e9, x: 0, y: 0, up: -1e9 };
   let toggled = false;
   let onUntil = 0;
   let idle = 0;
@@ -128,7 +130,6 @@ export function initDuel(o: DuelDeps) {
   let barrages = 0;
   let blocked = 0;
   let wasted = 0;
-  const coach = $('duel-coach');
   let done: (r: DuelResult) => void = () => {};
 
   // Splits a fleet's health and damage between its ship and the drones flying with it.
@@ -219,7 +220,6 @@ export function initDuel(o: DuelDeps) {
     counted = DUEL.count + 1;
     said = { foe: 1, mine: 1, time: 99 };
     dealt = taken = volleys = barrages = blocked = wasted = 0;
-    coach.textContent = '';
     phase = 'intro';
     renderer.duelBegin({ skin: target.look.skin, pilot: target.look.pilot, drone: target.look.drone, drones }, DUEL.intro, boss ? DREAD.scale : 1, cond.id);
     app.classList.add('in-duel');
@@ -361,7 +361,6 @@ export function initDuel(o: DuelDeps) {
     paintCharge();
     paintAbilities();
     paintStatus();
-    paintCoach(me);
     foeHp.length = theirs.length;
     myHp.length = mine.length;
     for (let i = 0; i < theirs.length; i++) foeHp[i] = Math.max(0, theirs[i].hp) / theirs[i].max;
@@ -422,21 +421,6 @@ export function initDuel(o: DuelDeps) {
     const f = phase === 'fight' ? 1 : 0;
     myFx.paint({ Weakened: weak * f, Exposed: exposed * f, Slowed: slow * f });
     foeFx.paint({ Shielded: foeShieldLeft * f, Charging: warnLeft * f });
-  }
-
-  // The one thing worth doing right now, in a few words between the two fleets (Raid Hints on).
-  function advice(me: number): string {
-    if (phase !== 'fight' || !hints() || !mine.some((u) => u?.alive)) return '';
-    if (danger()) return shieldLeft > 0 ? 'Shield up. Hold on!' : shieldReady() ? `${warnLeft > 0 || stormLeft > 0 ? 'Barrage' : 'Meteors'}! Raise your Shield` : '';
-    if (shieldLeft > 0) return 'All clear. Lower your Shield';
-    if (repairCool <= 0 && me < DUEL.repairAt) return 'You’re hurt. Repair now';
-    if (foeShieldLeft > 0) return 'Their shield is up. Save Overdrive';
-    if (surging || gauge >= DUEL.overdrive.gauge) return surging ? '' : 'Now! Hold Fire for Overdrive';
-    return '';
-  }
-  function paintCoach(me: number) {
-    const text = advice(me);
-    if (coach.textContent !== text) coach.textContent = text;
   }
 
   // Restarts a button's flash for being used.
@@ -666,15 +650,22 @@ export function initDuel(o: DuelDeps) {
     hurt(false, focus, dmg);
   }
 
-  // A touch on the field: an enemy under the finger becomes the focus, anything else fires.
+  // A touch on the field: an enemy under the finger becomes the focus. Anywhere else a touch only
+  // steers, and a double tap with the second touch held runs Overdrive until it lifts.
   function tap(x: number, y: number) {
     const i = renderer.duelPick(x, y);
-    if (i >= 0 && i !== focus) setFocus(i, true);
-    else {
-      // an Eon Laser ship is held, as in orbit; guns fire a burst on each tap
-      fieldHeld = laserShip();
-      press();
+    if (i >= 0 && i !== focus) {
+      setFocus(i, true);
+      return;
     }
+    const f = DUEL.overdrive.tapTwice;
+    const now = performance.now() / 1000;
+    const last = fieldDown;
+    const twice = last.up >= last.at && last.up - last.at <= f.tap && now - last.at <= f.gap && Math.hypot(x - last.x, y - last.y) <= f.near;
+    fieldDown = { at: twice ? -1e9 : now, x, y, up: -1e9 };
+    if (!twice) return;
+    fieldHeld = true;
+    press();
   }
 
   function finish(w: boolean) {
@@ -693,7 +684,6 @@ export function initDuel(o: DuelDeps) {
     renderer.duelFoeShield(false);
     fireBtn.disabled = shieldBtn.disabled = repairBtn.disabled = true;
     brief.hidden = true;
-    coach.textContent = '';
     count.textContent = boss ? (w ? 'Section Destroyed!' : retreated ? 'Retreat' : 'Strike Over') : w ? 'Victory!' : retreated ? 'Retreat' : 'Defeat';
     count.dataset.tone = w ? 'win' : retreated || boss ? 'calm' : 'loss';
     count.classList.toggle('phrase', boss && !retreated);
@@ -772,6 +762,7 @@ export function initDuel(o: DuelDeps) {
             lost: mine.filter((u) => u && !u.alive).length, units,
             time: fought, volleys, health: total(mine), repairs, sudden,
             damage: Math.round((dealt / (plain * DUEL.seconds)) * 100), barrages, blocked, wasted,
+            flagship: !!theirs[0]?.alive, escorts: theirs.filter((u, i) => i > 0 && u.alive).length,
           },
         });
       }
@@ -959,7 +950,10 @@ export function initDuel(o: DuelDeps) {
     retreat,
     close,
     // the finger left the field
-    release: () => { fieldHeld = false; },
+    release: () => {
+      fieldHeld = false;
+      if (fieldDown.up < fieldDown.at) fieldDown.up = performance.now() / 1000;
+    },
     // every finger is taken as lifted, for when the game is put away mid-hold
     letGo: () => { holding = fieldHeld = false; },
     // the Eon Laser hums while one of the player's lasers is firing

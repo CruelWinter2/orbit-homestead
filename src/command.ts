@@ -705,9 +705,27 @@ export function initCommand(o: CommandDeps) {
   });
   setTimeout(() => { if (!rep.open) openLeftCrate(); }, 4000);
 
+  // Which enemy to aim at next time, after a loss that left their flagship flying with a drone or
+  // two beside it: the drones of a fleet that is hard to hurt, the flagship of one that hits hard.
+  // Nothing when neither stands out.
+  function aimTip(t: Outpost, r: DuelResult): string {
+    if (!r.stats.flagship || !r.stats.escorts) return '';
+    const tactic = tacticOf(t);
+    const tough = t.fort - game.s.cc.tracks.fort > 0 || tactic === 'defender' || tactic === 'medic';
+    const fierce = t.power - game.fleetPower() > 0 || tactic === 'aggressor';
+    if (tough) return 'Their drones guard their flagship. Consider taking the drones out first to lower its defence.';
+    if (fierce) return 'Their fleet hits hard. Consider aiming straight at the flagship, since the fight is won when it falls.';
+    return '';
+  }
+
   // What would most help after a lost raid: whichever of Fleet Power, Fortitude or the
-  // fight's abilities let the fleet down.
+  // fight's abilities let the fleet down, then which enemy to aim at.
   function lossTip(t: Outpost, r: DuelResult): string {
+    const aim = aimTip(t, r);
+    return aim ? `${mainTip(t, r)} ${aim}` : mainTip(t, r);
+  }
+
+  function mainTip(t: Outpost, r: DuelResult): string {
     const gap = t.power - game.fleetPower();
     const fort = t.fort - game.s.cc.tracks.fort;
     if (gap >= 45) return `Their Fleet Power was ${fmt(gap)} higher. Better weapons, Laser and Fire Rate upgrades, drones and skins all raise yours.`;
@@ -717,7 +735,7 @@ export function initCommand(o: CommandDeps) {
     if (!repairs) return `You never used Repair. It gives back ${DUEL.repair.heal * 100}% of your fleet’s health, so use it once you drop below ${DUEL.repairAt * 100}%.`;
     if (wasted >= 2) return 'A lot of your Overdrive hit their shield, which soaks up most of it. Hold Fire when their shield is down.';
     if (r.stats.sudden) return 'It went to sudden death, where every hit lands double. Use Overdrive while their shield is down to win before the clock runs out.';
-    return 'Raise your Shield only for barrages, since your fleet hits softer behind it. Use Overdrive right after one passes, while their shield is down, and take out their drones first if they hit too hard.';
+    return 'Raise your Shield only for barrages, since your fleet hits softer behind it. Use Overdrive right after one passes, while their shield is down.';
   }
 
   // The colony's one strike of the day on the weekly dreadnought: a fight with one section of
@@ -1243,9 +1261,9 @@ export function initCommand(o: CommandDeps) {
     box.append(k.el('p', {}, 'Your fleet fires by itself. Destroy their flagship to win. The rest is timing:'),
       k.el('ol', {},
         row('i-guard', 'shield', 'Shield: only for barrages', `Their flagship glows red for ${D.barrage.warn} seconds, then fires a barrage. Raise your Shield as it glows, and lower it when the barrage ends.`, `Cost: you hit ${pc(D.weakened.less)} softer behind it, so never leave it up.`),
-        row('i-bolt', 'fire', 'Overdrive: right after', `Hold Fire once the barrage is over and their shield is down.`, `Cost: you take ${pc(D.exposed.more)} more damage until ${D.exposed.after} seconds after it ends.`),
+        row('i-bolt', 'fire', 'Overdrive: right after', `Hold Fire once the barrage is over and their shield is down. A double tap on open space, holding the second, does the same.`, `Cost: you take ${pc(D.exposed.more)} more damage until ${D.exposed.after} seconds after it ends.`),
         row('i-mend', 'repair', `Repair: below ${pc(D.repairAt)} health`, `It gives back ${pc(D.repair.heal)}, once every ${D.repair.cool} seconds. Don’t save it for the end.`, `Cost: you fire ${pc(1 - D.slowed.rate)} slower for ${D.slowed.secs} seconds.`),
-        row(TARGET_ART, 'aim', 'Hurting? Drones first', 'Tap an enemy to aim at it. Without its drones, their fleet hits far softer.', 'Winning easily? Go straight for the flagship.')));
+        row(TARGET_ART, 'aim', 'Aim: pick your target', 'Tap an enemy to aim at it. A fleet that hits hard: go straight for the flagship, since the fight is won when it falls.', 'A fleet that is hard to hurt: drones first. They guard the flagship, so it has less defence without them.')));
     return box;
   }
 

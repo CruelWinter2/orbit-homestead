@@ -976,9 +976,11 @@ export const DUEL = {
   // the Weaker and Stronger practice fleets sit this much Fleet Power below or above the player's
   practiceEdge: 60,
   fireVolley: 0.5, fireEvery: 0.7,
-  overdrive: { gauge: 4, boost: 0.85, minOn: 0.35, wait: 1, refill: 8 },
+  // `tapTwice`: on open space Overdrive takes a double tap with the second touch held. The first
+  // must be a tap of at most `tap` seconds, the second land within `gap` seconds of it and `near` px.
+  overdrive: { gauge: 4, boost: 0.85, minOn: 0.35, wait: 1, refill: 8, tapTwice: { tap: 0.3, gap: 0.45, near: 56 } },
   shield: { secs: 3, cut: 0.75, refill: 11, least: 0.25, minOn: 0.35, rest: 3 },
-  repair: { heal: 0.3, cool: 22 },
+  repair: { heal: 0.3, cool: 20 },
   exposed: { more: 0.2, after: 3 },
   weakened: { less: 0.3, after: 1 },
   slowed: { rate: 0.75, secs: 6 },
@@ -1006,7 +1008,7 @@ export const isTactic = (v: unknown): v is Tactic => typeof v === 'string' && v 
 // fall called `warn` seconds ahead. One hits every unit still flying on both sides for `hit` of its
 // full health, whatever its Fortitude, guard or costs (`hull` of it for a dreadnought's section, far
 // too big to feel them as much). A fleet whose shield is up as they land takes nothing.
-export const METEORS = { first: 6, every: 8, warn: 1.5, hit: 0.08, hull: 0.02 };
+export const METEORS = { first: 6, every: 10, warn: 1.5, hit: 0.08, hull: 0.02 };
 
 // Sector conditions: one a day (UTC) for every raid, practice fight and dreadnought strike.
 // `shield` scales how long every shield lasts, `barrage` what a barrage hits for, `refill`
