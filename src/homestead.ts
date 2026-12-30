@@ -3,7 +3,7 @@
 // (residents' requests and meals that boost the fleet). All state lives in save.home.
 import {
   BOOSTS, VILLAGERS, CROPS, GREENHOUSE, CropDef, HOMESTEAD, MEALS, MealDef, PARTS, PILOTS, RARITY, Rarity, WEAPON_TRADES,
-  asteroidReward, SHIELD,
+  asteroidReward, stepPrice, SHIELD,
 } from './balance';
 import type { Game, Plot } from './game';
 import { rng } from './sprites';
@@ -86,7 +86,7 @@ export class Homestead {
   }
 
   seedPrice(id: string): number {
-    return Math.ceil(crop(id).seedPays * this.pricePay());
+    return stepPrice(crop(id).seedPays * this.pricePay());
   }
 
   plant(i: number, id: string, now = Date.now()): boolean {
@@ -156,7 +156,7 @@ export class Homestead {
     if (kind === 'plot') {
       const set = GREENHOUSE.plotSets[u.plotSets];
       if (!set) return null;
-      return set.pays ? { credits: Math.ceil(set.pays * this.bigPay()) } : { crystals: set.crystals };
+      return set.pays ? { credits: stepPrice(set.pays * this.bigPay()) } : { crystals: set.crystals };
     }
     if (kind === 'soil') return u.soil < GREENHOUSE.soilCrystals.length ? { crystals: GREENHOUSE.soilCrystals[u.soil] } : null;
     return u.sprinkler ? null : { crystals: GREENHOUSE.sprinklerCrystals };

@@ -6,7 +6,7 @@ import { HIDDEN_SKINS,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, weaponPartCost,
   LANDMARKS, GOLDEN, CRYSTAL_DAY, BLITZ, NOVA, FINISHER, SURGE, SPARK, LOCK, finisherGain, JOURNEY, journeyStars, landmarkAt,
   REGIONS, regionCredits, regionLuck, regionUnlockSector, DAILY, DailyReward, pilotLuck, WEAPON_UPGRADE, PART_WORTH, roundParts, UNLOCK_SHARE, ECO,
-  MULTIPLIERS, MULTIPLIER_MAX_HOURS, COMMAND, SHIELD, RAID, DUEL, ShieldTrack, tidyPrice, ORDERS, OrderDef, FightKind, duelEdge, Tactic, isTactic, Medal, DREAD, CROPS, raidClass, raidCondition, classBonus, ECON, coinScale, powerTopUp,
+  MULTIPLIERS, MULTIPLIER_MAX_HOURS, COMMAND, SHIELD, RAID, DUEL, ShieldTrack, tidyPrice, stepPrice, ORDERS, OrderDef, FightKind, duelEdge, Tactic, isTactic, Medal, DREAD, CROPS, raidClass, raidCondition, classBonus, ECON, coinScale, powerTopUp,
 } from './balance';
 
 export interface Settings {
@@ -1334,7 +1334,7 @@ export class Game {
   cratePrice(): number {
     const pays = asteroidReward(this.s.bestSector, false) * this.priceMult() * CRATES.rewardsPerCrate;
     const base = Math.max(pays, this.incomePerSecond(false) * (this.priceMult() / this.creditMult()) * CRATES.crateSeconds);
-    return Math.ceil(base * Math.pow(CRATES.priceGrowth, this.s.cratesBought));
+    return stepPrice(base * Math.pow(CRATES.priceGrowth, this.s.cratesBought));
   }
 
   // The best weapon owned on any ship, in storage or equipped (-1 when there are none).
@@ -1398,7 +1398,7 @@ export class Game {
     const mark = wTier(code) % MARKS;
     if (mark >= MARKS - 1) return null;
     const pay = asteroidReward(this.s.bestSector, false) * this.priceMult();
-    return Math.ceil(pay * WEAPON_UPGRADE.asteroids[WEAPON_TYPES[wType(code)].rarity] * Math.pow(WEAPON_UPGRADE.markGrowth, mark));
+    return stepPrice(pay * WEAPON_UPGRADE.asteroids[WEAPON_TYPES[wType(code)].rarity] * Math.pow(WEAPON_UPGRADE.markGrowth, mark));
   }
 
   // The same upgrade paid in parts of the weapon's rarity, at the coin price's worth (PART_WORTH),
@@ -1773,7 +1773,7 @@ export class Game {
 
   stagePrice(): number | null {
     const next = COMMAND.stages[this.s.cc.stage];
-    return this.s.cc.stage >= 1 && next ? tidyPrice(next.pays * this.bigPay()) : null;
+    return this.s.cc.stage >= 1 && next ? stepPrice(next.pays * this.bigPay()) : null;
   }
 
   buildStage(): boolean {
@@ -1801,7 +1801,7 @@ export class Game {
 
   trackPrice(k: ShieldTrack): number | null {
     const lv = this.s.cc.tracks[k];
-    return lv >= SHIELD.maxLevel ? null : tidyPrice(SHIELD.basePays * Math.pow(SHIELD.growth, lv) * this.bigPay());
+    return lv >= SHIELD.maxLevel ? null : stepPrice(SHIELD.basePays * Math.pow(SHIELD.growth, lv) * this.bigPay());
   }
 
   buyTrack(k: ShieldTrack): boolean {
@@ -1813,7 +1813,7 @@ export class Game {
   }
 
   repairPrice(now = Date.now()): number | null {
-    return this.shieldDent(now) > 0 ? tidyPrice(SHIELD.repairPays * this.bigPay()) : null;
+    return this.shieldDent(now) > 0 ? stepPrice(SHIELD.repairPays * this.bigPay()) : null;
   }
 
   repairShield(): boolean {

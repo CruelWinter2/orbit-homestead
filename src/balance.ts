@@ -847,6 +847,21 @@ export function tidyPrice(n: number): number {
   return Math.max(0.5, Math.round((n / unit) * 2) / 2) * unit * (1 + 1e-12);
 }
 
+// What something costs when its price follows progress: the worked-out figure rounded down, in
+// the unit it shows in (K, M, B...), to a 00 or a 50 from 100 up and to a whole or a half below
+// that (311B is 300B, 365B is 350B, 12.7B is 12.5B, 1.8M is 1.5M). Below 100 coins it is a
+// whole coin.
+export function stepPrice(n: number): number {
+  if (!isFinite(n)) return n;
+  if (n < 100) return Math.max(1, Math.floor(n + 1e-9));
+  // numbers too big for a named unit show as a power of ten, which is then the unit
+  const unit = n >= 1e36 ? Math.pow(10, Math.floor(Math.log10(n) + 1e-9)) : Math.pow(1000, Math.floor(Math.log10(n) / 3 + 1e-9));
+  const step = n / unit >= 100 ? 50 : 0.5;
+  const price = Math.floor(n / unit / step + 1e-9) * step * unit;
+  // past 1,000, nudged up a hair so a whole number never shows as one just under it
+  return price < 1000 ? price : price * (1 + 1e-12);
+}
+
 // The Command Center: the Supply Depot rebuilt once signals from other colonies come in.
 // `stagePays` is each stage's price in ordinary asteroids of the furthest sector reached (the
 // first stage is free). Later stages give the fleet more health in raids (`shield`), add raids a
