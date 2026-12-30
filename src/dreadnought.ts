@@ -15,6 +15,9 @@ const GUN = { long: 42, w: 16, h: 48 };
 // The engines' mouths, and how wide each is.
 const JETS: [number, number][] = [[-11.5, 53], [11.5, 53]];
 const JET_W = 7.2;
+// Half the width of a bell's glowing throat, and how far up inside the bell the fire starts.
+const THROAT = JET_W - 1.6;
+const ROOT = 5;
 // The fire: how fast it licks, the embers thrown off, and how much it grows as the guns charge.
 const FIRE = { lick: 13, embers: 14, rage: 0.22 };
 // How far a gun slides back as it fires.
@@ -76,9 +79,14 @@ function paintShip(g: Ctx) {
     g.fill();
     g.lineWidth = 3;
     g.stroke();
+    // the bell's glowing throat: the fire comes out from behind its rounded edge
     g.beginPath();
-    g.ellipse(x, y, JET_W - 1.6, 1.9, 0, 0, Math.PI * 2);
-    g.fillStyle = '#ff5a3a';
+    g.ellipse(x, y, THROAT, 2.3, 0, 0, Math.PI * 2);
+    const hot = g.createRadialGradient(x, y, 0, x, y, THROAT);
+    hot.addColorStop(0, '#fff1c4');
+    hot.addColorStop(0.45, '#ff8a2a');
+    hot.addColorStop(1, '#e3203f');
+    g.fillStyle = hot;
     g.fill();
   }
   for (const side of [1, -1]) {
@@ -249,12 +257,15 @@ export function drawDreadnought(c: Ctx, d: Dreadnought, kick: number[]) {
 }
 
 // One tongue of fire from 0, 0 down: hooked barbs run up both edges and the tip whips about.
-function tongue(c: Ctx, wide: number, long: number, t: number, seed: number) {
+// It is born as a rounded bulb `root` back from 0, half as wide as `wide` where it crosses 0
+// (the bell's mouth), and swells to its full width just past it.
+function tongue(c: Ctx, wide: number, long: number, t: number, seed: number, root: number) {
   const N = 6;
   const at = (k: number) => Math.sin(k * 4.6 - t + seed) * wide * 0.55 * k * k + Math.sin(k * 9 - t * 1.7 + seed * 2) * wide * 0.16 * k;
-  const half = (k: number) => wide * Math.pow(1 - k, 0.75) * (1 + 0.45 * Math.sin(Math.min(1, k * 2.4) * Math.PI) * 0.6);
+  const half = (k: number) => wide * Math.pow(1 - k, 0.75) * (0.62 + 0.55 * Math.sin(Math.min(1, k * 3) * Math.PI * 0.5));
   c.beginPath();
-  c.moveTo(-wide * 0.8, 0);
+  c.moveTo(0, -root);
+  c.quadraticCurveTo(-wide * 0.5, -root, -wide * 0.5, 0);
   for (let i = 1; i <= N; i++) {
     const k = i / N, k0 = (i - 0.55) / N;
     // out along the barb, then sharply back in to where the next begins
@@ -266,15 +277,20 @@ function tongue(c: Ctx, wide: number, long: number, t: number, seed: number) {
     if (i > 0) {
       c.quadraticCurveTo(at(k0) + half(k0) * 0.9, long * k0, at(k) + half(k) * 1.18, long * (k + 0.05));
       c.lineTo(at(k) + half(k) * 0.76, long * (k - 0.02));
-    } else c.quadraticCurveTo(half(k0) * 1.25, long * k0, wide * 0.8, 0);
+    } else c.quadraticCurveTo(half(k0) * 1.25, long * k0, wide * 0.5, 0);
   }
+  c.quadraticCurveTo(wide * 0.5, -root, 0, -root);
   c.closePath();
 }
 
 // The engines' fire, in the ship's own space: black-edged crimson with a molten heart, horns
 // licking out either side of each bell, and embers torn off the ends. `rage` (0 to 1) feeds it as
 // the guns charge, and at its fiercest it is `reach` pixels long. With reduced motion (`still`) it burns in one pose; `fewer` leaves out the embers.
-const LAYERS: [number, number, string][] = [[1.32, 1.12, '#16060f'], [1.08, 1, '#7d0b2c'], [0.8, 0.82, '#e3203f'], [0.5, 0.6, '#ff7a2a'], [0.26, 0.36, '#ffe9b0']];
+// Each layer of the fire: its width as a share of the widest, its length and its colour.
+const LAYERS: [number, number, string][] = [[1, 1.12, '#16060f'], [0.82, 1, '#7d0b2c'], [0.61, 0.82, '#e3203f'], [0.38, 0.6, '#ff7a2a'], [0.2, 0.36, '#ffe9b0']];
+// The widest layer's full width: twice what fits through a bell's throat, so it leaves the bell
+// narrow and swells outside it.
+const FIRE_W = (THROAT - 0.4) * 2;
 export function drawDreadFire(c: Ctx, d: Dreadnought, time: number, reach: number, rage: number, glow: HTMLCanvasElement, still: boolean, fewer: boolean) {
   const t = still ? 1.7 : time * FIRE.lick;
   // the longest the outer tongue can get: fully fed, at the top of its flicker
@@ -291,18 +307,18 @@ export function drawDreadFire(c: Ctx, d: Dreadnought, time: number, reach: numbe
     c.globalAlpha = 1;
     for (const [w, l, col] of LAYERS) {
       c.fillStyle = col;
-      // the horns, short and curling away from the main tongue
+      // the horns, short and curling away from the main tongue, born inside the same throat
       if (w > 0.6) for (const s of [-1, 1]) {
         c.save();
-        c.translate(x + s * JET_W * 0.55, y);
+        c.translate(x + s * THROAT * 0.3, y);
         c.rotate(-s * (0.42 + (still ? 0 : Math.sin(time * 7 + seed + s) * 0.09)));
-        tongue(c, JET_W * 0.5 * w, long * 0.5 * l, t * 1.2 + s, seed + s * 2);
+        tongue(c, FIRE_W * 0.42 * w, long * 0.5 * l, t * 1.2 + s, seed + s * 2, ROOT * 0.6);
         c.fill();
         c.restore();
       }
       c.save();
-      c.translate(x, y - 0.5);
-      tongue(c, JET_W * w, long * l, t, seed);
+      c.translate(x, y);
+      tongue(c, FIRE_W * w, long * l, t, seed, ROOT);
       c.fill();
       c.restore();
     }
