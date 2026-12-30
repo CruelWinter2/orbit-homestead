@@ -2557,7 +2557,7 @@ dialog.cc-view:not(.sheet).closing { animation: view-in 0.25s ease-in reverse fo
 /* a phrase, not a countdown digit or one short word */
 .duel-count.phrase { font-size: min(2.7rem, 12vw); -webkit-text-stroke-width: 7px; }
 /* Raid Hints: the one thing worth doing right now, between the two fleets */
-.duel-coach { position: absolute; left: 50%; top: 46%; translate: -50% -50%; margin: 0; max-width: calc(100% - 28px); box-sizing: border-box; padding: 6px 14px; border: 2.5px solid var(--ink); border-radius: 999px; background: rgba(12, 16, 42, 0.82); color: #ffe08a; font-family: var(--display); font-size: min(1.05rem, 19px, 4.9vw); line-height: 1.2; text-align: center; text-wrap: balance; pointer-events: none; }
+.duel-coach { position: absolute; left: 14px; right: 14px; top: 46%; translate: 0 -50%; width: fit-content; margin: 0 auto; box-sizing: border-box; padding: 6px 14px; border: 2.5px solid var(--ink); border-radius: 999px; background: rgba(12, 16, 42, 0.82); color: #ffe08a; font-family: var(--display); font-size: min(1.05rem, 19px, 4.9vw); line-height: 1.2; text-align: center; text-wrap: balance; pointer-events: none; }
 .duel-coach:empty, .duel-count:not(:empty) + .duel-coach { display: none; }
 /* what is different about this fight: a card over the button tray until the countdown ends */
 .duel-acts { position: relative; }
