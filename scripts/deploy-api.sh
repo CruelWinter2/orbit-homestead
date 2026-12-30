@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Publishes the leaderboard endpoint to https://cruelwinter.org/orbit-api/. Only index.php is
-# replaced; the scores in orbit-api/data (closed to the web) are left alone.
+# Publishes the account and leaderboard server to https://cruelwinter.org/orbit-api/. Only its two
+# code files are replaced; orbit-api/data (closed to the web) holds the accounts, the scores and
+# the Google and Apple keys, and is left alone.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 docker exec -u www-data cruelwinter_site mkdir -p /var/www/html/orbit-api/data
-docker exec -i -u www-data cruelwinter_site sh -c 'cat > /var/www/html/orbit-api/index.php' < server/orbit-api/index.php
+for f in index.php back.php; do
+  docker exec -i -u www-data cruelwinter_site sh -c "cat > /var/www/html/orbit-api/$f" < "server/orbit-api/$f"
+done
 docker exec -u www-data cruelwinter_site sh -c 'echo "Require all denied" > /var/www/html/orbit-api/data/.htaccess'
 echo "Leaderboard published to https://cruelwinter.org/orbit-api/"

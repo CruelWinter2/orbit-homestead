@@ -1,5 +1,6 @@
 // The Profile screen: the player's account, their stats, then the online leaderboards. An account
-// is a unique username and a password (an email is optional); the server hands back a key for
+// is a unique username with a password, a Google or an Apple sign-in, or several of them (see social.ts);
+// the server hands back a key for
 // this device that proves the scores are theirs, and the game itself is saved to the account
 // (see cloud.ts). An account can be signed in on two devices at once. A forgotten password is reset with a code
 // emailed to the account's address, or with the recovery code shown once when the account was
@@ -10,8 +11,10 @@ import { fmt, say, sayDuration } from './format';
 import { ECON, weaponName, wTier } from './balance';
 import { closePopup } from './popups';
 import { isOnline, netNote } from './net';
+import { Capacitor } from '@capacitor/core';
 import type { Cloud } from './cloud';
 import { deviceLabel } from './cloud';
+import { PROVIDER_NAME, beginSocial, socialButton, socialWorks, watchSocial, type Provider, type Returned } from './social';
 
 const API = 'https://cruelwinter.org/orbit-api/index.php';
 const SUBMIT_EVERY = 5 * 60 * 1000;
@@ -83,18 +86,24 @@ export function initLeaderboard(o: {
   let card: Card | 'loading' | 'failed' | null = null;
   let lastSubmit = 0;
   // which account form is showing while signed out
-  let mode: 'signin' | 'create' | 'forgot' | 'reset' = 'signin';
+  let mode: 'signin' | 'create' | 'forgot' | 'reset' | 'username' = 'signin';
   // what the player has typed, kept when the forms switch
   const draft = { name: '', email: '' };
   // a recovery code to show once, until the player says it's saved
   let recovery: string | null = null;
   // the signed-in account, as the server sees it
-  let account: { hasPassword: boolean; hasEmail: boolean; ranks: Record<string, { rank: number | null; players: number }> } | null = null;
+  let account: { hasPassword: boolean; hasEmail: boolean; linked?: Provider[]; ranks: Record<string, { rank: number | null; players: number }> } | null = null;
   let note = '';
   // the optional Add an Email form, folded away until asked for
   let emailOpen = false;
   // signing in with two devices already on the account: the details typed, and those devices
-  let devicePick: { name: string; password: string; devices: Device[] } | null = null;
+  let devicePick: { send: (replace: string) => ReturnType<typeof call>; devices: Device[] } | null = null;
+  // the ways to sign in the server offers besides a password
+  let offered: Provider[] = [];
+  // a Google or Apple sign-in waiting for a username, or for the player to sign in and have it linked
+  let social: { provider: Provider; code: string; secret: string } | null = null;
+  // the optional Add a Password form, folded away until asked for
+  let passwordOpen = false;
   // the devices signed in to this account, once loaded
   let devices: Device[] | null = null;
 
@@ -128,6 +137,7 @@ export function initLeaderboard(o: {
     game.s.board = { name: '', token: '' };
     account = null;
     devices = null;
+    passwordOpen = emailOpen = false;
     mode = 'signin';
     note = why;
     o.save();
@@ -155,8 +165,14 @@ export function initLeaderboard(o: {
     bad_email: 'That doesn’t look like an email address.',
     no_email: 'Type your email address.',
     wrong: 'That username and password don’t match.',
-    no_password: 'That account has no password yet. Sign in on the phone it was made on and set one there.',
+    no_password: 'That account has no password. Sign in with Google or Apple if you made it that way, or on the phone it was made on.',
     wrong_code: 'That code didn’t work. Check it and try again, or ask for a new one.',
+    signin_expired: 'That sign-in took too long. Try again.',
+    signin_cancelled: 'Sign-in cancelled.',
+    signin_failed: 'That sign-in didn’t work. Try again in a moment.',
+    linked_elsewhere: 'That one is already linked to another account here. Sign out, then sign in with it to use that account.',
+    has_link: 'This account already has one of those linked. Unlink it first.',
+    last_way: 'That’s the only way into this account. Add a password first.',
     slow_down: 'Too many tries. Wait a few minutes and try again.',
     mail_failed: 'The email couldn’t be sent right now. Try again soon, or use your recovery code.',
   } as Record<string, string>)[err] ?? (status ? 'Something went wrong. Try again in a moment.' : 'Couldn’t reach the server. Check your connection and try again.');
@@ -250,14 +266,122 @@ export function initLeaderboard(o: {
   async function signedIn(name: string, token: string, code?: string, isNew = false) {
     game.s.board = { name, token };
     devicePick = null;
+    mode = 'signin';
     o.save();
     await o.cloud().signedIn(isNew);
     if (code) recovery = code;
+    // a Google or Apple sign-in that was waiting for this account
+    if (social) {
+      const w = social;
+      social = null;
+      await link(w);
+    }
     o.speak(code ? `Signed in as ${name}. Your recovery code is on screen: save it somewhere safe.` : `Signed in as ${name}.`);
     await submit(true);
     await loadAccount();
     render();
     (body.querySelector<HTMLElement>(code ? '[data-fk="pf-saved"]' : '[data-fk="pf-out"]'))?.focus();
+  }
+
+  // ---- Google and Apple
+
+  async function startSocial(p: Provider) {
+    if (!isOnline()) {
+      if (await netNote('offline', 'Your account')) await startSocial(p);
+      return;
+    }
+    try {
+      const r = await call('oauth_begin', { body: { provider: p, back: Capacitor.isNativePlatform() ? 'app' : 'web' } });
+      if (r.status !== 200) throw new Error(r.data.error);
+      o.save();
+      o.speak(`Opening ${PROVIDER_NAME[p]}.`);
+      await beginSocial(p, r.data.url, r.data.secret);
+    } catch (e) {
+      tell(said(e instanceof Error ? e.message : '', isOnline() ? 1 : 0));
+    }
+  }
+
+  // Shows a line in the Account section and reads it out.
+  function tell(text: string, focus = '') {
+    note = text;
+    render();
+    o.speak(text);
+    if (focus) body.querySelector<HTMLElement>(`[data-fk="${focus}"]`)?.focus();
+  }
+
+  const finish = (w: NonNullable<typeof social>, more: Record<string, string> = {}) =>
+    call('oauth_finish', { body: { code: w.code, secret: w.secret, device: deviceLabel(), ...more } });
+
+  async function link(w: NonNullable<typeof social>) {
+    const r = await finish(w, { token: game.s.board.token }).catch(() => ({ status: 0, data: {} as Record<string, string> }));
+    if (r.status === 200) {
+      await loadAccount();
+      tell(`${PROVIDER_NAME[w.provider]} is linked. You can sign in with it from now on.`, 'pf-out');
+    } else tell(said(r.data.error, r.status), 'pf-out');
+  }
+
+  // The player is back from Google or Apple.
+  async function returned(r: Returned) {
+    render();
+    if (!dlg.open) dlg.showModal();
+    await loadOffered();
+    if ('error' in r) return tell(said(r.error, 1), `pf-${r.provider}`);
+    if (game.s.board.token) return link(r);
+    const a = await finish(r).catch(() => ({ status: 0, data: {} as Record<string, never> }));
+    if (a.status === 200 && a.data.token) return void (await signedIn(a.data.name, a.data.token));
+    if (a.status === 200 && a.data.new) {
+      social = r;
+      mode = 'username';
+      render();
+      o.speak(`Signed in with ${PROVIDER_NAME[r.provider]}. Pick a username to finish.`);
+      body.querySelector<HTMLElement>('[data-fk="pf-name"]')?.focus();
+      return;
+    }
+    if (a.status === 409 && a.data.error === 'devices') return askDevice((replace) => finish(r, { replace }), a.data.devices);
+    tell(said(a.data.error, a.status), `pf-${r.provider}`);
+  }
+
+  function askDevice(send: (replace: string) => ReturnType<typeof call>, list: Device[]) {
+    devicePick = { send, devices: list };
+    render();
+    body.querySelector<HTMLElement>('[data-fk="pf-pick-0"]')?.focus();
+    o.speak('This account is already signed in on 2 devices. Sign one out to use this one.');
+  }
+
+  // The Continue with Google and Apple buttons, above the username and password.
+  function socialRow(): HTMLElement[] {
+    if (!offered.length || !socialWorks() || social) return [];
+    const box = el('div', 'socials');
+    for (const p of offered) box.append(socialButton(p, 'Continue with', () => void startSocial(p)));
+    return [box, el('p', 'lb-or', 'or use a username and password')];
+  }
+
+  // Signed in: what the account can be signed in with besides its password.
+  function linksList(): HTMLElement | null {
+    const has = account?.linked ?? [];
+    const all = (['google', 'apple'] as Provider[]).filter((p) => has.includes(p) || (offered.includes(p) && socialWorks()));
+    if (!account || !all.length) return null;
+    const box = el('div', 'lb-devices');
+    box.append(el('h4', 'p-sub', 'Linked Sign-Ins'));
+    for (const p of all) {
+      const on = has.includes(p);
+      const row = el('div', 'lb-device');
+      row.append(el('span', 'lb-dev-name', PROVIDER_NAME[p]), el('small', 'lb-dev-when', on ? 'Linked' : 'Not linked'));
+      const b = el('button', 'mini', on ? 'Unlink' : 'Link');
+      b.type = 'button';
+      b.dataset.fk = `pf-${p}`;
+      b.setAttribute('aria-label', `${on ? 'Unlink' : 'Link'} ${PROVIDER_NAME[p]}`);
+      b.onclick = async () => {
+        if (!on) return void startSocial(p);
+        b.disabled = true;
+        const r = await call('oauth_unlink', { body: { token: game.s.board.token, provider: p } }).catch(() => ({ status: 0, data: {} as Record<string, never> }));
+        if (r.status === 200) account!.linked = r.data.linked;
+        tell(r.status === 200 ? `${PROVIDER_NAME[p]} is no longer linked.` : said(r.data.error, r.status), `pf-${p}`);
+      };
+      row.append(b);
+      box.append(row);
+    }
+    return box;
   }
 
   function recoveryCard() {
@@ -298,6 +422,36 @@ export function initLeaderboard(o: {
       render();
       body.querySelector<HTMLElement>(`[data-fk="${key}"]`)?.focus();
     };
+    if (mode === 'username' && social) {
+      const n = field('Username', 'text', 'name', 'username', draft.name, '3 to 16 letters, numbers, spaces or _. Shown on the leaderboards and can’t be changed. Rude names are refused.');
+      n.input.oninput = () => (draft.name = n.input.value);
+      const w = social;
+      return [
+        el('p', 'hint', `You’re signed in with ${PROVIDER_NAME[w.provider]}. Pick a username to finish. Other players see only that name.`),
+        form(n.parts, 'Create Account', 'pf-create', async () => {
+          const name = tidy(n.input.value);
+          if (!/^[A-Za-z0-9_ ]{3,16}$/.test(name)) return said('bad_name', 400);
+          const r = await finish(w, { name });
+          if (r.status === 200 && r.data.token) {
+            social = null;
+            return void (await signedIn(r.data.name, r.data.token, undefined, true));
+          }
+          if (r.data.error === 'signin_expired') {
+            social = null;
+            mode = 'signin';
+            tell(said('signin_expired', 401), `pf-${w.provider}`);
+            return;
+          }
+          return said(r.data.error, r.status);
+        }, [linkBtn('Already Have an Account? Link It', 'pf-to-signin', () => {
+          note = `Sign in, and ${PROVIDER_NAME[w.provider]} will be linked to your account.`;
+          swap('signin', 'pf-name')();
+        }), linkBtn('Cancel', 'pf-social-cancel', () => {
+          social = null;
+          swap('signin', 'pf-name')();
+        })]),
+      ];
+    }
     if (mode === 'create') {
       const n = field('Username', 'text', 'name', 'username', draft.name, '3 to 16 letters, numbers, spaces or _. Shown on the leaderboards and can’t be changed. Rude names are refused.');
       const p = field('Password', 'password', 'pw', 'new-password', '', 'At least 8 characters.');
@@ -306,6 +460,7 @@ export function initLeaderboard(o: {
       m.input.oninput = () => (draft.email = m.input.value);
       return [
         el('p', 'hint', 'Make an account to save your game, play it on another device and join the leaderboards.'),
+        ...socialRow(),
         form([...n.parts, ...p.parts, ...m.parts], 'Create Account', 'pf-create', async () => {
           const name = tidy(n.input.value);
           if (!/^[A-Za-z0-9_ ]{3,16}$/.test(name)) return said('bad_name', 400);
@@ -355,16 +510,15 @@ export function initLeaderboard(o: {
     n.input.oninput = () => (draft.name = n.input.value);
     const out: HTMLElement[] = [
       el('p', 'hint', 'Sign in to load your saved game, keep it saved as you play and join the leaderboards.'),
+      ...socialRow(),
       form([...n.parts, ...p.parts], 'Sign In', 'pf-signin', async () => {
         const name = tidy(n.input.value);
         if (!name || !p.input.value) return 'Type your username and password.';
         const r = await call('login', { body: { name, password: p.input.value, device: deviceLabel() } });
         if (r.status === 200 && r.data.token) return void (await signedIn(r.data.name, r.data.token));
         if (r.status === 409 && r.data.error === 'devices') {
-          devicePick = { name, password: p.input.value, devices: r.data.devices };
-          render();
-          body.querySelector<HTMLElement>('[data-fk="pf-pick-0"]')?.focus();
-          o.speak('This account is already signed in on 2 devices. Sign one out to use this one.');
+          const password = p.input.value;
+          askDevice((replace) => call('login', { body: { name, password, device: deviceLabel(), replace } }), r.data.devices);
           return;
         }
         return said(r.data.error, r.status);
@@ -392,7 +546,7 @@ export function initLeaderboard(o: {
         b.disabled = true;
         msg.textContent = 'One moment…';
         try {
-          const r = await call('login', { body: { name: pick.name, password: pick.password, device: deviceLabel(), replace: d.id } });
+          const r = await pick.send(d.id);
           if (r.status === 200 && r.data.token) return void (await signedIn(r.data.name, r.data.token));
           msg.textContent = said(r.data.error, r.status);
         } catch {
@@ -476,11 +630,26 @@ export function initLeaderboard(o: {
     sec.append(saved);
     if (devices) sec.append(devicesList());
     if (game.s.devUsed) sec.append(el('p', 'hint', 'This save was changed with developer tools, so its scores aren’t posted.'));
-    if (account && !account.hasPassword) {
+    const links = linksList();
+    if (links) sec.append(links);
+    if (note) {
+      const m = el('p', 'lb-msg', note);
+      m.setAttribute('role', 'status');
+      sec.append(m);
+      note = '';
+    }
+    const viaLink = !!account?.linked?.length;
+    if (account && !account.hasPassword && viaLink && !passwordOpen) {
+      sec.append(linkBtn('Add a Password', 'pf-to-pw', () => {
+        passwordOpen = true;
+        render();
+        body.querySelector<HTMLElement>('[data-fk="pf-pw"]')?.focus();
+      }));
+    } else if (account && !account.hasPassword) {
       const p = field('Password', 'password', 'pw', 'new-password', '', 'At least 8 characters.');
       const m = field('Email', 'email', 'email', 'email', draft.email, 'Where we send a code if you forget your password. Never shown to other players.');
       m.input.oninput = () => (draft.email = m.input.value);
-      sec.append(el('h4', 'p-sub', 'Set a Password'), el('p', 'hint', 'Your name isn’t protected yet. Set a password so it stays yours and you can sign in on another phone.'),
+      sec.append(el('h4', 'p-sub', 'Set a Password'), el('p', 'hint', viaLink ? 'With a password you can also sign in with your username.' : 'Your name isn’t protected yet. Set a password so it stays yours and you can sign in on another phone.'),
         form([...p.parts, ...m.parts], 'Save Password', 'pf-setpw', async () => {
           if (p.input.value.length < 8) return said('bad_password', 400);
           if (!m.input.value.trim()) return said('no_email', 400);
@@ -531,7 +700,7 @@ export function initLeaderboard(o: {
       const b = game.s.board;
       if (Date.now() - deleteArmed >= 5000) {
         deleteArmed = Date.now();
-        o.speak(`Tap again to delete ${b.name} for good: its password, email, leaderboard scores and the game saved to it. Your game on this phone stays. This can't be undone.`);
+        o.speak(`Tap again to delete ${b.name} for good: its password, email, linked sign-ins, leaderboard scores and the game saved to it. Your game on this phone stays. This can't be undone.`);
         render();
         body.querySelector<HTMLElement>('[data-fk="pf-delete"]')?.focus();
         setTimeout(() => { if (deleteArmed && Date.now() - deleteArmed >= 5000) { deleteArmed = 0; render(); } }, 5100);
@@ -548,7 +717,7 @@ export function initLeaderboard(o: {
       }
       status.textContent = said(r.data?.error ?? '', r.status);
     };
-    wrap.append(btn, el('small', 'hint', 'Removes your name, password, email, your scores on the leaderboards and the game saved to your account. Your game on this phone stays.'), status);
+    wrap.append(btn, el('small', 'hint', 'Removes your name, password, email, linked sign-ins, your scores on the leaderboards and the game saved to your account. Your game on this phone stays.'), status);
     return wrap;
   }
 
@@ -761,10 +930,22 @@ export function initLeaderboard(o: {
     if (document.visibilityState === 'hidden') submit(true);
   });
 
+  // the ways to sign in, asked for once the server can be reached
+  async function loadOffered() {
+    if (offered.length) return;
+    const r = await call('providers').catch(() => null);
+    if (r?.status !== 200 || !Array.isArray(r.data.providers)) return;
+    offered = r.data.providers.filter((p: string) => p in PROVIDER_NAME);
+    if (offered.length && dlg.open && !body.querySelector('input:focus')) render();
+  }
+
   return {
+    // starts listening for players coming back from Google or Apple
+    watch: () => watchSocial((r) => void returned(r)),
     async open() {
       render();
       dlg.showModal();
+      void loadOffered();
       if (game.s.board.token) {
         await submit(true);
         await loadAccount();

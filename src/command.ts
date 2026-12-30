@@ -55,6 +55,8 @@ export interface CommandDeps {
   scene: () => ColonyScene;
   speak: (t: string) => void;
   toast: (t: ToastPart | ToastPart[]) => void;
+  // runs once the player is looking at orbit with nothing open over it
+  inOrbit: (show: () => void) => void;
   sound: { ok: () => void; no: () => void; claim: () => void; crate: () => void; hammer: () => void };
   duel: Duel;
   save: () => void;
@@ -1180,9 +1182,10 @@ export function initCommand(o: CommandDeps) {
   const ORDER_POP_MS = 4200;
 
   // A finished order drops in as a card near the top of the screen and leaves by itself. It takes
-  // no touches. Cards for orders finished together stack. It goes over an open menu when there is one.
+  // no touches. Cards for orders finished together stack. It shows over orbit, waiting there while a
+  // menu, the colony or a raid is open.
   function orderPop(text: string) {
-    const host = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].filter((d) => d.matches(':modal')).pop() ?? document.getElementById('app')!;
+    const host = document.getElementById('app')!;
     let stack = host.querySelector<HTMLElement>(':scope > .order-pops');
     if (!stack) {
       stack = document.createElement('div');
@@ -1277,8 +1280,8 @@ export function initCommand(o: CommandDeps) {
       cell(list ? `Raids Left: ${list.left}/${list.limit}` : 'Raids Left', list ? (list.left > 0 ? (list.left < list.limit ? `Full again in ${hours(untilReset).short}` : 'Fresh every day') : `Next in ${hours(Math.max(0, list.nextAt * 1000 - now)).short}`) : token() ? 'Scanning…' : 'Sign in to raid'),
       nextCell,
     );
-    body.append(strip);
-    if (classOpen) body.append(classList(k, cls.n));
+    // open, the strip and the classes share one panel
+    body.append(classOpen ? k.el('div', { cls: 'cc-drop' }, strip, classList(k, cls.n)) : strip);
     dreadBar(body, k);
     const cond = raidCondition(now);
     const logo = badge(k, MOD_LOGO[cond.id].art, 'mod');
@@ -1737,7 +1740,7 @@ export function initCommand(o: CommandDeps) {
     // a game event, counted towards today's orders
     note(key: string, data?: Record<string, unknown>) {
       for (const def of game.orderNote(key, data)) {
-        orderPop(def.text);
+        o.inOrbit(() => orderPop(def.text));
         o.speak(`Order done: ${def.text}. Claim it at the Command Center.`);
       }
     },

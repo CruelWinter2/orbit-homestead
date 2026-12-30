@@ -472,6 +472,7 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; accent-
 /* next to the open menu, where there's less room across */
 .toast.beside { font-size: 1.15rem; overflow-wrap: anywhere; }
 /* over a menu: a dark pill, so the light words read on its pale page */
+#app.in-colony > .toast.orbit, #app.in-duel > .toast.orbit { visibility: hidden; }
 dialog > .toast {
   z-index: 60; padding: 8px 18px; background: var(--ink); border: 3px solid var(--gold); border-radius: 22px;
   font-size: 1.2rem; line-height: 1.25; -webkit-text-stroke-width: 0; box-sizing: border-box;
@@ -814,7 +815,7 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .menu-right .challenge::before { inset: -6px -8px -6px 0; }
 
 /* The colony replaces the whole belt view. */
-#app.in-colony > :not(.colony-screen):not(#announcer):not(.toast):not(.order-pops):not(.warp) { visibility: hidden; }
+#app.in-colony > :not(.colony-screen):not(#announcer):not(.toast):not(.warp) { visibility: hidden; }
 .colony-screen { position: absolute; inset: 0; z-index: 5; background: #1b1450; }
 @keyframes colony-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
 .colony-screen > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -901,6 +902,21 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .wslot-btn:active .h-hero { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent); }
 .wslot-btn:active .wslot { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink), inset 0 0 0 3px var(--rar, transparent); }
 .wslot-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; border-radius: 16px; }
+/* an open drop-down: the card grows into one panel in its own colour, holding what it opened */
+.drop {
+  border: 3px solid var(--ink); border-radius: 20px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--drop, #fff) 38%, #fff), color-mix(in srgb, var(--drop, #fff) 14%, #fff) 70%);
+  box-shadow: 0 4px 0 var(--ink), inset 0 0 0 3px var(--drop, transparent);
+}
+.drop > .wslot-btn { margin: 0; }
+.drop > .wslot-btn .h-hero, .drop > .wslot-btn .wslot, .drop > .wslot-btn:active .h-hero, .drop > .wslot-btn:active .wslot { background: none; border-width: 0; box-shadow: none; transform: none; }
+.drop > .wslot-btn .h-hero { padding: 15px 34px 6px 15px; }
+.drop > .wslot-btn .wslot { padding: 13px 15px 6px; }
+.drop:has(> .wslot-btn:focus-visible) { outline: 3px solid var(--gold); outline-offset: 4px; }
+.drop:has(> .wslot-btn:focus-visible) > .wslot-btn { outline: none; }
+.drop-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 6px 13px 16px; }
+.drop-body > .hint { margin: 0; color: #43356a; }
+@media (max-width: 380px) { .drop { margin-inline: -8px; } .drop-body { padding: 6px 9px 14px; } .drop > .wslot-btn .h-hero { padding-right: 13px; } }
 /* the open/close arrow on the right edge of a big card */
 .w-chev {
   position: absolute; right: 8px; top: 50%; width: 26px; height: 26px; margin-top: -13px; box-sizing: border-box;
@@ -1069,7 +1085,7 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
   color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill;
 }
 .fx-desc { align-self: stretch; line-height: 1.3; text-wrap: pretty; color: var(--ink); }
-.wd-traits .trait.named, .fx-list li.named {
+.wd-traits .trait.named, .wd-traits .trait-drop.named, .fx-list li.named {
   margin: 7px -4px; padding: 9px 10px; color: var(--ink);
   border: 2px solid var(--ink); border-radius: 12px;
   background:
@@ -1077,9 +1093,8 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
     linear-gradient(135deg, color-mix(in srgb, var(--rar, #ffc93c) 55%, #fff), color-mix(in srgb, var(--rar, #ffc93c) 92%, #fff));
   box-shadow: 0 3px 0 var(--ink), inset 0 2px 0 rgb(255 255 255 / 0.6);
 }
-.wd-traits .trait.named:first-child, .fx-list li.named:first-child { margin-top: 4px; }
-.wd-traits .trait.named:last-child, .fx-list li.named:last-child { margin-bottom: 4px; }
-.trait.named + .trait-info { margin-top: 2px; }
+.wd-traits .trait.named:first-child, .wd-traits .trait-drop.named:first-child, .fx-list li.named:first-child { margin-top: 4px; }
+.wd-traits .trait.named:last-child, .wd-traits .trait-drop.named:last-child, .fx-list li.named:last-child { margin-bottom: 4px; }
 .fx-src { font-size: 0.82em; opacity: 0.75; white-space: nowrap; }
 .fx-line { display: flex; align-items: center; gap: 8px; }
 /* the small pill form, for cards */
@@ -1099,18 +1114,23 @@ svg:has(> use[href="#i-crystal"]) { will-change: transform; }
 .wd-traits .drawback { background: linear-gradient(135deg, #fff4f4, #fbd9dd); color: #8f2e3c; }
 /* one perk or drawback a line; lines with an explanation are buttons with a round ? badge */
 .wd-traits .trait { display: flex; align-items: center; gap: 10px; padding: 7px 0; text-align: left; line-height: 1.3; }
-.wd-traits .trait + .trait, .wd-traits .trait-info + .trait { border-top: 1px dashed color-mix(in srgb, currentColor 45%, transparent); }
+.wd-traits .trait + .trait, .wd-traits .trait + .trait-drop, .wd-traits .trait-drop + .trait, .wd-traits .trait-drop + .trait-drop { border-top: 1px dashed color-mix(in srgb, currentColor 45%, transparent); }
 .trait-tip { width: 100%; min-height: 36px; margin: 0; background: none; border: 0; border-radius: 0; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
 /* a named ability's block keeps its full outline, and no dashed rule runs against it */
 .wd-traits .trait.trait.named, .fx-list li.named.named { border: 2px solid var(--ink); }
-.wd-traits .trait.named + .trait:not(.named), .wd-traits .trait.named + .trait-info + .trait:not(.named), .fx-list li.named + li:not(.named) { border-top: 0; }
-.wd-traits .trait-tip.named { width: calc(100% + 8px); }
+.wd-traits .trait-drop.trait-drop.named { padding: 0 10px; border: 2px solid var(--ink); }
+.wd-traits .trait-drop.named .trait { padding: 9px 0; }
+.wd-traits .named + .trait:not(.named), .wd-traits .named + .trait-drop:not(.named):not(.open), .fx-list li.named + li:not(.named) { border-top: 0; }
+/* open, a line and its explanation share one block, like a named ability's */
+.wd-traits .trait-drop.trait-drop.open:not(.named), .fx-list li.open:not(.named) { margin: 5px -4px; padding: 0 8px; border: 2px solid var(--ink); border-radius: 12px; }
+.fx-list li.open:not(.named) { padding: 4px 8px 6px; }
+.wd-traits .open + .trait:not(.named), .wd-traits .open + .trait-drop:not(.named):not(.open), .fx-list li.open + li:not(.named):not(.open) { border-top: 0; }
 .trait-tip > .fx-words { flex: 1; min-width: 0; }
 .trait-q { flex: none; align-self: center; display: inline-grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
 .trait-q svg { width: 14px; height: 14px; fill: none; stroke: var(--ink); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s; }
 .trait-tip[aria-expanded="true"] .trait-q svg { transform: rotate(180deg); }
 .trait-tip:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
-.trait-info { margin: 0 0 8px 42px; text-align: left; font-weight: 600; font-size: 0.95em; line-height: 1.35; }
+.trait-info { margin: 0; padding: 8px 0 10px; border-top: 1px dashed color-mix(in srgb, currentColor 45%, transparent); text-align: left; font-weight: 600; font-size: 0.95em; line-height: 1.35; }
 .wd-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 /* Equip, then the coin and parts upgrades: Equip takes the top row, the two upgrades share the next */
 .wd-btns:has(> [data-fk="wd-up-parts"]) { grid-template-columns: 1fr 1fr; }
@@ -1714,9 +1734,10 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 /* ---------- resident stories */
 .resident { grid-template-columns: auto minmax(0, 1fr) auto; }
 /* stories sit under the whole row, after the Give button */
-.story { grid-column: 1 / -1; order: 1; }
+.story { grid-column: 1 / -1; order: 1; padding: 2px 10px; background: #efe9fb; border: 2px solid var(--ink); border-radius: 12px; }
+.story[open] { padding-bottom: 6px; }
 .story summary { cursor: pointer; font-family: var(--display); font-size: 0.95rem; padding: 4px 2px; min-height: 32px; }
-.chapter { padding: 6px 4px; border-top: 2px dashed #e1d8f5; }
+.chapter { padding: 6px 2px; border-top: 2px dashed #b9a9df; }
 .chapter b { font-family: var(--display); font-weight: 400; }
 .chapter p { margin: 2px 0 0; text-align: left; font-size: 0.95rem; line-height: 1.4; }
 
@@ -1762,6 +1783,14 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .lb-who-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .lb-who-row .lb-who { margin: 0; overflow-wrap: anywhere; }
 .lb-join .lb-link + .lb-link { margin-top: -6px; }
+.socials { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.social { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px; padding: 10px 16px; border: 3px solid var(--ink); border-radius: 14px; font: 600 1.05rem/1.2 system-ui, 'Roboto', sans-serif; cursor: pointer; }
+.social svg { flex: 0 0 22px; width: 22px; height: 22px; }
+.social span { min-width: 0; overflow-wrap: anywhere; }
+.social.google { background: #fff; color: #1f1f1f; }
+.social.apple { background: #000; color: #fff; }
+.social:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.lb-or { margin: 2px 0; text-align: center; color: #5b4f7a; }
 .lb-link {
   justify-self: start; padding: 6px 2px; min-height: 40px; font: inherit; font-weight: 700; color: #4a2b8a;
   background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; text-align: left;
@@ -2152,6 +2181,10 @@ dialog.sheet.st-command { background: #101a3c; }
 .cc-info[aria-expanded="true"] { background: var(--info-ink); color: var(--ink); }
 /* every class, dropped open under the strip */
 .cc-classes { display: grid; gap: 8px; padding: 10px 12px; background: #18224f; border: 3px solid var(--ink); border-radius: 16px; box-shadow: inset 0 0 0 2px rgba(125, 242, 213, 0.35); text-align: left; }
+/* the strip with its classes open under it, in one panel */
+.cc-drop { background: #18224f; border: 3px solid var(--ink); border-radius: 16px; box-shadow: inset 0 0 0 2px rgba(125, 242, 213, 0.35); }
+.cc-drop > .cc-strip, .cc-drop > .cc-classes { background: none; border: 0; border-radius: 0; box-shadow: none; }
+.cc-drop > .cc-classes { margin: 0 2px; border-top: 2px solid rgba(125, 242, 213, 0.35); }
 .cc-classes-h { font-family: var(--display); font-weight: 400; font-size: 1.05rem; color: #7df2d5; }
 .cc-classes small { color: #c3ccf0; font-size: 0.85rem; line-height: 1.3; }
 .cc-classes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -2367,7 +2400,7 @@ dialog.cc-view:not(.sheet).closing { animation: view-in 0.25s ease-in reverse fo
 .cc-tile dt { color: #c3ccf0; font-size: 0.8rem; font-weight: 800; line-height: 1.2; }
 
 /* A raid's duel: bars and buttons over the orbit view, with everything else put away. */
-#app.in-duel > :not(#space):not(#sky-bg):not(#clouds-bg):not(#duel):not(#announcer):not(.toast):not(.order-pops):not(.warp) { visibility: hidden; }
+#app.in-duel > :not(#space):not(#sky-bg):not(#clouds-bg):not(#duel):not(#announcer):not(.toast):not(.warp) { visibility: hidden; }
 .duel { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; color: #fff; }
 .duel[hidden] { display: none; }
 .duel-top, .duel-bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 12px; border: 0 solid var(--ink); }

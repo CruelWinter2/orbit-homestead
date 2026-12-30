@@ -268,6 +268,16 @@ export function initMenus(d: MenuDeps) {
     return c;
   }
 
+  // A big card and what it drops open. While open, both sit in one panel.
+  function drop(open: boolean, card: HTMLElement, ...inside: (Node | string)[]) {
+    if (!open) return card;
+    const panel = el('div', { cls: 'drop' }, card, el('div', { cls: 'drop-body' }, ...inside));
+    // the panel is the card's own colour
+    const colour = (card.firstElementChild as HTMLElement).style.getPropertyValue('--rar');
+    if (colour) panel.style.setProperty('--drop', colour);
+    return panel;
+  }
+
   // The equipped weapon as a button that opens the weapons beneath it.
   function weaponPanel(slot: number, targetName: string): Node[] {
     const card = slotWeapon(slot);
@@ -285,7 +295,7 @@ export function initMenus(d: MenuDeps) {
       render();
       (body.querySelector('.wslot-btn:not(.ship-btn)') as HTMLElement)?.focus();
     };
-    return weaponsOpen ? [btn, armory(slot, targetName)] : [btn];
+    return [weaponsOpen ? drop(true, btn, armory(slot, targetName)) : btn];
   }
 
   // Where one of a ship's weapons is: on it, or in its storage.
@@ -486,17 +496,20 @@ export function initMenus(d: MenuDeps) {
         const q = el('span', { cls: 'trait-q' });
         q.setAttribute('aria-hidden', 'true');
         q.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
-        const b = el('button', { cls: 'trait trait-tip' + named }, effectBadge(x.text, good), words, q);
+        const b = el('button', { cls: 'trait trait-tip' }, effectBadge(x.text, good), words, q);
+        // the line and its explanation share one block
+        const both = el('div', { cls: `trait-drop${named}${shown ? ' open' : ''}` }, b, info);
         b.dataset.fk = `trait-${key}`;
         b.setAttribute('aria-expanded', String(shown));
         b.setAttribute('aria-controls', info.id);
         b.onclick = () => {
           const open = info.hidden;
           info.hidden = !open;
+          both.classList.toggle('open', open);
           b.setAttribute('aria-expanded', String(open));
           if (open) openInfo.add(key); else openInfo.delete(key);
         };
-        box.append(b, info);
+        box.append(both);
       });
       return box;
     };
@@ -865,6 +878,7 @@ export function initMenus(d: MenuDeps) {
             sub.hidden = !open;
             more.setAttribute('aria-expanded', String(open));
             more.classList.toggle('open', open);
+            li.classList.toggle('open', open);
           };
           set(fxOpen.has(key));
           more.addEventListener('click', () => {
@@ -915,7 +929,7 @@ export function initMenus(d: MenuDeps) {
     const ships = shipsOpen ? [el('p', { cls: 'hint' }, 'Ships boost damage and fire rate. The best ones change how you fire.'), skinGrid('ship')] : [];
     return [
       // what a card drops open sits right under it; the effects come after
-      section('Ship', btn, ...ships, effectsPanel(0)),
+      section('Ship', drop(shipsOpen, btn, ...ships), effectsPanel(0)),
       section('Weapon', ...weaponPanel(0, 'ship')),
       section('Supplies', ...supplies()),
     ];
@@ -1042,7 +1056,7 @@ export function initMenus(d: MenuDeps) {
     if (s.drones > 0) {
       if (droneSlot > s.drones) droneSlot = 1;
       const skins = droneSkinsOpen ? [el('p', { cls: 'hint' }, 'One skin for all your drones, including any you unlock later.'), skinGrid('drone')] : [];
-      out.push(section(game.droneName(droneSlot), droneHero(droneSlot), ...skins, effectsPanel(droneSlot), renameRow(droneSlot)));
+      out.push(section(game.droneName(droneSlot), drop(droneSkinsOpen, droneHero(droneSlot), ...skins), effectsPanel(droneSlot), renameRow(droneSlot)));
       out.push(section('Weapon', ...weaponPanel(droneSlot, game.droneName(droneSlot))));
       out.push(section('Supplies', ...supplies()));
     }

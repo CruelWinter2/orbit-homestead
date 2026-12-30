@@ -17,11 +17,37 @@
 //   POST ?a=raid_start {"token", "target"}                 -> {"raid", "target": {...}}
 //   POST ?a=raid_end {"token", "raid", "won"}              -> {"ok": true, "won": total, "haul"}
 //   POST ?a=inbox    {"token"}                             -> {"raids": [...]} (raids lost since last asked)
+//   GET  ?a=providers                                      -> {"providers": ["google", "apple"]} (the ones set up here)
+//   POST ?a=oauth_begin {"provider", "back"}              -> {"url", "secret"} (back: app, web or delete)
+//   GET  back.php                                          -> where Google and Apple send the player afterwards
+//   POST ?a=oauth_finish {"code", "secret", "device"}     -> {"name", "token"} or {"new": true} for a player without an account
+//        with "name": makes the account. With "token": links to the account signed in here
+//   POST ?a=oauth_unlink {"token", "provider"}            -> {"linked": [...]}
+//   POST ?a=delete_web {"name", "password"} or {"code", "secret"} -> {"ok": true}
 //   POST ?a=perf     {"id", "v", "samples": [...]}        -> {"ok": true} (performance reports, kept in data/perf.jsonl)
 // Boards and their sanity caps are listed in BOARDS. Names are unique ignoring case. Reset emails go
 // out through the site's own mail settings (the email block of ../core/config.php).
 
 declare(strict_types=1);
+
+// Signing in with Google or Apple happens in the player's own browser. The keys are in
+// data/signin.php, which returns ['google' => ['id', 'secret'], 'apple' => ['id', 'team', 'key', 'pem']];
+// a provider without keys there is not offered. Only the provider's own id for the player is asked for
+// and kept: no name and no email address.
+const PROVIDERS = [
+    'google' => ['auth' => 'https://accounts.google.com/o/oauth2/v2/auth', 'token' => 'https://oauth2.googleapis.com/token',
+        'iss' => ['https://accounts.google.com', 'accounts.google.com'], 'scope' => 'openid', 'more' => ['prompt' => 'select_account']],
+    'apple' => ['auth' => 'https://appleid.apple.com/auth/authorize', 'token' => 'https://appleid.apple.com/auth/token',
+        'iss' => ['https://appleid.apple.com'], 'scope' => '', 'more' => ['response_mode' => 'query'], 'revoke' => 'https://appleid.apple.com/auth/revoke'],
+];
+const SIGNIN_MINUTES = 15;    // how long a player has to finish signing in with Google or Apple
+const SIGNIN_BACK = 'https://cruelwinter.org/orbit-api/back.php';
+// where a finished sign-in goes: the phone app, the web version, or the page for deleting an account
+const RETURNS = [
+    'app' => 'orbithomestead://signin?',
+    'web' => 'https://cruelwinter.org/orbit/#signin&',
+    'delete' => 'https://cruelwinter.org/orbit-app/delete-account.html#signin&',
+];
 
 const BOARDS = [
     'sector' => 1e6,   // furthest sector ever reached
@@ -85,6 +111,7 @@ const LIMITS = [
     'forgot_name' => [3, 3600], // reset emails for one account
     'forgot_addr' => [10, 3600],
     'reset_name' => [10, 3600], // wrong reset codes for one account
+    'signin_addr' => [60, 3600], // Google and Apple sign-ins begun from one address
     'perf' => [120, 3600],      // performance reports from one address
 ];
 const PERF_BODY_BYTES = 32768;        // largest performance report taken
@@ -175,6 +202,13 @@ function db(): PDO {
         'active_hash TEXT', 'active_at INTEGER NOT NULL DEFAULT 0', 'handoff_hash TEXT', 'handoff_at INTEGER NOT NULL DEFAULT 0'] as $col) {
         if (!in_array(explode(' ', $col)[0], $have, true)) $pdo->exec("ALTER TABLE players ADD COLUMN $col");
     }
+    // the Google and Apple sign-ins linked to accounts, and the ones under way
+    $pdo->exec('CREATE TABLE IF NOT EXISTS identities (
+        provider TEXT NOT NULL, subject TEXT NOT NULL, player INTEGER NOT NULL, created INTEGER NOT NULL, refresh TEXT,
+        PRIMARY KEY (provider, subject), UNIQUE (player, provider))');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS signins (
+        state_hash TEXT PRIMARY KEY, provider TEXT NOT NULL, nonce TEXT NOT NULL, secret_hash TEXT NOT NULL, back TEXT NOT NULL,
+        created INTEGER NOT NULL, code_hash TEXT UNIQUE, subject TEXT, refresh TEXT)');
     // each sign-in key is one device: what it is and when it last checked in
     $have = array_column($pdo->query('PRAGMA table_info(tokens)')->fetchAll(PDO::FETCH_ASSOC), 'name');
     foreach (["device TEXT NOT NULL DEFAULT ''", 'last_seen INTEGER NOT NULL DEFAULT 0'] as $col) {
@@ -503,6 +537,144 @@ function attempt(PDO $pdo, string $kind, string $who): void {
     $pdo->prepare('INSERT INTO attempts (kind, who, at) VALUES (?, ?, ?)')->execute([$kind, $who, time()]);
 }
 
+// The providers set up on this server, each with its keys and addresses.
+function providers(): array {
+    $f = __DIR__ . '/data/signin.php';
+    $keys = is_file($f) ? require $f : [];
+    $out = [];
+    foreach (PROVIDERS as $k => $p) if (!empty($keys[$k]['id'])) $out[$k] = $keys[$k] + $p;
+    return $out;
+}
+
+function b64url(string $s): string {
+    return rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
+}
+
+// Google has a fixed secret. Apple's is a short-lived note signed with the developer key.
+function client_secret(array $p): string {
+    if (isset($p['secret'])) return $p['secret'];
+    $head = b64url(json_encode(['alg' => 'ES256', 'kid' => $p['key']]));
+    $body = b64url(json_encode(['iss' => $p['team'], 'iat' => time(), 'exp' => time() + 300, 'aud' => 'https://appleid.apple.com', 'sub' => $p['id']]));
+    openssl_sign("$head.$body", $der, $p['pem'], OPENSSL_ALGO_SHA256);
+    // openssl wraps the signature's two numbers; the note wants them bare, 32 bytes each
+    $at = 3;
+    $sig = '';
+    for ($i = 0; $i < 2; $i++) {
+        $len = ord($der[$at]);
+        $sig .= str_pad(ltrim(substr($der, $at + 1, $len), "\0"), 32, "\0", STR_PAD_LEFT);
+        $at += $len + 2;
+    }
+    return "$head.$body." . b64url($sig);
+}
+
+function ask(string $url, array $fields): array {
+    $c = curl_init($url);
+    curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query($fields), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12,
+        CURLOPT_HTTPHEADER => ['Accept: application/json']]);
+    $raw = curl_exec($c);
+    $code = curl_getinfo($c, CURLINFO_RESPONSE_CODE);
+    $j = json_decode((string)$raw, true);
+    if ($code !== 200) error_log('orbit sign-in: ' . parse_url($url, PHP_URL_HOST) . " answered $code " . (is_array($j) ? (string)($j['error'] ?? '') : ''));
+    return $code === 200 && is_array($j) ? $j : [];
+}
+
+// Trades the provider's code for who the player is: [their id there, a key for ending the link], or
+// null. The answer comes straight from the provider over HTTPS, so its claims are checked, not its signature.
+function who(array $p, string $code, string $nonce): ?array {
+    $r = ask($p['token'], ['grant_type' => 'authorization_code', 'code' => $code, 'client_id' => $p['id'], 'client_secret' => client_secret($p), 'redirect_uri' => SIGNIN_BACK]);
+    $part = explode('.', (string)($r['id_token'] ?? ''))[1] ?? '';
+    $c = json_decode((string)base64_decode(strtr($part, '-_', '+/')), true);
+    if (!is_array($c) || !in_array($c['iss'] ?? '', $p['iss'], true) || ($c['aud'] ?? '') !== $p['id'] || (int)($c['exp'] ?? 0) < time()
+        || !hash_equals($nonce, (string)($c['nonce'] ?? '')) || !is_string($c['sub'] ?? null) || $c['sub'] === '') return null;
+    return [$c['sub'], isset($p['revoke']) ? ($r['refresh_token'] ?? null) : null];
+}
+
+// The sign-in a player came back from, or a refusal. The code came back through their browser and
+// the secret never left the game that began it, so a sign-in finishes only where it started.
+function signin_of(PDO $pdo, array $b): array {
+    $q = $pdo->prepare('SELECT * FROM signins WHERE code_hash = ? AND created > ?');
+    $q->execute([hash('sha256', (string)(is_string($b['code'] ?? null) ? $b['code'] : '')), time() - SIGNIN_MINUTES * 60]);
+    $s = $q->fetch(PDO::FETCH_ASSOC);
+    if (!$s || !is_string($b['secret'] ?? null) || !hash_equals($s['secret_hash'], hash('sha256', $b['secret']))) out(401, ['error' => 'signin_expired']);
+    return $s;
+}
+
+function signin_done(PDO $pdo, array $s): void {
+    $pdo->prepare('DELETE FROM signins WHERE state_hash = ?')->execute([$s['state_hash']]);
+}
+
+function link_identity(PDO $pdo, array $s, int $player): void {
+    $pdo->prepare('INSERT INTO identities (provider, subject, player, created, refresh) VALUES (?, ?, ?, ?, ?)')
+        ->execute([$s['provider'], $s['subject'], $player, time(), $s['refresh']]);
+}
+
+function owner_of(PDO $pdo, array $s): ?array {
+    $q = $pdo->prepare('SELECT p.* FROM identities i JOIN players p ON p.id = i.player WHERE i.provider = ? AND i.subject = ?');
+    $q->execute([$s['provider'], $s['subject']]);
+    return $q->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
+function linked(PDO $pdo, int $player): array {
+    $q = $pdo->prepare('SELECT provider FROM identities WHERE player = ? ORDER BY provider DESC');
+    $q->execute([$player]);
+    return $q->fetchAll(PDO::FETCH_COLUMN);
+}
+
+// Tells the provider a link is over, where it asks to be told.
+function end_links(PDO $pdo, int $player, string $only = ''): void {
+    $q = $pdo->prepare("SELECT * FROM identities WHERE player = ? AND (? = '' OR provider = ?)");
+    $q->execute([$player, $only, $only]);
+    $all = providers();
+    foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $i) {
+        $p = $all[$i['provider']] ?? null;
+        if ($p && isset($p['revoke']) && $i['refresh']) ask($p['revoke'], ['client_id' => $p['id'], 'client_secret' => client_secret($p), 'token' => $i['refresh'], 'token_type_hint' => 'refresh_token']);
+        $pdo->prepare('DELETE FROM identities WHERE provider = ? AND subject = ?')->execute([$i['provider'], $i['subject']]);
+    }
+}
+
+// Deletes an account and everything kept with it.
+function delete_player(PDO $pdo, int $id): void {
+    end_links($pdo, $id);
+    $pdo->beginTransaction();
+    foreach (['DELETE FROM scores WHERE player = ?', 'DELETE FROM tokens WHERE player = ?', 'DELETE FROM saves WHERE player = ?',
+        'DELETE FROM colonies WHERE player = ?', 'DELETE FROM raids WHERE attacker = ?', 'UPDATE raids SET target = NULL WHERE target = ?',
+        'DELETE FROM week_scores WHERE player = ?', 'DELETE FROM dread_strikes WHERE player = ?', 'DELETE FROM dread_claims WHERE player = ?',
+        'DELETE FROM players WHERE id = ?'] as $sql) {
+        $pdo->prepare($sql)->execute([$id]);
+    }
+    $pdo->commit();
+}
+
+// Refuses once an address has made its share of new accounts this hour.
+function join_limit(PDO $pdo): void {
+    $pdo->prepare('DELETE FROM joins WHERE at < ?')->execute([time() - 3600]);
+    $q = $pdo->prepare('SELECT COUNT(*) FROM joins WHERE addr = ?');
+    $q->execute([addr()]);
+    if ((int)$q->fetchColumn() >= JOINS_PER_HOUR) out(429, ['error' => 'slow_down']);
+}
+
+// Sends the player's browser back to the game. The app is opened by a link, with a button in case
+// the browser won't follow it by itself.
+function go_back(string $back, array $q): never {
+    $url = (RETURNS[$back] ?? RETURNS['web']) . http_build_query($q);
+    header('Referrer-Policy: no-referrer');
+    if ($back !== 'app') {
+        header("Location: $url", true, 303);
+        exit;
+    }
+    page('Almost There', 'Taking you back to Orbit Homestead. If nothing happens, use the button.', $url);
+}
+
+function page(string $title, string $line, string $url = ''): never {
+    header('Content-Type: text/html; charset=utf-8');
+    $h = fn(string $s) => htmlspecialchars($s, ENT_QUOTES);
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . $h($title) . '</title>'
+        . '<style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:16px;padding:24px;box-sizing:border-box;background:#5a44c8;color:#fff;font:600 1.1rem/1.5 system-ui,sans-serif;text-align:center}'
+        . 'h1{margin:0;font-size:1.7rem}p{margin:0;max-width:26em}a{justify-self:center;background:#ffc93c;color:#2b1650;padding:14px 22px;border-radius:14px;text-decoration:none}</style></head><body>'
+        . '<h1>' . $h($title) . '</h1><p>' . $h($line) . '</p>' . ($url ? '<a href="' . $h($url) . '">Back to Orbit Homestead</a><script>location.href=' . json_encode($url, JSON_HEX_TAG) . '</script>' : '') . '</body></html>';
+    exit;
+}
+
 function good_password($pw): string {
     if (!is_string($pw) || mb_strlen($pw) < MIN_PASSWORD || strlen($pw) > 200) out(400, ['error' => 'bad_password']);
     return $pw;
@@ -597,10 +769,7 @@ try {
         $email = good_email($b['email'] ?? '', true);
         $addr = addr();
         $now = time();
-        $pdo->prepare('DELETE FROM joins WHERE at < ?')->execute([$now - 3600]);
-        $q = $pdo->prepare('SELECT COUNT(*) FROM joins WHERE addr = ?');
-        $q->execute([$addr]);
-        if ((int)$q->fetchColumn() >= JOINS_PER_HOUR) out(429, ['error' => 'slow_down']);
+        join_limit($pdo);
         try {
             $pdo->prepare('INSERT INTO players (name, name_key, token_hash, created, pass_hash, email) VALUES (?, ?, ?, ?, ?, ?)')
                 ->execute([$name, strtolower($name), hash('sha256', bin2hex(random_bytes(32))), $now, password_hash($pw, PASSWORD_DEFAULT), $email ?: null]);
@@ -697,18 +866,127 @@ try {
         out(200, ['ok' => true]);
     }
 
-    // deletes the signed-in account: its name, password, email, sign-ins and scores
+    // deletes the signed-in account: its name, password, email, linked sign-ins, devices, save and scores
     if ($a === 'delete' && $post) {
         $p = player($pdo, body()['token'] ?? null);
         if (!$p) out(401, ['error' => 'unknown_player']);
-        $pdo->beginTransaction();
-        foreach (['DELETE FROM scores WHERE player = ?', 'DELETE FROM tokens WHERE player = ?', 'DELETE FROM saves WHERE player = ?',
-            'DELETE FROM colonies WHERE player = ?', 'DELETE FROM raids WHERE attacker = ?', 'DELETE FROM week_scores WHERE player = ?',
-            'DELETE FROM players WHERE id = ?'] as $sql) {
-            $pdo->prepare($sql)->execute([$p['id']]);
-        }
-        $pdo->commit();
+        delete_player($pdo, (int)$p['id']);
         out(200, ['ok' => true]);
+    }
+
+    // the same from the web page, for a player who no longer has the game
+    if ($a === 'delete_web' && $post) {
+        $b = body();
+        if (isset($b['code'])) {
+            $s = signin_of($pdo, $b);
+            $p = owner_of($pdo, $s);
+            signin_done($pdo, $s);
+            if (!$p) out(404, ['error' => 'no_account']);
+        } else {
+            limited($pdo, 'login_addr', addr());
+            $p = by_name($pdo, $b['name'] ?? '');
+            $who = $p ? (string)$p['id'] : 'none';
+            limited($pdo, 'login_name', $who);
+            if (!$p || !$p['pass_hash'] || !is_string($b['password'] ?? null) || !password_verify($b['password'], $p['pass_hash'])) {
+                attempt($pdo, 'login_addr', addr());
+                attempt($pdo, 'login_name', $who);
+                out(401, ['error' => 'wrong']);
+            }
+        }
+        delete_player($pdo, (int)$p['id']);
+        out(200, ['ok' => true]);
+    }
+
+    if ($a === 'providers') out(200, ['providers' => array_keys(providers())]);
+
+    if ($a === 'oauth_begin' && $post) {
+        $b = body();
+        $name = is_string($b['provider'] ?? null) ? $b['provider'] : '';
+        $p = providers()[$name] ?? null;
+        $back = is_string($b['back'] ?? null) ? $b['back'] : '';
+        if (!$p || !isset(RETURNS[$back])) out(400, ['error' => 'no_provider']);
+        limited($pdo, 'signin_addr', addr());
+        attempt($pdo, 'signin_addr', addr());
+        $pdo->prepare('DELETE FROM signins WHERE created < ?')->execute([time() - SIGNIN_MINUTES * 60]);
+        [$state, $nonce, $secret] = [bin2hex(random_bytes(24)), bin2hex(random_bytes(16)), bin2hex(random_bytes(32))];
+        $pdo->prepare('INSERT INTO signins (state_hash, provider, nonce, secret_hash, back, created) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([hash('sha256', $state), $name, $nonce, hash('sha256', $secret), $back, time()]);
+        $q = ['client_id' => $p['id'], 'redirect_uri' => SIGNIN_BACK, 'response_type' => 'code', 'state' => $state, 'nonce' => $nonce] + ($p['scope'] ? ['scope' => $p['scope']] : []) + $p['more'];
+        out(200, ['url' => $p['auth'] . '?' . http_build_query($q), 'secret' => $secret]);
+    }
+
+    if ($a === 'oauth_back') {
+        $q = $pdo->prepare('SELECT * FROM signins WHERE state_hash = ? AND created > ? AND code_hash IS NULL');
+        $q->execute([hash('sha256', is_string($_GET['state'] ?? null) ? $_GET['state'] : ''), time() - SIGNIN_MINUTES * 60]);
+        $s = $q->fetch(PDO::FETCH_ASSOC);
+        if (!$s) page('That Sign-In Has Expired', 'Go back to Orbit Homestead and try again.');
+        $p = providers()[$s['provider']] ?? null;
+        if (isset($_GET['error']) || !$p) {
+            signin_done($pdo, $s);
+            go_back($s['back'], ['error' => in_array($_GET['error'] ?? '', ['access_denied', 'user_cancelled_authorize'], true) ? 'signin_cancelled' : 'signin_failed']);
+        }
+        $who = who($p, is_string($_GET['code'] ?? null) ? $_GET['code'] : '', $s['nonce']);
+        if (!$who) {
+            signin_done($pdo, $s);
+            go_back($s['back'], ['error' => 'signin_failed']);
+        }
+        $code = bin2hex(random_bytes(24));
+        $pdo->prepare('UPDATE signins SET code_hash = ?, subject = ?, refresh = ? WHERE state_hash = ?')->execute([hash('sha256', $code), $who[0], $who[1], $s['state_hash']]);
+        go_back($s['back'], ['code' => $code]);
+    }
+
+    if ($a === 'oauth_finish' && $post) {
+        $b = body();
+        $s = signin_of($pdo, $b);
+        $own = owner_of($pdo, $s);
+        // signed in already: link it to this account
+        if (isset($b['token'])) {
+            [$p] = signed($pdo, $b['token']);
+            if ($own && (int)$own['id'] !== (int)$p['id']) {
+                signin_done($pdo, $s);
+                out(409, ['error' => 'linked_elsewhere']);
+            }
+            if (!$own) {
+                if (in_array($s['provider'], linked($pdo, (int)$p['id']), true)) out(409, ['error' => 'has_link']);
+                link_identity($pdo, $s, (int)$p['id']);
+            }
+            signin_done($pdo, $s);
+            out(200, ['linked' => linked($pdo, (int)$p['id'])]);
+        }
+        if ($own) {
+            $token = sign_in($pdo, (int)$own['id'], $b);
+            signin_done($pdo, $s);
+            out(200, ['name' => $own['name'], 'token' => $token]);
+        }
+        if (!isset($b['name'])) out(200, ['new' => true]);
+        $name = valid_name($b['name']);
+        join_limit($pdo);
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare('INSERT INTO players (name, name_key, token_hash, created) VALUES (?, ?, ?, ?)')
+                ->execute([$name, strtolower($name), hash('sha256', bin2hex(random_bytes(32))), time()]);
+        } catch (PDOException $e) {
+            $pdo->rollBack();
+            out(409, ['error' => 'taken']);
+        }
+        $id = (int)$pdo->lastInsertId();
+        link_identity($pdo, $s, $id);
+        $pdo->prepare('INSERT INTO joins (addr, at) VALUES (?, ?)')->execute([addr(), time()]);
+        $token = new_token($pdo, $id, device_label($b['device'] ?? ''));
+        signin_done($pdo, $s);
+        $pdo->commit();
+        out(200, ['name' => $name, 'token' => $token]);
+    }
+
+    if ($a === 'oauth_unlink' && $post) {
+        $b = body();
+        [$p] = signed($pdo, $b['token'] ?? null);
+        $has = linked($pdo, (int)$p['id']);
+        $one = is_string($b['provider'] ?? null) ? $b['provider'] : '';
+        // the last way into an account can't be taken off it
+        if (in_array($one, $has, true) && count($has) === 1 && !$p['pass_hash']) out(409, ['error' => 'last_way']);
+        if ($one !== '') end_links($pdo, (int)$p['id'], $one);
+        out(200, ['linked' => linked($pdo, (int)$p['id'])]);
     }
 
     if ($a === 'me') {
@@ -728,7 +1006,7 @@ try {
             }
             $ranks[$board] = ['rank' => $rank, 'players' => (int)$total->fetchColumn()];
         }
-        out(200, ['name' => $p['name'], 'hasPassword' => (bool)$p['pass_hash'], 'hasEmail' => (bool)$p['email'], 'ranks' => $ranks]);
+        out(200, ['name' => $p['name'], 'hasPassword' => (bool)$p['pass_hash'], 'hasEmail' => (bool)$p['email'], 'linked' => linked($pdo, (int)$p['id']), 'ranks' => $ranks]);
     }
 
     if ($a === 'submit' && $_SERVER['REQUEST_METHOD'] === 'POST') {

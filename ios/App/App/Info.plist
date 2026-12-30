@@ -42,6 +42,17 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.cruelwinter.orbithomestead.signin</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>orbithomestead</string>
+			</array>
+		</dict>
+	</array>
 	<key>GADApplicationIdentifier</key>
 	<string>ca-app-pub-5595860396871535~3696347517</string>
 	<key>SKAdNetworkItems</key>

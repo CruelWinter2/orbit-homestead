@@ -3,7 +3,7 @@
 # release/, the page's screenshots and the game's fonts. The version shown comes from
 # android/app/build.gradle and the size from the APK itself, so both follow every export. The
 # iPhone build in release/, if there is one, goes alongside it at orbit-app/Orbit-Homestead.ipa
-# (not linked from the page).
+# (not linked from the page). The page for deleting an account without the game goes up with it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 apk=release/orbit-homestead.apk
@@ -29,6 +29,7 @@ docker exec -i -u www-data cruelwinter_site sh -c "cat > $dir/fonts/OFL.txt" < s
 docker exec -i -u www-data cruelwinter_site sh -c "cat > $dir/fonts/fredoka-600.woff2" < node_modules/@fontsource/fredoka/files/fredoka-latin-600-normal.woff2
 sed -e "s/__VERSION__/$ver/g" -e "s/__BUILD__/$build/g" -e "s/__SIZE__/$size/g" server/orbit-app/index.html \
   | docker exec -i -u www-data cruelwinter_site sh -c "cat > $dir/index.html"
+docker exec -i -u www-data cruelwinter_site sh -c "cat > $dir/delete-account.html" < server/orbit-app/delete-account.html
 # the file on the site must be the one the page describes
 live=$(docker exec cruelwinter_site stat -c %s "$dir/orbit-homestead.apk")
 [ "$live" = "$bytes" ] || { echo "The published APK is $live bytes, not $bytes. The page's size would be wrong." >&2; exit 1; }

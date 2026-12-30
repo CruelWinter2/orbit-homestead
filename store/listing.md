@@ -43,7 +43,7 @@ No violence against people or animals (lasers break rocks), no gambling, no user
 
 ## Data safety (Google Play) and App Privacy (Apple), as the game is now
 
-- **Collected:** username, password, optional email, game scores. Only for those who make a leaderboard account. Used for app functionality and account management. Not shared, not used for tracking. Encrypted in transit (HTTPS). Users can delete it in the app (Profile > Delete Account).
+- **Collected:** username, password, email, a user ID from Google or Apple (if they sign in that way; no name or email is asked for), game scores and the saved game. Only for those who make an account. Used for app functionality and account management. Not shared, not used for tracking. Encrypted in transit (HTTPS). Users can delete it in the app (Profile > Delete Account) or on the web: https://cruelwinter.org/orbit-app/delete-account.html (Google Play asks for that address).
 - **Not collected:** location, contacts, photos, device identifiers, advertising IDs, analytics, crash logs.
 - **Apple "Data Used to Track You":** none.
 - When AdMob and store billing are added, these answers change: AdMob collects device identifiers and ad interactions, and the iPhone build must show Apple's tracking prompt.

@@ -959,13 +959,13 @@ game.on((e: GameEvent) => {
       if (e.source === 'drop') {
         if (inOrbit()) sfx.sfxCrate();
         const what = e.n > 1 ? String(e.n) : /^[AEIOU]/.test(partName(e.id)) ? 'an' : 'a';
-        toast([{ text: `Found ${what} `, color: TOAST_PLAIN }, { text: partName(e.id, e.n), color: RARITY[partRarity(e.id)].color }, { text: '!', color: TOAST_PLAIN }]);
+        orbitToast([{ text: `Found ${what} `, color: TOAST_PLAIN }, { text: partName(e.id, e.n), color: RARITY[partRarity(e.id)].color }, { text: '!', color: TOAST_PLAIN }], false);
         announcer.say(`The asteroid dropped ${what} ${partName(e.id, e.n)}.`);
       }
       menus.refresh();
       break;
     case 'golden':
-      toast([{ text: 'Golden giant! ', color: '#ffd23c' }, { text: `+${e.parts} Legendary Parts, +${e.crystals} Eon Crystals`, color: TOAST_PLAIN }]);
+      orbitToast([{ text: 'Golden giant! ', color: '#ffd23c' }, { text: `+${e.parts} Legendary Parts, +${e.crystals} Eon Crystals`, color: TOAST_PLAIN }]);
       announcer.say(`Golden giant broken! Plus ${e.parts} Legendary Parts and ${e.crystals} Eon Crystals.`);
       menus.refresh();
       break;
@@ -973,19 +973,19 @@ game.on((e: GameEvent) => {
       log.event('landmark', { name: e.name });
       if (inOrbit()) sfx.sfxCollect();
       const gems = e.crystals ? `+${e.crystals} Eon Crystals, ` : '';
-      toast([{ text: `${e.name} broken! `, color: '#ffd23c' }, { text: `${gems}+${e.parts} Legendary Parts`, color: TOAST_PLAIN }]);
+      orbitToast([{ text: `${e.name} broken! `, color: '#ffd23c' }, { text: `${gems}+${e.parts} Legendary Parts`, color: TOAST_PLAIN }]);
       announcer.say(`${e.name} is broken! Plus ${e.crystals ? `${e.crystals} Eon Crystals and ` : ''}${e.parts} Legendary Parts.`);
       menus.refresh();
       save();
       break;
     case 'finishSkins':
-      toast(`New in the Hangar: ${e.names.join(' and ')}`);
+      orbitToast(`New in the Hangar: ${e.names.join(' and ')}`);
       announcer.say(`A reward for reaching the edge: ${e.names.join(' and ')}, now in the Hangar.`);
       menus.refresh();
       break;
     case 'journey':
       log.event('journey', { stars: e.stars, total: e.total });
-      toast(`New Journey! +${e.stars} Journey Stars`);
+      orbitToast(`New Journey! +${e.stars} Journey Stars`);
       announcer.say(`A new journey begins at sector 1. You earned ${e.stars} Journey Stars, ${e.total} in all: damage and coins times ${fmtStarMult(e.total)}.`);
       save();
       break;
@@ -1023,13 +1023,13 @@ game.on((e: GameEvent) => {
         if (inOrbit()) sfx.sfxCollect();
       }
       if (JOURNEY.on && e.sector === JOURNEY.minSector && game.s.maxSector === e.sector && game.s.stars === 0) {
-        toast('New Journey unlocked on the Profile screen');
+        orbitToast('New Journey unlocked on the Profile screen');
         announcer.say(`New Journey unlocked. On the Profile screen you can start again from sector 1 for Journey Stars, each multiplying damage and coins by ${JOURNEY.perStar}.`);
       }
       // reaching a region's unlock sector opens it
       const reg = REGION_UNLOCK.indexOf(e.sector);
       if (reg > 0 && reg < REGIONS.length && game.s.maxSector === e.sector) {
-        toast(`New region open: ${REGIONS[reg].name}`);
+        orbitToast(`New region open: ${REGIONS[reg].name}`);
         announcer.say(`A new region of space is open: ${REGIONS[reg].name}. Travel there from Regions in the menu.`);
         tips.show('region-open');
         if (inOrbit()) sfx.sfxCollect();
@@ -1039,7 +1039,7 @@ game.on((e: GameEvent) => {
     }
     case 'finished':
       log.event('finished', {});
-      toast('You reached the edge of the galaxy!');
+      orbitToast('You reached the edge of the galaxy!');
       announcer.say(`The last giant is broken. Sector ${BALANCE.finalSector} is the edge of the galaxy, and your fleet will keep mining it.${JOURNEY.on ? ` A New Journey on the Profile screen now earns ${JOURNEY.finishStars} bonus Journey Stars.` : ''}`);
       if (inOrbit()) sfx.sfxCollect();
       save();
@@ -1287,9 +1287,28 @@ document.addEventListener('close', (e) => {
   }
 }, true);
 
-function toast(text: ToastPart | ToastPart[]) {
+// Whether the player is looking at orbit itself: no colony, raid, menu or opening show over it.
+const orbitClear = () => inOrbit() && !launching && startScreen.hidden && !$('app').classList.contains('in-duel') && !document.querySelector('dialog[open]');
+
+// News from the asteroid field (parts found, giants broken, regions opened, orders done) shows over
+// orbit only, never over a menu, the colony or a raid. News worth keeping waits until the player is
+// back, the newest ORBIT_KEEP of it; the rest is let go.
+const ORBIT_KEEP = 3;
+const ORBIT_CHECK_MS = 400;
+const orbitWaiting: (() => void)[] = [];
+function whenInOrbit(show: () => void, keep = true) {
+  if (orbitClear()) show();
+  else if (keep) orbitWaiting.splice(0, Math.max(0, orbitWaiting.push(show) - ORBIT_KEEP));
+}
+setInterval(() => {
+  if (orbitWaiting.length && orbitClear()) orbitWaiting.splice(0).forEach((show) => show());
+}, ORBIT_CHECK_MS);
+const orbitToast = (text: ToastPart | ToastPart[], keep = true) => whenInOrbit(() => toast(text, true), keep);
+
+// `orbit` marks news from the asteroid field, hidden if the player leaves orbit while it is up.
+function toast(text: ToastPart | ToastPart[], orbit = false) {
   const t = document.createElement('div');
-  t.className = 'toast';
+  t.className = orbit ? 'toast orbit' : 'toast';
   t.setAttribute('aria-hidden', 'true');
   for (const part of Array.isArray(text) ? text : [text]) {
     if (typeof part === 'string') t.append(part);
@@ -1395,6 +1414,8 @@ cloud = initCloud({
   toast,
   lost: () => ranks.lost(),
 });
+// back from signing in with Google or Apple: the Profile screen opens once the game is up
+afterLaunch(() => ranks.watch());
 $('open-ranks').addEventListener('click', () => {
   sfx.unlockAudio();
   ranks.open();
@@ -1496,6 +1517,7 @@ command = initCommand({
   scene: () => colony.scene,
   speak: (t) => announcer.say(t),
   toast,
+  inOrbit: (show) => whenInOrbit(show),
   sound: { ok: sfx.sfxUpgrade, no: sfx.sfxDenied, claim: sfx.sfxCollect, crate: sfx.sfxCrate, hammer: sfx.sfxHammer },
   duel,
   save,
@@ -1967,7 +1989,7 @@ initLitWallet();
 initBackButton(save);
 tidyWrapping();
 evenGrids();
-initNet({ speak: (t) => announcer.say(t), toast: (t) => toast(t) });
+initNet({ speak: (t) => announcer.say(t), toast: (t) => orbitToast(t, false) });
 const tips = initTips({
   dlg: $<HTMLDialogElement>('tip'),
   seen: () => game.s.seen,

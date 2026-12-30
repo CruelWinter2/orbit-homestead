@@ -1313,7 +1313,6 @@ export class Renderer {
       const ang = (i / 8) * Math.PI * 2;
       this.puff({ x: k.x + Math.cos(ang) * 6, y: k.y + Math.sin(ang) * 6, r: 2.5, vr: 9, life: 0.5, max: 0.5, color: i % 2 ? '#fff3b0' : '#bfeaff' });
     }
-    if (this.opts.shake) this.shake = Math.max(this.shake, 5);
     this.crystalDrop(crystals, k.x, k.y, k.y - 30);
     this.onCometGone();
   }
@@ -3622,7 +3621,8 @@ export class Renderer {
       this.hitFlash = Math.max(this.hitFlash, b.tap ? 1 : 0.5);
       this.wobble = Math.max(this.wobble, b.tap ? 1 : 0.5);
     }
-    if (this.opts.shake) this.shake = Math.max(this.shake, b.tap ? 4 : 2);
+    // in orbit only a breaking asteroid shakes the view; in a raid every hit does
+    if (this.opts.shake && this.duel) this.shake = Math.max(this.shake, b.tap ? 4 : 2);
     this.bursts.push({ x: b.tx, y: b.ty, life: 0.16, size: b.weak || b.tap ? 8 : 6, color: b.drone ? '#c9f6ff' : '#ffe08a' });
     const a = this.game.asteroid;
     // a ship throws sparks where a rock throws chips of itself
