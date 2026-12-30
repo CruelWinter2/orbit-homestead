@@ -590,6 +590,15 @@ export function sfxCount() {
   play('count', () => tone('sine', 660, 660, 0.12, 0.14));
 }
 
+// A resident touched in the colony: two soft notes, the second higher.
+export function sfxHello() {
+  if (!groups.ui) return;
+  play('hello', () => {
+    tone('sine', 520, 620, 0.09, 0.1);
+    tone('sine', 780, 880, 0.08, 0.14, 0.09);
+  });
+}
+
 export function sfxDenied() {
   if (!groups.ui) return;
   play('denied', () => tone('square', 160, 140, 0.14, 0.12));

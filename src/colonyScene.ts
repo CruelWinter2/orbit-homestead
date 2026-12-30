@@ -19,7 +19,7 @@ export const DISTRICTS: District[] = [
   { id: 'trade', name: 'Trade District', about: "Ondra's Supply Depot, the notice board and, at the far edge, the docks." },
 ];
 
-export type Hit = 'ondra' | 'greenhouse' | 'depot' | 'cantina' | 'shuttle' | null;
+export type Hit = 'ondra' | 'greenhouse' | 'depot' | 'cantina' | 'shuttle' | { resident: string } | null;
 
 interface Resident {
   id: string; name: string; suit: string; x: number; dir: number; speed: number;
@@ -27,6 +27,8 @@ interface Resident {
   // seconds until they may wave again; whether they are out walking (the rest are indoors) and
   // the scene time they last went out or in
   waveWait: number; out: boolean; since: number;
+  // seconds left of the hop they do when touched
+  hop: number;
   // walk cycle (radians, advanced by distance walked) and how far into a stride they are
   walk: number; turn: number;
   // the way they face (0 towards you, PI/2 right, -PI/2 left, PI away) and the way they are
@@ -375,7 +377,19 @@ export class ColonyScene {
     return Math.max(0, Math.min(this.worldW - this.w, x));
   }
 
+  // Whoever is touched: the one nearest the viewer whose figure the touch lands on.
+  private residentAt(x: number, y: number): Resident | undefined {
+    const T = ColonyScene.TOUCH;
+    return this.residents.filter((r) => {
+      const feet = this.pathY() + 8 + r.lane;
+      return r.out && Math.abs(x - r.x) < T.side && y > feet - T.up && y < feet + T.down;
+    }).sort((a, b) => b.lane - a.lane || Math.abs(x - a.x) - Math.abs(x - b.x))[0];
+  }
+
   private hit(x: number, y: number): Hit {
+    // people walk in front of the buildings, so they are touched first
+    const who = this.residentAt(x, y);
+    if (who) return { resident: who.id };
     const o = this.spots.ondra;
     if (Math.abs(x - o.x) < 42 && y > o.y - 110 * ColonyScene.PERSON_SIZE && y < o.y + 20) return 'ondra';
     const g = this.spots.greenhouse;
@@ -405,7 +419,7 @@ export class ColonyScene {
         id, name: NAMES[id] ?? id, suit: SUITS[i % SUITS.length], x: 0, dir: Math.random() < 0.5 ? -1 : 1,
         speed: 18 + Math.random() * 14, pause: Math.random() * 3, wave: 0, minX: 0, maxX: 0,
         lane: (i % 3) * 10, say: '', sayFor: 0, walk: 0, turn: 0, yaw: 0, aim: 0, vel: 0,
-        waveWait: 0, out: false, since: this.time,
+        waveWait: 0, out: false, since: this.time, hop: 0,
       };
       this.spread(r, i);
       this.residents.push(r);
@@ -413,6 +427,71 @@ export class ColonyScene {
     // at most OUT_MAX out walking: the first in the list, until they take turns
     let out = this.residents.filter((r) => r.out).length;
     for (const r of this.residents) if (!r.out && out < ColonyScene.OUT_MAX) { r.out = true; out++; }
+  }
+
+  // A touched resident stops, turns to face you, hops twice (the second smaller) with a little
+  // squash as they land, and says something. HOP is the hop's length in seconds, its height in
+  // screen points and how far they squash; they stand and talk for `talk` seconds.
+  private static readonly HOP = { secs: 0.62, high: 15, squash: 0.13, talk: 2.6 };
+  // the room round a resident's feet that counts as touching them, in screen points
+  private static readonly TOUCH = { side: 26, up: 92, down: 14 };
+  private ondraHop = 0;
+
+  // Has a resident (or Ondra) react to a touch. Returns their name and what they say.
+  greet(id: string): { name: string; line: string } | null {
+    if (id === 'ondra') {
+      this.ondraHop = ColonyScene.HOP.secs;
+      return { name: 'Ondra', line: '' };
+    }
+    const r = this.residents.find((o) => o.id === id && o.out);
+    if (!r) return null;
+    const lines = LINES[r.id] ?? ['Hello!'];
+    // something else than last time, when they have more than one thing to say
+    const other = lines.filter((l) => l !== r.say);
+    r.say = (other.length ? other : lines)[Math.floor(Math.random() * (other.length || lines.length))];
+    // one speaker at a time nearby
+    for (const o of this.residents) if (o !== r && Math.abs(o.x - r.x) < ColonyScene.TALK_ROOM) o.sayFor = 0;
+    r.sayFor = ColonyScene.HOP.talk;
+    r.pause = Math.max(r.pause, ColonyScene.HOP.talk);
+    r.wave = 1.2;
+    r.waveWait = ColonyScene.WAVE_GAP;
+    r.hop = ColonyScene.HOP.secs;
+    this.onFeed(`${r.name}: "${r.say}"`);
+    return { name: r.name, line: r.say };
+  }
+
+  // The residents on screen now, left to right.
+  inView(): { id: string; name: string }[] {
+    return this.residents.filter((r) => r.out && this.visible(r.x, 0)).sort((a, b) => a.x - b.x).map(({ id, name }) => ({ id, name }));
+  }
+
+  // How far off the ground someone is, `left` seconds before their hop ends.
+  private hopRise(left: number) {
+    const H = ColonyScene.HOP;
+    const p = 1 - left / H.secs;
+    return this.reduceMotion || left <= 0 ? 0 : Math.abs(Math.sin(p * Math.PI * 2)) * H.high * (1 - p);
+  }
+
+  // Draws someone part-way through a hop: lifted, and stretched or squashed from the feet up. With
+  // reduced motion they only swell a little.
+  private hopping(left: number, x: number, y: number, draw: () => void) {
+    if (left <= 0) {
+      draw();
+      return;
+    }
+    const H = ColonyScene.HOP;
+    const p = 1 - left / H.secs;
+    const fade = 1 - p;
+    const up = this.hopRise(left);
+    // tallest at the top of a hop, shortest as the feet meet the ground
+    const tall = this.reduceMotion ? 1 + 0.04 * Math.sin(p * Math.PI) : 1 - H.squash * fade * Math.cos(p * Math.PI * 4);
+    const c = this.c;
+    c.save();
+    c.translate(x, y - up);
+    c.scale(1 / Math.sqrt(tall), tall);
+    c.translate(-x, -y);
+    draw();
+    c.restore();
   }
 
   // Only OUT_MAX residents walk the colony at once; the rest are indoors. Every SWAP_EVERY seconds
@@ -443,7 +522,7 @@ export class ColonyScene {
     }
     going.out = false;
     going.since = this.time;
-    going.sayFor = going.wave = 0;
+    going.sayFor = going.wave = going.hop = 0;
     coming.out = true;
     coming.since = this.time;
     coming.x = x;
@@ -2918,7 +2997,7 @@ export class ColonyScene {
     const { y } = this.spots.ondra;
     if (!this.visible(x)) return;
     const c = this.c;
-    this.person(x, y, '#2a9d8f', 0, 0, 'ondra', 1.3);
+    this.hopping(this.ondraHop, x, y, () => this.person(x, y, '#2a9d8f', 0, 0, 'ondra', 1.3));
     // the counter's shadow on the grass, so it stands on the ground
     c.fillStyle = 'rgba(20,40,30,0.28)';
     c.beginPath();
@@ -2957,6 +3036,7 @@ export class ColonyScene {
     const py = this.pathY();
     // drawn far lane first, so whoever walks nearer the viewer passes in front
     this.takeTurns(dt);
+    this.ondraHop = Math.max(0, this.ondraHop - dt);
     const byDepth = this.residents.filter((r) => r.out).sort((a, b) => a.lane - b.lane);
     const said: { x: number; y: number; text: string }[] = [];
     for (const r of byDepth) {
@@ -2964,6 +3044,7 @@ export class ColonyScene {
       // outfitted residents turn before walking off, setting out as the turn finishes
       const facing = !outfit || Math.abs(r.yaw - r.aim) < ColonyScene.SET_OFF;
       r.waveWait = Math.max(0, r.waveWait - dt);
+      r.hop = Math.max(0, r.hop - dt);
       let want = 0;
       if (r.pause > 0) {
         r.pause -= dt;
@@ -3010,14 +3091,14 @@ export class ColonyScene {
       if (outfit) this.turnResident(r, dt);
       if (!this.visible(r.x)) continue;
       const yy = py + 8 + r.lane;
-      if (outfit) this.person(r.x, yy, r.suit, r.walk, r.wave, r.id, 1.35, false, r.turn, r.yaw);
+      if (outfit) this.hopping(r.hop, r.x, yy, () => this.person(r.x, yy, r.suit, r.walk, r.wave, r.id, 1.35, false, r.turn, r.yaw));
       else {
         // turn to walk, and back to face you when stopping
         r.turn += ((r.vel ? 1 : 0) - r.turn) * Math.min(1, dt * 7);
         const step = r.vel ? this.time * 9 : 0;
-        this.person(r.x, yy - (r.vel ? Math.abs(Math.sin(step)) * 2 * Math.min(1, Math.abs(r.vel) / r.speed) : 0), r.suit, step, r.wave, r.id, 1.35, r.dir < 0);
+        this.hopping(r.hop, r.x, yy, () => this.person(r.x, yy - (r.vel ? Math.abs(Math.sin(step)) * 2 * Math.min(1, Math.abs(r.vel) / r.speed) : 0), r.suit, step, r.wave, r.id, 1.35, r.dir < 0));
       }
-      if (r.sayFor > 0) said.push({ x: r.x, y: yy - 100 * ColonyScene.PERSON_SIZE, text: r.say });
+      if (r.sayFor > 0) said.push({ x: r.x, y: yy - 100 * ColonyScene.PERSON_SIZE - this.hopRise(r.hop), text: r.say });
     }
     // bubbles go over everyone, each moved up clear of any it would overlap
     const placed: { l: number; r: number; y: number }[] = [];

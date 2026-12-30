@@ -13,7 +13,8 @@ export interface ColonyDeps {
   game: Game;
   speak: (text: string) => void;
   toast: (text: string) => void;
-  sound: { claim: () => void; no: () => void; open: () => void };
+  sound: { claim: () => void; no: () => void; open: () => void; hello: () => void };
+  buzz: (ms: number) => void;
   save: () => void;
   log: (k: string, data?: Record<string, unknown>) => void;
   onEnter: () => void;
@@ -71,9 +72,31 @@ export function initColony(d: ColonyDeps) {
   }
   shuttleBtn.addEventListener('click', collectShipment);
 
+  // Touching a resident: they hop, turn to you and say something. Ondra hops, then opens her rewards.
+  const ONDRA_OPENS_MS = 380;
+  function hello(id: string) {
+    const said = scene.greet(id);
+    if (!said) return;
+    d.sound.hello();
+    d.buzz(12);
+    if (said.line) d.speak(`${said.name}: ${said.line}`);
+  }
+  // the same without touching the scene: greets everyone in view in turn
+  let greeted = '';
+  document.getElementById('colony-hello')!.addEventListener('click', () => {
+    const here = scene.inView();
+    if (!here.length) return d.speak('Nobody is around here right now.');
+    greeted = here[(here.findIndex((r) => r.id === greeted) + 1) % here.length].id;
+    hello(greeted);
+  });
+
   scene.onTap = (hit) => {
     if (hit === 'shuttle') collectShipment();
-    else if (hit === 'ondra') d.openStation('depot', 'rewards');
+    else if (hit && typeof hit === 'object') hello(hit.resident);
+    else if (hit === 'ondra') {
+      hello('ondra');
+      setTimeout(() => active && d.openStation('depot', 'rewards'), ONDRA_OPENS_MS);
+    }
     else if (hit === 'greenhouse' || hit === 'depot' || hit === 'cantina') d.openStation(hit);
   };
 

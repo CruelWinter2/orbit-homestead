@@ -1473,7 +1473,8 @@ const colony = initColony({
   },
   speak: (t) => announcer.say(t),
   toast,
-  sound: { claim: sfx.sfxCollect, no: sfx.sfxDenied, open: sfx.sfxCollect },
+  sound: { claim: sfx.sfxCollect, no: sfx.sfxDenied, open: sfx.sfxCollect, hello: sfx.sfxHello },
+  buzz,
   save,
   log: (k, data) => log.event(k, data),
   onEnter: () => {
