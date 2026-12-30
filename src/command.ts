@@ -113,6 +113,8 @@ export function initCommand(o: CommandDeps) {
   let dreadAt = 0;
   let claiming = false;
   let nameNote = '';
+  // a raid is waiting for the colony's first name: saving it goes back to the rival picked
+  let raidWaits = false;
   // what is typed in the colony name box, kept while the menu redraws; null until it is touched
   let nameDraft: string | null = null;
   // whether the list of every class is dropped open under the status strip
@@ -390,6 +392,7 @@ export function initCommand(o: CommandDeps) {
       o.toast(msg);
       raiding = false;
       dropView();
+      raidWaits = true;
       tab = 'defence';
       o.openMenu();
       window.setTimeout(() => {
@@ -962,6 +965,7 @@ export function initCommand(o: CommandDeps) {
       const b = k.button(`cc-tab-${id}`, [art(k, svg), k.el('span', {}, name)], `${name}, ${about}`, true, () => {
         if (tab === id) return;
         tab = id;
+        raidWaits = false;
         if (id === 'radar') void loadOutposts();
         k.rerender();
       }, `cc-tab ${id}${tab === id ? ' on' : ''}`);
@@ -1635,6 +1639,17 @@ export function initCommand(o: CommandDeps) {
       c.name = name;
       nameDraft = null;
       o.sound.claim();
+      if (raidWaits) {
+        raidWaits = false;
+        const msg = `Your colony is now ${name}. Ready to raid!`;
+        nameNote = '';
+        tab = 'radar';
+        o.save();
+        o.speak(msg);
+        o.toast(msg);
+        openView('rival', k);
+        return;
+      }
       say(token() ? `Your colony is now ${name}.` : `Your colony is now ${name}, on this device. Sign in on your Profile for other colonies to see it.`, false);
     };
     body.append(form);

@@ -198,7 +198,8 @@ export function initStations(d: StationDeps) {
       shut(dlg);
     });
     dlg.addEventListener('close', () => {
-      if (open === k) open = null;
+      // a menu closed and opened again in one go hears of the closing once it is already back up
+      if (open === k && !dlg.open) open = null;
     });
   }
 

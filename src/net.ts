@@ -46,7 +46,13 @@ export function netNote(problem: NetProblem, what = 'This'): Promise<boolean> {
   dlg.returnValue = '';
   speak(`${title}. ${line}`);
   return new Promise((done) => {
-    dlg.addEventListener('close', () => done(dlg.returnValue === 'retry'), { once: true });
+    // a note already up is closed and opened again: its closing is heard once the new one is up
+    const heard = () => {
+      if (dlg.open) return;
+      dlg.removeEventListener('close', heard);
+      done(dlg.returnValue === 'retry');
+    };
+    dlg.addEventListener('close', heard);
     if (dlg.open) dlg.close();
     dlg.showModal();
     (dlg.querySelector(retry ? '.net-retry' : '.net-ok') as HTMLElement).focus();
