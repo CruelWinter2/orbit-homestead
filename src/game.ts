@@ -872,7 +872,7 @@ export class Game {
   incomePerSecond(boosted = true): number {
     const dps = this.dps({}, boosted);
     if (dps <= 0) return 0;
-    const hp = asteroidHp(this.s.sector, false);
+    const hp = this.sectorHp(false, boosted);
     const mult = this.creditMult() * (boosted ? this.boost('credits') : 1) * this.weaponCoins();
     const reward = asteroidReward(this.s.sector, false) * mult;
     const gap = BALANCE.respawnSeconds + BALANCE.openFireSeconds;
@@ -887,7 +887,7 @@ export class Game {
     const retries = this.s.settings.autoBoss;
     if (this.isFinished() || (this.s.bossFailed && !retries)) return pay / time;
     const n = BALANCE.asteroidsPerSector;
-    const giantTime = asteroidHp(this.s.sector, true) / this.dps({}, boosted, true);
+    const giantTime = this.sectorHp(true, boosted) / this.dps({}, boosted, true);
     // the timer starts once the giant has arrived, a moment after the fleet opens fire
     const limit = BALANCE.bossSeconds + this.perks().bossTime + BALANCE.arriveSeconds - BALANCE.openFireSeconds;
     if (giantTime <= limit) return (n * pay + asteroidReward(this.s.sector, true) * mult) / (n * time + gap + giantTime);
@@ -1174,6 +1174,15 @@ export class Game {
     return !this.s.bossFailed || this.s.settings.autoBoss;
   }
 
+  // Health of an asteroid in this sector before its rarity is counted. The final sector's are
+  // never under BALANCE.finalVolleys volleys of the fleet as it flies now.
+  private sectorHp(boss: boolean, boosted = true): number {
+    const hp = asteroidHp(this.s.sector, boss);
+    if (this.s.sector < BALANCE.finalSector) return hp;
+    const volley = this.shooters({}, boosted).reduce((sum, sh) => sum + sh.boltDamage * Math.max(1, sh.bolts), 0);
+    return Math.max(hp, volley * BALANCE.finalVolleys * (boss ? BALANCE.bossHpMult : 1));
+  }
+
   private spawn(boss: boolean) {
     let tier = boss ? 0 : rollTier(this.s.sector, undefined, this.perks().lode);
     if (tier === 3) {
@@ -1189,7 +1198,7 @@ export class Game {
     const mark = boss ? landmarkAt(sector) : null;
     const golden = boss && !mark && ((sector >= GOLDEN.from && Math.random() < GOLDEN.chance && this.crystalRoom() >= GOLDEN.crystals) || this.dev.nextGolden);
     if (boss) this.dev.nextGolden = false;
-    const maxHp = Math.ceil(asteroidHp(sector, boss) * TIERS[tier].hpMult);
+    const maxHp = Math.ceil(this.sectorHp(boss) * TIERS[tier].hpMult);
     // Nova Cannon: damage past the last break lands on this one (never breaking it outright)
     const carried = Math.min(this.overkill, maxHp * NOVA.carryMax);
     this.overkill = 0;

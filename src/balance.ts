@@ -27,6 +27,9 @@ export const BALANCE = {
   asteroidsPerSector: 10,
   // The last sector. Breaking its giant finishes the journey; the fleet keeps mining it after.
   finalSector: 2000,
+  // In the final sector an asteroid never has less health than this many volleys from the whole
+  // fleet (a giant bossHpMult times that), so the strongest fleet still has to work on each one.
+  finalVolleys: 10,
   hpBase: 20,
   // Health growth per sector, set so a smart spender with the best ships needs about 75 hours of
   // play (offline earnings included) to reach sector 500, and one who buys less Cargo still gets there.
