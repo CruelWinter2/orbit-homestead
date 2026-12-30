@@ -1677,9 +1677,50 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .cal .day.done b::after { content: ' ✓'; }
 .cal .day.k-crystals:last-child { background: linear-gradient(#efe0ff, #c9a8ff); }
 .daily-dlg { width: min(420px, calc(var(--view-w, 100vw) - 24px)); padding: 18px 14px; }
-#daily-text { display: grid; justify-items: center; gap: 2px; text-align: center; margin: 4px 0 10px; }
-#daily-text b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; color: #5b4f7a; }
-#daily-text span { font-family: var(--display); font-size: 1.3rem; color: var(--ink); }
+/* the Daily Supplies box: today's reward in a spotlight, over a track with a dot for each day */
+.dh { display: grid; justify-items: center; gap: 5px; margin: 0 0 14px; }
+.dh-burst { position: relative; display: grid; place-items: center; width: 120px; height: 88px; }
+.dh-burst .wb-rays { inset: -8px 8px; }
+.dh-burst .day-icon { position: relative; height: auto; filter: drop-shadow(0 0 10px rgba(255, 196, 61, 0.85)); animation: dh-in 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both, wb-bob 2.4s ease-in-out 0.5s infinite; }
+.dh-burst .day-icon svg, .dh-burst .day-icon canvas { width: 60px; height: 60px; }
+.dh-day { padding: 1px 12px; border: 2.5px solid var(--ink); border-radius: 999px; background: #e3dcff; font: 400 0.9rem var(--display); }
+.dh-what { max-width: 100%; font: 400 1.7rem var(--display); line-height: 1.1; color: var(--ink); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.dh-what .coin-mark svg { width: 0.8em; height: 0.8em; }
+@keyframes dh-in { from { transform: scale(0.3) rotate(-25deg); opacity: 0; } }
+/* the track: a bar from day 1 to day 7, filled as far as today (--done, 0 to 1), under the dots */
+.dt { --dot: 34px; --slot: 40px; list-style: none; position: relative; display: flex; justify-content: space-between; align-items: flex-start; margin: 0 2px; padding: 0; }
+.dt::before, .dt::after { content: ""; position: absolute; left: calc(var(--slot) / 2); top: calc(var(--dot) / 2 - 5px); height: 6px; border: 2px solid var(--ink); border-radius: 9px; box-sizing: content-box; }
+.dt::before { right: calc(var(--slot) / 2); background: #e9dfc6; }
+.dt::after { width: calc((100% - var(--slot)) * var(--done, 0)); background: var(--mint); animation: dt-fill 0.7s ease-out 0.15s both; }
+@keyframes dt-fill { from { width: 0; } }
+.dot-day { position: relative; z-index: 1; flex: 0 0 var(--slot); min-width: 0; display: grid; justify-items: center; gap: 3px; font: 400 0.78rem var(--display); color: #5b4f7a; }
+.dot-day small { font: inherit; font-size: min(1em, 13px); white-space: nowrap; }
+/* a part's dot is its rarity's colour (--rar); crystals are lilac and the rest white */
+.dot { display: grid; place-items: center; width: var(--dot); height: var(--dot); border: 2.5px solid var(--ink); border-radius: 50%; background: var(--rar, #fff);
+  animation: dot-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--i, 0) * 60ms + 150ms) both; }
+@keyframes dot-in { from { transform: scale(0); } }
+.dot .day-icon { height: auto; }
+.dot .day-icon svg, .dot .day-icon canvas { width: 20px; height: 20px; }
+.dot-day.k-crystals .dot { background: #e2d2ff; }
+.dot-day.done .dot { background: var(--mint); }
+.dot-tick { width: 20px; height: 20px; fill: none; stroke: var(--ink); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.dot-day.today { color: var(--ink); }
+.dot-day.today .dot { background: var(--rar, linear-gradient(#fffbe0, #ffd75a)); transform: scale(1.12); box-shadow: 0 0 0 3px #ff9f2e, 0 0 12px rgba(255, 159, 46, 0.7);
+  animation: dot-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--i, 0) * 60ms + 150ms) both, dot-glow 1.6s ease-in-out 0.8s infinite; }
+@keyframes dot-glow { 50% { box-shadow: 0 0 0 3px #ff9f2e, 0 0 20px 4px rgba(255, 159, 46, 0.95); } }
+/* day 7, the big one: larger, with a gold ring */
+.dot-day:last-child .dot { width: calc(var(--dot) + 6px); height: calc(var(--dot) + 6px); margin-top: -3px; box-shadow: 0 0 0 2px #ffc93c; }
+.dot-day:last-child.k-crystals:not(.done) .dot { background: linear-gradient(#efe0ff, #c9a8ff); }
+.dot-day:last-child.today .dot { box-shadow: 0 0 0 3px #ff9f2e, 0 0 12px rgba(255, 159, 46, 0.7); }
+/* just claimed: the tick lands with a bounce and the reward hops */
+.dot-day.just .dot { animation: dot-claim 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+@keyframes dot-claim { from { transform: scale(1.5); background: #ffd75a; } }
+.daily-dlg.claimed .dh-burst .day-icon { animation: dh-hop 0.6s ease-out both; }
+@keyframes dh-hop { 35% { transform: translateY(-16px) scale(1.2); } 100% { transform: translateY(0) scale(1); } }
+.dn { margin: 12px 0 0; text-align: center; font-weight: 700; font-size: 0.95rem; color: #5b4f7a; }
+.dn b { font-family: var(--display); font-weight: 400; color: var(--ink); }
+.daily-dlg.calm :is(.wb-rays, .day-icon, .dot), .daily-dlg.calm .dt::after { animation: none; }
+@media (max-width: 380px) { .dt { --dot: 30px; --slot: 34px; } .dot .day-icon svg, .dot .day-icon canvas, .dot-tick { width: 18px; height: 18px; } .dh-what { font-size: 1.5rem; } }
 /* narrow phones: three days a row and day 7 across the bottom, so the reward text stays readable */
 @media (max-width: 380px) { .cal { gap: 5px; grid-template-columns: repeat(3, minmax(0, 1fr)); } .cal .day:last-child { grid-column: span 3; } .cal .day { padding: 6px 5px; } .day-what { font-size: min(0.74rem, 17cqi); } }
 .row-actions.center { justify-content: center; align-items: center; margin-top: 6px; }
@@ -1853,7 +1894,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .hc .h-stats dt, .hc .w-dmg small, .hc .fleet-rows, 
 .hc .set-sec .toggle small, .hc .set-hint, .hc .plot-status, .hc .seed-text small,
 .hc .craft .chip small, .hc .craft-text small, .hc .shop-text small, .hc .shop-restore small, .hc .shop-perks-head p,
-.hc .scout-hint, .hc .scout-odds .odd-name, .hc #daily-text b, .hc .region-text small, .hc .region-state,
+.hc .scout-hint, .hc .scout-odds .odd-name, .hc .dn, .hc .dot-day, .hc .region-text small, .hc .region-state,
 .hc .lb-rules, .hc .mk, .hc .region.locked .region-perks, .hc .card .c-lvl { color: var(--ink); opacity: 1; }
 .hc .card .c-next, .hc .crate-text small, .hc .skin .buff, .hc .h-hero-text p, .hc .region-perks { color: #063d2c; }
 .hc .buy-amount button, .hc .eco-btn, .hc .np-artist, .hc .np { color: #fff; }
@@ -1952,22 +1993,50 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .wb-amount .wb-icon svg { width: 0.8em; height: 0.8em; }
 .wb-icon { display: inline-grid; place-items: center; flex: none; }
 .wb-icon svg { width: 20px; height: 20px; }
-.wb-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.wb-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 8px; border: 3px solid var(--ink); border-radius: 999px;
-  background: #e3dcff; font-weight: 800; font-size: 1rem; line-height: 1.2; box-shadow: 0 3px 0 var(--ink); }
+.wb-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+/* two pills share the row at equal widths, and stack when they can't; one alone keeps its own width */
+.wb-chip { flex: 1 1 0; min-width: max-content; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 10px 5px 8px; border: 3px solid var(--ink); border-radius: 999px;
+  background: #e3dcff; font-weight: 800; font-size: 1rem; line-height: 1.2; white-space: nowrap; box-shadow: 0 3px 0 var(--ink); }
+.wb-chip:only-child { flex: 0 1 auto; }
 .wb-chip.full { background: #ffe3a3; }
 .wb-raid { display: flex; align-items: center; gap: 10px; margin: 2px 0 0; padding: 8px 12px; width: 100%; box-sizing: border-box;
-  border: 3px solid var(--ink); border-radius: 14px; background: #ffd9d2; color: var(--ink); font-weight: 700; font-size: 1rem; line-height: 1.35; text-align: left; }
+  border: 3px solid var(--ink); border-radius: 14px; background: #ffd9d2; color: var(--ink); font-weight: 700; font-size: 1rem; line-height: 1.35; justify-content: center; text-align: center; }
 .wb-raid .wb-icon { width: 30px; height: 30px; border-radius: 50%; background: #e5484d; border: 2px solid var(--ink); }
 .wb-raid .wb-icon svg { width: 18px; height: 18px; color: #fff; fill: #fff; }
-#welcome.calm .wb-burst svg, #welcome.calm .wb-rays { animation: none; }
+/* the title, coin and amount sit on a night-sky band across the top of the box, edge to edge */
+#welcome { padding-top: 0; }
+.wb-hero { position: relative; display: grid; justify-items: center; margin: 0 -22px 14px; padding: 14px 12px 16px; border-bottom: 3px solid var(--ink); overflow: hidden;
+  background: radial-gradient(120% 95% at 50% 0%, #5a40bd 0%, #33237a 50%, #1d1433 100%); }
+/* narrow phones give pop-ups thinner sides */
+@media (max-width: 380px) { .wb-hero { margin-inline: -16px; } .wb-chip { gap: 4px; padding: 4px 8px 4px 6px; font-size: 0.9rem; } }
+.wb-hero > :not(.wb-stars) { position: relative; }
+.wb-hero h2 { margin: 0; color: var(--cream); text-shadow: 0 3px 0 var(--ink); }
+.wb-hero .wb-rays { inset: -18px -6px; background: repeating-conic-gradient(rgba(255, 210, 90, 0.7) 0deg 10deg, rgba(255, 199, 64, 0) 10deg 30deg); }
+.wb-hero .wb-amount { font-size: clamp(2.4rem, 12vw, 3.2rem); }
+/* two layers of stars that twinkle in turn, and a shooting star now and then */
+.wb-stars, .wb-stars::before, .wb-stars::after { position: absolute; inset: 0; }
+.wb-stars::before, .wb-stars::after { content: ""; animation: wb-twinkle 2.6s ease-in-out infinite alternate; }
+.wb-stars::before { background: radial-gradient(1.5px 1.5px at 12% 22%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 70% 60%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 92% 78%, #ffe9a8 50%, transparent 51%), radial-gradient(1px 1px at 40% 12%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 30% 90%, #fff 50%, transparent 51%); }
+.wb-stars::after { background: radial-gradient(1.5px 1.5px at 84% 16%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 24% 70%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 6% 50%, #ffe9a8 50%, transparent 51%), radial-gradient(1px 1px at 58% 88%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 76% 38%, #fff 50%, transparent 51%); animation-delay: -1.3s; animation-direction: alternate-reverse; }
+@keyframes wb-twinkle { from { opacity: 0.25; } to { opacity: 1; } }
+.wb-stars i { position: absolute; left: -20%; top: 14%; width: 46px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #fff); opacity: 0; transform: rotate(16deg); animation: wb-shoot 7s ease-in 1.2s infinite; }
+@keyframes wb-shoot { 0% { opacity: 0; translate: 0 0; } 3% { opacity: 1; } 12% { opacity: 0; translate: 420px 120px; } 100% { opacity: 0; translate: 420px 120px; } }
+/* the pills and the raiders' strip rise in once the box is up */
+.wb-chip, .wb-raid { animation: wb-rise 0.4s ease-out 0.35s both; }
+.wb-chip + .wb-chip { animation-delay: 0.45s; }
+.wb-raid { animation-delay: 0.55s; }
+@keyframes wb-rise { from { opacity: 0; transform: translateY(8px); } }
+#welcome .mini { background: var(--pill); }
+#welcome.calm :is(.wb-burst svg, .wb-rays, .wb-chip, .wb-raid), #welcome.calm .wb-stars::before, #welcome.calm .wb-stars::after { animation: none; }
+#welcome.calm .wb-stars i { display: none; }
 .wb-raid > span:last-child { text-wrap: pretty; }
 #welcome { max-height: calc(100% - 24px); overflow-y: auto; box-sizing: border-box; }
 @media (max-height: 700px) {
-  .wb-burst { width: 96px; height: 70px; }
+  .wb-hero { padding: 8px 12px 10px; margin-bottom: 10px; }
+  .wb-burst { width: 96px; height: 62px; }
   .wb-burst svg { width: 44px; height: 44px; }
   .wb-look { gap: 8px; }
-  .wb-amount { font-size: clamp(2rem, 10vw, 2.6rem); }
+  .wb-amount, .wb-hero .wb-amount { font-size: clamp(2rem, 10vw, 2.6rem); }
 }
 /* Account saves: which game to keep, side by side; and the account in use on another device */
 .cloud-dlg { width: min(420px, calc(var(--view-w, 100vw) - 24px)); padding: 18px 14px; text-align: center; }

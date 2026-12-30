@@ -28,7 +28,7 @@ import { initLeaderboard } from './leaderboard';
 import { initCloud, type Cloud } from './cloud';
 import { initColony } from './colony';
 import { Homestead } from './homestead';
-import { PIC, dailyText, dayCell, initStations, withCoin } from './stations';
+import { PIC, dailyText, dayDot, dayIcon, initStations, withCoin } from './stations';
 import type { ToastPart } from './toastPart';
 import { warp } from './warp';
 import { watchForUpdates } from './update';
@@ -1848,10 +1848,9 @@ function showOffline() {
     i.innerHTML = `<svg><use href="#${id}"/></svg>`;
     return i;
   };
-  const amount = document.createElement('p');
-  amount.className = 'wb-amount';
+  // the amount sits in the box's night-sky header
   const num = document.createElement('b');
-  amount.append('+', num, icon('i-coin'));
+  $('welcome-amount').replaceChildren('+', num, icon('i-coin'));
   const chips = document.createElement('div');
   chips.className = 'wb-chips';
   const chip = (cls: string, id: string, text: string) => {
@@ -1861,8 +1860,8 @@ function showOffline() {
     return c;
   };
   chips.append(chip('', 'i-clock', `Away ${shortSpan(away)}`));
-  if (storageFull) chips.append(chip(' full', 'i-lock', `Storage full at ${shortSpan(cap)}`));
-  look.append(amount, chips);
+  if (storageFull) chips.append(chip(' full', 'i-lock', `Full at ${shortSpan(cap)}`));
+  look.append(chips);
   if (took > 0) {
     const raid = document.createElement('p');
     raid.className = 'wb-raid';
@@ -1943,6 +1942,8 @@ $('welcome-double').addEventListener('click', async () => {
 // ---------- daily supplies
 // Offered once a day when the game opens (after the Offline Earnings box), and from the Depot.
 const dailyDlg = $<HTMLDialogElement>('daily');
+// how long the Daily Supplies box stays open after Claim, for its tick and jump to play
+const DAILY_CLAIM_MS = 750;
 let dailyShownDay = -1;
 function offerDaily() {
   const today = game.dayOf(Date.now());
@@ -1950,16 +1951,31 @@ function offerDaily() {
   if (welcome.open || tips.isOpen() || tutorial.active() || document.querySelector('dialog.sheet[open]')) return;
   dailyShownDay = today;
   const idx = game.dailyIndex();
+  // the track: a dot a day, filled as far as today
   const cal = $('daily-cal');
-  cal.replaceChildren(...DAILY.map((r, k) => dayCell(game, r, k, k < idx ? 'done' : k === idx ? 'today' : '')));
+  cal.replaceChildren(...DAILY.map((r, k) => dayDot(game, r, k, k < idx ? 'done' : k === idx ? 'today' : '')));
+  cal.style.setProperty('--done', String(idx / (DAILY.length - 1)));
   const t = dailyText(game, DAILY[idx]);
-  // two centred lines: which day, then what it gives
-  const head = document.createElement('b');
+  const gift = (into: HTMLElement, of: typeof t) => {
+    if (of.coin) into.replaceChildren(...withCoin(of.short));
+    else into.textContent = of.short;
+    return into;
+  };
+  // the spotlight: today's reward in front of the rays, which day it is, and what it gives
+  const burst = document.createElement('span');
+  burst.className = 'dh-burst';
+  const rays = document.createElement('span');
+  rays.className = 'wb-rays';
+  burst.append(rays, dayIcon(game, DAILY[idx], 60));
+  const head = document.createElement('span');
+  head.className = 'dh-day';
   head.textContent = `Day ${idx + 1} of ${DAILY.length}`;
-  const gift = document.createElement('span');
-  if (t.coin) gift.replaceChildren(...withCoin(t.short));
-  else gift.textContent = t.short;
-  $('daily-text').replaceChildren(head, gift);
+  const what = document.createElement('span');
+  what.className = 'dh-what';
+  $('daily-hero').replaceChildren(burst, head, gift(what, t));
+  $('daily-next').replaceChildren('Tomorrow: ', gift(document.createElement('b'), dailyText(game, DAILY[(idx + 1) % DAILY.length])));
+  dailyDlg.classList.toggle('calm', reduceMotionNow());
+  dailyDlg.classList.remove('claimed');
   $('daily-claim').setAttribute('aria-label', `Claim day ${idx + 1}: ${t.spoken}`);
   dailyDlg.showModal();
   log.event('daily-offered', { day: idx + 1 });
@@ -1972,7 +1988,7 @@ $('daily-claim').addEventListener('click', () => {
   if (game.claimDaily()) {
     sfx.sfxCollect();
     buzz([15, 30, 15]);
-    toast(t.coin ? { coin: `+${t.short}` } : `+${t.short}`);
+    const gained = () => toast(t.coin ? { coin: `+${t.short}` } : `+${t.short}`);
     announcer.say(`Day ${day} supplies: ${t.spoken}! Come back tomorrow for day ${(day % DAILY.length) + 1}.`);
     log.event('daily', { day, kind: r.kind, from: 'popup' });
     if (r.kind === 'crystals' && !colony.isActive()) renderer.crystalDrop(Math.min(10, r.n));
@@ -1980,6 +1996,18 @@ $('daily-claim').addEventListener('click', () => {
     refreshHud();
     menus.refresh();
     void notify.askOnce();
+    // today's dot is ticked off and the reward jumps before the box closes
+    if (!reduceMotionNow()) {
+      const today = $('daily-cal').children[day - 1];
+      today?.replaceWith(dayDot(game, r, day - 1, 'done just'));
+      dailyDlg.classList.add('claimed');
+      window.setTimeout(() => {
+        closePopup(dailyDlg);
+        gained();
+      }, DAILY_CLAIM_MS);
+      return;
+    }
+    gained();
   }
   closePopup(dailyDlg);
 });
@@ -2367,7 +2395,7 @@ const showAway = (coins: number, raided: number, seconds: number, full: boolean)
   storageFull = full;
   showOffline();
 };
-(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony, jukebox, stations, tips, command, ranks, showAway, duel, DUEL, TACTICS, DREAD, setSpeed: (n: number) => (speed = n) };
+(window as unknown as { orbit: unknown }).orbit = { game, save, sfx, renderer, music, colony, jukebox, stations, tips, command, ranks, showAway, showDaily: offerDaily, duel, DUEL, TACTICS, DREAD, setSpeed: (n: number) => (speed = n) };
 // the game moves itself to a newer build when one is published
 const updateStart = $('app-update-start') as HTMLButtonElement;
 let startUpdate = () => {};

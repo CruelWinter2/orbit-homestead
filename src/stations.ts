@@ -41,6 +41,26 @@ export interface StationDeps {
   command: () => Command | null;
 }
 
+// A daily supplies reward's icon, `size` pixels across: a coin, a crystal, a part, a crop, or a
+// bolt for a boost.
+export function dayIcon(game: Game, r: DailyReward, size = 26): HTMLSpanElement {
+  const v = game.dailyValue(r);
+  const ic = document.createElement('span');
+  ic.className = 'day-icon';
+  ic.setAttribute('aria-hidden', 'true');
+  if (v.part || v.crop) {
+    const c = onPage(document.createElement('canvas'));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    c.width = c.height = size * dpr;
+    const g = c.getContext('2d')!;
+    g.scale(dpr, dpr);
+    if (v.part) drawPart(g, v.part, size / 2, size / 2, size * 0.385);
+    else drawCropIcon(g, v.crop!, size / 2, size / 2 + size / 26, size * 0.385);
+    ic.append(c);
+  } else ic.innerHTML = `<svg><use href="#${v.crystals ? 'i-crystal' : v.credits ? 'i-coin' : 'i-bolt'}"/></svg>`;
+  return ic;
+}
+
 // One day of the daily supplies calendar: its number, an icon and what it gives.
 export function dayCell(game: Game, r: DailyReward, k: number, cls: string): HTMLLIElement {
   const t = dailyText(game, r);
@@ -49,32 +69,35 @@ export function dayCell(game: Game, r: DailyReward, k: number, cls: string): HTM
   li.className = `day ${cls} k-${r.kind}`;
   const b = document.createElement('b');
   b.textContent = `Day ${k + 1}`;
-  const ic = document.createElement('span');
-  ic.className = 'day-icon';
-  ic.setAttribute('aria-hidden', 'true');
-  if (v.credits || v.crystals) ic.innerHTML = `<svg><use href="#${v.crystals ? 'i-crystal' : 'i-coin'}"/></svg>`;
-  else if (v.part) {
-    const c = onPage(document.createElement('canvas'));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    c.width = c.height = 26 * dpr;
-    const g = c.getContext('2d')!;
-    g.scale(dpr, dpr);
-    drawPart(g, v.part, 13, 13, 10);
-    ic.append(c);
-  } else if (v.crop) {
-    const c = onPage(document.createElement('canvas'));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    c.width = c.height = 26 * dpr;
-    const g = c.getContext('2d')!;
-    g.scale(dpr, dpr);
-    drawCropIcon(g, v.crop, 13, 14, 10);
-    ic.append(c);
-  } else ic.innerHTML = '<svg><use href="#i-bolt"/></svg>';
   const what = document.createElement('span');
   what.className = 'day-what';
   if (t.coin) what.append(...withCoin(t.short));
   else what.textContent = v.credits || v.crystals ? t.short : v.part ? `${v.n} ${partName(v.part, v.n)}` : v.crop ? `${v.n} ${plural(v.crop, v.n!)}` : t.short;
-  li.append(b, ic, what);
+  li.append(b, dayIcon(game, r), what);
+  li.setAttribute('aria-label', `Day ${k + 1}, ${t.spoken}${cls === 'done' ? ', claimed' : cls === 'today' ? ', today' : ''}`);
+  return li;
+}
+
+// One day on the Daily Supplies box's track: a round dot over the day's number. The dot holds
+// the reward's icon, or a tick once claimed, and a part's dot is filled in its rarity's colour.
+export function dayDot(game: Game, r: DailyReward, k: number, cls: string): HTMLLIElement {
+  const t = dailyText(game, r);
+  const v = game.dailyValue(r);
+  const li = document.createElement('li');
+  li.className = `dot-day ${cls} k-${r.kind}`;
+  li.style.setProperty('--i', String(k));
+  const dot = document.createElement('span');
+  dot.className = 'dot';
+  dot.setAttribute('aria-hidden', 'true');
+  if (cls === 'done') dot.innerHTML = '<svg class="dot-tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  else {
+    if (v.part) dot.style.setProperty('--rar', RARITY[v.part].color);
+    dot.append(dayIcon(game, r, 22));
+  }
+  const n = document.createElement('small');
+  n.setAttribute('aria-hidden', 'true');
+  n.textContent = cls === 'today' ? 'Today' : String(k + 1);
+  li.append(dot, n);
   li.setAttribute('aria-label', `Day ${k + 1}, ${t.spoken}${cls === 'done' ? ', claimed' : cls === 'today' ? ', today' : ''}`);
   return li;
 }

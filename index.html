@@ -461,8 +461,12 @@
   </main>
 
   <dialog id="welcome" aria-labelledby="welcome-title">
-    <h2 id="welcome-title">Offline Earnings</h2>
-    <p class="dlg-coin wb-burst" aria-hidden="true"><span class="wb-rays"></span><svg><use href="#i-coin"/></svg></p>
+    <div class="wb-hero">
+      <span class="wb-stars" aria-hidden="true"><i></i></span>
+      <h2 id="welcome-title">Offline Earnings</h2>
+      <p class="dlg-coin wb-burst" aria-hidden="true"><span class="wb-rays"></span><svg><use href="#i-coin"/></svg></p>
+      <p id="welcome-amount" class="wb-amount" aria-hidden="true"></p>
+    </div>
     <div id="welcome-text" class="wb-body"></div>
     <button id="welcome-double" type="button" class="primary watch-btn" aria-label="Watch an ad to double your coins"><span class="watch-play" aria-hidden="true"><svg><use href="#i-play"/></svg></span><span class="watch-coin" aria-hidden="true"><svg><use href="#i-coin"/></svg><b>x2</b></span></button>
     <button id="welcome-collect" type="button" class="mini" data-back>Collect</button>
@@ -625,8 +629,9 @@
 
   <dialog id="daily" class="daily-dlg" aria-labelledby="daily-title">
     <h2 id="daily-title">Daily Supplies</h2>
-    <p id="daily-text"></p>
-    <ol id="daily-cal" class="cal"></ol>
+    <div id="daily-hero" class="dh"></div>
+    <ol id="daily-cal" class="dt"></ol>
+    <p id="daily-next" class="dn"></p>
     <div class="row-actions center">
       <button id="daily-claim" type="button" class="primary">Claim</button>
       <button id="daily-later" type="button" class="mini" data-back>Later</button>
