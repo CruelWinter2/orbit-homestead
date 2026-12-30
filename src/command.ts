@@ -6,6 +6,7 @@
 import type { CratePrize, FleetLook, Game, RaidNote } from './game';
 import type { ColonyScene } from './colonyScene';
 import type { Duel, DuelResult } from './duel';
+import { keepLinesFit } from './fitLine';
 import { CLASS_NAMES, COMMAND, DREAD, DRONE_SKINS, DUEL, HIDDEN_SKINS, MEDALS, Medal, ORDERS, PILOTS, RAID, RARITY, Rarity, SHIELD, SHIP_SKINS, ShieldTrack, TACTICS, TACTIC_IDS, Tactic, isTactic, isBounty, classBonus, raidClass, raidCondition, tidyPrice } from './balance';
 import { fmt, money, sayMoney } from './format';
 import { call } from './leaderboard';
@@ -1353,6 +1354,8 @@ export function initCommand(o: CommandDeps) {
       cell(list ? `Raids Left: ${list.left}/${list.limit}` : 'Raids Left', list ? (list.left > 0 ? (list.left < list.limit ? `Full again in ${hours(untilReset).short}` : 'Fresh every day') : `Next in ${hours(Math.max(0, list.nextAt * 1000 - now)).short}`) : token() ? 'Scanning…' : 'Sign in to raid'),
       nextCell,
     );
+    // every line of the strip stays on one line, shrinking to fit its cell
+    keepLinesFit(strip, 'b, small');
     // open, the strip and the classes share one panel
     body.append(classOpen ? k.el('div', { cls: 'cc-drop' }, strip, classList(k, cls.n)) : strip);
     // a fleet short of a drone sees what it needs in place of the radar

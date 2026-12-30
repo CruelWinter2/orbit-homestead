@@ -5,6 +5,7 @@ import type { FleetLook, Game } from './game';
 import type { Renderer } from './render';
 import { MOD_LOGO } from './modArt';
 import { statusRow } from './statusRow';
+import { fitLine } from './fitLine';
 import { DREAD, DUEL, METEORS, isBounty, FIRE_METHODS, FireMethod, TACTICS, Tactic, duelEdge, raidCondition } from './balance';
 
 // `tactic` is how the fleet fights (TACTICS). `boss` marks a dreadnought's hull section: one
@@ -281,6 +282,7 @@ export function initDuel(o: DuelDeps) {
       else p.append(chip);
     }
     $(id).replaceChildren(b, ' ', p);
+    fitLine(b);
     fitPower(p);
   }
 
@@ -293,7 +295,9 @@ export function initDuel(o: DuelDeps) {
     if (room > 0 && need > room) p.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(p).fontSize) * (room / need) * 20) / 20}px`;
   }
   window.addEventListener('resize', () => {
-    if (phase !== 'off') root.querySelectorAll<HTMLElement>('.duel-power').forEach(fitPower);
+    if (phase === 'off') return;
+    root.querySelectorAll<HTMLElement>('.duel-name b').forEach((b) => fitLine(b));
+    root.querySelectorAll<HTMLElement>('.duel-power').forEach(fitPower);
   });
 
   // A fleet's health as a share of its full health. Units that fled count as gone.
