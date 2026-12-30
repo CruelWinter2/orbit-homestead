@@ -253,7 +253,7 @@ export function initDevPanel(d: DevDeps) {
       section('Upgrades',
         ...UPGRADES.map((u) => qty(`${u.name} level`, () => s.levels[u.id], (n) => (s.levels[u.id] = n), { steps: [1, 10, 100], max: g().levelCap(u.id) })),
         row(
-          btn('All Upgrades +10', () => { for (const u of UPGRADES) s.levels[u.id] += 10; done('levels', 'All upgrades up 10 levels.'); }),
+          btn('All Upgrades +10', () => { for (const u of UPGRADES) s.levels[u.id] = Math.min(g().levelCap(u.id), s.levels[u.id] + 10); done('levels', 'All upgrades up 10 levels.'); }),
           btn('Fire Rate One Below Max', () => {
             s.levels.rate = Math.max(s.levels.rate, g().levelCap('rate') - 1);
             s.credits = Math.max(s.credits, 1e300);

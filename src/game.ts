@@ -1,7 +1,7 @@
 import { NUMBERED_SONGS } from './tracks';
 import { HIDDEN_SKINS,
   BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_HOLD, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
-  PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, priceLevelCap, rateLevelCap, rollTier, tierChance,
+  PILOTS, Price, SHIP_SKINS, TIERS, UPGRADES, UpgradeId, asteroidHp, asteroidReward, bulkCost, priceLevelCap, upgradeCap, rollTier, tierChance,
   typeForSector, weaponDamage, WEAK_SPOT, COLONY, GREENHOUSE, HOMESTEAD, BOOSTS, BoostKind,
   MARKS, WEAPON_TYPES, WeaponEffects, wCode, wTier, wType, wDef, typesOf, tierRarity, rarityStart, DRONE_PART_COST, PARTS, RARITY, Rarity, SHIP_PART_COST, weaponPartCost,
   LANDMARKS, GOLDEN, CRYSTAL_DAY, BLITZ, NOVA, FINISHER, SURGE, SPARK, LOCK, finisherGain, JOURNEY, journeyStars, landmarkAt,
@@ -445,7 +445,8 @@ function normalizeSaveData(raw: Partial<SaveData>): SaveData {
   return {
     ...base,
     ...rest,
-    levels: { ...base.levels, ...data.levels },
+    // a level past an upgrade's cap comes down to it
+    levels: { ...base.levels, ...Object.fromEntries(UPGRADES.map((u) => [u.id, Math.min(upgradeCap(u.id), data.levels?.[u.id] ?? 0)])) },
     settings: { ...base.settings, ...data.settings, ...songsById(data.settings) },
     owned: {
       ship: (data.owned?.ship ?? base.owned.ship).filter((id) => SHIP_SKINS.some((k) => k.id === id)),
@@ -857,7 +858,7 @@ export class Game {
   }
 
   levelCap(id: UpgradeId): number {
-    return id === 'rate' ? rateLevelCap() : priceLevelCap(this.def(id));
+    return upgradeCap(id);
   }
 
   inBoss(): boolean {

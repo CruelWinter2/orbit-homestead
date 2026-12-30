@@ -191,8 +191,10 @@ const renderer = new Renderer($('space'), game, () => {
     const floor = cards.top - app.top - (app.height < DUEL_FLOOR.short ? DUEL_FLOOR.tight : DUEL_FLOOR.gap);
     return { top, bottom: floor, floor };
   }
-  // the fleet, exhaust included, stops above the cards button over the x1 / x10 / Max row
-  const handle = $('cards-toggle').getBoundingClientRect().top - CARDS_BTN_CLEAR;
+  // the fleet, exhaust included, stops above the cards button over the x1 / x10 / Max row, or over
+  // the bottom of the screen once every upgrade is maxed and the button is gone
+  const button = $('cards-toggle');
+  const handle = (button.hidden ? cards.top : button.getBoundingClientRect().top) - CARDS_BTN_CLEAR;
   // The panel slides when the cards are tucked or brought back. The floor is where it will come
   // to rest, not where it is mid-slide, so the fleet moves along with the cards.
   const rest = Math.min(cards.top, handle) - cardsShift();

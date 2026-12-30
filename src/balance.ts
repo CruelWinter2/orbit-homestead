@@ -66,7 +66,7 @@ export const UPGRADES: UpgradeDef[] = [
   // Fire Rate stops at level 25, so each level costs far more and it keeps pace with the others
   { id: 'rate', name: 'Fire Rate', baseCost: 100, costGrowth: 1.48, effect: 1.1 },
   // Cargo starts almost as cheap to climb as Laser Power, then catches up with its 1.265x curve by level 122
-  { id: 'cargo', name: 'Cargo Value', baseCost: 12, costGrowth: 1.265, effect: 1.072, early: { growth: 1.16, until: 40, climb: 1.32 } },
+  { id: 'cargo', name: 'Cargo Value', baseCost: 12, costGrowth: 1.265, effect: 1.072, early: { growth: 1.16, until: 40, climb: 1.32 }, maxLevel: 3000 },
 ];
 
 export interface AsteroidType {
@@ -149,7 +149,7 @@ export function asteroidReward(sector: number, boss: boolean): number {
 }
 
 // The highest level an upgrade can reach: its maxLevel, or else the last level whose price still
-// fits in a number (3008 for Cargo).
+// fits in a number.
 export function priceLevelCap(def: UpgradeDef): number {
   const fits = Math.floor(Math.log(Number.MAX_VALUE / def.baseCost) / Math.log(def.costGrowth));
   return Math.min(def.maxLevel ?? Infinity, fits);
@@ -159,6 +159,11 @@ export function priceLevelCap(def: UpgradeDef): number {
 export function rateLevelCap(): number {
   const def = UPGRADES.find((u) => u.id === 'rate')!;
   return Math.ceil(Math.log(BALANCE.maxRate / BALANCE.shipBaseRate) / Math.log(def.effect));
+}
+
+// The highest level of any upgrade.
+export function upgradeCap(id: UpgradeId): number {
+  return id === 'rate' ? rateLevelCap() : priceLevelCap(UPGRADES.find((u) => u.id === id)!);
 }
 
 // ---------------------------------------------------------------- asteroid tiers
