@@ -710,10 +710,14 @@ export function initCommand(o: CommandDeps) {
   function lossTip(t: Outpost, r: DuelResult): string {
     const gap = t.power - game.fleetPower();
     const fort = t.fort - game.s.cc.tracks.fort;
-    if (gap >= 60) return `Their Fleet Power was ${fmt(gap)} higher. Better weapons, Laser and Fire Rate upgrades, drones and skins all raise yours.`;
+    if (gap >= 45) return `Their Fleet Power was ${fmt(gap)} higher. Better weapons, Laser and Fire Rate upgrades, drones and skins all raise yours.`;
     if (fort >= 5) return `Their Fortitude was ${fort} levels higher, so their fleet had more health. Raise yours under Defence.`;
+    const { barrages, blocked, wasted, repairs } = r.stats;
+    if (barrages - blocked >= 2) return `${barrages - blocked} of their ${barrages} barrages hit you with no Shield up. When their flagship glows red you have ${DUEL.barrage.warn} seconds to raise it.`;
+    if (!repairs) return `You never used Repair. It gives back ${DUEL.repair.heal * 100}% of your fleet’s health, so use it once you drop below ${DUEL.repairAt * 100}%.`;
+    if (wasted >= 2) return 'A lot of your Overdrive hit their shield, which soaks up most of it. Hold Fire when their shield is down.';
     if (r.stats.sudden) return 'It went to sudden death, where every hit lands double. Use Overdrive while their shield is down to win before the clock runs out.';
-    return 'Raise your Shield when their flagship glows red, Repair when you are hurt, and save Overdrive for when their shield is down. Destroying their flagship wins the raid.';
+    return 'Raise your Shield only for barrages, since your fleet hits softer behind it. Use Overdrive right after one passes, while their shield is down, and take out their drones first if they hit too hard.';
   }
 
   // The colony's one strike of the day on the weekly dreadnought: a fight with one section of
@@ -1219,6 +1223,32 @@ export function initCommand(o: CommandDeps) {
     }, ORDER_POP_MS);
   }
 
+  // How to Win a Raid: what each move is for, when to use it and what it costs. Open until the
+  // first win, then as the player left it.
+  let howOpen: boolean | null = null;
+  function howTo(k: MenuKit) {
+    const D = DUEL;
+    const pc = (n: number) => `${Math.round(n * 100)}%`;
+    const open = howOpen ?? game.s.cc.won === 0;
+    const btn = k.el('button', { type: 'button', cls: 'cc-how-head' }, k.el('span', {}, 'How to Win a Raid'), k.el('i', {}));
+    btn.dataset.key = 'cc-how';
+    btn.setAttribute('aria-expanded', String(open));
+    btn.onclick = () => {
+      howOpen = !open;
+      k.rerender();
+    };
+    const box = k.el('section', { cls: `cc-how${open ? ' open' : ''}` }, btn);
+    if (!open) return box;
+    const row = (icon: string, cls: string, name: string, when: string, cost: string) => k.el('li', {}, k.el('span', { cls: `cc-how-ico ${cls}` }, art(k, icon)), k.el('span', {}, k.el('b', {}, name), k.el('span', {}, when), k.el('small', {}, cost)));
+    box.append(k.el('p', {}, 'Your fleet fires by itself. Destroy their flagship to win. The rest is timing:'),
+      k.el('ol', {},
+        row('i-guard', 'shield', 'Shield: only for barrages', `Their flagship glows red for ${D.barrage.warn} seconds, then fires a barrage. Raise your Shield as it glows, and lower it when the barrage ends.`, `Cost: you hit ${pc(D.weakened.less)} softer behind it, so never leave it up.`),
+        row('i-bolt', 'fire', 'Overdrive: right after', `Hold Fire once the barrage is over and their shield is down.`, `Cost: you take ${pc(D.exposed.more)} more damage until ${D.exposed.after} seconds after it ends.`),
+        row('i-mend', 'repair', `Repair: below ${pc(D.repairAt)} health`, `It gives back ${pc(D.repair.heal)}, once every ${D.repair.cool} seconds. Don’t save it for the end.`, `Cost: you fire ${pc(1 - D.slowed.rate)} slower for ${D.slowed.secs} seconds.`),
+        row(TARGET_ART, 'aim', 'Hurting? Drones first', 'Tap an enemy to aim at it. Without its drones, their fleet hits far softer.', 'Winning easily? Go straight for the flagship.')));
+    return box;
+  }
+
   // Where the rivals sit on the radar, as percentages of its width and height.
   const BLIP_AT = [[32, 29], [68, 29], [20, 62], [80, 62], [50, 81]];
 
@@ -1355,6 +1385,7 @@ export function initCommand(o: CommandDeps) {
     if (!token() || !list) practice();
     if (game.s.devUsed) more.append(k.el('small', {}, 'This save was changed with the Developer Panel, so it only meets drifting outposts and stays off the boards.'));
     if (card.childElementCount) body.append(card);
+    body.append(howTo(k));
     if (more.childElementCount) body.append(more);
     paintView(k);
   }

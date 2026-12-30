@@ -915,7 +915,8 @@ export const MEDALS: Record<Medal, { name: string; line: string }> = {
 // times the damage until one falls.
 // Health: every fleet has `hp` in all, more with Fortitude (`fortHp` a level) and the Command
 // Center's stage; with drones flying the ship holds `shipShare` of it and of the damage, the
-// drones the rest between them. Fortitude also cuts damage taken by `fortResist` a level, up to
+// drones the rest between them. A rival without drones has only `lone` of a fleet's health, since
+// its flagship alone has to fall for the raider to win. Fortitude also cuts damage taken by `fortResist` a level, up to
 // `resistCap`. A flagship takes `guard` less damage for each of its own drones still flying.
 // Damage: an even fleet strips `hp` (a fleet with no Fortitude) in `kill` seconds, so every
 // bit of extra health is extra time alive. Fleet Power is 100
@@ -950,21 +951,23 @@ export const MEDALS: Record<Medal, { name: string; line: string }> = {
 // `stealCap` of one offline pay-out.
 export const DUEL = {
   intro: 1.8, count: 3, seconds: 60,
-  hp: 1000, kill: 30, shipShare: 0.6,
+  hp: 1000, kill: 30, shipShare: 0.6, lone: 0.68,
   guard: 0.05, sudden: 2,
   fortHp: 0.01, fortResist: 0.004, resistCap: 0.2,
   gapHalf: 150, maxEdge: 2.5,
   // a rival counts as an even fight while neither fleet would strip the other this many times faster
-  evenBand: 1.75,
+  evenBand: 1.5,
   // the Weaker and Stronger practice fleets sit this much Fleet Power below or above the player's
-  practiceEdge: 150,
+  practiceEdge: 60,
   fireVolley: 0.5, fireEvery: 0.7,
   overdrive: { gauge: 4, boost: 0.85, minOn: 0.35, wait: 1, refill: 8 },
   shield: { secs: 3, cut: 0.75, refill: 11, least: 0.25, minOn: 0.35, rest: 3 },
   repair: { heal: 0.3, cool: 22 },
-  exposed: { more: 0.25, after: 5 },
-  weakened: { less: 0.5, after: 2 },
-  slowed: { rate: 0.6, secs: 8 },
+  exposed: { more: 0.2, after: 3 },
+  weakened: { less: 0.3, after: 1 },
+  slowed: { rate: 0.75, secs: 6 },
+  // health below which the advice is to repair
+  repairAt: 0.7,
   barrage: { first: 8, every: 12, warn: 2, hit: 3, storm: 1.5, waves: 10 },
   foeShield: { first: 13, every: 16, secs: 3, cut: 0.7 },
   foeRepair: { at: 0.3, heal: 0.2, gap: 10 },

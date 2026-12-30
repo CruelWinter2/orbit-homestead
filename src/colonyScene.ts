@@ -387,11 +387,11 @@ export class ColonyScene {
   }
 
   private hit(x: number, y: number): Hit {
+    const o = this.spots.ondra;
+    if (Math.abs(x - o.x) < 42 && y > o.y - 110 * ColonyScene.PERSON_SIZE && y < o.y + 20) return 'ondra';
     // people walk in front of the buildings, so they are touched first
     const who = this.residentAt(x, y);
     if (who) return { resident: who.id };
-    const o = this.spots.ondra;
-    if (Math.abs(x - o.x) < 42 && y > o.y - 110 * ColonyScene.PERSON_SIZE && y < o.y + 20) return 'ondra';
     const g = this.spots.greenhouse;
     if (Math.abs(x - g.x) < g.r && y > g.y - g.r * 1.1 && y < g.y + 20) return 'greenhouse';
     // a building: its walls, roof and the ground just in front
