@@ -15,6 +15,8 @@ export interface UpgradeDef {
   // A gentler start: prices grow by `growth` a level up to level `until`, then by `climb` until
   // they meet the usual costGrowth curve, which they follow from there.
   early?: { growth: number; until: number; climb: number };
+  // A gentler finish: each level past `from` multiplies by `effect` and its price by `growth`.
+  late?: { from: number; effect: number; growth: number };
 }
 
 export const BALANCE = {
@@ -62,7 +64,11 @@ export const BALANCE = {
 };
 
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'power', name: 'Laser Power', baseCost: 10, costGrowth: 1.146, effect: 1.15, maxLevel: 2000 },
+  { id: 'power', name: 'Laser Power', baseCost: 10, costGrowth: 1.146, effect: 1.15, maxLevel: 2000,
+    // The last 250 levels are small steps, about 40 full-size levels between them, so the top level
+    // is strong at sector 2000 without breaking ordinary asteroids in one shot. Each costs as much
+    // for the damage it adds as the levels before it.
+    late: { from: 1750, effect: 1.0225, growth: 1.022 } },
   // Fire Rate stops at level 25, so each level costs far more and it keeps pace with the others
   { id: 'rate', name: 'Fire Rate', baseCost: 100, costGrowth: 1.48, effect: 1.1 },
   // Cargo starts almost as cheap to climb as Laser Power, then catches up with its 1.265x curve by level 122
@@ -91,7 +97,8 @@ export function typeForSector(sector: number): number {
 }
 
 export function upgradeCost(def: UpgradeDef, level: number): number {
-  const usual = def.baseCost * Math.pow(def.costGrowth, level);
+  const l = def.late;
+  const usual = def.baseCost * Math.pow(def.costGrowth, Math.min(level, l?.from ?? level)) * Math.pow(l?.growth ?? 1, Math.max(0, level - (l?.from ?? level)));
   const e = def.early;
   if (!e) return Math.ceil(usual);
   const start = def.baseCost * Math.pow(e.growth, Math.min(level, e.until)) * Math.pow(e.climb, Math.max(0, level - e.until));
@@ -146,6 +153,12 @@ export function powerTopUp(sector: number): number {
 export function asteroidReward(sector: number, boss: boolean): number {
   const r = BALANCE.rewardBase * Math.pow(BALANCE.rewardGrowth, sector - 1);
   return boss ? r * BALANCE.bossRewardMult : r;
+}
+
+// What an upgrade multiplies by at a level.
+export function upgradeEffect(def: UpgradeDef, level: number): number {
+  const from = def.late?.from ?? level;
+  return Math.pow(def.effect, Math.min(level, from)) * Math.pow(def.late?.effect ?? 1, Math.max(0, level - from));
 }
 
 // The highest level an upgrade can reach: its maxLevel, or else the last level whose price still
