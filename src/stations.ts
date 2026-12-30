@@ -41,8 +41,11 @@ export interface StationDeps {
   command: () => Command | null;
 }
 
-// A daily supplies reward's icon, `size` pixels across: a coin, a crystal, a part, a crop, or a
-// bolt for a boost.
+// What each boost is drawn as: the coin, fire rate and damage symbols used across the game.
+const BOOST_ICON: Record<BoostKind, string> = { credits: 'i-coin', rate: 'i-rate', damage: 'i-bolt' };
+
+// A daily supplies reward's icon, `size` pixels across: a coin, a crystal, a part, a crop, or its
+// boost's symbol. A coin boost's coin carries an "x2" tag, which tells it from a gift of coins.
 export function dayIcon(game: Game, r: DailyReward, size = 26): HTMLSpanElement {
   const v = game.dailyValue(r);
   const ic = document.createElement('span');
@@ -57,7 +60,8 @@ export function dayIcon(game: Game, r: DailyReward, size = 26): HTMLSpanElement 
     if (v.part) drawPart(g, v.part, size / 2, size / 2, size * 0.385);
     else drawCropIcon(g, v.crop!, size / 2, size / 2 + size / 26, size * 0.385);
     ic.append(c);
-  } else ic.innerHTML = `<svg><use href="#${v.crystals ? 'i-crystal' : v.credits ? 'i-coin' : 'i-bolt'}"/></svg>`;
+  } else ic.innerHTML = `<svg><use href="#${v.crystals ? 'i-crystal' : v.credits ? 'i-coin' : r.kind === 'boost' ? BOOST_ICON[r.boost] : 'i-bolt'}"/></svg>`;
+  if (r.kind === 'boost' && r.boost === 'credits') ic.classList.add('x2');
   return ic;
 }
 
@@ -110,7 +114,7 @@ export function dailyText(game: Game, r: DailyReward): { short: string; spoken: 
   if (v.crystals) return { short: `${v.crystals} Eon Crystals`, spoken: `${v.crystals} Eon Crystals` };
   if (v.part) return { short: `${v.n} ${partName(v.part, v.n)}`, spoken: `${v.n} ${partName(v.part, v.n)}` };
   if (v.crop) return { short: `${v.n} ${plural(v.crop, v.n!)}`, spoken: `${v.n} ${plural(v.crop, v.n!)}` };
-  if (r.kind === 'boost') return { short: `${r.boost === 'credits' ? '2x Coins' : BOOSTS[r.boost].label} (${r.minutes}m)`, spoken: `${BOOSTS[r.boost].label} for ${r.minutes} minutes` };
+  if (r.kind === 'boost') return { short: `${r.boost === 'credits' ? '2x Coins' : `+${Math.round(BOOSTS[r.boost].bonus * 100)}% ${BOOSTS[r.boost].name}`} (${r.minutes}m)`, spoken: `${BOOSTS[r.boost].label} for ${r.minutes} minutes` };
   return { short: '', spoken: '' };
 }
 

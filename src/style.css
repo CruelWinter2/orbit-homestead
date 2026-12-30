@@ -1669,6 +1669,9 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .cal .day b { font-family: var(--display); font-weight: 400; font-size: min(0.8rem, 21cqi); }
 .day-icon { display: grid; place-items: center; height: 26px; align-self: center; }
 .day-icon svg { width: 24px; height: 24px; }
+/* a coin boost: the coin with a small red "x2" tag on its corner */
+.day-icon.x2 { position: relative; }
+.day-icon.x2::after { content: "x2"; position: absolute; left: 58%; bottom: 52%; padding: 0 0.35em; border: 0.14em solid var(--ink); border-radius: 999px; background: #ff5a6e; color: #fff; font: 400 var(--x2, 9px) var(--display); line-height: 1.15; transform: rotate(10deg); white-space: nowrap; }
 .day-icon canvas { width: 26px; height: 26px; }
 .day-what { font-family: var(--display); font-size: min(0.85rem, 18cqi); line-height: 1.1; color: var(--ink); align-self: center; }
 .cal .day.k-crystals { background: linear-gradient(#f3e8ff, #dcc8ff); }
@@ -1683,6 +1686,7 @@ dialog.closing::backdrop { animation: backdrop-in 0.25s ease-in reverse forwards
 .dh-burst .wb-rays { inset: -8px 8px; }
 .dh-burst .day-icon { position: relative; height: auto; filter: drop-shadow(0 0 10px rgba(255, 196, 61, 0.85)); animation: dh-in 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both, wb-bob 2.4s ease-in-out 0.5s infinite; }
 .dh-burst .day-icon svg, .dh-burst .day-icon canvas { width: 60px; height: 60px; }
+.dh-burst .day-icon { --x2: 19px; }
 .dh-day { padding: 1px 12px; border: 2.5px solid var(--ink); border-radius: 999px; background: #e3dcff; font: 400 0.9rem var(--display); }
 .dh-what { max-width: 100%; font: 400 1.7rem var(--display); line-height: 1.1; color: var(--ink); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
 .dh-what .coin-mark svg { width: 0.8em; height: 0.8em; }

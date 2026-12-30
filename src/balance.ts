@@ -741,7 +741,7 @@ export const regionHasComets = (i: number) => i >= REGIONS.findIndex((r) => r.id
 
 // ---------------------------------------------------------------- daily supplies
 
-// A seven-day calendar: one reward a day, claimed in order. Only days 5 and 7 give crystals.
+// A seven-day calendar: one reward a day, claimed in order. Only day 7 gives crystals.
 // Parts come `up` rarities above your progress rarity (Game.partRarity) (topping out at Legendary).
 // Missing a day starts the calendar again from day 1 (see Game.dailyMissed).
 export type DailyReward =
@@ -755,7 +755,7 @@ export const DAILY: DailyReward[] = [
   { kind: 'parts', n: 10, up: 0 },
   { kind: 'boost', boost: 'credits', minutes: 30 },
   { kind: 'parts', n: 5, up: 1 },
-  { kind: 'crystals', n: 10 },
+  { kind: 'boost', boost: 'rate', minutes: 30 },
   { kind: 'parts', n: 3, up: 2 },
   { kind: 'crystals', n: 25 },
 ];
