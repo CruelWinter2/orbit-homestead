@@ -62,7 +62,7 @@ export const BALANCE = {
 };
 
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'power', name: 'Laser Power', baseCost: 10, costGrowth: 1.146, effect: 1.15, maxLevel: 2500 },
+  { id: 'power', name: 'Laser Power', baseCost: 10, costGrowth: 1.146, effect: 1.15, maxLevel: 2000 },
   // Fire Rate stops at level 25, so each level costs far more and it keeps pace with the others
   { id: 'rate', name: 'Fire Rate', baseCost: 100, costGrowth: 1.48, effect: 1.1 },
   // Cargo starts almost as cheap to climb as Laser Power, then catches up with its 1.265x curve by level 122
