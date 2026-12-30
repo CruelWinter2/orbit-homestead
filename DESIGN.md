@@ -282,6 +282,7 @@ Tapping a station opens its own screen.
 - **Cantina:** residents sit at tables: the three villagers first, then your pilots (the one flying the ship isn't among them). Each one has a request (bring some crops) that earns a gift of crafting parts and raises friendship, and the cook turns crops into meals that give the fleet a timed boost.
 - **Docks:** where Ondra's supply shuttle lands with a crystal ration (see Ondra's crystal ration). Regions of space are reached from Regions in the side menu, not from here.
 - Every popup ignores taps for its first 0.45 seconds, so a quick double tap on whatever opened it can't also press a button inside (Travel in Regions, say). Keyboard and screen reader presses are never held back.
+- A screen that refreshes itself (the Hangar, the stations and the Command Center) waits while a finger or the mouse is down on it and rebuilds once the press has ended (`press.ts`; a press held past 4 seconds stops holding it back), so a slow tap lands on the button it started on. The music player's title card stays out the same way while one of its buttons is pressed.
 
 ### Parts and crafting
 Weapons, ships and drones are crafted from **parts** instead of being found outright.
