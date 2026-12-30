@@ -17,6 +17,7 @@ import { facts } from './facts';
 import { regionPreview } from './regionArt';
 
 // A chunky five-pointed star for the friendship rows.
+import { pressedIn, whenReleased } from './press';
 import type { Command } from './command';
 const STAR_PATH = 'M12 1.8l3.1 6.4 7 1-5.1 4.9 1.2 7-6.2-3.3-6.2 3.3 1.2-7L1.9 9.2l7-1z';
 
@@ -805,12 +806,22 @@ export function initStations(d: StationDeps) {
     ].join('|');
   }
 
+  // a rebuild asked for while a press was down
+  let owed = false;
   function render(force = false) {
     if (!open) return;
+    const dlg = sheets[open];
+    // a button under a finger stays put until the finger lifts
+    if (pressedIn(dlg)) {
+      owed ||= force;
+      whenReleased(dlg, () => render());
+      return;
+    }
+    force ||= owed;
+    owed = false;
     const s = signature();
     if (!force && s === sig) return;
     sig = s;
-    const dlg = sheets[open];
     const body = dlg.querySelector('.sheet-body') as HTMLElement;
     const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.key;
     const scroll = body.scrollTop;

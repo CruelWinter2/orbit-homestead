@@ -6,6 +6,7 @@
 // player and back.
 import { audioRunning, FADE_OUT_MS, graph } from './audio';
 import { SONGS_AT_START, TRACKS, Track, trackUrl } from './tracks';
+import { pressedIn } from './press';
 
 // loudness of the songs against the game's sounds at full Music volume
 const LEVEL = 0.38;
@@ -19,6 +20,8 @@ const PAUSE_FADE = 0.4;
 const RESUME_FADE = 1.2;
 // how long the title card stays out before rolling back, in ms
 const CARD_MS = 5000;
+// how long the card waits before trying to roll back again while a finger is down on the player
+const PRESS_WAIT_MS = 500;
 
 export interface JukeboxHost {
   // how many songs are unlocked now
@@ -333,7 +336,11 @@ export class Jukebox {
   // and back once.
   private holdCard(ms: number) {
     window.clearTimeout(this.cardTimer);
-    this.cardTimer = window.setTimeout(() => this.roll(false), Math.max(ms, this.panMs + 400));
+    this.cardTimer = window.setTimeout(() => {
+      // the card stays out while a finger is down on the player, so its buttons do not slide away
+      if (pressedIn(this.root)) this.holdCard(PRESS_WAIT_MS);
+      else this.roll(false);
+    }, Math.max(ms, this.panMs + 400));
   }
 
   private roll(open: boolean) {

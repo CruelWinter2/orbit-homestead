@@ -20,6 +20,7 @@ import type { Game, SkinKind } from './game';
 import { closePopup } from './popups';
 import { onPage } from './canvasCache';
 import { facts } from './facts';
+import { whenReleased } from './press';
 
 export interface MenuDeps {
   game: Game;
@@ -1145,8 +1146,9 @@ export function initMenus(d: MenuDeps) {
       body.scrollTop = 0;
       dlg.showModal();
     },
+    // a rebuild waits for a press on one of its buttons to end, so the tap still counts
     refresh: () => {
-      if (dlg.open) render();
+      if (dlg.open) whenReleased(dlg, () => { if (dlg.open) render(); });
     },
   };
 }
