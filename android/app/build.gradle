@@ -14,7 +14,7 @@ android {
         applicationId "com.cruelwinter.orbithomestead"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 136
+        versionCode 137
         versionName "0.87"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

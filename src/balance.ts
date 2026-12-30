@@ -874,7 +874,7 @@ export const COMMAND = {
     { name: 'Fortified Command', pays: 300, shield: 1.1, raids: 2, loot: 1 },
     { name: 'Shield Citadel', pays: 1000, shield: 1.25, raids: 5, loot: 1.25 },
   ],
-  nameMax: 20,
+  nameMax: 16,
   // a colony's first name is free; changing it costs `crystals` Eon Crystals, at most once every `days` days
   rename: { crystals: 500, days: 7 },
 };

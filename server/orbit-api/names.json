@@ -1,0 +1,62 @@
+{
+  "about": "Names are checked against these lists by the game (src/names.ts) and the account server (rude() in index.php). Entries are lower-case letters only. blocked: refused anywhere in a word, or across words when it starts or ends on one. words: refused only as a whole word. allowed: harmless words a blocked entry sits inside, taken out before the check. numbers: refused as they stand.",
+  "blocked": [
+    "fuck", "fuk", "fck", "fcuk", "fucc", "fuq", "phuck", "phuk", "shit", "shyt", "bitch", "biatch", "bytch", "cunt",
+    "kunt", "dick", "cock", "kock", "cawk", "penis", "vagina", "pussy", "puzzy", "asshole", "arsehole", "bastard",
+    "wanker", "wank", "twat", "prick", "dildo", "boob", "tits", "titties", "titty", "nipple", "porn", "sex", "secks",
+    "anal", "anus", "blowjob", "handjob", "rimjob", "footjob", "jizz", "semen", "sperm", "orgasm", "horny", "horney",
+    "whore", "slut", "skank", "hooker", "rape", "rapist", "raping", "molest", "moelest", "pedo", "paedo", "incest",
+    "nazi", "hitler", "kkk", "nigg", "niga", "nigha", "nigr", "niger", "niglet", "niqq", "nigq", "nibba", "kneegrow",
+    "negro", "sandnig", "chink", "gook", "spic", "kike", "wetback", "beaner", "coon", "paki", "tranny", "trannie",
+    "shemale", "ladyboy", "fag", "dyke", "homo", "lezzie", "lezbo", "poofter", "battyboy", "carpetmunch",
+    "fudgepack", "pillowbit", "retard", "spastic", "spaz", "mongoloid", "cripple", "midget", "suicid",
+    "killyourself", "killurself", "hangyourself", "selfharm", "piss", "crap", "bollock", "bugger", "damn", "douche",
+    "jackass", "dumbass", "badass", "smartass", "fatass", "bigass", "niceass", "myass", "kissass", "hardass",
+    "lazyass", "asswipe", "asshat", "assclown", "asslick", "butthole", "buttplug", "buttface", "butthead",
+    "buttlick", "buttmunch", "buttcheek", "buttcrack", "bigbutt", "bunghole", "motherf", "milf", "dilf", "thot",
+    "cum", "fap", "cuck", "boner", "erect", "schlong", "longdong", "wiener", "weiner", "testicle", "scrotum",
+    "ballsack", "ballsac", "nutsack", "deeznut", "hairyball", "harryball", "bigballs", "myballs", "blueballs",
+    "clit", "litoris", "labia", "vulva", "coochie", "cooch", "kooch", "punani", "poontang", "bellend", "fellat",
+    "cunniling", "masturbat", "jerkoff", "jackoff", "jackmeoff", "mehoff", "fingerbang", "fisting", "gangbang",
+    "bukkake", "hentai", "creampie", "deepthroat", "nude", "naked", "nsfw", "xxx", "onlyfan", "stripper",
+    "prostitut", "bimbo", "kinky", "fetish", "bdsm", "bondage", "threesome", "erotic", "arouse", "ejaculat",
+    "smegma", "queef", "shart", "sodom", "lolicon", "zoophil", "bestial", "necrophil", "cameltoe", "mooseknuck",
+    "upskirt", "panties", "pantie", "gstring", "pervert", "jailbait", "peepee", "mikehunt", "mikehock", "bendover",
+    "benderover", "hughjass", "mccrack", "ivanahump", "dixienorm", "jablowme", "blowme", "suckit", "suckme",
+    "suckmy", "lickme", "lickmy", "mcgroin", "thicc", "jigaboo", "porchmonkey", "junglebunny", "pickaninn",
+    "tarbaby", "zipperhead", "slanteye", "slopehead", "chinaman", "chingchong", "heeb", "hymie", "raghead",
+    "towelhead", "cameljockey", "muzzie", "gypsy", "gyppo", "gypo", "pikey", "redskin", "injun", "squaw", "boong",
+    "honky", "honkey", "honkie", "kraut", "polack", "coolie", "kaffir", "kafir", "golliwog", "halfbreed", "mulatto",
+    "siegheil", "thirdreich", "whitepower", "whitepride", "swastika", "holocaust", "gaschamber", "auschwitz",
+    "genocide", "lynching", "jihad", "alqaeda", "taliban", "terrorist", "binladen", "admin", "moderator", "official",
+    "developer", "staff"
+  ],
+  "words": [
+    "ass", "asses", "arse", "hoe", "tit", "hell", "gay", "lesbo", "nig", "jew", "mod", "dev", "god", "sexy", "butt",
+    "tard", "kys", "kms", "sht", "puss", "azz", "dong", "snatch", "gash", "muff", "knob", "pimp", "orgy", "turd",
+    "loli", "shota", "lust", "hump", "peen", "smut", "perv", "thong", "sambo", "jap", "yid", "abo", "wop", "dago",
+    "wog", "mong", "gimp", "troon", "heshe", "heil", "aryan", "isis", "fgt", "ngr", "cnt", "btch", "dck", "pssy",
+    "dik", "fuc", "fk", "wtf", "bj", "gilf", "sugma", "ligma", "bofa", "stfu", "gtfo", "mofo", "kyke", "darky",
+    "darkie", "nword"
+  ],
+  "allowed": [
+    "cockpit", "cocktail", "peacock", "hancock", "hitchcock", "babcock", "cockatoo", "cockerel", "cockroach",
+    "cuckoo", "scrap", "scrape", "grape", "drape", "draping", "parapet", "trapp", "wrapp", "strapp", "rappel",
+    "frapp", "analog", "analy", "canal", "banal", "annal", "essex", "sussex", "middlesex", "sextan", "sextet",
+    "sextup", "sexton", "unisex", "document", "cucumber", "circum", "accum", "vacuum", "cumul", "cumber", "cumbr",
+    "incumb", "succumb", "talcum", "raccoon", "cocoon", "tycoon", "pakist", "custard", "mustard", "bastion",
+    "homonym", "homogen", "homestead", "homeo", "staffor", "flagstaff", "distaff", "dickens", "dickins", "dickson",
+    "pussycat", "titan", "title", "spicy", "spice", "despic", "auspic", "conspic", "suspic", "hospic", "nigeria",
+    "montenegro", "scunthorpe", "torpedo", "sement", "thorny", "thoth", "milford", "twatch", "twater", "debugger",
+    "swank", "therap", "trapez", "rapper", "rapped", "rapping", "cockade", "cockle", "cockney", "shuttlecock",
+    "weathercock", "woodcock", "poppycock", "gamecock", "stopcock", "acumen", "cummerbund", "cumquat", "ecumen",
+    "modicum", "recumb", "badminton", "prickl", "pinprick", "carouse", "carrousel", "shiitake", "perspic", "aspic",
+    "spici", "homograph", "homophon", "sophomor", "analges", "squawk", "manuscript", "racoon", "snaked", "pedomet",
+    "speedo", "horsemen", "norsemen", "basemen", "injunct", "shenanigan", "snazz", "whittl", "sauerkraut", "assembl",
+    "assault", "assassin", "asset", "assign", "assist", "associat", "assum", "assur", "assort", "assess", "assent",
+    "assert", "good", "mood"
+  ],
+  "numbers": [
+    "69", "6969", "696969", "1488", "8008", "80085", "58008", "5318008"
+  ]
+}

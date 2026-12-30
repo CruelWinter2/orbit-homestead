@@ -6,6 +6,7 @@
 // emailed to the account's address, or with the recovery code shown once when the account was
 // made. Scores go up when the screen is opened and every few minutes while playing. Saves changed
 // with the developer panel never post.
+import { rudeName } from './names';
 import type { Game } from './game';
 import { fmt, say, sayDuration } from './format';
 import { ECON, weaponName, wTier } from './balance';
@@ -431,6 +432,7 @@ export function initLeaderboard(o: {
         form(n.parts, 'Create Account', 'pf-create', async () => {
           const name = tidy(n.input.value);
           if (!/^[A-Za-z0-9_ ]{3,16}$/.test(name)) return said('bad_name', 400);
+          if (rudeName(name)) return said('blocked_name', 400);
           const r = await finish(w, { name });
           if (r.status === 200 && r.data.token) {
             social = null;
@@ -464,6 +466,7 @@ export function initLeaderboard(o: {
         form([...n.parts, ...p.parts, ...m.parts], 'Create Account', 'pf-create', async () => {
           const name = tidy(n.input.value);
           if (!/^[A-Za-z0-9_ ]{3,16}$/.test(name)) return said('bad_name', 400);
+          if (rudeName(name)) return said('blocked_name', 400);
           if (p.input.value.length < 8) return said('bad_password', 400);
           if (!m.input.value.trim()) return said('no_email', 400);
           const r = await call('register', { body: { name, password: p.input.value, email: m.input.value.trim(), device: deviceLabel() } });

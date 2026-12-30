@@ -7,6 +7,7 @@ import type { CratePrize, FleetLook, Game, RaidNote } from './game';
 import type { ColonyScene } from './colonyScene';
 import type { Duel, DuelResult } from './duel';
 import { keepLinesFit } from './fitLine';
+import { rudeName } from './names';
 import { CLASS_NAMES, COMMAND, DREAD, DRONE_SKINS, DUEL, HIDDEN_SKINS, MEDALS, Medal, ORDERS, PILOTS, RAID, RARITY, Rarity, SHIELD, SHIP_SKINS, ShieldTrack, TACTICS, TACTIC_IDS, Tactic, isTactic, isBounty, classBonus, raidClass, raidCondition, tidyPrice } from './balance';
 import { fmt, money, sayMoney } from './format';
 import { call } from './leaderboard';
@@ -129,7 +130,11 @@ export function initCommand(o: CommandDeps) {
   let synced = '';
 
   const token = () => game.s.board.token;
-  const colonyName = () => game.s.cc.name || (game.s.board.name ? `${game.s.board.name}'s Colony` : 'Your Colony');
+  // an unnamed colony goes by its owner: "<player>'s Colony" where that fits a name's length
+  const colonyName = () => {
+    const owner = game.s.board.name;
+    return game.s.cc.name || (!owner ? 'Your Colony' : `${owner}'s Colony`.length <= COMMAND.nameMax ? `${owner}'s Colony` : owner);
+  };
 
   // ---------------------------------------------------------------- pop-ups
   interface Action { label: string; primary?: boolean; go?: () => void }
@@ -1688,7 +1693,8 @@ export function initCommand(o: CommandDeps) {
         k.rerender();
       };
       if (named && name === c.name) return say('That is already your colony\'s name.');
-      if (!/^[A-Za-z0-9_' ]{3,20}$/.test(name)) return say(`Use 3 to ${COMMAND.nameMax} letters, digits or spaces.`);
+      if (!new RegExp(`^[A-Za-z0-9_' ]{3,${COMMAND.nameMax}}$`).test(name)) return say(`Use 3 to ${COMMAND.nameMax} letters, digits or spaces.`);
+      if (rudeName(name)) return say('That name isn\'t allowed. Try another.');
       if (named && wait > 0) return say(`You can change the name again in ${renameIn(game.renameWait())}.`);
       if (named && game.s.crystals < R.crystals) return say(`Renaming costs ${R.crystals} Eon Crystals. You need ${fmt(R.crystals - game.s.crystals)} more.`);
       if (named && !(renameArmed && renameArmed.name === name && renameArmed.until > Date.now())) {

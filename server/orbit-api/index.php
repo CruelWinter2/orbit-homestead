@@ -91,6 +91,7 @@ const HAUL_SHARE = 0.1;       // share of what a colony earned while away that a
 const HAUL_MAX = 12 * 3600;   // longest time away a haul is counted over, in seconds
 const FIRE_METHODS = ['single', 'twin', 'triple', 'laser'];
 const OUTPOSTS = 5;
+const COLONY_NAME_MAX = 16;   // letters in a colony's name
 const RAID_DRONES = 2;        // drones a fleet must fly to be offered as a rival
 const OUTPOST_WINDOW = 6 * 3600; // how often the drifting outposts change
 const COMMAND_SECTOR = 100;
@@ -120,28 +121,6 @@ const PERF_MAX_BYTES = 8 * 1024 * 1024; // size at which data/perf.jsonl starts 
 // letters and digits for recovery codes, without ones that are easy to misread (0/O, 1/I/L)
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const MAIL_FROM_NAME = 'Orbit Homestead';
-// Names holding any of these are refused, however they are spaced, cased, stretched
-// ("fuuuck") or spelled with digits ("sh1t"). Keep entries lower-case letters only.
-const BLOCKED = [
-    'fuck', 'fuk', 'fck', 'phuck', 'shit', 'sht', 'bitch', 'biatch', 'cunt', 'kunt', 'dick', 'cock', 'penis', 'vagina',
-    'pussy', 'puss', 'asshole', 'arsehole', 'bastard', 'wanker', 'wank', 'twat', 'prick', 'dildo', 'boob', 'tits',
-    'titties', 'nipple', 'porn', 'sex', 'anal', 'anus', 'blowjob', 'handjob', 'jizz', 'semen', 'sperm', 'orgasm', 'horny',
-    'whore', 'slut', 'skank', 'hooker', 'rape', 'rapist', 'molest', 'pedo', 'paedo', 'incest', 'nazi', 'hitler', 'kkk',
-    'nigg', 'niga', 'nigr', 'negro', 'chink', 'gook', 'spic', 'kike', 'wetback', 'beaner', 'coon', 'paki', 'tranny',
-    'fag', 'dyke', 'homo', 'retard', 'tard', 'spastic', 'cripple', 'suicide', 'killyourself', 'kys', 'piss', 'crap',
-    'bollock', 'bugger', 'damn', 'douche', 'jackass', 'dumbass', 'badass', 'smartass', 'fatass', 'motherf', 'mofo',
-    'stfu', 'gtfo', 'milf', 'thot', 'cum', 'fap', 'admin', 'moderator', 'official', 'developer', 'staff',
-];
-// Short words that sit inside harmless ones ("class", "shoe"): refused only as a whole word.
-const BLOCKED_WORDS = ['ass', 'arse', 'hoe', 'tit', 'hell', 'gay', 'lesbo', 'nig', 'jew', 'mod', 'dev', 'god', 'sexy', 'butt'];
-// Harmless words a blocked entry sits inside; they are taken out before the check.
-const ALLOWED = [
-    'cockpit', 'cocktail', 'peacock', 'hancock', 'cockatoo', 'scrap', 'scrape', 'grape', 'drape', 'trapeze', 'analog',
-    'analy', 'canal', 'banal', 'essex', 'sussex', 'middlesex', 'sextant', 'sextet', 'unisex', 'document', 'cucumber',
-    'circum', 'accum', 'vacuum', 'cumul', 'raccoon', 'cocoon', 'tycoon', 'pakist', 'custard', 'mustard', 'bastion',
-    'homonym', 'homogen', 'homestead', 'homeo', 'staffor', 'dickens', 'dickson', 'pussycat', 'titan', 'title',
-    'spicy', 'spice', 'despic', 'auspic', 'conspic', 'suspic', 'hospic', 'niger', 'scunthorpe', 'therapist',
-];
 
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
@@ -150,29 +129,52 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') exit;
 
-// Whether a lower-case name holds a blocked word.
-function rude(string $key): bool
+// The lists names are checked against: names.json, which the game reads too (src/names.ts works
+// the same way). A `blocked` entry is refused anywhere inside a word; split over several words it
+// is refused when it starts or ends on a word ("pen island"), so two plain words that only happen
+// to meet ("mars explorer") pass. `words` are refused only as a whole word (or several that spell
+// one), with an s or z or without. `allowed` are harmless words a blocked entry sits inside
+// ("cockpit"), and `numbers` are rude as they stand.
+function name_lists(): array
 {
-    // digits read as letters; 1 can stand for i or l
-    foreach (['i', 'l'] as $one) {
-        $spelled = strtr($key, ['0' => 'o', '1' => $one, '3' => 'e', '4' => 'a', '5' => 's', '7' => 't', '8' => 'b', '9' => 'g']);
-        $words = preg_split('/[ _]+/', $spelled, -1, PREG_SPLIT_NO_EMPTY);
-        $joined = implode('', $words);
-        foreach (BLOCKED_WORDS as $b) {
-            $whole = '/^' . stretchy($b) . '$/';
-            if (preg_match($whole, $joined)) return true;
-            foreach ($words as $w) if (preg_match($whole, $w)) return true;
-        }
-        $flat = str_replace(ALLOWED, ' ', $joined);
-        foreach (BLOCKED as $b) if (preg_match('/' . stretchy($b) . '/', $flat)) return true;
+    static $l = null;
+    if ($l === null) {
+        $l = json_decode((string)@file_get_contents(__DIR__ . '/names.json'), true);
+        if (!is_array($l) || empty($l['blocked']) || empty($l['words'])) throw new RuntimeException('names.json is missing or unreadable');
+        // one letter held down ("fuuuck"), and one that may run on into the next word ("_" stands between words)
+        $held = fn(string $w) => implode('+', str_split($w)) . '+';
+        $split = fn(string $w) => implode('_?', array_map(fn($c) => "$c+(?:_$c+)*", str_split($w)));
+        // one short pattern an entry: a single long one is more than the pattern engine will take
+        $l['part'] = array_map(fn($w) => '/' . $held($w) . '|(?:^|_)(?:' . $split($w) . ')|(?:' . $split($w) . ')(?=_|$)/', $l['blocked']);
+        $l['word'] = array_map(fn($w) => '/(?:^|_)(?:' . $split($w) . ')[sz]?(?=_|$)/', $l['words']);
     }
-    return false;
+    return $l;
 }
 
-// A pattern for a word with any of its letters held down: "fuck" also finds "fuuuck".
-function stretchy(string $word): string
+// Whether a name holds a blocked word, however it is cased, stretched ("fuuuck"), spelled with
+// digits ("sh1t") or split up ("f u c k").
+function rude(string $name): bool
 {
-    return implode('+', str_split($word)) . '+';
+    $l = name_lists();
+    // a capital inside a word starts a new one: "PineGrove" is read as "pine grove"
+    $key = strtolower(preg_replace('/([a-z]{2})(?=[A-Z][a-z]{2})/', '$1 ', $name));
+    $key = preg_replace('/[^a-z0-9 _]/', '', strtr($key, ['@' => 'a', '$' => 's', '!' => 'i', '+' => 't']));
+    // numbers that are rude as they stand
+    preg_match_all('/\d+/', preg_replace('/[ _]+/', '', $key), $runs);
+    foreach ($runs[0] as $run) if (in_array($run, $l['numbers'], true)) return true;
+    // four digits or more at the start or end of a word are a number ("Ryan1996"), not letters
+    $plain = preg_replace('/^\d{4,}|\d{4,}$/', '', preg_split('/[ _]+/', $key, -1, PREG_SPLIT_NO_EMPTY));
+    // digits and signs read as letters; 1 can stand for i or l
+    foreach (['i', 'l'] as $one) {
+        $words = array_filter(array_map(fn($w) => strtr($w, ['0' => 'o', '1' => $one, '2' => 'z', '3' => 'e', '4' => 'a', '5' => 's', '6' => 'g', '7' => 't', '8' => 'b', '9' => 'g']), $plain), 'strlen');
+        // harmless words a blocked entry sits inside are taken out of each word first
+        $text = implode('_', array_map(fn($w) => str_replace($l['allowed'], ' ', $w), $words));
+        // v can stand for u
+        foreach ([$text, str_replace('v', 'u', $text)] as $t) {
+            foreach ([...$l['word'], ...$l['part']] as $pattern) if (preg_match($pattern, $t)) return true;
+        }
+    }
+    return false;
 }
 
 function out(int $code, array $body): never {
@@ -337,9 +339,11 @@ function colony_of(PDO $pdo, int $player): ?array {
     return $q->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
-// The name a colony goes by: its own, or its owner's.
+// The name a colony goes by: its own, or "<owner>'s Colony" where that fits a name's length,
+// or else the owner's name alone.
 function colony_name(?array $c, string $owner): string {
-    return $c && $c['name'] !== '' ? $c['name'] : "$owner's Colony";
+    if ($c && $c['name'] !== '') return $c['name'];
+    return strlen("$owner's Colony") <= COLONY_NAME_MAX ? "$owner's Colony" : $owner;
 }
 
 // A drifting outpost nobody owns: fills the list when there are too few colonies in a player's
@@ -738,7 +742,7 @@ function send_code(string $to, string $name, string $code): bool {
 function valid_name($raw): string {
     $name = preg_replace('/\s+/', ' ', trim((string)($raw ?? '')));
     if (!preg_match('/^[A-Za-z0-9_ ]{3,16}$/', $name)) out(400, ['error' => 'bad_name']);
-    if (rude(strtolower($name))) out(400, ['error' => 'blocked_name']);
+    if (rude($name)) out(400, ['error' => 'blocked_name']);
     return $name;
 }
 
@@ -750,7 +754,7 @@ try {
         $name = preg_replace('/\s+/', ' ', $name);
         if (!preg_match('/^[A-Za-z0-9_ ]{3,16}$/', $name)) out(400, ['error' => 'bad_name']);
         $key = strtolower($name);
-        if (rude($key)) out(400, ['error' => 'blocked_name']);
+        if (rude($name)) out(400, ['error' => 'blocked_name']);
         $addr = hash('sha256', ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '') . 'orbit');
         $now = time();
         $pdo->prepare('DELETE FROM joins WHERE at < ?')->execute([$now - 3600]);
@@ -1201,15 +1205,15 @@ try {
         ]);
     }
 
-    // The game reporting its colony. Until it is named it shows as "<player>'s Colony"; a name
+    // The game reporting its colony. Until it is named it goes by its owner (colony_name); a name
     // once given is never blanked, and changes at most once every COLONY_RENAME_DAYS days.
     if ($a === 'colony' && $post) {
         $b = body();
         [$p] = signed($pdo, $b['token'] ?? null);
         $name = preg_replace('/\s+/', ' ', trim((string)($b['name'] ?? '')));
         if ($name !== '') {
-            if (!preg_match('/^[A-Za-z0-9_\' ]{3,20}$/', $name)) out(400, ['error' => 'bad_name']);
-            if (rude(strtolower(str_replace("'", '', $name)))) out(400, ['error' => 'blocked_name']);
+            if (!preg_match('/^[A-Za-z0-9_\' ]{3,' . COLONY_NAME_MAX . '}$/', $name)) out(400, ['error' => 'bad_name']);
+            if (rude($name)) out(400, ['error' => 'blocked_name']);
         }
         $q = $pdo->prepare('SELECT name, renamed FROM colonies WHERE player = ?');
         $q->execute([$p['id']]);

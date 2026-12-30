@@ -1,3 +1,4 @@
+import { rudeName } from './names';
 import { NUMBERED_SONGS } from './tracks';
 import { HIDDEN_SKINS,
   BALANCE, CRATES, DRONE_SKINS, DRONE_SLOT_COSTS, FIRE_METHODS, FireMethod, LASER_HOLD, LASER_TICKS_PER_SECOND, MAX_WEAPON_TIER,
@@ -464,7 +465,7 @@ function normalizeSaveData(raw: Partial<SaveData>): SaveData {
     // a best bonus kept from before percentages added up starts again from the one flown with now
     peakBonus: (data.bv ?? 1) < 2 ? undefined : data.peakBonus,
     droneSkin: data.droneSkin ?? bestOf(_old) ?? base.droneSkin,
-    droneNames: [data.droneNames?.[0] ?? '', data.droneNames?.[1] ?? ''],
+    droneNames: [cleanName(data.droneNames?.[0]), cleanName(data.droneNames?.[1])],
     home: normalizeHome(data.home),
     mults: { ...base.mults, ...data.mults },
     parts: generalParts(data.parts),
@@ -483,8 +484,17 @@ function normalizeSaveData(raw: Partial<SaveData>): SaveData {
     purchases: { ...data.purchases },
     seen: [...(data.seen ?? [])],
     cc: { ...base.cc, ...data.cc, tracks: { ...base.cc.tracks, ...data.cc?.tracks }, hits: [...(data.cc?.hits ?? [])], log: [...(data.cc?.log ?? [])], orders: { ...base.cc.orders, ...data.cc?.orders }, tactic: isTactic(data.cc?.tactic) ? data.cc.tactic : base.cc.tactic, medals: { ...base.cc.medals, ...data.cc?.medals },
-      crates: Array.isArray(data.cc?.crates) ? data.cc.crates.filter(isCrate) : [], bounties: Array.isArray(data.cc?.bounties) ? data.cc.bounties.filter((w: unknown) => typeof w === 'string').slice(-8) : [] },
+      crates: Array.isArray(data.cc?.crates) ? data.cc.crates.filter(isCrate) : [], bounties: Array.isArray(data.cc?.bounties) ? data.cc.bounties.filter((w: unknown) => typeof w === 'string').slice(-8) : [],
+      name: savedColonyName(data.cc?.name) },
   };
+}
+
+// A saved drone name is kept unless it holds a rude word.
+const cleanName = (n: unknown) => (typeof n === 'string' && !rudeName(n) ? n : '');
+// A saved colony name is cut to a name's length, and dropped if it holds a rude word.
+function savedColonyName(n: unknown): string {
+  const name = typeof n === 'string' ? n.slice(0, COMMAND.nameMax).trim() : '';
+  return rudeName(name) ? '' : name;
 }
 
 // Saves from before the fourteen weapons held bare ranks: each keeps its rank (and damage) as
@@ -1743,16 +1753,21 @@ export class Game {
   }
 
   // ---- drone names
-  static readonly DRONE_NAME_MAX = 16;
+  // a drone's name: up to 16 letters, digits, spaces, underscores or apostrophes
+  static readonly DRONE_NAME = /^[A-Za-z0-9_' ]{0,16}$/;
 
   droneName(i: number): string {
     return this.s.droneNames[i - 1]?.trim() || `Drone ${i}`;
   }
 
-  renameDrone(i: number, name: string) {
-    const clean = name.replace(/[\u0000-\u001f]/g, '').trim().slice(0, Game.DRONE_NAME_MAX);
+  // Names a drone and gives the name back; an empty name gives it its number again. A name with
+  // other characters ('chars') or a rude word ('rude') is refused and nothing changes.
+  renameDrone(i: number, name: string): { name: string } | { refused: 'chars' | 'rude' } {
+    const clean = name.replace(/\s+/g, ' ').trim();
+    if (!Game.DRONE_NAME.test(clean)) return { refused: 'chars' };
+    if (rudeName(clean)) return { refused: 'rude' };
     this.s.droneNames[i - 1] = clean;
-    return this.droneName(i);
+    return { name: this.droneName(i) };
   }
 
   // ---- colony

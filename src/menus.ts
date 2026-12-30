@@ -948,11 +948,18 @@ export function initMenus(d: MenuDeps) {
     const saveBtn = el('button', { type: 'button', cls: 'mini buy' }, 'Save Name');
     saveBtn.dataset.fk = 'save-name';
     const apply = () => {
-      const name = game.renameDrone(i, input.value);
+      const r = game.renameDrone(i, input.value);
+      if ('refused' in r) {
+        const msg = r.refused === 'rude' ? 'That name isn\'t allowed. Try another.' : 'Use up to 16 letters, digits or spaces.';
+        d.sound.no();
+        d.speak(msg);
+        d.toast(msg);
+        return;
+      }
       d.sound.ok();
       d.log('drone-renamed', { drone: i });
       d.save();
-      d.speak(`Drone ${i} is now called ${name}.`);
+      d.speak(`Drone ${i} is now called ${r.name}.`);
       render();
     };
     saveBtn.onclick = apply;
