@@ -11,7 +11,7 @@ type Ctx = CanvasRenderingContext2D;
 // Frames a second, and in Eco Mode. The words' side is dimmed by `dim` at the left edge, fading
 // out by `clear` of the way across. `warm` seconds are played unseen first, so a scene opens
 // already busy.
-const SKY = { fps: 40, ecoFps: 15, dim: 0.72, clear: 0.86, warm: 6 };
+const SKY = { fps: 60, ecoFps: 15, dim: 0.72, clear: 0.86, warm: 6 };
 
 // Per scene: the ground's two colours, the card's edge, and how busy it is.
 const FLARE = { ground: ['#2b0f24', '#5a1d1c'], edge: 'rgba(255,160,70,.75)', arcEvery: [0.25, 1.1], arcLife: [1.6, 4.2], burstEvery: [1.6, 5], emberEvery: [0.03, 0.2] };
@@ -48,7 +48,13 @@ function clock(every: number[]) {
 // How a scene is laid out: `many` times the card's rocks, stars and clouds; `field` for a battlefield.
 interface Lay { many: number; field: boolean }
 const CARD: Lay = { many: 1, field: false };
-interface Scene { ground: string[]; edge: string; draw(g: Ctx, w: number, h: number, dt: number, t: number): void }
+// A scene's `draw` paints all of it. One that has `fast` keeps its quick, small things there (drawn
+// after `draw`, and every frame over a battlefield); `soft` says what is left in `draw` is all soft
+// light, which a small picture shows as well as a big one.
+interface Scene { ground: string[]; edge: string; soft?: boolean; draw(g: Ctx, w: number, h: number, dt: number, t: number): void; fast?(g: Ctx, w: number, h: number, dt: number, t: number): void }
+// How strongly glows, stars, sparks and meteors are drawn: under 1 while a battlefield's quick
+// parts go on over its veil.
+let fade = 1;
 
 // A soft round glow, drawn once for each colour and stretched.
 const glows = new Map<string, HTMLCanvasElement>();
@@ -67,7 +73,7 @@ function glow(g: Ctx, col: string, x: number, y: number, rx: number, ry: number,
     glows.set(col, img);
   }
   if (a <= 0) return;
-  g.globalAlpha = Math.min(1, a);
+  g.globalAlpha = Math.min(1, a) * fade;
   g.drawImage(img, x - rx, y - ry, rx * 2, ry * 2);
   g.globalAlpha = 1;
 }
@@ -80,7 +86,7 @@ function starfield(n: number, drift: number) {
     for (const p of s) {
       p.x -= (drift * p.far * dt) / w;
       if (p.x < -0.01) Object.assign(p, { x: 1.01, y: Math.random(), r: rnd(0.4, 1.2) });
-      g.globalAlpha = Math.max(0.06, 0.42 + p.tw(t) * 0.4);
+      g.globalAlpha = Math.max(0.06, 0.42 + p.tw(t) * 0.4) * fade;
       g.beginPath();
       g.arc(p.x * w, p.y * h, p.r, 0, TAU);
       g.fill();
@@ -105,7 +111,7 @@ function sparks(pull = 0) {
         s.vy = s.vy * (1 - dt * 0.8) + pull * dt;
         s.x += s.vx * dt;
         s.y += s.vy * dt;
-        g.globalAlpha = (1 - k) * 0.95;
+        g.globalAlpha = (1 - k) * 0.95 * fade;
         g.fillStyle = s.col;
         g.beginPath();
         g.arc(s.x, s.y, Math.max(0.2, s.r * (1 - k * 0.6)), 0, TAU);
@@ -450,10 +456,12 @@ function meteors(lay: Lay): Scene {
     list.push({ x: top ? rnd(w * 0.4, w * 1.25) : w + 8, y: top ? -8 : rnd(-6, h * 0.6), vx: -Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.8 + near * rnd(1.8, 3.9), tail: rnd(0.22, 0.55) * (0.7 + near * 0.6), col, hot, near, blow: Math.random() < METEOR.blow ? rnd(0.12, 0.55) : 99, t: 0, shed: rnd(0, 0.1) });
   };
   return {
-    ground: METEOR.ground, edge: METEOR.edge,
-    draw(g, w, h, dt, t) {
-      stars(g, w, h, dt, t);
+    ground: METEOR.ground, edge: METEOR.edge, soft: true,
+    draw(g, w, h, _dt, t) {
       glow(g, '255,100,80', w * (0.95 + haze(t) * 0.06), -h * 0.1, w * 0.4, h * 1.2, 0.3 + haze(t + 4) * 0.12);
+    },
+    fast(g, w, h, dt, t) {
+      stars(g, w, h, dt, t);
       if (next(dt)) {
         launch(w, h);
         if (Math.random() < METEOR.shower) clump = Math.round(span(METEOR.showerSize));
@@ -480,8 +488,8 @@ function meteors(lay: Lay): Scene {
         }
         if (ty > h + 6 || tx < -6) continue;
         const trail = g.createLinearGradient(m.x, m.y, tx, ty);
-        trail.addColorStop(0, `rgba(${m.col},${0.55 + m.near * 0.4})`);
-        trail.addColorStop(0.35, `rgba(${m.col},${0.25 + m.near * 0.25})`);
+        trail.addColorStop(0, `rgba(${m.col},${(0.55 + m.near * 0.4) * fade})`);
+        trail.addColorStop(0.35, `rgba(${m.col},${(0.25 + m.near * 0.25) * fade})`);
         trail.addColorStop(1, `rgba(${m.col},0)`);
         g.strokeStyle = trail;
         g.lineWidth = m.r * 1.9;
@@ -490,10 +498,12 @@ function meteors(lay: Lay): Scene {
         g.lineTo(tx, ty);
         g.stroke();
         glow(g, m.col, m.x, m.y, m.r * 4, m.r * 4, 0.35 + m.near * 0.4);
+        g.globalAlpha = fade;
         g.fillStyle = m.hot;
         g.beginPath();
         g.arc(m.x, m.y, m.r, 0, TAU);
         g.fill();
+        g.globalAlpha = 1;
         if (m.near > 0.25 && (m.shed -= dt) <= 0) {
           m.shed = rnd(0.02, 0.12);
           embers.add({ x: m.x, y: m.y, vx: m.vx * rnd(0.1, 0.4), vy: m.vy * rnd(0, 0.4) + rnd(-8, 8), life: rnd(0.3, 1), r: rnd(0.4, 1.2), col: `rgb(${m.col})` });
@@ -732,26 +742,30 @@ function tide(lay: Lay): Scene {
 
 const SCENES: Record<string, (lay: Lay) => Scene> = { flare, debris, ion, meteors, mist, tide };
 
-// A raid's battlefield sky. The scene is drawn `zoom` times the card's size onto a picture of its
-// own at `res` pixels a point and `fps` frames a second (`slowFps` when the phone is struggling or
-// in Eco Mode), then laid under the fight. All but Ion Storm are turned on their side, so what
-// drifts left on the card streams down past the fleets. `veil` of the ground colour is laid over
-// it so ships and shots stand out.
-const FIELD = { zoom: 2.1, res: 1.25, fps: 30, slowFps: 15, veil: 0.34, many: 2.4, bleed: 14 };
+// A raid's battlefield sky. The scene is drawn `zoom` times the card's size. Its slow, wide parts
+// go onto the page's own picture under the game (#raid-bg) at `res` pixels a point (`softRes` for
+// a scene whose slow parts are all soft light) and `fps` frames a second (`slowFps` when the phone
+// is struggling or in Eco Mode); the page stretches that picture, so it costs the fight nothing
+// between repaints. A scene's quick, small parts (`fast`) are drawn onto the fight itself every
+// frame. All but Ion Storm are turned on their side, so what drifts left on the card streams down
+// past the fleets. `veil` of the ground colour is laid over it so ships and shots stand out.
+const FIELD = { zoom: 2.1, res: 1.25, softRes: 0.4, fps: 30, slowFps: 15, veil: 0.34, many: 2.4 };
 export interface RaidSky { draw(to: Ctx, w: number, h: number, dt: number, still: boolean, slow: boolean): void; free(): void }
 export function raidSky(id: string): RaidSky | null {
   const make = SCENES[id];
-  if (!make) return null;
+  const pic = document.getElementById('raid-bg') as HTMLCanvasElement | null;
+  if (!make || !pic) return null;
   const s = make({ many: FIELD.many, field: true });
-  const pic = document.createElement('canvas');
   const g = pic.getContext('2d')!;
+  const res = s.soft ? FIELD.softRes : FIELD.res;
   const upright = id === 'ion';
   let wait = 0, owed = 0, t = Math.random() * 1000, done = false;
-  const paint = (w: number, h: number, dt: number) => {
-    const k = FIELD.res * FIELD.zoom;
+  // `whole` paints the quick parts in too, for a picture that will stand still
+  const paint = (w: number, h: number, dt: number, whole: boolean) => {
+    const k = res * FIELD.zoom;
     const long = h / FIELD.zoom, wide = w / FIELD.zoom;
     if (upright) g.setTransform(k, 0, 0, k, 0, 0);
-    else g.setTransform(0, -k, k, 0, 0, h * FIELD.res);
+    else g.setTransform(0, -k, k, 0, 0, h * res);
     const sw = upright ? wide : long, sh = upright ? long : wide;
     const base = g.createLinearGradient(0, 0, upright ? 0 : sw, upright ? sh : 0);
     base.addColorStop(0, s.ground[0]);
@@ -759,8 +773,8 @@ export function raidSky(id: string): RaidSky | null {
     g.globalAlpha = 1;
     g.fillStyle = base;
     g.fillRect(0, 0, sw, sh);
-    t += dt;
     s.draw(g, sw, sh, dt, t);
+    if (whole) s.fast?.(g, sw, sh, dt, t);
     g.globalAlpha = FIELD.veil;
     g.fillStyle = s.ground[0];
     g.fillRect(0, 0, sw, sh);
@@ -768,7 +782,7 @@ export function raidSky(id: string): RaidSky | null {
   };
   return {
     draw(to, w, h, dt, still, slow) {
-      const pw = Math.round(w * FIELD.res), ph = Math.round(h * FIELD.res);
+      const pw = Math.max(1, Math.round(w * res)), ph = Math.max(1, Math.round(h * res));
       const sized = pic.width === pw && pic.height === ph;
       if (!sized) {
         pic.width = pw;
@@ -776,21 +790,33 @@ export function raidSky(id: string): RaidSky | null {
       }
       if (!done) {
         done = true;
-        for (let i = 0; i < SKY.warm * 5; i++) paint(w, h, 0.2);
+        pic.hidden = false;
+        for (let i = 0; i < SKY.warm * 5; i++) {
+          t += 0.2;
+          paint(w, h, 0.2, true);
+        }
       }
+      if (!still) t += dt;
       owed += dt;
       wait -= dt;
       if (!sized || (!still && wait <= 0)) {
-        paint(w, h, still ? 0 : Math.min(0.1, owed));
+        paint(w, h, still ? 0 : Math.min(0.1, owed), still);
         owed = 0;
         wait = 1 / (slow ? FIELD.slowFps : FIELD.fps) - 0.004;
       }
-      // a little past the edges, so a shaking screen never shows a gap
-      const b = FIELD.bleed;
-      to.drawImage(pic, -b, -b, w + b * 2, h + b * 2);
+      if (still || !s.fast) return;
+      to.save();
+      if (upright) to.scale(FIELD.zoom, FIELD.zoom);
+      else to.transform(0, -FIELD.zoom, FIELD.zoom, 0, 0, h);
+      // under the veil, like the rest of the sky
+      fade = 1 - FIELD.veil;
+      s.fast(to, (upright ? w : h) / FIELD.zoom, (upright ? h : w) / FIELD.zoom, Math.min(0.1, dt), t);
+      fade = 1;
+      to.restore();
     },
     free() {
-      pic.width = pic.height = 0;
+      pic.hidden = true;
+      pic.width = pic.height = 1;
     },
   };
 }
@@ -842,6 +868,7 @@ export function mountSky(card: HTMLElement, id: string, still: boolean, eco: () 
     g.fillRect(0, 0, w, h);
     clockT += dt;
     s.draw(g, w, h, dt, clockT);
+    s.fast?.(g, w, h, dt, clockT);
     // the words' side is dimmed so they stay easy to read
     const dim = g.createLinearGradient(0, 0, w * SKY.clear, 0);
     dim.addColorStop(0, s.ground[0]);

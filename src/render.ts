@@ -1706,7 +1706,7 @@ export class Renderer {
       this.areaNow = null;
     }
     const c = this.c;
-    if (this.cloudAnim) c.clearRect(0, 0, this.w, this.h);
+    if (this.cloudAnim || this.duel?.sky) c.clearRect(0, 0, this.w, this.h);
     c.save();
     let sx = 0;
     let sy = 0;
