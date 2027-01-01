@@ -125,7 +125,7 @@ Overall damage below is against ordinary asteroids (damage, fire rate, the avera
 | Single Shot | one bolt per shot (every ship starts here) |
 | Twin Shot | two bolts per shot, 1.5x damage in total |
 | Triple Shot | three bolts in a fan, 2x damage in total |
-| Eon Laser | an unbroken beam (gold, violet-blue or white-gold depending on the ship) that hits 20 times a second; total damage is 3x what the ship's bolts would do. The fastest damage in the game, top-tier premium only. |
+| Eon Laser | an unbroken beam (gold, violet-blue or white-gold depending on the ship) that hits 20 times a second; total damage is 3x what the ship's bolts would do. A running fire rate boost (a meal's or the daily reward's +25%, the Shop's 1.5x) makes the beam hit that much more often, 25 or 30 times a second, each hit the usual size (`Game.laserTicks`); its sparks, shimmer and damage numbers speed up with it, and its hum breathes faster and rises a little in pitch (`PACE_LIFT` in audio.ts). The fastest damage in the game, top-tier premium only. |
 
 Fire-rate bonuses from skins stack on top of the Fire Rate upgrade cap.
 
@@ -345,10 +345,12 @@ Greenhouse upgrades (kept forever), shown in this order. Coin prices are counted
 | Upgrade | Levels | Price | Effect |
 |---|---|---|---|
 | More Pots | 4 | pots 4 to 6: 400 pays; 7 to 9: 2,000 pays; 10 to 12: 150 Eon Crystals; 13 to 15: 400 Eon Crystals | three more pots each, up to 15. Saves that bought pots one at a time round up to the next set of three, keeping every plant |
-| Rich Soil | 3 | 50, 200, 500 Eon Crystals | one more crop from every harvest per level |
+| Rich Soil | 3 | 500, 2,000, 5,000 pays | one more crop from every harvest per level |
 | Sprinklers | 1 | 250 Eon Crystals | every plant gets both its waterings as soon as it's planted |
 
-Collection Book: every crop with how many you have ever grown, and three stamps each: Bronze at 10 grown (+5 Eon Crystals), Silver at 100 (+10) and Gold at 500 (+20), awarded at harvest. Each stamp shows its letter in a circle of its medal colour: faded until earned, then full colour, tilted and stamped on. Crops you haven't grown show as "Not Grown Yet · Plant One Above" (or "Unknown Crop" and "Unlocks at Sector N" before their sector).
+Each upgrade's row is its name and one line under it (pots owned of 15; Rich Soil's level and what it gives; what Sprinklers do), with the price button beside it. What buying gives is spoken with the button, not printed. A finished upgrade shows one tag where its button was: Maxed, or Installed for Sprinklers.
+
+Collection Book: every crop with how many you have ever grown, and three stamps each: Bronze at 10 grown (+5 Eon Crystals), Silver at 100 (+20) and Gold at 500 (+75), awarded at harvest. Each stamp shows its letter in a circle of its medal colour: faded until earned, then full colour, tilted and stamped on. Crops you haven't grown show as "Not Grown Yet · Plant One Above" (or "Unknown Crop" and "Unlocks at Sector N" before their sector).
 
 Planned:
 - Alien seeds grow in real time, 10 minutes to 12 hours.

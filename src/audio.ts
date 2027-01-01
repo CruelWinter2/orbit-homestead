@@ -711,6 +711,10 @@ const LEVELS = {
 };
 const RISE = 0.25;
 const FALL = 0.35;
+// A fire rate boost has the beam hitting more often: the hum breathes that much faster and its
+// pitch lifts by this share of the boost (a +25% boost raises it 3%).
+const PACE_LIFT = 0.12;
+let laserPace = 1;
 type LaserSound = 'off' | 'passive' | 'held';
 let laserState: LaserSound = 'off';
 let laserHum: Hum | null = null;
@@ -729,10 +733,17 @@ function glideTo(h: Hum, level: 'passive' | 'held', secs: number) {
   };
   go(h.out.gain, L.gain);
   go(h.lp.frequency, L.cutoff);
-  go(h.wob.frequency, L.wob);
+  go(h.wob.frequency, L.wob * laserPace);
   go(h.wobD.gain, L.wobDepth);
   go(h.airG.gain, L.air);
-  h.pitch.forEach((o, i) => go(o.frequency, basePitch[i] * L.pitch));
+  h.pitch.forEach((o, i) => go(o.frequency, basePitch[i] * L.pitch * (1 + PACE_LIFT * (laserPace - 1))));
+}
+
+// Called every frame with how much more often than usual the beam is hitting (1 with no boost).
+export function setLaserPace(pace: number) {
+  if (pace === laserPace) return;
+  laserPace = pace;
+  if (laserHum && ctx && laserState !== 'off') glideTo(laserHum, laserState, 0.4);
 }
 
 // Called every frame with whether an Eon Laser is firing right now and whether it is held.

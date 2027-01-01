@@ -387,24 +387,28 @@ export function initStations(d: StationDeps) {
     return `${st.name} stamp for ${crop(id).plural} in your collection book: plus ${st.crystals} Eon Crystals!`;
   }
 
-  // Greenhouse upgrades, in the order shown: more pots, rich soil, sprinklers.
+  // Greenhouse upgrades, in the order shown: more pots, rich soil, sprinklers. Each row is its
+  // name and one line (`now`); `next`, what buying gives, is only spoken with the button. A
+  // finished row carries one tag (`done`) in place of its button.
   function upgrades() {
     const wrap = el('section', { cls: 'gh-ups' });
     wrap.append(el('h3', {}, 'Upgrades'));
     const u = game.s.home.upgrades;
     const list = el('div', { cls: 'seed-list' });
     const maxPlots = HOMESTEAD.plots + GREENHOUSE.plotSets.length * GREENHOUSE.plotStep;
-    const rows: { kind: 'plot' | 'soil' | 'sprinkler'; name: string; now: string; next: string }[] = [
-      { kind: 'plot', name: 'More Pots', now: `${game.s.home.plots.length} of ${maxPlots} pots`, next: `${GREENHOUSE.plotStep} more pots to grow in.` },
-      { kind: 'soil', name: 'Rich Soil', now: `Level ${u.soil} of ${GREENHOUSE.soilCrystals.length}: +${u.soil} crop${u.soil === 1 ? '' : 's'} a harvest`, next: 'Each level: one more crop from every harvest.' },
-      { kind: 'sprinkler', name: 'Sprinklers', now: u.sprinkler ? 'Installed: your plants water themselves' : 'Automatically waters your plants for you', next: '' },
+    const soilMax = GREENHOUSE.soilPays.length;
+    const soilGives = `+${u.soil} crop${u.soil === 1 ? '' : 's'} a harvest`;
+    const rows: { kind: 'plot' | 'soil' | 'sprinkler'; name: string; now: string; next: string; done: string }[] = [
+      { kind: 'plot', name: 'More Pots', now: `${game.s.home.plots.length} of ${maxPlots} pots`, next: `${GREENHOUSE.plotStep} more pots to grow in.`, done: 'Maxed' },
+      { kind: 'soil', name: 'Rich Soil', now: !u.soil ? '+1 crop a harvest each level' : u.soil < soilMax ? `Level ${u.soil} of ${soilMax} · ${soilGives}` : soilGives, next: u.soil ? 'Each level: one more crop from every harvest.' : '', done: 'Maxed' },
+      { kind: 'sprinkler', name: 'Sprinklers', now: u.sprinkler ? 'Plants water themselves' : 'Waters your plants for you', next: '', done: 'Installed' },
     ];
     for (const r of rows) {
       const price = home.upgradePrice(r.kind);
       const row = el('div', { cls: 'seed up-row' });
-      row.append(el('span', { cls: 'seed-text' }, el('b', {}, r.name), el('small', {}, r.now), ...(price && !r.next ? [] : [el('small', {}, price ? r.next : 'Maxed.')])));
+      row.append(el('span', { cls: 'seed-text' }, el('b', {}, r.name), el('small', {}, r.now)));
       if (!price) {
-        row.append(el('span', { cls: 'maxed-tag' }, 'Maxed'));
+        row.append(el('span', { cls: 'maxed-tag' }, r.done));
       } else {
         const key = `up-${r.kind}`;
         const can = game.canAfford(price);

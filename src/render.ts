@@ -1273,7 +1273,8 @@ export class Renderer {
     }
   }
 
-  // Eon Laser ticks: keep the beam drawn and roll the damage up into one number every quarter second.
+  // Eon Laser ticks: keep the beam drawn and roll the damage up into one number every quarter
+  // second, sooner while a fire rate boost has the beam hitting more often.
   beam(shooter: number, damage: number, weak: boolean, tap = false) {
     if (!this.shown) return;
     const b = this.beams[shooter];
@@ -4332,7 +4333,9 @@ export class Renderer {
       const reach = this.reduceMotion ? 1 : Math.min(1, (this.time - b.from) / BEAM_REACH);
       const tx = m.x + (this.ax + off.x - m.x) * reach;
       const ty = m.y + (this.ay + off.y - m.y) * reach;
-      const wob = this.reduceMotion ? 0 : Math.sin(this.time * 40) * 1.5;
+      // sparks, the beam's shimmer and its damage numbers all keep pace with how often it hits
+      const pace = this.game.boost('rate');
+      const wob = this.reduceMotion ? 0 : Math.sin(this.time * 40 * pace) * 1.5;
       // The ship's Eon Laser takes its ship's colours (BEAM_THEMES); drones' beams keep the drones' blue.
       const theme = i === 0 ? BEAM_THEMES[this.game.s.shipSkin] ?? BEAM_THEMES.solar : DRONE_BEAM;
       const col = theme.glow;
@@ -4370,11 +4373,11 @@ export class Renderer {
       // a soft glow where the beam meets the rock (once it has reached it)
       if (reach >= 1) {
         c.drawImage(this.glow(col), tx - 9 * fat, ty - 9 * fat, 18 * fat, 18 * fat);
-        if (this.game.asteroid && Math.random() < dt * 20) this.chip(tx, ty, '#ffffff', 120);
+        if (this.game.asteroid && Math.random() < dt * this.game.laserTicks()) this.chip(tx, ty, '#ffffff', 120);
         if (this.game.asteroid) this.hitFlash = Math.max(this.hitFlash, 0.25);
       }
       b.accT += dt;
-      if (b.accT >= 0.25 && b.acc > 0) {
+      if (b.accT >= 0.25 / pace && b.acc > 0) {
         this.beamNumber(i, tx, ty);
       }
     }

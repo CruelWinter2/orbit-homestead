@@ -970,7 +970,7 @@ export class Game {
           continue;
         }
         this.beamIn[sh.index] -= dt;
-        const ticks = LASER_TICKS_PER_SECOND;
+        const ticks = this.laserTicks();
         const tick = 1 / ticks;
         const perSecond = sh.boltDamage * sh.rate + (held ? sh.boltDamage * LASER_HOLD.boostPerSecond : 0);
         const dmg = perSecond / ticks;
@@ -1098,6 +1098,12 @@ export class Game {
 
   shipFiresLaser(): boolean {
     return this.shipSkinDef().method === 'laser' && this.s.slots[0] !== null;
+  }
+
+  // How many times a second an Eon Laser hits. A running fire rate boost makes it hit that much
+  // more often; each hit stays the size it is without the boost.
+  laserTicks(): number {
+    return LASER_TICKS_PER_SECOND * this.boost('rate');
   }
 
   // What the Eon Laser sound should be doing right now: silent unless a beam is firing.

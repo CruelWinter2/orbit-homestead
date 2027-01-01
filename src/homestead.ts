@@ -158,7 +158,7 @@ export class Homestead {
       if (!set) return null;
       return set.pays ? { credits: stepPrice(set.pays * this.bigPay()) } : { crystals: set.crystals };
     }
-    if (kind === 'soil') return u.soil < GREENHOUSE.soilCrystals.length ? { crystals: GREENHOUSE.soilCrystals[u.soil] } : null;
+    if (kind === 'soil') return u.soil < GREENHOUSE.soilPays.length ? { credits: stepPrice(GREENHOUSE.soilPays[u.soil] * this.bigPay()) } : null;
     return u.sprinkler ? null : { crystals: GREENHOUSE.sprinklerCrystals };
   }
 

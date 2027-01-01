@@ -2158,6 +2158,7 @@ function step(now: number): boolean {
   else for (let left = dt * speed; left > 0; left -= 0.05) game.update(Math.min(0.05, left));
   updateMs = performance.now() - u0;
   // The Eon Laser hum follows the beam exactly: silent whenever no laser is firing.
+  sfx.setLaserPace(fighting ? 1 : game.boost('rate'));
   sfx.setLaserSound(colony.isActive() ? 'off' : fighting ? (duel.laser() ? 'passive' : 'off') : game.laserSoundState(sfx.groups));
   // Only one scene is drawn: the colony while you're home, the asteroid field otherwise.
   if (colony.isActive()) colony.draw(dt);

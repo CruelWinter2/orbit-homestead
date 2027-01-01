@@ -421,6 +421,8 @@ export const FIRE_METHODS: Record<FireMethod, { name: string; rarity: Rarity; bo
   triple: { name: 'Triple Shot', rarity: 'epic', bolts: 3, total: 2, perBolt: 2 / 3, about: 'three bolts in a fan, 2x damage' },
   laser: { name: 'Eon Laser', rarity: 'legendary', bolts: 0, total: 3, perBolt: 3, about: 'an unbroken golden beam, 3x damage, hits 20 times a second' },
 };
+// A running fire rate boost makes the beam hit that much more often (25 a second at +25%), each
+// hit the usual size (Game.laserTicks).
 export const LASER_TICKS_PER_SECOND = 20;
 // Eco mode: every bolt gun fires at this calm pace (about Fire Rate level 2) and each shot
 // carries the damage the skipped shots would have done, so damage a second is unchanged.
@@ -768,15 +770,15 @@ export const GREENHOUSE = {
   // credits (counted in asteroid pays) or Eon Crystals, in order.
   plotStep: 3,
   plotSets: [{ pays: 400 }, { pays: 2000 }, { crystals: 150 }, { crystals: 400 }] as { pays?: number; crystals?: number }[],
-  // Rich soil: each level adds one crop to every harvest.
-  soilCrystals: [50, 200, 500],
+  // Rich soil: each level adds one crop to every harvest. Each level's price in asteroid pays.
+  soilPays: [500, 2000, 5000],
   // Sprinklers water every plant for you, as soon as it's planted.
   sprinklerCrystals: 250,
   // Collection book stamps: grow this many of a crop for a one-time crystal gift.
   stamps: [
     { name: 'Bronze', grown: 10, crystals: 5 },
-    { name: 'Silver', grown: 100, crystals: 10 },
-    { name: 'Gold', grown: 500, crystals: 20 },
+    { name: 'Silver', grown: 100, crystals: 20 },
+    { name: 'Gold', grown: 500, crystals: 75 },
   ],
 };
 
